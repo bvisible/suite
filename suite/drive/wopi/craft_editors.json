@@ -1,8 +1,8 @@
 {
   "wordcraft": {
-    "version": "0.18.1+6548879",
-    "url": "https://github.com/bvisible/wordcraft/releases/download/web-0.18.1-6548879/wordcraft-web-0.18.1.zip",
-    "sha256": "c2fc7a75b9f54044b2b66896163828651731a1c71dd1f232a619fd76dcc022a7"
+    "version": "0.19.1+433ad5d",
+    "url": "https://github.com/bvisible/wordcraft/releases/download/web-0.19.1-433ad5d/wordcraft-web-0.19.1.zip",
+    "sha256": "f1be81a2e8e67769083fb1657d6515b51c21cac604864b7a000ea0126d470a95"
   },
   "gridcraft": {
     "version": "0.20.0+b02832f",
