@@ -10,9 +10,9 @@
     "sha256": "a8376a9be27c193991b8bec98b0dbd8aa789faf1a9296c452cd5ac7725a67902"
   },
   "deckcraft": {
-    "version": "0.18.1+9a107af",
-    "url": "https://github.com/bvisible/deckcraft/releases/download/web-0.18.1-9a107af/deckcraft-web-0.18.1.zip",
-    "sha256": "ab46d95ce9847adebeea1d3f9057ceb3653bda66eb780053372ad861a3436862"
+    "version": "0.20.0+4f5e388",
+    "url": "https://github.com/bvisible/deckcraft/releases/download/web-0.20.0-4f5e388/deckcraft-web-0.20.0.zip",
+    "sha256": "96ccf6cbbd330774899b9bc455b54a03f12b3346ad08bae4eedeed311dc8227b"
   },
   "pdfcraft": {
     "version": "0.21.1+85ee7e0",
