@@ -5,9 +5,9 @@
     "sha256": "d81dbb35206a6921f3c108880af6920e696b10784376ff9413e8782361a5ce94"
   },
   "gridcraft": {
-    "version": "0.19.1+38fd7b5",
-    "url": "https://github.com/bvisible/gridcraft/releases/download/web-0.19.1-38fd7b5/gridcraft-web-0.19.1.zip",
-    "sha256": "3d2db984c5aef8ccdbca44cc0fbbe3cf4b22c70b3b891a4cb0372879b0335cad"
+    "version": "0.19.1+9351bc7",
+    "url": "https://github.com/bvisible/gridcraft/releases/download/web-0.19.1-9351bc7/gridcraft-web-0.19.1.zip",
+    "sha256": "1504fd1e071bc0eb63bcb688252b839243045b612414ddddc6db97c5ee629c26"
   },
   "deckcraft": {
     "version": "0.18.1+2ee71b5",
