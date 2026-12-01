@@ -1,18 +1,18 @@
 {
   "wordcraft": {
-    "version": "0.18.1+4bf1efb",
-    "url": "https://github.com/bvisible/wordcraft/releases/download/web-0.18.1-4bf1efb/wordcraft-web-0.18.1.zip",
-    "sha256": "6f155818d2c034a88197d789a4330af5ebb54a61ae144158366288b8eb7185ef"
+    "version": "0.18.1+6548879",
+    "url": "https://github.com/bvisible/wordcraft/releases/download/web-0.18.1-6548879/wordcraft-web-0.18.1.zip",
+    "sha256": "c2fc7a75b9f54044b2b66896163828651731a1c71dd1f232a619fd76dcc022a7"
   },
   "gridcraft": {
-    "version": "0.19.1+9351bc7",
-    "url": "https://github.com/bvisible/gridcraft/releases/download/web-0.19.1-9351bc7/gridcraft-web-0.19.1.zip",
-    "sha256": "1504fd1e071bc0eb63bcb688252b839243045b612414ddddc6db97c5ee629c26"
+    "version": "0.19.1+5435313",
+    "url": "https://github.com/bvisible/gridcraft/releases/download/web-0.19.1-5435313/gridcraft-web-0.19.1.zip",
+    "sha256": "803c53f101bb0efa80d9ad8891876b78b1e665809b3b17c6f3746d3bd1caad24"
   },
   "deckcraft": {
-    "version": "0.18.1+2e2835a",
-    "url": "https://github.com/bvisible/deckcraft/releases/download/web-0.18.1-2e2835a/deckcraft-web-0.18.1.zip",
-    "sha256": "bfdd365b8bcd11957a9efcd8ca81c2898ab11f72746006866467a7a3e26c3825"
+    "version": "0.18.1+9a107af",
+    "url": "https://github.com/bvisible/deckcraft/releases/download/web-0.18.1-9a107af/deckcraft-web-0.18.1.zip",
+    "sha256": "ab46d95ce9847adebeea1d3f9057ceb3653bda66eb780053372ad861a3436862"
   },
   "pdfcraft": {
     "version": "0.21.1+85ee7e0",

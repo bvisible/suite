@@ -17,7 +17,9 @@ SUITE = Path(__file__).resolve().parents[1]
 PINS = SUITE / "drive" / "wopi" / "craft_editors.json"
 INSTALLED = SUITE / "public" / "craft"
 EDITORS = ("gridcraft", "wordcraft", "deckcraft")
-MESSAGE = "Le navigateur n'a pas permis à l'éditeur de lire le presse-papiers.".encode()
+# //// Neoffice — the words every editor's French refusal shares: NeoGrille starts with them, NeoDoc and NeoPrés say first
+# //// « Collez avec Ctrl+V (⌘V sur Mac) : » (their status line cuts a long message's end).
+MESSAGE = "navigateur n'a pas permis à l'éditeur de lire le presse-papiers".encode()
 
 
 def builds_without_message(root):
