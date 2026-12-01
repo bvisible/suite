@@ -30,6 +30,16 @@ concurrency:
 
 jobs:
   backend:
+    # //// Neoffice — the Backend, Mail and Calendar series are cut (decision of 01.12.2026,
+    # //// neoffice-maintenance#2366). This job builds its bench on upstream frappe `develop`, where
+    # //// our tests cannot even be discovered: they import `frappe.tests.roles`, which only our frappe
+    # //// fork has. The same tests run every night on OUR frappe fork in tests.yml (neoffice-ci
+    # //// frappe-app-ci.yml: bench run-tests --app suite, erpnext installed); only the classes that
+    # //// need a live Stalwart server skip there, and here they never got past discovery. The job is
+    # //// kept and runs in upstream's repository only (the same test coverage-report.yml makes), rather
+    # //// than deleted, so that upstream changes to it still merge without conflict; to be lifted only
+    # //// if this job is moved onto our frappe fork.
+    if: github.repository_owner == 'frappe'
     runs-on: ubuntu-latest
     name: Backend
     # One bench and test site serve the backend, mail and calendar tests. Setting
