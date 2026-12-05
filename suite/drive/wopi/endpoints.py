@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
+from contextlib import suppress
 
 import frappe
 from frappe import _
@@ -105,8 +107,20 @@ def write_file_content(file, content: bytes) -> None:
         # //// Neoffice — in the files folders, at the entry its name makes, or nowhere (place_in_tree, GHSA-73gm)
         path = manager.place_in_tree(key)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "wb") as f:
-            f.write(content)
+        # //// Neoffice — never into the bytes already there (upstream: open(path, "wb")). A name of the tree may share
+        # //// them with another file of the site (a hard link: one document, one set of bytes), and a save from the
+        # //// editor changed that other file too; a save that failed half way also left the document cut short. The new
+        # //// content is written beside and takes the name, with the file's mode: any other name keeps what it had.
+        scratch = os.path.join(os.path.dirname(path), f".{frappe.generate_hash(length=16)}.saving")
+        try:
+            with open(scratch, "xb") as f:
+                f.write(content)
+            with suppress(FileNotFoundError):  # a new file keeps the mode a plain write gives
+                os.chmod(scratch, stat.S_IMODE(os.stat(path).st_mode))
+            os.replace(scratch, path)
+        finally:
+            with suppress(FileNotFoundError):  # gone already once it has taken the name
+                os.remove(scratch)
 
 
 # //// Neoffice — what the content of a file is at this moment, for the editors' optimistic concurrency (craft.py).
