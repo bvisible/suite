@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe import _  # //// Neoffice — share e-mail and notification translated (#363).
 from frappe.model.document import Document
@@ -155,7 +156,10 @@ def create_notification(from_user: str, to_user: str, type: str, entity: str, me
     if notif:
         return False
     try:
-        frappe.get_doc({"doctype": "Drive Notification", **details}).insert()
+        # //// Neoffice — the notification is the system's note to its recipient, whose read access is checked above:
+        # //// upstream asked the sharer for the right to create one, so a person without it (an accountant whose filing
+        # //// grants a folder) shared without notifying and left a line in Error Log (neoffice-maintenance#3549).
+        frappe.get_doc({"doctype": "Drive Notification", **details}).insert(ignore_permissions=True)
         return True
     except Exception:
         frappe.log_error(frappe.get_traceback(), "Frappe Drive Notification Error")

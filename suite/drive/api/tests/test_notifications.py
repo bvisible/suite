@@ -1,16 +1,22 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
-from suite.drive.api.notifications import mark_as_read, send_share_email
+from suite.drive.api.notifications import (  # //// Neoffice — #3549
+    create_notification,
+    mark_as_read,
+    send_share_email,
+)
 from suite.tests.utils import ensure_user
 
 RECIPIENT = "drive-notifications-recipient@example.com"
 OTHER_USER = "drive-notifications-other@example.com"
+PLAIN_SHARER = "drive-notifications-plain@example.com"  # //// Neoffice — #3549
 
 
 class TestShareEmail(UnitTestCase):
@@ -26,6 +32,31 @@ class TestShareEmail(UnitTestCase):
             sendmail.call_args.kwargs["args"]["message"], 'Ana shared a file with you: "report.pdf"'
         )
         self.assertTrue(sendmail.call_args.kwargs["args"]["link"].endswith("/drive/file-1"))
+
+
+# //// Neoffice — added test (no upstream equivalent): a sharer without the right to create a Drive Notification
+# //// (an accountant filing a scan) still notifies the recipient (neoffice-maintenance#3549).
+class TestShareNotificationOfAPlainSharer(IntegrationTestCase):
+    def test_the_recipient_is_notified_whatever_the_sharer_may_create(self):
+        ensure_user(RECIPIENT)
+        ensure_user(PLAIN_SHARER)
+        folder = frappe.get_doc(
+            {
+                "doctype": "File",
+                "file_name": f"zz-share-{frappe.generate_hash(length=8)}",
+                "is_folder": 1,
+                "folder": "Home",
+            }
+        ).insert(ignore_permissions=True)
+        access = patch("suite.drive.api.permissions.get_user_access_for_user", return_value={"read": 1})
+
+        with access, self.set_user(PLAIN_SHARER):
+            self.assertFalse(frappe.has_permission("Drive Notification", "create"))
+            self.assertTrue(create_notification(PLAIN_SHARER, RECIPIENT, "Share", folder, "shared"))
+
+        self.assertTrue(
+            frappe.db.exists("Drive Notification", {"to_user": RECIPIENT, "notif_doctype_name": folder.name})
+        )
 
 
 class TestMarkAsRead(IntegrationTestCase):
