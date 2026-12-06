@@ -40,6 +40,11 @@ class TestShareNotificationOfAPlainSharer(IntegrationTestCase):
     def test_the_recipient_is_notified_whatever_the_sharer_may_create(self):
         ensure_user(RECIPIENT)
         ensure_user(PLAIN_SHARER)
+        # //// Neoffice — #3871: a site built by `install-app` (the CI's) gives every new user "Suite User", which may
+        # //// create a Drive Notification; the sharer this test is about may not, so take the role off. A site that
+        # //// carries the theme never gives it, and there this is a no-op.
+        frappe.get_doc("User", PLAIN_SHARER).remove_roles("Suite User")
+        frappe.clear_cache(user=PLAIN_SHARER)
         folder = frappe.get_doc(
             {
                 "doctype": "File",
