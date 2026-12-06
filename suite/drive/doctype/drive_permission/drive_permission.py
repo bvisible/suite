@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe.model.document import Document
 
@@ -16,6 +17,11 @@ class DrivePermission(Document):
         # `notify_share` runs inline and emails per row; a migration rewriting
         # historical grants would mail everyone about folders they already had.
         if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
+            return
+        # //// Neoffice — a share the system makes for a person (the ticket of an expense claim, filed in the tree of
+        # //// scans: theme drive_rights.py) is not an invitation: the person finds the file under « Shared with me » and
+        # //// nobody is mailed about it (neoffice-maintenance#3857).
+        if self.flags.without_share_notification:
             return
         # //// Neoffice — an owner's own grant is not a share. grant_owner_access() stores
         # //// ownership as a Drive Permission row, so the private folder get_user_folder()
