@@ -50,8 +50,6 @@ class DriveUserInvitation(Document):
             frappe.db.commit()
 
     def invite_via_email(self):
-        from suite.drive.api.notifications import drive_logo_inline_images
-
         # //// Neoffice — the link carries the key: it is built on the site's configured address, never on the
         # //// Host header of the request that made the invitation (neoffice-maintenance#2296).
         # //// Neoffice — and its token (get_invite_token, GHSA-xqwr-x9c5-vvf8)
@@ -64,7 +62,8 @@ class DriveUserInvitation(Document):
                 "subject": "Frappe Drive - Invitation",
                 "template": "drive_invitation",
                 "args": {"invite_link": link, "user": frappe.session.user},
-                "inline_images": drive_logo_inline_images(),
+                # //// Neoffice — no `inline_images` any more: the Drive header and its embedded logo are gone, the
+                # //// site's e-mail design carries the logo (neoffice-maintenance#3877).
             },
         )
 

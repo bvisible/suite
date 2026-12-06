@@ -166,17 +166,6 @@ def create_notification(from_user: str, to_user: str, type: str, entity: str, me
         return False
 
 
-def drive_logo_inline_images():
-    """The Drive wordmark logo in frappe.sendmail's `embed=` format (templates
-    reference it as embed="drive-logo.png")."""
-
-    try:
-        with open(frappe.get_app_path("suite", "public", "drive", "images", "logo.png"), "rb") as f:
-            return [{"filename": "drive-logo.png", "filecontent": f.read()}]
-    except OSError:
-        return []
-
-
 def send_share_email(to, sharer, item_type, item_name, link):
     link = frappe.utils.get_url(link)
     # //// Neoffice — subject, sentence and button translated into the recipient's language; upstream's
@@ -211,7 +200,8 @@ def send_share_email(to, sharer, item_type, item_name, link):
                     "link": link,
                     "button": button,  # //// Neoffice — translated label for the template (#363).
                 },
-                "inline_images": drive_logo_inline_images(),
+                # //// Neoffice — no `inline_images` any more: the Drive header and its embedded logo are gone, the
+                # //// site's e-mail design carries the logo (neoffice-maintenance#3877).
             },
         )
     except Exception:
