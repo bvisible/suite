@@ -1339,7 +1339,7 @@ def _boolean_search_text(query: str) -> str:
 
 
 @frappe.whitelist()
-def search(query: str):  # permission-check: ok every row returned is filtered by user_has_permission(read)  # //// Neoffice
+def search(query: str):  # permission-check: ok rows filtered by user_has_permission  # //// Neoffice
     """Search active files by name, returning only rows the caller may read.
 
     Access cannot be resolved in the query - `file_permission_criterion` does
