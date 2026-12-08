@@ -1328,6 +1328,16 @@ SEARCH_QUERY = """
         """
 
 
+# //// Neoffice — upstream hands the typed words to a boolean-mode MATCH as they are: "@", "-", "(" and the
+# //// other operators of that syntax made MariaDB refuse the query (an e-mail address typed in the search bar
+# //// logged an error and found no file). They separate words in the index anyway (maintenance#3079).
+BOOLEAN_MODE_OPERATORS = str.maketrans(dict.fromkeys('+-<>()~*"@', " "))
+
+
+def _boolean_search_text(query: str) -> str:
+    return " ".join(word + "*" for word in query.translate(BOOLEAN_MODE_OPERATORS).split())
+
+
 @frappe.whitelist()
 def search(query: str):
     """Search active files by name, returning only rows the caller may read.
@@ -1339,7 +1349,7 @@ def search(query: str):
     or an empty one, while matches they can read sit just past the window. Walk
     successive windows instead, stopping once the page is full.
     """
-    text = " ".join(k + "*" for k in query.split())
+    text = _boolean_search_text(query)  # //// Neoffice
     if not text:
         return []
     try:
