@@ -1,0 +1,1 @@
+import{C as e,G as t,J as n,T as r,W as i,y as a}from"./vue.runtime.esm-bundler-BMttC9b1.js";import{E as o}from"./router-C6ZTj6wE.js";import{t as s}from"./dayjs-CHTckNge.js";var c={class:`mail-app h-full min-h-0`},l=r({__name:`AdminLayout`,setup(r){return t(`$user`,o().userResource),t(`$dayjs`,s),(t,r)=>{let o=n(`RouterView`);return i(),a(`div`,c,[e(o)])}}});export{l as default};
