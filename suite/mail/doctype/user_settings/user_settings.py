@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import json
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -44,7 +45,7 @@ class UserSettings(OwnerFromUser, Document):
         app_password: DF.Password | None
         backup_email: DF.Data | None
         disable_push_subscriptions: DF.Check
-        group_messages_by: DF.Literal["None", "Day", "Month"]
+        group_by_date: DF.Check
         show_reading_pane: DF.Check
         undo_send_period: DF.Literal["5", "10", "20", "30"]
         user: DF.Link
@@ -104,7 +105,6 @@ class UserSettings(OwnerFromUser, Document):
             ),
         )
 
-        # The pool is the returned client's to keep; on every other way out it is closed here.
         with ExitStack() as stack:
             stack.callback(http.close)
             try:

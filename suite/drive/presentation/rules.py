@@ -10,8 +10,6 @@ import secrets
 import frappe
 from frappe.utils import add_to_date, get_datetime, now_datetime
 
-from suite.drive.utils import STATUS_ACTIVE
-
 TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{16,64}")
 DOMAIN_RE = re.compile(r"(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 ENTRY_NAMES = ("index.html", "index.htm")
@@ -93,35 +91,37 @@ def email_accepted(link, email: str) -> bool:
     return bool(frappe.db.exists("Presentation Viewer", {"link": link.name, "email": email}))
 
 
+# What the presentation's files are read by: a Drive Node row with the name of its bytes (`blob`), their size and type.
+NODE_FIELDS = ["name", "title", "kind", "state", "parent_node", "blob", "size", "mime", "modified"]
+
+
 def entry_file(presentation: str) -> tuple[str, dict]:
     """The folder a presentation is served from and its entry file: the `index.html` of a Drive folder, or an HTML file
     and the folder it sits in."""
-    file = frappe.db.get_value(
-        "File", presentation, ["name", "file_name", "is_folder", "folder", "status"], as_dict=True
-    )
-    if not file or file.get("status", STATUS_ACTIVE) != STATUS_ACTIVE:
+    node = frappe.db.get_value("Drive Node", presentation, NODE_FIELDS, as_dict=True)
+    if not node or node.state != "Active" or node.kind not in ("folder", "file"):
         frappe.throw(frappe._("This presentation is not in the Drive any more."), frappe.DoesNotExistError)
-    if file.is_folder:
+    if node.kind == "folder":
         for name in ENTRY_NAMES:
-            entry = _child(file.name, name, is_folder=False)
+            entry = _child(node.name, name, kind="file")
             if entry:
-                return file.name, entry
+                return node.name, entry
         frappe.throw(frappe._("The folder has no index.html: it is not a web presentation."))
-    if not (file.file_name or "").lower().endswith((".html", ".htm")):
+    if not (node.title or "").lower().endswith((".html", ".htm")):
         frappe.throw(frappe._("Choose a folder that holds an index.html, or an HTML file."))
-    return file.folder, file
+    return node.parent_node, node
 
 
-def _child(parent: str, name: str, is_folder: bool) -> dict | None:
-    """The live file or folder called `name` in the folder `parent`."""
+def _child(parent: str, name: str, kind: str) -> dict | None:
+    """The live file (`kind` = "file") or folder called `name` in the folder `parent`."""
     rows = frappe.get_all(
-        "File",
-        filters={"folder": parent, "file_name": name},
-        fields=["name", "file_name", "file_url", "is_folder", "is_private", "file_size", "status"],
+        "Drive Node",
+        filters={"parent_node": parent, "title": name, "state": "Active"},
+        fields=NODE_FIELDS,
         limit=5,
     )
     for row in rows:
-        if row.get("status", STATUS_ACTIVE) == STATUS_ACTIVE and bool(row.is_folder) == is_folder:
+        if row.kind == kind:
             return row
     return None
 
@@ -134,11 +134,11 @@ def resolve(folder: str, path: str) -> dict | None:
         return None
     current = folder
     for seg in segments[:-1]:
-        row = _child(current, seg, is_folder=True)
+        row = _child(current, seg, kind="folder")
         if not row:
             return None
         current = row.name
-    return _child(current, segments[-1], is_folder=False)
+    return _child(current, segments[-1], kind="file")
 
 
 def _code_key(link_name: str, email: str) -> str:

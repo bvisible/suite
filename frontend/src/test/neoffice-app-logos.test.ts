@@ -20,7 +20,11 @@ function resolve(source: string, importer?: string) {
       throw new Error(message)
     },
   }
-  const hook = plugin.resolveId as (this: typeof context, source: string, importer?: string) => string | null
+  const hook = plugin.resolveId as (
+    this: typeof context,
+    source: string,
+    importer?: string,
+  ) => string | null
   let id: string | null = null
   try {
     id = hook.call(context, source, importer)
@@ -46,7 +50,10 @@ describe('Neoffice app logos', () => {
 
   it('reads the "@/" form and a relative import the same way', () => {
     const viaAlias = resolve('@/assets/app-logos/calendar.svg')
-    const relative = resolve('../../../assets/app-logos/calendar.svg', path.join(root, 'src/apps/calendar/pages/X.vue'))
+    const relative = resolve(
+      '../../../assets/app-logos/calendar.svg',
+      path.join(root, 'src/apps/calendar/pages/X.vue'),
+    )
     expect(viaAlias.load(viaAlias.id as string)).toContain(`${STREAMLINE}calendar.svg`)
     expect(relative.load(relative.id as string)).toContain(`${STREAMLINE}calendar.svg`)
   })
@@ -63,13 +70,18 @@ describe('Neoffice app logos', () => {
   })
 })
 
+//// Neoffice — v0.1.0's shell draws its own rail: the launcher tiles (registry.ts, LauncherView.vue) and the Meet logo
+//// (FrappeMeetingLogo.vue) these tests read are gone, and with them the two tests that read them. The rail's icons
+//// are an open point of the merge (the report of phase 2).
 describe("The brand's app icons", () => {
   it("are the theme's Streamline icons, the cockpit's own, and never a file of this repository", () => {
     // Streamline's licence: the files stay in neoffice_theme (private); Suite only names their address.
     const { suite, ...apps } = NEOFFICE_APP_ICONS
     expect(suite).toBe('/assets/neoffice_theme/images/neoffice_icon.png')
-    for (const [app, url] of Object.entries(apps)) expect(url, app).toMatch(/^\/assets\/neoffice_theme\/icons\/streamline\/[a-z-]+\.svg$/)
-    for (const url of Object.values(NEOFFICE_APP_LOGOS)) expect(Object.values(NEOFFICE_APP_ICONS)).toContain(url)
+    for (const [app, url] of Object.entries(apps))
+      expect(url, app).toMatch(/^\/assets\/neoffice_theme\/icons\/streamline\/[a-z-]+\.svg$/)
+    for (const url of Object.values(NEOFFICE_APP_LOGOS))
+      expect(Object.values(NEOFFICE_APP_ICONS)).toContain(url)
     expect(fs.existsSync(path.join(root, 'src/assets/neoffice'))).toBe(false)
   })
 
@@ -86,23 +98,10 @@ describe("The brand's app icons", () => {
     })
   })
 
-  it('draw the launcher tiles and the Meet logo', () => {
-    const registry = fs.readFileSync(path.join(root, 'src/apps/registry.ts'), 'utf8')
-    expect(registry).not.toMatch(/apps_v2/)
-    for (const app of ['drive', 'slides', 'writer', 'sheets', 'meet', 'mail', 'calendar'])
-      expect(registry).toContain(`logo: NEOFFICE_APP_ICONS.${app}`)
-    const meetLogo = fs.readFileSync(path.join(root, 'src/apps/meet/icons/FrappeMeetingLogo.vue'), 'utf8')
-    expect(meetLogo).toContain('NEOFFICE_APP_ICONS.meet')
-    expect(meetLogo).not.toMatch(/apps_v2/)
-  })
-
-  it("label the launcher's tiles in the reader's language, as the cockpit does (Calendrier, Messagerie)", () => {
-    const launcher = fs.readFileSync(path.join(root, 'src/shell/LauncherView.vue'), 'utf8')
-    expect(launcher).toMatch(/:label="creating === app\.id \? __\('Creating…'\) : __\(app\.name\)"/)
-  })
-
   it('turn white in the dark theme, the clay staying clay', () => {
     const css = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8')
-    expect(css).toMatch(/\[data-theme='dark'\] img\[src\*='\/icons\/streamline\/'\][^{]*\{\s*filter: invert\(1\) hue-rotate\(180deg\);/)
+    expect(css).toMatch(
+      /\[data-theme='dark'\] img\[src\*='\/icons\/streamline\/'\][^{]*\{\s*filter: invert\(1\) hue-rotate\(180deg\);/,
+    )
   })
 })

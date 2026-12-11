@@ -18,6 +18,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, get_datetime, now_datetime
 
+from suite import drive
 from suite.drive.doctype.drive_sync_device.drive_sync_device import TOKEN_PREFIX, hash_token
 
 # a person with more computers than this has something to tidy up; the limit also bounds what a stolen session
@@ -42,9 +43,9 @@ def _signed_in_user() -> str:
 def _enable_webdav_for(user: str) -> None:
     """Pairing a computer is the person asking for the synchronisation: the account's own switch follows (the
     site-wide one is the administrator's, and stays as it is)."""
-    if not frappe.db.exists("Drive Settings", user):
-        frappe.get_doc({"doctype": "Drive Settings", "user": user}).insert(ignore_permissions=True)
-    frappe.db.set_value("Drive Settings", user, "webdav_enabled", 1, update_modified=False)
+    from suite.drive.webdav import settings
+
+    settings.set_user_webdav_enabled(user, True)
 
 
 def _describe(row) -> dict:
@@ -145,40 +146,44 @@ def revoke_device(device: str) -> dict:
 
 @frappe.whitelist()
 def dav_path(entity: str) -> dict:
-    """The path of a folder of the Drive as a synchronising client names it: `Home/...` below the person's own folder,
-    `Everyone/...` below the shared root (the two mounts of the WebDAV namespace, suite.drive.webdav.pathmap).
+    """The path of a folder of the Drive as a synchronising client names it: the folders' titles from the person's own
+    Drive down to it, which is where the WebDAV namespace starts (`/dav/`, suite.drive.webdav.pathmap).
 
-    A folder under neither (another person's folder that was shared with this one) is not reachable through WebDAV:
-    `path` is then None. A folder the person cannot read is not told apart from one that does not exist."""
-    from suite.drive.api.permissions import user_has_permission
-    from suite.drive.utils import get_root_folder, get_user_folder
+    A folder outside the person's own Drive (another person's folder that was shared with this one, the shared Drive)
+    is not reachable through WebDAV: `path` is then None. A folder the person cannot read is not told apart from one
+    that does not exist."""
     from suite.drive.webdav import pathmap
     from suite.drive.webdav.context import validate_segments
     from suite.drive.webdav.errors import BadRequest
 
     user = _signed_in_user()
-    fields = ["name", "file_name", "folder", "is_folder"]
-    row = frappe.db.get_value("File", entity, fields, as_dict=True)
-    if not row or not user_has_permission(entity, "read"):
+    try:
+        drive.check(entity, drive.READ)
+    except drive.DriveError:
         frappe.throw(_("This folder does not exist."), frappe.DoesNotExistError)
-    if not row.is_folder:
+    fields = ["name", "title", "kind", "parent_node", "root"]
+    row = frappe.db.get_value("Drive Node", entity, fields, as_dict=True)
+    if not row or row.kind not in ("root", "folder"):
         frappe.throw(_("Only a folder can be synchronised."))
 
-    mounts = {get_user_folder(user).name: pathmap.HOME_ALIAS, get_root_folder().name: pathmap.EVERYONE_ALIAS}
+    # //// Neoffice — the DAV namespace of the Drive layer has one mount, the person's own Drive at `/dav/` itself (there
+    # //// was a `Home` and an `Everyone` mount before): the path is the titles below that root.
+    if row.root != drive.personal_root_for(user):
+        return {"path": None, "mount": None}
     segments: list[str] = []
     current = row
     for _depth in range(MAX_FOLDER_DEPTH):
-        if current.name in mounts:
+        if current.kind == "root":
             parts = list(reversed(segments))
             try:
                 validate_segments(parts)
             except BadRequest:
                 break
-            return {"path": "/".join([mounts[current.name], *parts]), "mount": mounts[current.name]}
-        if not current.folder:
+            return {"path": "/".join(parts), "mount": ""}
+        if not pathmap.addressable(current):
             break
-        segments.append(current.file_name)
-        current = frappe.db.get_value("File", current.folder, fields, as_dict=True)
+        segments.append(current.title)
+        current = frappe.db.get_value("Drive Node", current.parent_node, fields, as_dict=True)
         if not current:
             break
     return {"path": None, "mount": None}

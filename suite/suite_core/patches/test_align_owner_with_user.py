@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from uuid import uuid4
 
 import frappe
@@ -52,7 +53,6 @@ class AlignOwnerWithUser(IntegrationTestCase):
     def setUp(self) -> None:
         self.addCleanup(frappe.set_user, "Administrator")
         self.user = make_suite_user()
-        # Created by the User after_insert hook, owner already pinned to the user.
         self.settings = frappe.db.get_value("User Settings", {"user": self.user}, "name")
 
     def test_realigns_stale_owner_and_restores_access(self) -> None:
@@ -72,7 +72,7 @@ class AlignOwnerWithUser(IntegrationTestCase):
         rows = {
             doctype: insert_bare_row(doctype, user=self.user, owner="Administrator")
             for doctype in OWNER_FROM_USER_DOCTYPES
-            if doctype != "User Settings"  # covered via the hook-created record above
+            if doctype != "User Settings"
         }
 
         execute()

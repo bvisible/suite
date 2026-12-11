@@ -4,9 +4,11 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from unittest.mock import patch
 
 import frappe
+import requests
 from frappe.tests import IntegrationTestCase
 
 from suite.mail.utils import get_config
@@ -22,6 +24,7 @@ SITE_CONFIG = {
 class TestSuiteCloudConfig(IntegrationTestCase):
     def setUp(self) -> None:
         super().setUp()
+        self.enterContext(patch("requests.Session.request", side_effect=requests.ConnectionError))
         frappe.local.request_cache.clear()
         self.addCleanup(frappe.local.request_cache.clear)
 
@@ -72,6 +75,29 @@ class TestSuiteCloudConfig(IntegrationTestCase):
             self.assertRaisesRegex(
                 frappe.ValidationError, "Suite Settings", is_suite_cloud_configured, raise_exception=True
             )
+
+    def test_a_secret_missing_from_the_password_store_still_counts_as_configured(self) -> None:
+        self.settings(
+            suite_cloud_url="https://cloud.test", suite_cloud_tenant="key", suite_cloud_secret="secret"
+        )
+        frappe.db.delete("__Auth", {"doctype": "Suite Settings", "fieldname": "suite_cloud_secret"})
+        frappe.clear_document_cache("Suite Settings", "Suite Settings")
+
+        with patch.dict(frappe.local.conf, {key: None for key in SITE_CONFIG}):
+            self.assertTrue(is_suite_cloud_configured())
+
+        frappe.local.request_cache.clear()
+        with patch.dict(frappe.local.conf, SITE_CONFIG):
+            self.assertEqual(get_suite_cloud_config("suite_cloud_secret"), "config-secret")
+
+    def test_asking_for_the_url_does_not_read_the_secret(self) -> None:
+        self.settings(
+            suite_cloud_url="https://cloud.test", suite_cloud_tenant="key", suite_cloud_secret="secret"
+        )
+        frappe.clear_document_cache("Suite Settings", "Suite Settings")
+
+        with patch.dict(frappe.local.conf, {"encryption_key": "not-a-key"}):
+            self.assertEqual(get_suite_cloud_config("suite_cloud_url"), "https://cloud.test")
 
     def test_an_unknown_key_is_refused(self) -> None:
         self.assertRaisesRegex(frappe.ValidationError, "not found", get_suite_cloud_config, "server_url")

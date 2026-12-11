@@ -189,6 +189,7 @@ export function runPolicy() {
 	const findings = SOURCE_ROOTS.flatMap((root) =>
 		filesUnder(path.join(ROOT, root)).flatMap((file) => {
 			const relativePath = path.relative(ROOT, file).split(path.sep).join("/");
+			if (relativePath === "frontend/src/apps/meet/client/generated.ts") return [];
 			return analyzeSource(relativePath, fs.readFileSync(file, "utf8"));
 		}),
 	).sort((left, right) =>

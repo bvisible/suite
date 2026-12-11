@@ -7,8 +7,8 @@ refuses the read. The behaviour itself is played on screen by scripts/e2e/scenar
 """
 
 # //// Neoffice — new test file: a wasm Craft build installed from craft_editors.json cannot be unit tested, so this
-# holds the pins at or above the fixed versions and checks the installed build carries the French refusal message
-# (180a03bb9 "test(craft): the editors paste from the system clipboard, installed builds hold the refusal message")
+# //// holds the pins at or above the fixed versions and checks the installed build carries the French refusal message
+# //// (180a03bb9 "test(craft): the editors paste from the system clipboard, installed builds hold the refusal message")
 import json
 import unittest
 from pathlib import Path

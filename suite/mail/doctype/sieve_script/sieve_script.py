@@ -17,6 +17,7 @@ from frappe.model.document import Document
 from frappe.utils import cint, create_batch, today
 from jmap import CreationRef
 
+from suite.mail import classification
 from suite.mail.doctype.mailbox_settings.mailbox_settings import get_mailbox_settings
 from suite.mail.doctype.screened_email_address.screened_email_address import (
     get_effective_screened_email_addresses,
@@ -39,20 +40,17 @@ from suite.mail.jmap import (
     get_set_error_message,
     invalidate_jmap_identities_cache,
     invalidate_jmap_mailboxes_cache,
+    is_provisioning,
 )
 from suite.mail.utils import log_mail_error
 from suite.mail.utils.user import get_account_emails
 from suite.utils import enqueue_job, execute_with_logging, parse_filters, user_context
 from suite.utils.validation import JSONList
 
-# The creation id of a script's blob when it travels inside the request (see _script_blob).
 SCRIPT_BLOB = "script"
 
 _ACCOUNTS_PER_REBUILD_BATCH = 100
-# A rebuild job serves one account — a handful of JMAP calls — so this leaves room for a slow server.
 _REBUILD_JOB_TIMEOUT = 900
-# Seconds each retry chain waits before rebuilding the accounts that failed: long enough to ride out a
-# mail server restart.
 _REBUILD_RETRY_DELAYS = (30, 120, 300)
 
 
@@ -247,8 +245,6 @@ class SieveScript(Document):
         except JMAP_REFUSALS as e:
             frappe.throw(format_method_error(e), title=title)
 
-        # A syntactically invalid script is not a method error: the call succeeds and
-        # reports the problem in its `error` argument.
         if response.error:
             frappe.throw(format_jmap_error(response.error), title=title)
 
@@ -406,9 +402,6 @@ def bulk_delete(names: JSONList[str]) -> None:
         accounts_map.setdefault(account, []).append(id)
 
     for account, ids in accounts_map.items():
-        # SieveScript.delete() refuses to remove the active script, and validate() protects the
-        # read-only ones. Going straight to _delete_sieve_scripts skipped both, so one bulk call
-        # could drop the account's active script and silently disable all of its filtering.
         for script in SieveScript._get_sieve_scripts(account, ids):
             if script.get("active"):
                 frappe.throw(
@@ -513,9 +506,6 @@ def has_permission(doc: Document, ptype: str, user: str | None = None) -> bool:
     return bool(get_user_for_jmap_account(doc.account, raise_exception=False))
 
 
-# Frappe Mail Automation Sieve Script
-
-
 def _script_blob(client: SuiteJMAPClient, b, content: str, argument: bool = False) -> tuple:
     """The blob id a SieveScript call names for `content`, queued into the batch `b` where it can be,
     and the handle of the upload queued there, if one was (see _check_script_upload).
@@ -550,9 +540,12 @@ def _check_script_upload(upload, title: str) -> None:
 
 
 SCREENER_MAILBOX_NAME = "Screener"
+
+UNSCREENED_KEYWORD = "unscreened"
 AUTOMATION_SCRIPT_NAME = "frappe_mail_automation"
 AUTOMATION_SCRIPT_REQUIRE = (
-    'require ["fileinto", "mailbox", "imap4flags", "spamtest", "relational", "comparator-i;ascii-numeric"];'
+    'require ["fileinto", "mailbox", "imap4flags", "spamtest", "relational", "comparator-i;ascii-numeric", '
+    '"regex"];'
 )
 
 
@@ -575,25 +568,21 @@ def build_automation_sieve(account: str, activate: bool = False, raise_exception
     Accounts whose resolved user is disabled or gone are skipped: the JMAP connection is made as
     that user, so the rebuild cannot work (e.g. the personal account of a deactivated employee) and
     would only produce an error log. The script is rebuilt on the next change once the user is
-    enabled again.
+    enabled again. The exception is the setup of a disabled user's new account, which builds the
+    script (see `suite.mail.jmap.provisioning`).
 
     A failed build is logged rather than raised, unless `raise_exception` asks for it — for a caller
     that handles the failure itself, e.g. to retry.
     """
 
     user = get_user_for_jmap_account(account, raise_exception=False)
-    if not user or not frappe.get_cached_value("User", user, "enabled"):
+    if not user or not (frappe.get_cached_value("User", user, "enabled") or is_provisioning(user)):
         return
 
     def _build_automation_sieve(account: str, activate: bool = False) -> None:
         doc = frappe.get_doc("Sieve Script", get_automation_script_name(account))
         doc.content = _build_automation_content(account)
 
-        # Activate the automation script unless vacation is active. `doc.active` is the freshly loaded
-        # state (load_from_db just fetched it), and only one script can be active at a time — so an
-        # already-active automation script means vacation isn't, and we skip the vacation lookup. That
-        # keeps the hot document-save path (where automation is already active) free of the two extra
-        # JMAP round-trips `is_vacation_script_active` would otherwise make.
         if activate and not doc.active and not is_vacation_script_active(account):
             doc.active = True
 
@@ -694,7 +683,6 @@ def _pass_on_automation_sieve_rebuild(
             after_commit=False,
         )
     except Exception:
-        # The chain ends here. Accounts it failed keep their own traceback; the rest get this one.
         _log_automation_sieve_rebuild_failures(
             {**dict.fromkeys(accounts, frappe.get_traceback()), **failures}
         )
@@ -725,8 +713,6 @@ def _rebuild_automation_sieves(
     logged, as is everything the chain holds if its next job cannot be queued.
     """
 
-    # A retry waits until `not_before`, counting the time it already spent in the queue: a worker
-    # asleep here serves no other job.
     if (wait := not_before - time.time()) > 0:
         time.sleep(wait)
 
@@ -735,7 +721,6 @@ def _rebuild_automation_sieves(
         if traceback := _rebuild_automation_sieve(accounts[0]):
             failures[accounts[0]] = traceback
         else:
-            # A retry chain carries the failures it retries; this one is resolved.
             failures.pop(accounts[0], None)
 
     if rest := accounts[1:]:
@@ -757,7 +742,6 @@ def _rebuild_automation_sieve(account: str) -> str | None:
     """
 
     try:
-        # The job runs async after the fan-out committed, so an account can vanish in between.
         if not account or not frappe.db.exists("JMAP Account", account):
             return None
 
@@ -765,8 +749,6 @@ def _rebuild_automation_sieve(account: str) -> str | None:
         if not user:
             return None
 
-        # A worker that doesn't fork per job keeps its mailbox and identity caches from job to job,
-        # for up to an hour: read the folders as they are, or rules follow a folder's old path.
         invalidate_jmap_mailboxes_cache(account)
         invalidate_jmap_identities_cache(account)
 
@@ -817,7 +799,9 @@ def get_automation_script_name(account: str) -> str:
 def _build_automation_content(account: str) -> str:
     content = AUTOMATION_SCRIPT_REQUIRE + "\n"
 
-    # Mailbox section: one block per mailbox that has automation rules in Mailbox Settings.
+    if classification.is_enabled():
+        content += "\n" + classification.build_classification_block()
+
     for mailbox in get_mailboxes(account):
         rules = get_mailbox_automation_rules(account, mailbox["id"])
         if not rules:
@@ -828,7 +812,6 @@ def _build_automation_content(account: str) -> str:
         if block:
             content = append_sieve_block(content, f"Mailbox: {mailbox['_name']}", block)
 
-    # Reject / Spam / Screening sections, layered on top of the mailbox rules.
     content = _apply_screening_blocks(account, content)
 
     return content.rstrip() + "\n"
@@ -868,15 +851,12 @@ def get_mailbox_path(account: str, mailbox_name: str, raise_exception: bool = Fa
                 _("Mailbox '{0}' not found in account '{1}'.").format(
                     frappe.bold(mailbox_name), frappe.bold(account)
                 ),
-                title=_("Mailbox Not Found"),
+                title=_("Folder Not Found"),
             )
         return None
 
     path_parts = []
     current = by_name[mailbox_name]
-    # Walk by id, not by name: JMAP only requires a name to be unique among siblings, so resolving
-    # the parent by name picked the wrong mailbox when two share a leaf name - and looped forever
-    # when a mailbox sat under a same-named parent. `seen` also guards a malformed parent chain.
     seen = set()
 
     while current:
@@ -905,7 +885,7 @@ def get_mailbox_path(account: str, mailbox_name: str, raise_exception: bool = Fa
                     _("Parent mailbox with ID '{0}' not found in account '{1}'.").format(
                         frappe.bold(parent_id), frappe.bold(account)
                     ),
-                    title=_("Parent Mailbox Not Found"),
+                    title=_("Parent Folder Not Found"),
                 )
             return None
 
@@ -985,59 +965,40 @@ def append_sieve_block(script: str, block_name: str, sieve_block: str) -> str:
 
 
 def _apply_screening_blocks(account: str, content: str) -> str:
-    """Layer the Reject/Spam/Screening sieve blocks onto `content` and return the result.
+    """Layer the Spam/Screening sieve blocks onto `content` and return the result.
 
-    Rebuilt from the Screened Email Address list (+ JMAP Account) in one pass. The blocks are
-    ordered by precedence: Reject (discard) sits at the very top, right after `require`, so it wins
-    outright. The mailbox automation rules come next, so an explicit mailbox rule can still route mail.
-    Spam (file to Junk) and the Screening gate are fallbacks below the mailbox rules — Spam first, then
-    the catch-all Screening gate at the very bottom. The Screening gate routes accepted senders to the
-    Inbox, screens the rest unless the mail is classified as spam, and otherwise lets the server's
-    default filtering assign the mailbox (see `build_screening_gate`). The final order is
-    Reject → Mailbox → Spam → Screening. A sender has at most one screening rule — global rules
-    (Screened Email Address without an account) are overlaid by the account's own rule for the same
-    value — so the blocks never conflict.
+    Rebuilt from the Screened Email Address list (+ JMAP Account) in one pass. The mailbox automation
+    rules come first, so an explicit mailbox rule can still route mail. Spam (a blocked sender: file to
+    Junk) and the Screening gate are fallbacks below them — Spam first, then the catch-all Screening
+    gate at the very bottom. The Screening gate routes accepted senders to the Inbox, screens the rest
+    unless the mail is classified as spam, and otherwise lets the server's default filtering assign the
+    mailbox (see `build_screening_gate`). The final order is Mailbox → Spam → Screening. A sender has
+    at most one screening rule — global rules (Screened Email Address without an account) are overlaid
+    by the account's own rule for the same value — so the blocks never conflict.
+
+    Nothing is discarded: blocking a sender files their mail into Junk. A "Rejected Emails" block left
+    by an older script — which discarded it — is removed with the rest.
     """
 
     content = (content or "").lstrip()
 
-    # Remove any existing screening blocks, including the legacy block names from the pre-merge
-    # "Blocked Email Address" / "Junk Email Address" doctypes, so old scripts get cleaned up.
     for name in ("Rejected Emails", "Spam Senders", "Screening", "Blocked Emails", "Junk Senders"):
         content = remove_sieve_block(content, name)
 
     screened = get_effective_screened_email_addresses(account)
-    reject_emails = [s.email for s in screened if s.action == "Reject"]
     spam_emails = [s.email for s in screened if s.action == "Spam"]
     accepted_emails = [s.email for s in screened if s.action == "Accepted"]
 
-    # Reject is the most aggressive action and must win outright, so it sits at the very top — right
-    # after the require statement(s), above the mailbox rules.
-    reject_block = _build_screening_block("Rejected Emails", reject_emails, ["  discard;", "  stop;"])
-    if reject_block:
-        require_pattern = r"^(require\s+\[.*?\];\s*)+"
-        match = re.match(require_pattern, content, flags=re.DOTALL)
-        if match:
-            insert_pos = match.end()
-            content = content[:insert_pos] + "\n" + reject_block + content[insert_pos:]
-        else:
-            content = reject_block + content
-
-    # Spam goes below the mailbox rules (so an explicit mailbox rule can still claim the mail) but above
-    # the Screening gate.
     if spam_emails:
         junk_mailbox_path = get_junk_mailbox_path(account)
         spam_block = _build_screening_block(
             "Spam Senders",
             spam_emails,
-            # Flag as junk ($junk keyword) as well as filing into Junk, so the mail is marked junk — not
-            # just located there — matching what marking a mail as junk does.
             ['  addflag "$junk";', f'  fileinto "{_escape_sieve_string(junk_mailbox_path)}";', "  stop;"],
         )
         if spam_block:
             content = content.rstrip() + "\n\n" + spam_block.rstrip() + "\n"
 
-    # Append the Screening gate last — the catch-all fallback, below every other block.
     if is_screening_enabled(account):
         gate = build_screening_gate(account, accepted_emails)
         content = content.rstrip() + "\n\n" + gate.rstrip() + "\n"
@@ -1141,15 +1102,24 @@ def is_screening_enabled(account: str) -> bool:
 def build_screening_gate(account: str, accepted_emails: list[str]) -> str:
     """Build the screening gate — the catch-all fallback that is the last block in the script.
 
-    It routes mail that no earlier block (Reject, Spam, or a mailbox automation rule) already claimed:
+    It routes mail that no earlier block (Spam, or a mailbox automation rule) already claimed:
 
     - Accepted senders — and the account's own identity emails, which are always trusted — are
-      filed into the Inbox, skipping the Screener. Stalwart before v0.16.22 still moves mail it
-      classifies as spam out of the Inbox into Junk, so on those versions accepted mail reaches the
-      Inbox only as ham.
-    - Otherwise, mail the server has not classified as spam is filed into Screening. The Screener is
-      created on delivery if it has gone missing (`:create`, which Stalwart creates unsubscribed),
-      because Stalwart files mail for a mailbox that does not exist into the Inbox.
+      filed into the Inbox. Stalwart before v0.16.22 still moves mail it classifies as spam out of
+      the Inbox into Junk, so on those versions accepted mail reaches the Inbox only as ham.
+    - Otherwise, mail the server has not classified as spam is kept — delivered where it would have
+      gone anyway, the Inbox — marked with the `unscreened` keyword: it waits among the rest of the
+      Inbox, shown as from a new sender, until the sender is allowed or denied. The keyword is added
+      with `addflag` (imap4flags) ahead of a plain `keep`, not passed as `keep :flags`: an explicit
+      `:flags` replaces the flags set so far (RFC 5232 §5), and would drop the category the Category
+      block added. A plain keep, not a `fileinto` the Inbox: this branch only sees ham, which the server
+      files into the Inbox itself, so naming it would only add a lookup. The accepted branch above
+      does name it, because it is reached by spam too, and an explicit `fileinto` is what keeps a
+      trusted sender's mail out of Junk.
+    - A delivery report (`multipart/report; report-type=delivery-status`, RFC 3464) the server has
+      not classified as spam is kept unmarked, ahead of that: it comes from MAILER-DAEMON, whom
+      nobody accepts, yet it is about mail the user sent, not from a new sender. Spam is left to
+      the server, so backscatter about mail the user never sent still goes to Junk.
     - Otherwise (spam from an unrecognised sender) nothing is done, so the server's default filtering
       assigns the mailbox: Junk, unless Stalwart overrides the verdict because the sender is one of the
       user's contacts or replied to the user's own mail, and delivers it to the Inbox as ham.
@@ -1159,12 +1129,9 @@ def build_screening_gate(account: str, accepted_emails: list[str]) -> str:
     stamps the header afterwards, so the header is not visible here. `spamtest` returns 0 when the
     message was not scored, 1-4 for ham (1 at a score of about zero or below, rising towards the spam
     threshold) and 5-10 for spam, so `:value "ge" "5"` is exactly Stalwart's spam verdict. Do not lower
-    it: ham with a small positive score lands on 2-4, and a lower cut-off lets that mail skip the
-    Screener and reach the Inbox. (Stalwart before v0.16.19 only ever returned 1 or 10, which the same
-    test handles.)
+    it: ham with a small positive score lands on 2-4, and a lower cut-off lets that mail reach the
+    Inbox unmarked. (Stalwart before v0.16.19 only ever returned 1 or 10, which the same test handles.)
     """
-
-    screening_mailbox_path = get_screening_mailbox_path(account)
 
     try:
         own_emails = get_account_emails(account)
@@ -1173,9 +1140,6 @@ def build_screening_gate(account: str, accepted_emails: list[str]) -> str:
 
     trusted = list(dict.fromkeys(e.strip() for e in [*accepted_emails, *own_emails] if e and e.strip()))
 
-    # `accepted_emails` may hold `@domain` entries, so build one address test per trusted value (own
-    # identity emails are always plain addresses). Accepted mail is let through to the Inbox when the
-    # sender matches any trusted value, so the tests are OR-ed.
     conditions = [c for c in (_sender_match_condition(e) for e in trusted) if c]
 
     if len(conditions) == 1:
@@ -1186,51 +1150,31 @@ def build_screening_gate(account: str, accepted_emails: list[str]) -> str:
     else:
         accepted_test = None
 
-    # Mail the server has not classified as spam (spamtest value below 5, i.e. ham or unscored) is
-    # screened; spam falls through to the server's default filtering.
     not_spam_test = 'not spamtest :value "ge" :comparator "i;ascii-numeric" "5"'
+    delivery_report_test = 'header :matches "Content-Type" "multipart/report*delivery-status*"'
 
     lines = ["# Screening"]
     if accepted_test:
-        # Resolve the Inbox path only when there is an accepted branch to file into — accounts with no
-        # trusted senders yet never reach it, so this avoids the extra lookups (and the risk of an inbox
-        # lookup/creation failure breaking a gate that does not even need the Inbox path).
-        inbox_mailbox_path = get_inbox_mailbox_path(account)
+        inbox_mailbox_path = _escape_sieve_string(get_inbox_mailbox_path(account))
         lines += [
             f"if {accepted_test} {{",
-            f'  fileinto "{_escape_sieve_string(inbox_mailbox_path)}";',
+            f'  fileinto "{inbox_mailbox_path}";',
             "  stop;",
             "}",
-            f"elsif {not_spam_test} {{",
         ]
-    else:
-        # Nothing trusted yet → screen every non-spam sender (only reached after the Reject/Spam blocks).
-        lines.append(f"if {not_spam_test} {{")
 
+    opener = "elsif" if accepted_test else "if"
     lines += [
-        f'  fileinto :create "{_escape_sieve_string(screening_mailbox_path)}";',
+        f"{opener} allof ({not_spam_test}, {delivery_report_test}) {{",
+        "  keep;",
+        "  stop;",
+        "}",
+        f"elsif {not_spam_test} {{",
+        f'  addflag "{UNSCREENED_KEYWORD}";',
+        "  keep;",
         "  stop;",
         "}",
         "\n",
     ]
 
     return "\n".join(lines)
-
-
-def get_screening_mailbox_path(account: str) -> str:
-    """Return the mailbox path of the account's Screening mailbox, creating it if missing.
-
-    Screening is not a standard JMAP role, so it is a plain named mailbox looked up by name.
-    """
-
-    from suite.mail.doctype.mailbox.mailbox import add_mailbox
-
-    # The mailbox list lives in a per-process TTL cache, so a negative lookup can be stale — another
-    # worker may already have created the Screener. Refresh from the server before deciding to create,
-    # so we never try to recreate an existing mailbox (which JMAP rejects with "already exists").
-    invalidate_jmap_mailboxes_cache(account)
-    if not get_mailbox_id_by_name(account, SCREENER_MAILBOX_NAME):
-        add_mailbox(account, SCREENER_MAILBOX_NAME)
-        invalidate_jmap_mailboxes_cache(account)
-
-    return get_mailbox_path(account, SCREENER_MAILBOX_NAME, raise_exception=True)

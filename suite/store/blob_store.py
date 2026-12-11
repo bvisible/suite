@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import os
 import stat
 import tempfile
@@ -95,9 +96,6 @@ class BlobStore(BaseStore):
         process_lock = self._get_process_lock(blob_path)
 
         with process_lock:
-            # Write the temp file in the base path (not the blob's directory) so it stays
-            # outside what scan/count/delete_all walk, while remaining on the same filesystem
-            # for an atomic os.replace into place.
             fd, temp_path = tempfile.mkstemp(dir=self.base_path)
             try:
                 with os.fdopen(fd, "wb") as file:

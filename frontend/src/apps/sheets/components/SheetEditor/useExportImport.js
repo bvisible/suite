@@ -1,31 +1,30 @@
-import { colLabel, parseCellId } from '../../utils/cells.js'
-import { toXlsxCell, fromXlsxCell, mergesToXlsx, mergesFromXlsx } from '../../engine/xlsx-io.js'
+import { toast } from 'frappe-ui'
 
-// ── private helpers ────────────────────────────────────────────────────────────
+import { translate as __ } from '@/platform/translation'
 
-function _sheetToAoa(sheetName, sheet) {
-  const data = sheet.getRawData(sheetName)
-  let maxR = 0, maxC = 0
-  for (const id of Object.keys(data)) {
-    const p = parseCellId(id)
-    if (!p) continue
-    if (p.row > maxR) maxR = p.row
-    if (p.col > maxC) maxC = p.col
-  }
-  const rows = []
-  for (let r = 0; r <= maxR; r++) {
-    const row = []
-    for (let c = 0; c <= maxC; c++)
-      row.push(sheet.getDisplayValue(colLabel(c) + (r + 1), sheetName) ?? '')
-    rows.push(row)
-  }
-  return rows
-}
-
-function _esc(v) {
-  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
-
+import { COL_HEADER_H, ROW_HEADER_W } from '../../canvas/constants.js'
+import { DEFAULT_COL_W, DEFAULT_ROW_H, MIN_COL_W, MIN_ROW_H } from '../../core/view-model.js'
+import { renameSheetsInFormula } from '../../engine/formula-adjust.js'
+import { readCharts, sheetPaths, writeCharts } from '../../engine/xlsx-charts.js'
+import { fromXlsxCell, numFmtFromEngine, numFmtToZ, toXlsxCell } from '../../engine/xlsx-io.js'
+import {
+  cfFromXlsx,
+  cfToXlsx,
+  colWidthFromXlsx,
+  colWidthToXlsx,
+  commonFont,
+  customDefaultHeight,
+  customHeightRows,
+  refToRects,
+  rowHeightFromXlsx,
+  rowHeightToXlsx,
+  styleFromXlsx,
+  styleToXlsx,
+  themePalette,
+} from '../../engine/xlsx-style.js'
+import { cellId, parseCellId } from '../../utils/cells.js'
+import { dateSerialFromShown, parseNumberFmt } from '../../utils/format-number.js'
+import { indexRuns, isPrintable, printedGrid, printHtml } from './printView'
 
 function _parseCSV(text) {
   const rows = []
@@ -36,122 +35,282 @@ function _parseCSV(text) {
     const row = []
     while (true) {
       if (s[i] === '"') {
-        // Quoted field — may contain commas and newlines
         i++
         let cell = ''
         while (i < s.length) {
-          if (s[i] === '"' && s[i + 1] === '"') { cell += '"'; i += 2 }
-          else if (s[i] === '"') { i++; break }
-          else cell += s[i++]
+          if (s[i] === '"' && s[i + 1] === '"') {
+            cell += '"'
+            i += 2
+          } else if (s[i] === '"') {
+            i++
+            break
+          } else cell += s[i++]
         }
         row.push(cell)
       } else {
-        // Unquoted field — ends at ',' or newline
         const start = i
         while (i < s.length && s[i] !== ',' && s[i] !== '\n') i++
         row.push(s.slice(start, i))
       }
-      if (i >= s.length || s[i] === '\n') { i++; break }
-      i++ // skip ','
+      if (i >= s.length || s[i] === '\n') {
+        i++
+        break
+      }
+      i++
     }
     rows.push(row)
   }
   return rows
 }
 
-// ── composable ────────────────────────────────────────────────────────────────
+function _dateZ(fmt) {
+  return ['date', 'time', 'datetime'].includes(parseNumberFmt(fmt).type) ? numFmtToZ(fmt) : null
+}
+
+async function _excel() {
+  const mod = await import('exceljs')
+  return mod.default ?? mod
+}
+
+async function _toXlsx(buf) {
+  const { read, write } = await import('xlsx')
+  const wb = read(buf, { type: 'array', cellFormula: true, cellNF: true })
+  return write(wb, { type: 'array', bookType: 'xlsx' })
+}
+
+async function _customHeights(zip) {
+  try {
+    const out = new Map()
+    for (const [name, path] of await sheetPaths(zip)) {
+      const xml = (await zip.file(path)?.async('string')) ?? ''
+      out.set(name, { rows: customHeightRows(xml), sheet: customDefaultHeight(xml) })
+    }
+    return out
+  } catch {
+    return null
+  }
+}
+
+async function _zip(buf) {
+  try {
+    const mod = await import('jszip')
+    return await (mod.default ?? mod).loadAsync(buf)
+  } catch {
+    return null
+  }
+}
+
+function _xStyle(fmt) {
+  const style = styleToXlsx(fmt)
+  const z = numFmtToZ(fmt?.numberFormat)
+  if (z) style.numFmt = z
+  return style
+}
+
+function _withNumFmt(fmt, numberFormat) {
+  const out = numberFormat ? { ...fmt, numberFormat } : fmt
+  return Object.keys(out).length ? out : null
+}
+
+function _cellIn(cell) {
+  let v = cell.value
+  if (v && typeof v === 'object' && !(v instanceof Date)) {
+    if ('formula' in v || 'sharedFormula' in v || 'result' in v) v = v.result
+    else if (v.richText) v = v.richText.map((r) => r.text).join('')
+    else if ('text' in v) v = v.text
+    else if ('error' in v) v = v.error
+  }
+  if (v instanceof Date) v = v.getTime() / 86400000 + 25569
+  const t = typeof v === 'boolean' ? 'b' : typeof v === 'number' ? 'n' : 's'
+  return { t, v, f: cell.formula, z: cell.numFmt }
+}
 
 /**
  * @param {object} opts
- * @param {() => object}  opts.getSheet        – returns the sheet engine
+ * @param {object} opts.cells – the workbook, through IronCalc:
+ *   readSheet(sn, { numFmts, numbers }) → Promise<{ inputs, displays, numFmts?, numbers? }>, rows
+ *     from A1 to the last used cell ([] when the sheet is empty);
+ *   write(sn, map) writes a {cellId: input} map; clear(sn) → Promise, empties
+ *   the sheet's cells; addSheet(name) adds a sheet; extent(sn) → Promise of
+ *   its used extent, null when empty; idle() resolves once all of it applied;
+ *   usedCells(sn) → Promise of its filled cells; read(sn, rect, { numbers }) reads a rect.
+ * @param {() => string[]} opts.sheetNames – the tab list
  * @param {() => string}  opts.getCurrentTitle – current document title
- * @param {() => object|null} opts.getGrid     – returns the canvas grid or null
- * @param {(op: object) => void} opts.queueOp  – enqueue an operation
  * @param {() => void}    opts.repopulateGrid  – full canvas repaint
  * @param {() => void}    opts.syncFlags       – sync undo/redo button state
+ * @param {() => void}    opts.recordUndoStep  – record the workbook as one undo step
  * @param {import('vue').Ref<boolean>} opts.isDirty – dirty flag ref
  */
 export function useExportImport({
-  getSheet,
+  cells,
+  sheetNames,
+  currentSheet,
   getCurrentTitle,
-  getGrid,
   getFormats,
   getMerge,
-  queueOp,
+  getCondFormat,
+  getCharts,
+  getSheetStores,
+  getViews,
+  setViews,
+  renameSheet,
   repopulateGrid,
   syncNames,
   switchSheet,
   syncFlags,
+  recordUndoStep,
   isDirty,
 }) {
-  function _diffRefs(before, after) {
-    const ids = new Set([...Object.keys(before || {}), ...Object.keys(after || {})])
-    return [...ids].filter(id => (before?.[id]) !== (after?.[id]))
-  }
-
-  // ── exports ──────────────────────────────────────────────────────────────────
-
-  function exportCSV() {
-    const sheet = getSheet()
-    const rows  = _sheetToAoa(sheet.getCurrentSheet(), sheet)
-    const csv   = rows.map(row => row.map(v => {
-      const s = String(v ?? '')
-      return s.includes(',') || s.includes('"') || s.includes('\n')
-        ? `"${s.replace(/"/g, '""')}"`
-        : s
-    }).join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv' })
+  function _download(blob, ext) {
     const a = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(blob),
-      download: `${getCurrentTitle() || 'sheet'}.csv`,
+      download: `${getCurrentTitle() || 'sheet'}.${ext}`,
     })
     a.click()
   }
 
-  // Build a SheetJS worksheet from one sub-sheet, preserving value types,
-  // formulas (with their computed value), number formats, and merges — the
-  // lossy display-string path only round-tripped visible text.
-  function _buildWorksheet(sheet, formats, merge, sn) {
-    const data = sheet.getRawData(sn)
-    const ws = {}
-    let maxR = 0, maxC = 0
-    for (const [id, raw] of Object.entries(data)) {
+  async function exportCSV() {
+    const { displays } = await cells.readSheet(currentSheet.value)
+    const csv = displays
+      .map((row) =>
+        row
+          .map((v) => {
+            const s = String(v ?? '')
+            return s.includes(',') || s.includes('"') || s.includes('\n')
+              ? `"${s.replace(/"/g, '""')}"`
+              : s
+          })
+          .join(','),
+      )
+      .join('\n')
+    _download(new Blob([csv], { type: 'text/csv' }), 'csv')
+  }
+
+  async function _buildWorksheet(ws, sn, { formats, merge, condFormat, view }) {
+    const { inputs, displays, numFmts } = await cells.readSheet(sn, { numFmts: true })
+    const layers = formats?.snapshot?.()?.[sn]
+    for (const [c, fmt] of Object.entries(layers?.cols || {}))
+      ws.getColumn(Number(c) + 1).style = _xStyle(fmt)
+    for (const [r, fmt] of Object.entries(layers?.rows || {}))
+      ws.getRow(Number(r) + 1).style = _xStyle(fmt)
+
+    inputs.forEach((row, r) =>
+      row.forEach((raw, c) => {
+        if (raw === '') return
+        const id = cellId(r, c)
+        const computed = raw.startsWith('=') ? displays[r][c] : null
+        const own = formats?.get(id, sn)
+        const ours = own?.numberFormat
+        const engineCode = numFmts?.[r]?.[c]
+        const oursZ = ours ? _dateZ(ours) : null
+        const serial = ours && !oursZ ? NaN : dateSerialFromShown(displays[r][c], engineCode)
+        const cell = !isNaN(serial)
+          ? {
+              ...(raw.startsWith('=') && { f: raw.slice(1) }),
+              t: 'n',
+              v: serial,
+              z: oursZ || engineCode,
+            }
+          : toXlsxCell(raw, computed, ours || numFmtFromEngine(engineCode) || '')
+        if (!cell) return
+        const x = ws.getCell(r + 1, c + 1)
+        x.value = cell.f ? { formula: cell.f, result: cell.v } : cell.v
+        x.style = { ...styleToXlsx(own), ...(cell.z && { numFmt: cell.z }) }
+      }),
+    )
+    for (const id of Object.keys(layers?.cells || {})) {
       const p = parseCellId(id)
-      if (!p) continue
-      const isFormula = typeof raw === 'string' && raw.startsWith('=')
-      const computed  = isFormula ? sheet.getCellValue(id, sn) : null
-      const fmt  = formats?.get(id, sn)?.numberFormat || ''
-      const cell = toXlsxCell(raw, computed, fmt)
-      if (!cell) continue
-      ws[id] = cell
-      if (p.row > maxR) maxR = p.row
-      if (p.col > maxC) maxC = p.col
+      if (!p || inputs[p.row]?.[p.col]) continue
+      const style = _xStyle(formats.get(id, sn))
+      if (Object.keys(style).length) ws.getCell(p.row + 1, p.col + 1).style = style
     }
-    ws['!ref'] = `A1:${colLabel(maxC)}${maxR + 1}`
-    const merges = merge ? mergesToXlsx(merge.snapshot()?.[sn]?.masterMap) : []
-    if (merges.length) ws['!merges'] = merges
-    return ws
+
+    for (const m of Object.values(merge?.snapshot()?.[sn]?.masterMap || {}))
+      ws.mergeCells(m.r + 1, m.c + 1, m.r + m.rowSpan, m.c + m.colSpan)
+    for (const rule of condFormat?.getRules(sn) || []) {
+      const cf = cfToXlsx(rule)
+      if (cf) ws.addConditionalFormatting(cf)
+    }
+
+    const colW = view?.colW || {}
+    const rowH = view?.rowH || {}
+    for (const c of view?.hiddenCols || []) ws.getColumn(c + 1).hidden = true
+    for (const r of view?.hiddenRows || []) ws.getRow(r + 1).hidden = true
+    const defaultW = view?.defaultColW ?? DEFAULT_COL_W
+    const defaultH = view?.defaultRowH ?? DEFAULT_ROW_H
+    ws.columns?.forEach((col, c) => (col.width = colWidthToXlsx(colW[c] ?? defaultW)))
+    for (const [c, px] of Object.entries(colW))
+      ws.getColumn(Number(c) + 1).width = colWidthToXlsx(px)
+    for (const r of view?.hiddenRows || []) ws.getRow(r + 1).height = rowHeightToXlsx(defaultH)
+    for (const [r, px] of Object.entries(rowH))
+      ws.getRow(Number(r) + 1).height = rowHeightToXlsx(px)
+  }
+
+  async function buildXLSX() {
+    const formats = getFormats?.()
+    const merge = getMerge?.()
+    const condFormat = getCondFormat?.()
+    const views = getViews?.() || {}
+    const ExcelJS = await _excel()
+    const wb = new ExcelJS.Workbook()
+    const used = new Set()
+    const fileNames = new Map()
+    for (const sn of sheetNames()) {
+      const view = views[sn]
+      const rows = view?.freezeRows || 0
+      const cols = view?.freezeCols || 0
+      fileNames.set(sn, _excelSheetName(sn, used))
+      const ws = wb.addWorksheet(fileNames.get(sn), {
+        properties: {
+          defaultColWidth: colWidthToXlsx(view?.defaultColW ?? DEFAULT_COL_W),
+          defaultRowHeight: rowHeightToXlsx(view?.defaultRowH ?? DEFAULT_ROW_H),
+        },
+        views:
+          rows || cols
+            ? [{ state: 'frozen', xSplit: cols, ySplit: rows, topLeftCell: cellId(rows, cols) }]
+            : [],
+      })
+      await _buildWorksheet(ws, sn, { formats, merge, condFormat, view })
+    }
+    const buf = await wb.xlsx.writeBuffer()
+    return (await _withCharts(buf, fileNames, views)) ?? buf
+  }
+
+  async function _withCharts(buf, fileNames, views) {
+    const all = getCharts?.()?.list() || []
+    if (!all.length) return null
+    const zip = await _zip(buf)
+    if (!zip) return null
+    const sheets = [...fileNames].map(([sn, name]) => ({
+      name,
+      layout: views[sn],
+      charts: all
+        .filter((c) => c.position?.sheet === sn)
+        .map((c) => ({
+          spec: c,
+          x: c.position.x - ROW_HEADER_W,
+          y: c.position.y - COL_HEADER_H,
+          width: c.position.width,
+          height: c.position.height,
+        })),
+    }))
+    const n = await writeCharts(zip, sheets, (sn) => fileNames.get(sn))
+    return n ? zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' }) : null
   }
 
   async function exportXLSX() {
-    const sheet   = getSheet()
-    const formats = getFormats?.()
-    const merge   = getMerge?.()
-    const { utils, writeFile } = await import('xlsx')
-    const wb = utils.book_new()
-    const used = new Set()
-    for (const sn of sheet.getSheetNames()) {
-      const ws = _buildWorksheet(sheet, formats, merge, sn)
-      utils.book_append_sheet(wb, ws, _excelSheetName(sn, used))
-    }
-    writeFile(wb, `${getCurrentTitle() || 'sheet'}.xlsx`)
+    const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    _download(new Blob([await buildXLSX()], { type }), 'xlsx')
   }
 
-  // Excel caps sheet names at 31 chars, bans []:*?/\ and duplicates. Coerce to
-  // a safe, unique name so book_append_sheet never throws mid-export.
   function _excelSheetName(name, used) {
-    let base = String(name || 'Sheet').replace(/[[\]:*?/\\]/g, ' ').slice(0, 31).trim() || 'Sheet'
-    let out = base, n = 1
+    let base =
+      String(name || 'Sheet')
+        .replace(/[[\]:*?/\\]/g, ' ')
+        .slice(0, 31)
+        .trim() || 'Sheet'
+    let out = base,
+      n = 1
     while (used.has(out.toLowerCase())) {
       const suffix = ` (${++n})`
       out = base.slice(0, 31 - suffix.length) + suffix
@@ -160,113 +319,139 @@ export function useExportImport({
     return out
   }
 
-  function exportPDF() {
-    const sheet = getSheet()
-    const sn    = sheet.getCurrentSheet()
-    const rows  = _sheetToAoa(sn, sheet)
-    if (!rows.length) return
-    const thead = `<tr>${rows[0].map(c => `<th>${_esc(c)}</th>`).join('')}</tr>`
-    const tbody = rows.slice(1)
-      .map(r => `<tr>${r.map(c => `<td>${_esc(c)}</td>`).join('')}</tr>`).join('')
-    const title = getCurrentTitle()
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-    <title>${_esc(title)}</title>
-    <style>
-      body{font:11px/1.4 Arial,sans-serif;margin:20px}
-      h2{font-size:14px;margin:0 0 12px}
-      table{border-collapse:collapse;width:100%}
-      th,td{border:1px solid #ccc;padding:3px 6px;text-align:left}
-      th{background:#f2f2f2;font-weight:600}
-      @page{margin:1.5cm}
-    </style></head>
-    <body><h2>${_esc(title)} — ${_esc(sn)}</h2>
-    <table><thead>${thead}</thead><tbody>${tbody}</tbody></table></body></html>`
-    const win = window.open('', '_blank', 'width=800,height=600')
-    if (!win) return
-    win.document.write(html)
+  async function print(scope) {
+    const win = window.open('', '_blank', 'width=900,height=700')
+    if (!win) {
+      toast.error(__('Allow pop-ups for this site to print'))
+      return
+    }
+    const names = scope === 'all' ? sheetNames() : [currentSheet.value]
+    const sheets = []
+    for (const name of names) sheets.push(await _printable(name))
+    win.document.write(printHtml(getCurrentTitle() || 'Untitled Sheet', sheets))
     win.document.close()
     win.focus()
     win.print()
   }
 
-  // ── imports ──────────────────────────────────────────────────────────────────
-  //
-  // Large imports (50 MB CSV, 100k+ rows) used to freeze the main thread for
-  // tens of seconds — Chrome would put up its "Page Unresponsive" dialog.
-  // Three changes fix that:
-  //   1) Build a plain {cellId: value} map first, then hand it to the engine's
-  //      batchSetCells (one dep-graph rebuild + one bulk repaint, no per-cell
-  //      formula cascades).
-  //   2) Chunk the cell-id construction loop so it yields to the event loop
-  //      every CHUNK_ROWS rows — the browser stays responsive even if the
-  //      import takes a couple of seconds.
-  //   3) Imports are not undoable (matches Sheets / Excel behaviour). The
-  //      before/after snapshot of every cell was eating ~2× memory and a
-  //      separate iteration pass; dropping it is a clean win.
-  const CHUNK_ROWS = 2000
-
-  function _yield() { return new Promise(r => setTimeout(r, 0)) }
-
-  // Build {cellId: value} from a rectangular row array, yielding to the
-  // event loop every CHUNK_ROWS rows so the UI stays responsive on big files.
-  async function _rowsToCellMap(rows) {
-    const out = {}
-    for (let r = 0; r < rows.length; r++) {
-      const row = rows[r]
-      if (!row) continue
-      for (let c = 0; c < row.length; c++) {
-        const val = row[c]
-        if (val !== '' && val != null) out[colLabel(c) + (r + 1)] = String(val)
-      }
-      if ((r + 1) % CHUNK_ROWS === 0) await _yield()
+  async function _printable(name) {
+    const formats = getFormats?.()
+    const merge = getMerge?.()
+    const condFormat = getCondFormat?.()
+    const mergeAt = (id) => merge?.getMasterInfo(id, name) ?? null
+    const { rows, cols } = printedGrid(await cells.usedCells(name), mergeAt)
+    const { shown, numbers } = isPrintable(rows, cols)
+      ? await _readPrinted(name, rows, cols)
+      : { shown: new Map(), numbers: new Set() }
+    const valueOf = (id) => shown.get(id) ?? ''
+    return {
+      name,
+      rows,
+      cols,
+      shown: valueOf,
+      numbers,
+      format: (id, value) => ({
+        ...formats?.get(id, name),
+        ...condFormat?.getFormatOverride(id, value, name, valueOf),
+      }),
+      mergeAt,
+      isCovered: (id) => !!merge?.isSlave(id, name),
     }
-    return out
+  }
+
+  async function _readPrinted(name, rows, cols) {
+    const shown = new Map()
+    const numbers = new Set()
+    for (const [r0, r1] of indexRuns(rows)) {
+      for (const [c0, c1] of indexRuns(cols)) {
+        const read = await cells.read(name, { r0, c0, r1, c1 }, { numbers: true })
+        read.displays.forEach((row, r) =>
+          row.forEach((value, c) => {
+            if (value !== '') shown.set(cellId(r0 + r, c0 + c), value)
+          }),
+        )
+        for (const id of read.numbers) numbers.add(id)
+      }
+    }
+    return { shown, numbers }
+  }
+
+  const CHUNK_ROWS = 2000
+  const WRITE_CHUNK = 50_000
+
+  function _yield() {
+    return new Promise((r) => setTimeout(r, 0))
+  }
+
+  function _writer(sn) {
+    let map = {}
+    let n = 0
+    return {
+      add(id, value) {
+        map[id] = value
+        if (++n % WRITE_CHUNK === 0) this.flush()
+      },
+      flush() {
+        if (Object.keys(map).length) cells.write(sn, map)
+        map = {}
+      },
+    }
   }
 
   async function importXLSX(e) {
     const file = e.target.files?.[0]
     if (!file) return
     try {
-      const { read } = await import('xlsx')
-      const buf = await file.arrayBuffer()
-      // cellFormula keeps `=…`, cellDates yields Date objects, cellNF keeps the
-      // number-format code — all three are what makes the import lossless.
-      const wb = read(buf, { type: 'array', cellFormula: true, cellDates: true, cellNF: true })
-      await _ingestWorkbook(wb)
+      const ExcelJS = await _excel()
+      let buf = await file.arrayBuffer()
+      if (!/\.xls[xm]$/i.test(file.name || 'book.xlsx')) buf = await _toXlsx(buf)
+      const wb = new ExcelJS.Workbook()
+      await wb.xlsx.load(buf)
+      await _ingestWorkbook(wb, await _zip(buf))
     } finally {
-      e.target.value = ''   // always reset so re-picking the same file re-fires
+      e.target.value = ''
     }
   }
 
-  // Import every worksheet as a NEW sub-sheet — non-destructive, so the user's
-  // current sheets are untouched. Each cell carries its value/formula, number
-  // format, and the sheet's merges.
-  async function _ingestWorkbook(wb) {
-    const sheet    = getSheet()
-    const formats  = getFormats?.()
-    const merge    = getMerge?.()
-    const existing = new Set(sheet.getSheetNames().map(n => n.toLowerCase()))
+  async function _ingestWorkbook(wb, zip) {
+    const stores = {
+      formats: getFormats?.(),
+      merge: getMerge?.(),
+      condFormat: getCondFormat?.(),
+      theme: themePalette(wb._themes?.theme1),
+    }
+    const heights = zip && (await _customHeights(zip))
+    let blank = wb.worksheets.length ? await _blankSheet() : null
+    const existing = new Set(
+      sheetNames()
+        .filter((n) => n !== blank)
+        .map((n) => n.toLowerCase()),
+    )
+    const renames = {}
+    for (const ws of wb.worksheets) {
+      renames[ws.name] = _uniqueSheetName(ws.name, existing)
+      if (ws === wb.worksheets[0] && blank?.toLowerCase() === renames[ws.name].toLowerCase())
+        renames[ws.name] = blank
+      existing.add(renames[ws.name].toLowerCase())
+    }
+    const views = {}
     let firstAdded = null
-    // finally: even if a worksheet throws mid-import, resync the tab bar so the
-    // engine and UI never disagree about which sheets exist, and surface what
-    // was already ingested.
     try {
-      for (const wsName of wb.SheetNames) {
-        const ws = wb.Sheets[wsName]
-        if (!ws) continue
-        const name = _uniqueSheetName(wsName, existing)
-        existing.add(name.toLowerCase())
-        sheet.addSheet(name)
+      for (const ws of wb.worksheets) {
+        const name = renames[ws.name]
+        if (!blank || !renameSheet(blank, name)) cells.addSheet(name)
+        blank = null
         if (!firstAdded) firstAdded = name
-        await _ingestWorksheet(ws, sheet, formats, merge, name)
+        views[name] = await _ingestWorksheet(ws, stores, name, renames, heights?.get(ws.name))
       }
+      if (zip) await _ingestCharts(zip, renames, views)
     } finally {
-      // Always resync the tab bar so engine + UI agree even after a partial
-      // import; only dirty the doc when a sheet was actually added (an empty
-      // workbook, or a throw before the first add, must not mark it dirty).
+      await cells.idle().catch(() => {})
       syncNames?.()
+      if (setViews && Object.keys(views).length) setViews({ ...getViews?.(), ...views })
       if (firstAdded) {
         switchSheet?.(firstAdded)
+        recordUndoStep?.()
         syncFlags()
         isDirty.value = true
       } else {
@@ -275,29 +460,161 @@ export function useExportImport({
     }
   }
 
-  async function _ingestWorksheet(ws, sheet, formats, merge, name) {
-    const map = {}
-    const fmts = []
-    let n = 0
-    for (const [id, cell] of Object.entries(ws)) {
-      if (id[0] === '!') continue                  // !ref, !merges, !cols meta keys
-      if (!parseCellId(id)) continue
-      const { value, fmt } = fromXlsxCell(cell)
-      if (value !== '' && value != null) map[id] = value
-      if (fmt) fmts.push([id, fmt])
-      if (++n % CHUNK_ROWS === 0) await _yield()
+  async function _blankSheet() {
+    const names = sheetNames()
+    if (!renameSheet || !cells.extent || names.length !== 1) return null
+    const sn = names[0]
+    const layers = getFormats?.()?.snapshot?.()?.[sn] || {}
+    const used =
+      ['cells', 'cols', 'rows'].some((k) => Object.keys(layers[k] || {}).length) ||
+      Object.keys(getMerge?.()?.snapshot()?.[sn]?.masterMap || {}).length ||
+      getCondFormat?.()?.getRules(sn)?.length ||
+      getCharts?.()
+        ?.list()
+        .some((c) => c.position?.sheet === sn || c.sourceSheet === sn) ||
+      (getSheetStores?.() || []).some((s) => Object.keys(s.snapshot()?.[sn] || {}).length)
+    if (used) return null
+    return (await cells.extent(sn)) ? null : sn
+  }
+
+  async function _ingestCharts(zip, renames, views) {
+    const charts = getCharts?.()
+    if (!charts) return
+    const named = new Map(Object.entries(renames).map(([k, v]) => [k.toLowerCase(), v]))
+    const as = (sheet) => named.get(String(sheet).toLowerCase())
+    const read = await readCharts(zip, (sheet) => views[as(sheet)])
+    let skipped = read.skipped
+    for (const { sheet, spec, x, y, width, height } of read.charts) {
+      if (!as(sheet) || !as(spec.sourceSheet)) {
+        skipped++
+        continue
+      }
+      charts.add({
+        ...spec,
+        sourceSheet: as(spec.sourceSheet),
+        position: {
+          sheet: as(sheet),
+          x: x + ROW_HEADER_W,
+          y: y + COL_HEADER_H,
+          width,
+          height,
+        },
+      })
     }
-    sheet.batchSetCells(map, name, { replace: false })
-    if (formats) for (const [id, fmt] of fmts) formats.set(id, { numberFormat: fmt }, name)
-    if (merge && Array.isArray(ws['!merges'])) {
-      for (const { r0, c0, r1, c1 } of mergesFromXlsx(ws['!merges'])) merge.merge(r0, c0, r1, c1, name)
+
+    if (skipped) {
+      let title = __('{0} charts not imported', [skipped])
+      if (skipped === 1) {
+        title = __('1 chart not imported')
+      }
+
+      toast.info(title, {
+        description: __(
+          "Only bar, line, area, pie and scatter charts come in. Data must be in columns on the file's own sheets.",
+        ),
+      })
     }
   }
 
-  // Ensure an imported worksheet name doesn't collide with an existing sheet.
+  async function _ingestWorksheet(
+    ws,
+    { formats, merge, condFormat, theme },
+    name,
+    renames,
+    custom,
+  ) {
+    const view = {
+      colW: {},
+      rowH: {},
+      freezeRows: 0,
+      freezeCols: 0,
+      hiddenRows: [],
+      hiddenCols: [],
+      manualRows: [],
+    }
+    const defaults = _sheetDefaults(ws, custom)
+    if (defaults.rowH) view.defaultRowH = defaults.rowH
+    if (defaults.colW) view.defaultColW = defaults.colW
+    const defaultH = defaults.rowH ?? DEFAULT_ROW_H
+    const defaultW = defaults.colW ?? DEFAULT_COL_W
+    const all = []
+    ws.eachRow({ includeEmpty: true }, (row) => {
+      const r = row.number - 1
+      const h = row.height && rowHeightFromXlsx(row.height)
+      if (h && h !== defaultH && !(row.hidden && h < MIN_ROW_H)) {
+        view.rowH[r] = Math.max(MIN_ROW_H, h)
+        if (!custom || custom.rows.has(r)) view.manualRows.push(r)
+      }
+      if (row.hidden) view.hiddenRows.push(r)
+      row.eachCell({ includeEmpty: true }, (cell) => {
+        if (!cell.isMerged || cell.master === cell) all.push(cell)
+      })
+    })
+    const opts = { theme, font: commonFont(all.map((c) => c.style)) }
+
+    const out = _writer(name)
+    const fmts = []
+    let n = 0
+    for (const cell of all) {
+      const id = cellId(cell.row - 1, cell.col - 1)
+      const { value, fmt } = fromXlsxCell(_cellIn(cell))
+      if (value !== '' && value != null) out.add(id, renameSheetsInFormula(value, renames))
+      const f = _withNumFmt(styleFromXlsx(cell.style, opts), fmt)
+      if (f) fmts.push([id, f])
+      if (++n % CHUNK_ROWS === 0) await _yield()
+    }
+    out.flush()
+
+    ;(ws.columns || []).forEach((col, c) => {
+      const w = col.isCustomWidth && colWidthFromXlsx(col.width)
+      if (w && w !== defaultW && !(col.hidden && w < MIN_COL_W))
+        view.colW[c] = Math.max(MIN_COL_W, w)
+      if (col.hidden) view.hiddenCols.push(c)
+      const f = _withNumFmt(
+        styleFromXlsx(col.style, opts),
+        fromXlsxCell({ z: col.style?.numFmt }).fmt,
+      )
+      if (f) formats?.setCol(c, f, name)
+    })
+    if (formats) {
+      ws.eachRow({ includeEmpty: true }, (row) => {
+        const f = _withNumFmt(
+          styleFromXlsx(row.style, opts),
+          fromXlsxCell({ z: row.style?.numFmt }).fmt,
+        )
+        if (f) formats.setRow(row.number - 1, f, name)
+      })
+      for (const [id, f] of fmts) formats.set(id, f, name)
+    }
+
+    const frozen = (ws.views || []).find((v) => v.state === 'frozen')
+    if (frozen) {
+      view.freezeRows = frozen.ySplit || 0
+      view.freezeCols = frozen.xSplit || 0
+    }
+    if (merge)
+      for (const m of Object.values(ws._merges || {}))
+        for (const { r0, c0, r1, c1 } of refToRects(m.range)) merge.merge(r0, c0, r1, c1, name)
+    if (condFormat)
+      for (const cf of ws.conditionalFormattings || [])
+        for (const rule of cfFromXlsx(cf, { theme })) condFormat.addRule(rule, name)
+    return view
+  }
+
+  function _sheetDefaults(ws, custom) {
+    const out = {}
+    const h = custom?.sheet && rowHeightFromXlsx(ws.properties?.defaultRowHeight || 0)
+    if (h && h !== DEFAULT_ROW_H) out.rowH = Math.max(MIN_ROW_H, h)
+    const chars = ws.properties?.defaultColWidth
+    const w = chars && colWidthFromXlsx(chars)
+    if (w && w !== DEFAULT_COL_W) out.colW = Math.max(MIN_COL_W, w)
+    return out
+  }
+
   function _uniqueSheetName(name, existing) {
     const base = String(name || 'Sheet').trim() || 'Sheet'
-    let out = base, n = 1
+    let out = base,
+      n = 1
     while (existing.has(out.toLowerCase())) out = `${base} (${++n})`
     return out
   }
@@ -306,32 +623,33 @@ export function useExportImport({
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = async ev => {
-      const text = ev.target.result
-      const rows = _parseCSV(text)
-      await _ingestRows(rows, file.name)
+    reader.onload = async (ev) => {
+      const rows = _parseCSV(ev.target.result)
+      await _ingestRows(rows)
     }
     reader.readAsText(file)
     e.target.value = ''
   }
 
-  // Shared post-parse pipeline: chunked map build → bulk engine write →
-  // dirty flag. No undo entry (imports replace the sheet, by design).
-  async function _ingestRows(rows, fileName) {
-    const sheet     = getSheet()
-    const grid      = getGrid()
-    const currentSh = sheet.getCurrentSheet()
-    const map       = await _rowsToCellMap(rows)
-    if (grid) grid.clearAll()
-    sheet.batchSetCells(map, currentSh)
-    // No history entry: imports aren't undoable (Sheets parity). The old
-    // markEdited() path pushed a full-workbook snapshot here — a ~1.9s
-    // deepClone on a 2M-cell import, for an op the user can't even undo.
-    // Just flag dirty + refresh the toolbar so autosave picks it up.
+  async function _ingestRows(rows) {
+    const sn = currentSheet.value
+    await cells.clear(sn)
+    const out = _writer(sn)
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r]
+      if (!row) continue
+      for (let c = 0; c < row.length; c++) {
+        const val = row[c]
+        if (val !== '' && val != null) out.add(cellId(r, c), String(val))
+      }
+      if ((r + 1) % CHUNK_ROWS === 0) await _yield()
+    }
+    out.flush()
+    await cells.idle().catch(() => {})
+    recordUndoStep?.()
     syncFlags()
     isDirty.value = true
-    return fileName
   }
 
-  return { exportCSV, exportXLSX, exportPDF, importCSV, importXLSX }
+  return { exportCSV, exportXLSX, buildXLSX, print, importCSV, importXLSX }
 }

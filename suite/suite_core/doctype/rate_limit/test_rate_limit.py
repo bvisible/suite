@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from werkzeug.test import EnvironBuilder
@@ -12,18 +13,12 @@ from werkzeug.wrappers import Request
 from suite.suite_core.doctype.rate_limit.rate_limit import create_rate_limit
 from suite.utils.rate_limiter import dynamic_rate_limit
 
-# On IntegrationTestCase, the doctype test records and all
-# link-field test record dependencies are recursively loaded
-# Use these module variables to add/remove to/from that list
-EXTRA_TEST_RECORD_DEPENDENCIES = []  # eg. ["User"]
-IGNORE_TEST_RECORD_DEPENDENCIES = []  # eg. ["User"]
+EXTRA_TEST_RECORD_DEPENDENCIES = []
+IGNORE_TEST_RECORD_DEPENDENCIES = []
 
 PROBE_IP = "203.0.113.7"
 
 
-# Two rate-limited endpoints where one calls the other, standing in for the real pairs that do
-# (api.edit_calendar_event -> calendar_event.update_calendar_event). Module-level so their declared
-# path is importable, which is what a Rate Limit row has to reference.
 @dynamic_rate_limit()
 def probe_inner() -> str:
     return "inner"
@@ -55,16 +50,12 @@ class IntegrationTestRateLimit(IntegrationTestCase):
 
     def setUp(self) -> None:
         for path in (OUTER_PATH, INNER_PATH):
-            # Every row for a path applies, so clear first: a leftover from an earlier test would
-            # stack a second identical limit and charge the counter twice per call.
             frappe.db.delete("Rate Limit", {"method_path": path})
-            # ignore_in_developer_mode is off: a developer bench must still exercise the counters.
             create_rate_limit(method_path=path, limit=1000, seconds=60, ignore_in_developer_mode=False)
             frappe.cache.hdel("rate_limits", path)
         self._reset_counters()
 
     def tearDown(self) -> None:
-        # The rows go with the test transaction; the redis counters and cache do not.
         self._reset_counters()
         for path in (OUTER_PATH, INNER_PATH):
             frappe.cache.hdel("rate_limits", path)
@@ -72,7 +63,6 @@ class IntegrationTestRateLimit(IntegrationTestCase):
     def test_nested_endpoints_charge_their_own_bucket(self):
         """An endpoint delegating to another spends one hit from each, not two from its own."""
 
-        # frappe's v1 dispatcher publishes the called path in form_dict.cmd.
         self._dispatch(OUTER_PATH)
 
         self.assertEqual(self._counter(OUTER_PATH), 1)
@@ -119,7 +109,7 @@ class IntegrationTestRateLimit(IntegrationTestCase):
 
     @staticmethod
     def _counter_key(path: str, seconds: int = 60) -> bytes:
-        # Mirrors the key frappe.rate_limiter.rate_limit builds for an IP-based limit.
+        # //// Mirrors the key frappe.rate_limiter.rate_limit builds for an IP-based limit.
         key = frappe.cache.make_key(f"rl:{path}:{PROBE_IP}")
         # //// Neoffice — v16 keys the counter by endpoint and appends the window
         # //// (`rl:<endpoint>:<ip>:<seconds>`, signature carries `endpoint`); v15 keys it

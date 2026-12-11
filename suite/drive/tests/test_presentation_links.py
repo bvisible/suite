@@ -12,6 +12,8 @@ from frappe.tests.roles import as_role
 from frappe.tests.utils import FrappeTestCase
 
 from suite.drive.presentation import api, renderer, rules
+from suite.drive.tests.test_presentation_questions import _file, _home, _insert_link
+from suite.drive.webdav.tests.utils import drop_nodes
 
 PREFIX = "np-test"
 
@@ -84,7 +86,7 @@ class TestPresentationLink(FrappeTestCase):
     def setUpClass(cls):
         super().setUpClass()
         frappe.set_user("Administrator")
-        home = frappe.db.get_value("File", {"is_home_folder": 1}) or "Home"
+        home = _home()
         cls.folder = _file(f"{PREFIX}-deck", folder=home, is_folder=1)
         cls.entry = _file(
             "index.html", folder=cls.folder.name, content="<html><body><p>Slide</p></body></html>"
@@ -99,21 +101,20 @@ class TestPresentationLink(FrappeTestCase):
         for doctype in ("Presentation Visit", "Presentation Viewer", "Presentation Link"):
             for name in frappe.get_all(doctype, filters=_ours(doctype), pluck="name"):
                 frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
-        for file in (cls.image, cls.images, cls.entry, cls.outside, cls.folder):
-            frappe.delete_doc("File", file.name, force=True, ignore_permissions=True)
+        drop_nodes([cls.image.name, cls.images.name, cls.entry.name, cls.outside.name, cls.folder.name])
         frappe.db.commit()
         super().tearDownClass()
 
     def setUp(self):
         frappe.set_user("Administrator")
-        self.link = frappe.get_doc(
+        self.link = _insert_link(
             {
                 "doctype": "Presentation Link",
                 "title": f"{PREFIX} link",
                 "presentation": self.folder.name,
                 "allowed_domains": "@Firm-Example.ch",
             }
-        ).insert()
+        )
         self.sent = []
         patcher = patch.object(frappe, "sendmail", side_effect=lambda **kw: self.sent.append(kw))
         patcher.start()
@@ -351,21 +352,6 @@ class TestPresentationLink(FrappeTestCase):
                 )
         finally:
             frappe.delete_doc("User", email, force=True, ignore_permissions=True)
-
-
-def _file(name: str, folder: str, is_folder: int = 0, content: str | None = None):
-    doc = frappe.get_doc(
-        {
-            "doctype": "File",
-            "file_name": name,
-            "folder": folder,
-            "is_folder": is_folder,
-            "is_private": 1,
-            "content": content if not is_folder else None,
-        }
-    )
-    doc.insert(ignore_permissions=True)
-    return doc
 
 
 def _ours(doctype: str) -> dict:

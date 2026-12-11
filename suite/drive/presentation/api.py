@@ -416,7 +416,7 @@ def get_stats(name: str):
         "status": link.status,
         "url": link.url,
         "created_on": link.creation,
-        "presentation": frappe.db.get_value("File", link.presentation, "file_name") or link.presentation,
+        "presentation": frappe.db.get_value("Drive Node", link.presentation, "title") or link.presentation,
         "reference": asking.reference_of(link),
         "sent_to": rules.normalize_emails(link.recipients),
         "slide_count": slide_count or len(slides),

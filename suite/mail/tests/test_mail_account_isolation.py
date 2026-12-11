@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 from suite.mail.api.account import get_quota
@@ -41,9 +42,6 @@ class TestMailAccountIsolation(StalwartIntegrationTestCase):
 
     def test_mailboxes_are_not_readable_across_accounts(self):
         with self.set_user(self.other.email):
-            # The other member has an account of their own, so the endpoint's
-            # is_jmap_configured gate passes and only ownership stands between them and
-            # someone else's mailboxes.
             with self.assertRaises(frappe.ValidationError):
                 get_mailboxes(self.owner_account)
 

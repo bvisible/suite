@@ -40,7 +40,7 @@ export class WorkerManager {
 					.catch(async (error) => {
 						loggers.workerManager.error(
 							'Error during cleanup after worker death: %s',
-							(error as Error).message,
+							error instanceof Error ? error.message : String(error),
 						);
 						captureException(error);
 						await flushSentry();
@@ -55,7 +55,6 @@ export class WorkerManager {
 						ip: webRtcServerOptions.listenIp,
 						announcedAddress: webRtcServerOptions.announcedAddress,
 						port: webRtcServerOptions.basePort + i,
-						// Absorb receive bursts; the host must permit this via rmem_max.
 						recvBufferSize: 8 * 1024 * 1024,
 					},
 				],
@@ -92,7 +91,7 @@ export class WorkerManager {
 			} catch (error) {
 				loggers.workerManager.warn(
 					'Error closing worker: %s',
-					(error as Error).message,
+					error instanceof Error ? error.message : String(error),
 				);
 			}
 		}

@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 from suite.mail.api.contacts import (
@@ -11,7 +12,6 @@ from suite.mail.api.contacts import (
     get_address_books,
     get_contact_cards,
     get_contacts,
-    get_contacts_from_cache,
 )
 from suite.mail.doctype.address_book.address_book import (
     add_address_book,
@@ -41,8 +41,6 @@ class TestMailContacts(StalwartIntegrationTestCase):
             return {b["_name"]: b for b in get_address_books(self.account)}
 
     def _default_book(self) -> str:
-        # With several books present the server may stop flagging any as default;
-        # fall back to the first book so later tests stay order-independent.
         books = list(self._books().values())
         return next((b["id"] for b in books if b["default"]), books[0]["id"])
 
@@ -78,7 +76,9 @@ class TestMailContacts(StalwartIntegrationTestCase):
             )
 
             cards = self.wait_until(
-                lambda: [c for c in get_contact_cards(self.account, {"text": contact_name}) or []] or None,
+                lambda: (
+                    [c for c in get_contact_cards(self.account, {"text": contact_name})["rows"] or []] or None
+                ),
                 message="Created contact card not found.",
             )
             self.assertEqual(cards[0]["id"], card_id)
@@ -87,7 +87,6 @@ class TestMailContacts(StalwartIntegrationTestCase):
             contacts = get_contacts(self.account, {"text": contact_name})
             self.assertIn(contact_email, [c["email"] for c in contacts])
 
-            # Rename.
             update_contact_card(
                 self.account,
                 card_id,
@@ -98,12 +97,11 @@ class TestMailContacts(StalwartIntegrationTestCase):
             self.wait_until(
                 lambda: any(
                     c["full_name"] == f"{contact_name} Jr"
-                    for c in get_contact_cards(self.account, {"text": contact_name})
+                    for c in get_contact_cards(self.account, {"text": contact_name})["rows"]
                 ),
                 message="Contact rename did not stick.",
             )
 
-            # Move it through a second address book.
             other_book = add_address_book(self.account, unique_name("book"))
             count_before = get_address_book_contact_count(self.account, other_book)
 
@@ -123,11 +121,9 @@ class TestMailContacts(StalwartIntegrationTestCase):
                 message="Contact did not move between address books.",
             )
 
-            self.assertIsInstance(get_contacts_from_cache(self.account), list)
-
             delete_contact_cards(self.account, [card_id])
             self.wait_until(
-                lambda: not get_contact_cards(self.account, {"text": contact_name}),
+                lambda: not get_contact_cards(self.account, {"text": contact_name})["rows"],
                 message="Deleted contact card still listed.",
             )
             delete_address_books(self.account, [other_book])
@@ -156,17 +152,18 @@ class TestMailContacts(StalwartIntegrationTestCase):
                 ],
             )
             cards = self.wait_until(
-                lambda: [
-                    c
-                    for c in get_contact_cards(self.account, {"text": "Bulk "}) or []
-                    if c["full_name"] in names
-                ]
-                or None,
+                lambda: (
+                    [
+                        c
+                        for c in get_contact_cards(self.account, {"text": "Bulk "})["rows"] or []
+                        if c["full_name"] in names
+                    ]
+                    or None
+                ),
                 message="Bulk-added contact cards not found.",
             )
             self.assertEqual(len(cards), 2)
 
-            # move_to replaces the card's whole address-book membership.
             target_book = add_address_book(self.account, unique_name("book"))
             contact_card_move_to_address_book(self.account, [c["id"] for c in cards], target_book)
             self.wait_until(

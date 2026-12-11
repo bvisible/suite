@@ -147,14 +147,22 @@ def get_wopi_secret() -> str:
     return secret
 
 
-def generate_wopi_token(file_id: str, user: str | None = None, can_write: bool = True) -> dict:
+def generate_wopi_token(
+    file_id: str,
+    user: str | None = None,
+    can_write: bool = True,
+    links: tuple = (),
+    tickets: tuple = (),
+) -> dict:
     """
     Generate a JWT token for the content endpoints of the editors (endpoints.py).
 
     Args:
-        file_id: File ID
+        file_id: Drive Node id
         user: User email (defaults to current user)
         can_write: Write permission flag
+        links: the Share Link principals the opening request presented (what a link visitor reaches with)
+        tickets: the `(principal, exp, mac)` password proofs of those links
 
     Returns:
         dict with 'access_token' and 'access_token_ttl' (in milliseconds)
@@ -177,6 +185,10 @@ def generate_wopi_token(file_id: str, user: str | None = None, can_write: bool =
         "file_id": file_id,
         "user_id": user,
         "can_write": can_write,
+        # //// Neoffice — a visitor who opened the editor through a Share Link carries what that link proved, so
+        # //// the endpoints judge the link again on every request (endpoints.principals_of).
+        "links": list(links),
+        "tickets": [list(ticket) for ticket in tickets],
         "exp": expiry,
         # //// Neoffice — the same aware instant as `expiry`, so the two agree.
         "iat": now,

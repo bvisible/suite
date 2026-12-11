@@ -20,12 +20,13 @@ from urllib.parse import unquote
 
 import frappe
 from frappe import _
+from frappe.storage import serve
+from frappe.storage.driver import get_driver
 from frappe.website.page_renderers.base_renderer import BaseRenderer
 from werkzeug.utils import send_file
 from werkzeug.wrappers import Response
 
 from suite.drive.presentation import rules
-from suite.drive.utils.files import FileManager, storage_key, stored_on_disk
 
 BRIDGE = '<script src="/assets/suite/presentation/bridge.js?v=4"></script>'
 ENTRY_ALIAS = "start"
@@ -108,8 +109,17 @@ class PresentationLinkPage(BaseRenderer):
         file_name = link and link.get(field) and frappe.db.get_value("File", {"file_url": link.get(field)})
         if not file_name:
             return _not_found()
+        # //// Neoffice — a logo is an attached image (a frappe File, whichever way the site stores it): its content is
+        # //// read through the File itself, which is the one reader that knows both the file system and the blob store.
         file = frappe.get_doc("File", file_name)
-        return _send(file, cache=True)
+        mime = mimetypes.guess_type(file.file_name or "")[0] or "application/octet-stream"
+        response = Response(file.get_content(), mimetype=mime)
+        response.headers["Cache-Control"] = "private, max-age=3600"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        if mime in ACTIVE_TYPES:
+            response.headers["Content-Security-Policy"] = CONTENT_SANDBOX
+        return response
 
     # A file of the presentation ------------------------------------------------------------------------------------
     def _content(self, token: str, secret: str, path: str) -> Response:
@@ -130,7 +140,7 @@ class PresentationLinkPage(BaseRenderer):
             return _not_found()
         if file.name == entry.name:
             return _entry(file)
-        response = _send(frappe.get_doc("File", file.name), cache=True)
+        response = _send(file, cache=True)
         # The frame has no origin ("null"): its fonts and its fetches are cross-origin requests. The path carries the
         # visit's secret and no cookie is ever read, so any origin may read the file. A site that sets `allow_cors`
         # gets frappe's own header for the request's origin: a second one made the browser refuse both (the hub's
@@ -260,7 +270,7 @@ def _preview_start(link, secret: str) -> dict:
 
 def _entry(file) -> Response:
     """The entry file of the presentation, with the bridge, under a sandbox without the site's origin."""
-    html = _read(frappe.get_doc("File", file.name)).decode("utf-8", errors="replace")
+    html = _read(file).decode("utf-8", errors="replace")
     lower = html.lower()
     at = lower.rfind("</body>")
     html = html[:at] + BRIDGE + html[at:] if at >= 0 else html + BRIDGE
@@ -270,34 +280,52 @@ def _entry(file) -> Response:
     return response
 
 
-def _read(file) -> bytes:
-    manager = FileManager()
-    if manager.s3_enabled and not stored_on_disk(file.file_url):
-        return manager.get_file(file).read()
-    with open(manager.get_local_path(file.file_url), "rb") as handle:
-        return handle.read()
+def _blob_of(node):
+    """The File Blob that holds the bytes of the Drive Node `node` (a row of rules.NODE_FIELDS)."""
+    if not node.get("blob"):
+        raise frappe.DoesNotExistError
+    return frappe.get_doc("File Blob", node.blob)
 
 
-def _send(file, cache: bool = False) -> Response:
+def _read(node) -> bytes:
+    blob = _blob_of(node)
+    with get_driver(blob.driver).read(blob.key, is_private=bool(blob.is_private)) as stream:
+        return stream.read()
+
+
+ACTIVE_TYPES = ("text/html", "image/svg+xml", "application/xhtml+xml", "text/xml", "application/xml")
+
+
+def _send(node, cache: bool = False) -> Response:
     """A file of the presentation, range-capable (Safari plays a video only by ranges). Anything a browser could run
     on its own (an HTML page other than the entry, an SVG opened alone) keeps a sandbox."""
-    mime = mimetypes.guess_type(file.file_name or "")[0] or "application/octet-stream"
-    manager = FileManager()
-    if manager.s3_enabled and not stored_on_disk(file.file_url):
-        response = Response(status=302)
-        response.headers["Location"] = manager.presigned_url(storage_key(file.file_url), file.file_name, mime)
-        return response
-    response = send_file(
-        str(manager.get_local_path(file.file_url)),
-        mimetype=mime,
-        conditional=True,
-        max_age=3600 if cache else 0,
-        environ=frappe.request.environ,
-    )
+    mime = mimetypes.guess_type(node.title or "")[0] or node.mime or "application/octet-stream"
+    blob = _blob_of(node)
+    driver = get_driver(blob.driver)
+    # //// Neoffice — not frappe.storage.serve.stream_blob: it makes HTML, SVG and script a download whatever the
+    # //// caller asks, the rule of the Drive's own pages, and these files must run inside the visitor's sandboxed
+    # //// frame. The two lower pieces it is made of serve the bytes with their ranges and an ETag, and take the type
+    # //// as given; they are module-private in our frappe fork (frappe/storage/serve.py), which this app depends on.
+    request = frappe.local.request
+    if local_path := getattr(driver, "get_path", None):
+        filepath = local_path(blob.key, bool(blob.is_private))
+        response = send_file(
+            filepath,
+            mimetype=mime,
+            conditional=True,
+            max_age=3600 if cache else 0,
+            environ=request.environ,
+            etag=blob.checksum,
+        )
+    else:
+        response = serve._stream_driver_response(
+            blob, node.title or "", request, mime_type=mime, as_attachment=False
+        )
+        response.headers.pop("Content-Disposition", None)
     response.headers["Accept-Ranges"] = "bytes"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    if mime in ("text/html", "image/svg+xml", "application/xhtml+xml", "text/xml", "application/xml"):
+    if mime in ACTIVE_TYPES:
         response.headers["Content-Security-Policy"] = CONTENT_SANDBOX
     if cache:
         response.headers["Cache-Control"] = "private, max-age=3600"

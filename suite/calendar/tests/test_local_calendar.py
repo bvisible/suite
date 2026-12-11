@@ -310,7 +310,7 @@ class TestLocalCalendar(IntegrationTestCase):
         self.assertEqual(sorted(client.capabilities.attrs), ["calendars", "core"])
         with self.assertRaises(AttributeError):
             with client.batch() as b:
-                b.mail  # noqa: B018
+                b.mail
 
     def test_the_account_is_answered_through_a_real_jmap_client(self):
         from suite.calendar import jmap_events

@@ -1,5 +1,6 @@
 import { mkdir, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CallbackRequestError } from './CallbackClient.js';
 import type {
 	CaptureEpoch,
 	CaptureInterruption,
@@ -282,8 +283,8 @@ export class CaptureWorker {
 					'30',
 					'-i',
 					`${this.env.DISPLAY}.0`,
-					'-use_wallclock_as_timestamps',
-					'1',
+					'-thread_queue_size',
+					'512',
 					'-f',
 					'pulse',
 					'-sample_rate',
@@ -329,7 +330,13 @@ export class CaptureWorker {
 				{
 					env: this.env,
 					logPath: join(this.manifest.directory, `logs/ffmpeg-${epoch}.log`),
-					onUnexpectedExit: () => {
+					onUnexpectedExit: (result) => {
+						logger.error({
+							event: 'capture_process_exited',
+							job: this.job,
+							exit_code: result?.code ?? null,
+							signal: result?.signal ?? null,
+						});
 						if (committed) this.queueRecovery();
 						else exitError = new Error('ffmpeg exited during capture launch');
 					},
@@ -422,8 +429,12 @@ export class CaptureWorker {
 
 	async recoverStopped(): Promise<Outcome> {
 		let manifest = await this.manifest.initialize();
-		if (['complete', 'partial', 'failed'].includes(manifest.state))
-			return manifest.state as Outcome;
+		if (
+			manifest.state === 'complete' ||
+			manifest.state === 'partial' ||
+			manifest.state === 'failed'
+		)
+			return manifest.state;
 		const allocatedEpoch = manifest.epochs - 1;
 		if (
 			manifest.state === 'capturing' &&
@@ -469,10 +480,10 @@ export class CaptureWorker {
 			).stopAndAdoptFinal();
 			manifest = this.manifest.get();
 		}
-		return (await this.makeFinalizer(this.manifest).finalize(
+		return this.makeFinalizer(this.manifest).finalize(
 			manifest.gaps.length > 0,
 			manifest.reason,
-		)) as Outcome;
+		);
 	}
 
 	captureResult() {
@@ -502,10 +513,10 @@ export class CaptureWorker {
 			if (reason === 'service_shutdown' && !this.interruption)
 				await this.openGap(reason);
 			await this.stopCaptureProcess();
-			outcome = (await this.makeFinalizer(this.manifest).finalize(
+			outcome = await this.makeFinalizer(this.manifest).finalize(
 				this.partial,
 				reason,
-			)) as Outcome;
+			);
 		} finally {
 			await Promise.allSettled(
 				this.services.map((process) =>
@@ -637,7 +648,6 @@ export class CaptureWorker {
 		epoch: number,
 		_segment: CaptureSegment,
 	): Promise<void> {
-		const stopping = Boolean(this.stopPromise);
 		const capturedBytes = this.manifest
 			.get()
 			.segments.reduce((sum, segment) => sum + segment.bytes, 0);
@@ -656,11 +666,14 @@ export class CaptureWorker {
 							? error.message.slice(0, 160)
 							: 'unknown_error',
 				});
-				if (!stopping) this.requestStop(false, 'capture_budget_unavailable');
-				return;
+				if (!(error instanceof CallbackRequestError && error.retryable)) {
+					if (!this.stopPromise)
+						this.requestStop(false, 'capture_budget_unavailable');
+					return;
+				}
 			}
 		}
-		if (stopping) return;
+		if (this.stopPromise) return;
 		if (this.healthyEpoch?.epoch === epoch)
 			this.healthyEpoch.resolve(new Date(this.now()).toISOString());
 		if (this.limitReached()) {

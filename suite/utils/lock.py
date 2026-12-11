@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -33,7 +34,6 @@ def acquire_lock(
     lock_key = frappe.cache.make_key(f"lock:{lockname}")
 
     if acquire_timeout == 0:
-        # nosemgrep: frappe-semgrep-rules.rules.frappe-cache-breaks-multitenancy
         if frappe.cache.set(lock_key, identifier, ex=lock_timeout, nx=True):
             return identifier
         else:
@@ -41,7 +41,6 @@ def acquire_lock(
 
     end = time.time() + acquire_timeout
     while time.time() < end:
-        # nosemgrep: frappe-semgrep-rules.rules.frappe-cache-breaks-multitenancy
         if frappe.cache.set(lock_key, identifier, ex=lock_timeout, nx=True):
             return identifier
         time.sleep(0.001)

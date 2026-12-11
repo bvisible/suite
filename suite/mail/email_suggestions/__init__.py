@@ -1,3 +1,7 @@
+# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
+# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
+from __future__ import annotations
+
 import frappe
 from frappe import _
 from frappe.utils import EMAIL_MATCH_PATTERN
@@ -10,7 +14,6 @@ from suite.mail.store import get_email_address_index
 from suite.mail.store.indexes.email_address import matches_email_address
 from suite.mail.utils import log_mail_error
 
-# How long a query that matched nothing anywhere is answered from memory instead of asking JMAP again.
 MISS_TTL = 60
 
 ADDRESS_FIELDS = ("from", "to", "cc", "bcc")
@@ -23,7 +26,8 @@ class EmailSuggestions:
         self.account = account
 
     def get_suggestions(self, text: str | None, limit: int = 10) -> list[dict]:
-        """Return up to `limit` {name, email} addresses matching `text`, most relevant first.
+        """Return up to `limit` {name, email} addresses matching `text`, most relevant first; with no
+        `text`, the addresses the account last sent mail to.
 
         The local sources — the site directory and the account's address index — answer first. JMAP
         contacts are asked only when they find nothing, and JMAP mail only when contacts find nothing
@@ -32,7 +36,9 @@ class EmailSuggestions:
         """
 
         query = (text or "").strip()
-        if not query or self.is_recent_miss(query):
+        if not query:
+            return self.get_recent_suggestions(limit)
+        if self.is_recent_miss(query):
             return []
 
         if suggestions := self.get_local_suggestions(query, limit):
@@ -42,8 +48,6 @@ class EmailSuggestions:
             suggestions = self.get_contact_suggestions(query, limit)
             suggestions = suggestions or self.get_mail_suggestions(query, limit)
         except JMAP_REFUSALS as e:
-            # Asked on every keystroke, so a refusal shows no suggestions instead of an error. It is
-            # not remembered as a miss: the server may answer the next time.
             log_mail_error(_("Failed to look up email suggestions"), format_method_error(e))
             return []
 
@@ -51,6 +55,17 @@ class EmailSuggestions:
             frappe.cache.set_value(self.get_miss_key(query), True, expires_in_sec=MISS_TTL)
 
         return suggestions
+
+    def get_recent_suggestions(self, limit: int) -> list[dict]:
+        """With nothing typed: the people the account last sent mail to, most recent first."""
+
+        recent = get_email_address_index(self.account).get_recent_addresses(limit)
+        sent_to = {(address.get("email") or "").lower() for address in recent}
+        directory = [a for a in get_directory_addresses() if (a.get("email") or "").lower() in sent_to]
+        return [
+            {"name": address["name"], "email": address["email"]}
+            for address in _deduplicate(recent + directory)
+        ]
 
     def get_local_suggestions(self, query: str, limit: int) -> list[dict]:
         """Directory users and accounts merged with the address index, ranked as one list."""
@@ -122,7 +137,6 @@ class EmailSuggestions:
         return f"mail:email_suggestions:miss:{self.account}:{query.lower()}"
 
 
-# Saves clear the cache; the TTL only backs up writes that skip doc events.
 @redis_cache(ttl=5 * 60)
 def get_directory_addresses() -> list[dict]:
     """Every enabled Suite user and every JMAP account named by an address, as colleagues."""

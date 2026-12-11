@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 from suite.suite_core.doctype.rate_limit.rate_limit import create_rate_limit
@@ -59,8 +60,6 @@ def add_rate_limits() -> None:
             create_rate_limit(**rl)
             continue
 
-        # Rate Limit validation resolves module functions only, while document methods
-        # are addressed by their class-qualified path at runtime.
         frappe.get_doc(
             {
                 "doctype": "Rate Limit",

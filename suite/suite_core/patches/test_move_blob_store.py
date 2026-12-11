@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import os
 import tempfile
 import unittest
@@ -17,8 +18,8 @@ class MoveBlobStorePatchTests:
     a rerun after success, and a symlinked source.
     """
 
-    module = None  # patch module under test
-    old_relative: tuple[str, ...] = ()  # legacy blob-store location, relative to the site directory
+    module = None
+    old_relative: tuple[str, ...] = ()
 
     SITE = "blob-store-patch-test-site"
 
@@ -29,7 +30,6 @@ class MoveBlobStorePatchTests:
         self.new_path = os.path.join(self.site_path, "blob-store")
         os.makedirs(self.site_path)
 
-        # Point both the patch module and suite.store (get_blob_base_path) at the temp bench.
         for name in (self.module.__name__, "suite.store"):
             frappe_mock = self.enterContext(mock.patch(f"{name}.frappe"))
             frappe_mock.local.site = self.SITE

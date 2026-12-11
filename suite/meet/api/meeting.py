@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import base64
 import binascii
 import secrets
@@ -77,7 +78,7 @@ def _generate_sfu_token(
     **extra,
 ) -> str:
     """Generate a JWT token for SFU authentication."""
-    reserved_claims = {"user_id", "meeting_id", "site", "scope", "exp", "iat"}
+    reserved_claims = {"user_id", "meeting_id", "site", "scope", "exp", "iat", "speech_context"}
     if reserved_claims.intersection(extra):
         frappe.throw(_("Reserved SFU token claims cannot be overridden"), frappe.ValidationError)
 
@@ -102,6 +103,11 @@ def _generate_sfu_token(
         "iat": now,
         **extra,
     }
+    if scope == "full":
+        from suite.meet.speech_context import make_hints
+
+        hints = make_hints(frappe.db.get_value("Meet Room", meeting_id, "title") or "", [])
+        payload["speech_context"] = {k: hints[k] for k in ("vocabulary_version", "title")}
     return jwt.encode(payload, secret, algorithm="HS256")
 
 
@@ -163,6 +169,7 @@ def _build_sfu_connection_details(meeting: MeetRoom, user: str) -> dict:
         "is_cohost": is_cohost,
         "codec_strategy": settings.codec_strategy or "svc",
         "recording_enabled": bool(settings.enable_recording),
+        "recording": get_active_recording_state(meeting.name),
         "e2ee_required": e2ee_required,
         "user_data": {
             "name": user_fullname,
@@ -218,27 +225,47 @@ def _build_guest_connection_details(
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @dynamic_rate_limit()
-def create(meeting_type: str = "open", allow_guest: bool = True, title: str | None = None) -> str:
-    """Create a new meeting with specified type"""
+def create(
+    meeting_type: str = "open",
+    allow_guest: bool = True,
+    title: str | None = None,
+    link: str | None = None,
+) -> str:
+    from suite.meet.links import link_status, refuse_link
+
+    if link is not None:
+        status = link_status(link)
+        if status != "available":
+            refuse_link(status)
+
     global_settings = frappe.get_cached_doc("Meet Settings")
     if not global_settings.allow_guest:
         allow_guest = False
 
-    meeting: MeetRoom = frappe.get_doc(
-        {
-            "doctype": "Meet Room",
-            "title": title,
-            "meeting_type": meeting_type,
-            "allow_guest": allow_guest,
-        }
-    ).insert()
+    frappe.db.savepoint("meet_create")
+    try:
+        meeting: MeetRoom = frappe.get_doc(
+            {
+                "doctype": "Meet Room",
+                "title": title,
+                "meeting_type": meeting_type,
+                "allow_guest": allow_guest,
+            }
+        ).insert(set_name=link)
+        return meeting.name
+    except frappe.DuplicateEntryError:
+        frappe.db.rollback(save_point="meet_create")
+        if link is not None:
+            refuse_link("taken")
+        raise
+    except Exception:
+        frappe.db.rollback(save_point="meet_create")
+        raise
 
-    return meeting.name
 
-
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @dynamic_rate_limit()
 def get_public_meeting_preview(meeting_id: str) -> dict:
     """Return title-only data for the meeting preview."""
@@ -315,11 +342,8 @@ def join_meeting(meeting_id: str) -> dict:
                 }
             elif result.get("status") == "joined":
                 user = frappe.session.user
-                # Full media token only after membership is real (not lobby).
                 if user not in meeting.get_members():
                     frappe.throw(_("Not a meeting member"), frappe.PermissionError)
-                # Bundle SFU JWT so the client can skip a second
-                # get_sfu_connection_details round-trip on the critical path.
                 details = _build_sfu_connection_details(meeting, user)
                 return {
                     "status": "joined",
@@ -544,7 +568,7 @@ def validate_guest_session(
     return result
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @dynamic_rate_limit()
 def check_meeting_access(meeting_id: str) -> dict:
     """
@@ -594,18 +618,14 @@ def register_e2ee_device(
         frappe.throw(_("ed25519_public_key must decode to 32 bytes"), frappe.ValidationError)
 
     user = frappe.session.user
-    # Upsert the (user, device_id) pair into the E2EE Device Key DocType.
     if not _update_e2ee_device_key(user, device_id, ed25519_public_key):
         doc = frappe.new_doc("E2EE Device Key")
         doc.user = user
         doc.device_id = device_id
         doc.ed25519_public_key = ed25519_public_key
-        # Users may register only their own public E2EE device key through this validated API.
         try:
             doc.insert(ignore_permissions=True)
         except frappe.DuplicateEntryError:
-            # Lost a concurrent insert race after the initial lookup. The DB unique
-            # constraint guarantees there is now exactly one row to update.
             if not _update_e2ee_device_key(user, device_id, ed25519_public_key):
                 raise
 

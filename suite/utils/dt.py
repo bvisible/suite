@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
@@ -44,8 +45,6 @@ def parse_iso_datetime(
 
     dt = datetime.fromisoformat(datetime_str.replace("Z", "+00:00"))
     if dt.tzinfo is None:
-        # A naive wire value is UTC — the format the APIs listen in. Without this,
-        # .astimezone() would read it in the OS process zone.
         dt = dt.replace(tzinfo=UTC)
 
     dt = dt.astimezone(ZoneInfo(to_timezone))

@@ -1,17 +1,3 @@
-// E2EE roster persistence — file-backed implementation.
-//
-// Writes the full roster to `<filePath>` on every change. Hydrates from
-// the same file on construction. Intended for single-process SFU
-// deployments; concurrent writes from multiple SFU processes are not
-// supported (the file would corrupt).
-//
-// File format: a single JSON document of the shape
-//   { "rooms": { "<roomId>": [RosterEntry, ...] } }
-//
-// Errors are surfaced through the rejected promise. The store awaits
-// each write, so a write failure propagates to the SFU's e2ee:epoch
-// handler. The SFU's existing try/catch logs the failure and continues.
-
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -23,6 +9,12 @@ type FileShape = {
 	schemaVersion: number;
 	rooms: Record<string, RosterEntry[]>;
 };
+
+type RosterFileFields = Partial<Record<keyof FileShape, unknown>>;
+
+function isRecord(value: unknown): value is RosterFileFields {
+	return !!value && typeof value === 'object' && !Array.isArray(value);
+}
 
 export class FileRosterPersistence implements RosterPersistence {
 	private cache: Map<string, RosterEntry[]>;
@@ -36,8 +28,8 @@ export class FileRosterPersistence implements RosterPersistence {
 			return new Map();
 		}
 		const raw = await readFile(this.filePath, 'utf8');
-		const parsed = JSON.parse(raw) as Partial<FileShape>;
-		if (typeof parsed !== 'object' || parsed === null) {
+		const parsed: unknown = JSON.parse(raw);
+		if (!isRecord(parsed)) {
 			throw new Error(
 				`FileRosterPersistence: corrupt file at ${this.filePath}`,
 			);
@@ -47,8 +39,13 @@ export class FileRosterPersistence implements RosterPersistence {
 				`FileRosterPersistence: unsupported schemaVersion=${parsed.schemaVersion} at ${this.filePath}`,
 			);
 		}
+		const rooms = parsed.rooms;
+		if (rooms !== undefined && !isRecord(rooms))
+			throw new Error(
+				`FileRosterPersistence: corrupt rooms at ${this.filePath}`,
+			);
 		const out = new Map<string, RosterEntry[]>();
-		for (const [roomId, entries] of Object.entries(parsed.rooms ?? {})) {
+		for (const [roomId, entries] of Object.entries(rooms ?? {})) {
 			if (!Array.isArray(entries)) continue;
 			out.set(
 				roomId,
@@ -81,8 +78,6 @@ export class FileRosterPersistence implements RosterPersistence {
 		};
 		const json = JSON.stringify(shape);
 		await mkdir(dirname(this.filePath), { recursive: true });
-		// Atomic write: write to a temp file, then rename. Survives crashes
-		// mid-write without leaving a half-written file.
 		const tmp = `${this.filePath}.tmp`;
 		await writeFile(tmp, json);
 		await rename(tmp, this.filePath);

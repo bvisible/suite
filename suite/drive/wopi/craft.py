@@ -14,8 +14,7 @@ editors, is gone (maintenance#1570).
 
 from __future__ import annotations
 
-import contextlib
-import hashlib
+import io
 import os
 import re
 
@@ -26,15 +25,11 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint
 
-from suite.drive.utils import (
-    STATUS_ACTIVE,
-    apply_file_size_delta,
-    create_drive_file,
-    free_file_name,
-    get_file_type,
-    hold_folder_names,
-)
-from suite.drive.utils.files import FileManager, get_s3_key, get_s3_url, storage_key
+from suite.drive._core.access import check
+from suite.drive._core.errors import DriveError
+from suite.drive._core.nodes import NODE_FIELD_NAMES
+from suite.drive._core.roles import EDIT, READ, UPLOAD
+from suite.drive.framework import principals_for_request
 
 from .token import generate_wopi_token
 
@@ -183,6 +178,40 @@ def opened_extensions() -> dict:
     }
 
 
+def readable_file(node_id: str, principals):
+    """The Drive Node ``node_id`` when it is a file the caller may read, else None: an unknown id, a folder, a link, a
+    document of another app and a file the caller cannot reach all answer the same."""
+    row = frappe.db.get_value("Drive Node", node_id, NODE_FIELD_NAMES, as_dict=True) if node_id else None
+    if not row or row.kind != "file":
+        return None
+    try:
+        return row if check(row, READ, principals) else None
+    except DriveError:
+        return None
+
+
+def may_upload_to(parent_id: str | None, principals) -> bool:
+    """Whether the caller may add a file to the folder ``parent_id``: the right upload_file asks for."""
+    if not parent_id:
+        return False
+    parent = frappe.db.get_value("Drive Node", parent_id, NODE_FIELD_NAMES, as_dict=True)
+    if not parent or parent.kind not in ("root", "folder") or parent.state != "Active":
+        return False
+    try:
+        return bool(check(parent, UPLOAD, principals))
+    except DriveError:
+        return False
+
+
+def link_proofs(principals) -> dict:
+    """What a visitor who reached the document through a Share Link carries into the token (token.generate_wopi_token),
+    so that the content endpoints judge the link again on every request."""
+    return {
+        "links": tuple(principal for principal in principals.open if principal != "$PUBLIC"),
+        "tickets": tuple(principals.link_tickets),
+    }
+
+
 # `requested` is `str = ""`, not `str | None`: v15's whitelist argument coercion breaks on union
 # types for values sent over HTTP (same note as editor.create_office_file). Empty = the default editor.
 @frappe.whitelist(allow_guest=True)
@@ -205,16 +234,14 @@ def get_craft_editor_config(file_id: str, requested: str = "", imports: int = 0)
     whose editor this site has no build of is not supported either, never « not installed »: the page shows the type
     as it did before the editors imported it.
     """
-    from suite.drive.api.permissions import user_has_permission
-
-    if not frappe.db.exists("File", file_id):
-        return {"available": False, "reason": _("File not found")}
-    file = frappe.get_doc("File", file_id)
-    # //// Neoffice — nor a row whose bytes the Drive does not store, a link above all (endpoints.get_wopi_file, GHSA-73gm)
-    if file.is_folder or file._not_in_disk() or not user_has_permission(file, "read"):
+    principals = principals_for_request()
+    file = readable_file(file_id, principals)
+    # //// Neoffice — nor a node whose bytes the Drive does not store, a link above all (endpoints.get_wopi_file, GHSA-73gm),
+    # //// nor one in the trash: an editor opens a document that is in use.
+    if file is None or file.state != "Active":
         return {"available": False, "reason": _("File not found")}
 
-    file_name = file.file_name or ""
+    file_name = file.title or ""
     editor = editor_for(file_name, requested or None)
     imported = False
     if not editor and cint(imports):
@@ -230,15 +257,11 @@ def get_craft_editor_config(file_id: str, requested: str = "", imports: int = 0)
 
     if imported:
         # The person adds the native file next to the original (save_import asks for the same right), never writes it.
-        can_write = (
-            frappe.session.user != "Guest"
-            and bool(file.folder)
-            and bool(user_has_permission(file.folder, "upload"))
-        )
-        token = generate_wopi_token(file_id, can_write=False)
+        can_write = frappe.session.user != "Guest" and may_upload_to(file.parent_node, principals)
+        token = generate_wopi_token(file_id, can_write=False, **link_proofs(principals))
     else:
-        can_write = bool(user_has_permission(file, "write"))
-        token = generate_wopi_token(file_id, can_write=can_write)
+        can_write = bool(check(file, EDIT, principals)) and not file.read_only
+        token = generate_wopi_token(file_id, can_write=can_write, **link_proofs(principals))
     answer = {
         "available": True,
         "editor": editor,
@@ -290,26 +313,22 @@ def save_copy(file_id: str, file_name: str) -> dict:
     The name is made unique in the folder, and the type stays the one of the source: a docx document
     saved as ``other.docx`` is a new docx document, never a way to put anything else in the Drive.
     """
-    from suite.drive.api.permissions import user_has_permission
-
-    if not frappe.db.exists("File", file_id) or not user_has_permission(file_id, "read"):
-        frappe.throw(_("File not found"), frappe.DoesNotExistError)
-    source = frappe.db.get_value("File", file_id, ["file_name", "folder", "is_folder"], as_dict=True)
-    if source.is_folder:
+    principals = principals_for_request()
+    source = readable_file(file_id, principals)
+    if source is None:
         frappe.throw(_("File not found"), frappe.DoesNotExistError)
 
-    parent = source.folder
-    if not parent or not user_has_permission(parent, "upload"):
+    parent = source.parent_node
+    if not may_upload_to(parent, principals):
         frappe.throw(_("Cannot access folder due to insufficient permissions"), frappe.PermissionError)
 
-    extension = extension_of(source.file_name or "")
+    extension = extension_of(source.title or "")
     title = clean_file_name(file_name)
     if not title or extension_of(title) != extension or extension not in MIME_TYPES:
         frappe.throw(_("A copy keeps the type of the document"), frappe.ValidationError)
 
-    content = request_body()
-    drive_file = store_new_file(title, parent, MIME_TYPES[extension], content)
-    return {"file_id": drive_file.name, "file_name": drive_file.file_name}
+    node = store_new_file(title, parent, request_body())
+    return {"file_id": node, "file_name": frappe.db.get_value("Drive Node", node, "title")}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -322,42 +341,36 @@ def save_import(file_id: str) -> dict:
     Who may: whoever reads the original and may add a file to its folder (the right upload_file asks for). The new
     file is the person's own and private, as an upload of theirs, and counts against their quota.
     """
-    from suite.drive.api.permissions import user_has_permission
-
-    if not frappe.db.exists("File", file_id) or not user_has_permission(file_id, "read"):
+    principals = principals_for_request()
+    source = readable_file(file_id, principals)
+    if source is None:
         frappe.throw(_("File not found"), frappe.DoesNotExistError)
-    source = frappe.db.get_value("File", file_id, ["file_name", "folder", "is_folder"], as_dict=True)
-    if source.is_folder:
-        frappe.throw(_("File not found"), frappe.DoesNotExistError)
-    editor = importer_for(source.file_name or "")
+    editor = importer_for(source.title or "")
     if not editor:
         frappe.throw(_("No editor imports this type of document"), frappe.ValidationError)
 
-    parent = source.folder
-    if not parent or not user_has_permission(parent, "upload"):
+    parent = source.parent_node
+    if not may_upload_to(parent, principals):
         frappe.throw(_("Cannot access folder due to insufficient permissions"), frappe.PermissionError)
 
     content = request_body()
     if not content.startswith(PACKAGE_SIGNATURES):
         frappe.throw(_("The document is not of the editor's type"), frappe.ValidationError)
-    native = EDITORS[editor]["extensions"][0]
 
     # //// Neoffice — which file this save made from `file_id`, in the same transaction (saved_from reads it).
-    def record(drive_file):
+    def record(saved_node):
         if frappe.db.table_exists(SAVED_IMPORT):
             frappe.get_doc(
                 {
                     "doctype": SAVED_IMPORT,
                     "original": file_id,
-                    "saved_file": drive_file.name,
+                    "saved_file": saved_node,
                     "editor": editor,
                 }
             ).insert(ignore_permissions=True)
 
-    drive_file = store_new_file(
-        native_name(source.file_name, editor), parent, MIME_TYPES[native], content, then=record
-    )
-    return {"file_id": drive_file.name, "file_name": drive_file.file_name}
+    node = store_new_file(native_name(source.title, editor), parent, content, then=record)
+    return {"file_id": node, "file_name": frappe.db.get_value("Drive Node", node, "title")}
 
 
 # The record of a save of an import (save_import): the original and the file the save made.
@@ -368,8 +381,6 @@ def saved_from(file_id: str) -> list[str]:
     """The files a save of the imported document ``file_id`` made (save_import), newest first: the ids of those that are
     still Active, in no folder in the trash, and that the session's person may write. Not a web method: NeoMail's server
     reads it to reopen, for an attachment it copied into the Drive before, the file its person saved from that copy."""
-    from suite.drive.api.permissions import user_has_permission
-
     if not file_id or not isinstance(file_id, str) or not frappe.db.table_exists(SAVED_IMPORT):
         return []
     saved = frappe.get_all(
@@ -377,25 +388,23 @@ def saved_from(file_id: str) -> list[str]:
     )
     if not saved:
         return []
-    active = set(
-        frappe.get_all("File", filters={"name": ["in", saved], "status": STATUS_ACTIVE}, pluck="name")
-    )
-    return [
-        name
-        for name in saved
-        if name in active and in_active_tree(name) and user_has_permission(name, "write")
-    ]
+    principals = principals_for_request()
+    rows = frappe.get_all("Drive Node", filters={"name": ["in", saved]}, fields=list(NODE_FIELD_NAMES))
+    # A node whose folder is in the trash is in the trash itself (state follows the tree), so `Active` is the answer
+    # to both « still Active » and « in no folder in the trash ».
+    writable = {
+        row.name
+        for row in rows
+        if row.kind == "file" and row.state == "Active" and _may(row, EDIT, principals)
+    }
+    return [name for name in saved if name in writable]
 
 
-def in_active_tree(name: str) -> bool:
-    """Whether the entry ``name`` and every folder above it are Active (none in the trash)."""
-    entry, seen = name, set()
-    while entry and entry not in seen:
-        seen.add(entry)
-        status, entry = frappe.db.get_value("File", entry, ["status", "folder"]) or (None, None)
-        if status != STATUS_ACTIVE:
-            return False
-    return True
+def _may(row, role: int, principals) -> bool:
+    try:
+        return bool(check(row, role, principals))
+    except DriveError:
+        return False
 
 
 def request_body() -> bytes:
@@ -408,92 +417,16 @@ def request_body() -> bytes:
     return content
 
 
-def store_new_file(title: str, parent: str, mime_type: str, content: bytes, then=None):
+def store_new_file(title: str, parent: str, content: bytes, then=None) -> str:
     """Store ``content`` in ``parent`` as a new private file of the session's person, named ``title`` or the first free
-    ``title (n).ext``, on the rules of the Drive's own upload (api/files.py, upload_file): a folder in the trash, or
-    inside one, takes nothing; the name is given out while this request holds the folder's names, free in the folder
-    and on the disk; the bytes count against the person's quota, under their storage lock; the folders' sizes grow; the
-    pages that show the folder hear of it. ``then(drive_file)``, when given, writes what goes with the file in the same
-    transaction (a failure there stores nothing). The caller checked the right to upload in ``parent``. Commits."""
-    from suite.drive.api.files import _free_on_disk
-    from suite.drive.api.storage import acquire_owner_storage_lock, validate_quota
-    from suite.drive.utils.api import prettify_file
+    ``title (n)``, through the Drive's own call: it asks UPLOAD on the folder, refuses a folder in the trash, gives the
+    name out while it holds the folder's names, and charges the bytes to the folder's root, whose quota refuses what
+    does not fit. ``then(node)``, when given, writes what goes with the file in the same transaction (a failure there
+    stores nothing). Commits; answers the node id."""
+    from suite import drive
 
-    if not in_active_tree(parent):
-        frappe.throw(_("This folder is in the trash"), frappe.ValidationError)
-
-    # Nothing of this request is written yet: the commit hold_folder_names makes shows it the names the requests that
-    # held them before made, and comes before the storage lock, which a commit would release (upload_file).
-    hold_folder_names(parent, commit=True)
-    acquire_owner_storage_lock(frappe.session.user)
-    validate_quota(incoming_size=len(content))
-
-    manager = FileManager()
-    title = _free_on_disk(free_file_name(fit_name(title), parent, locking=False), parent, manager)
-    drive_file = create_drive_file(
-        title,
-        parent,
-        get_file_type(mime_type),
-        lambda file: "/" + str(manager.get_disk_path(file)),
-        mime_type,
-        len(content),
-    )
-    # The WebDAV's ETag and checksums are built from it (webdav/properties.py), as for an upload.
-    drive_file.db_set("content_hash", hashlib.sha256(content).hexdigest(), update_modified=False)
-
-    # Same placement as create_office_file: not manager.upload_file, which moves a file staged on the disk and assumes
-    # the destination folder exists. The bytes are placed before the commit: a failure before it takes them away again,
-    # never leaving bytes no row names (which would also push the next save of the name to `title (1)`).
-    placed_key, placed_path = None, None
-
-    def discard():
-        if placed_path is not None:
-            placed_path.unlink(missing_ok=True)
-        if placed_key is not None:
-            with contextlib.suppress(Exception):
-                manager.conn.delete_object(Bucket=manager.bucket, Key=placed_key)
-
-    try:
-        if manager.s3_enabled:
-            key = get_s3_key(drive_file.file_url)
-            manager.conn.put_object(Bucket=manager.bucket, Key=key, Body=content)
-            placed_key = key
-            drive_file.file_url = get_s3_url(key)
-            drive_file.flags.drive_sets_url = (
-                True  # //// Neoffice — the Drive gives the address (File.validate)
-            )
-            drive_file.save(ignore_permissions=True)
-        else:
-            # //// Neoffice — in the files folders or nowhere (place_in_tree, GHSA-73gm): a copy into a folder frappe's own
-            # //// API made, which has no address, landed at the top of the site's folder
-            destination = manager.place_in_tree(storage_key(drive_file.file_url))
-            os.makedirs(os.path.dirname(destination), exist_ok=True)
-            # "xb": never over bytes already there (_free_on_disk gave a free place; a request racing past it fails here,
-            # and the bytes it found are not taken away)
-            with open(destination, "xb") as handle:
-                placed_path = destination
-                handle.write(content)
-        apply_file_size_delta(parent, len(content))
-        if then is not None:
-            then(drive_file)
-    except Exception:
-        discard()
-        frappe.db.rollback()
-        raise
-    try:
-        frappe.db.commit()
-    except Exception:
-        frappe.db.rollback()
-        # What failed may come after the commit (its callbacks: a lock that had expired): the row then names the bytes,
-        # which stay. Only a commit that did not happen takes them away.
-        if not frappe.db.exists("File", drive_file.name):
-            discard()
-            raise
-        frappe.log_error(
-            "Drive: a new file was stored, a callback of its commit failed", frappe.get_traceback()
-        )
-
-    added = {"file": prettify_file(drive_file.as_dict())}
-    frappe.publish_realtime("list-add", added, doctype="File", docname=parent)
-    frappe.publish_realtime("list-add", added, user=frappe.session.user)
-    return drive_file
+    node = drive.store_file(parent, fit_name(title), io.BytesIO(content))
+    if then is not None:
+        then(node)
+    frappe.db.commit()
+    return node

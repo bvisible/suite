@@ -115,8 +115,8 @@ class SessionRefresh(unittest.TestCase):
 
         server.session_state = "changed"
         with mock.patch.object(jmap_client, "_fetch_session", wraps=jmap_client._fetch_session) as fetch:
-            _mailboxes(personal)  # notices the change and refreshes
-            _mailboxes(shared)  # already moved on: no second fetch
+            _mailboxes(personal)
+            _mailboxes(shared)
             _mailboxes(client)
 
         self.assertEqual(fetch.call_count, 1)
@@ -232,9 +232,8 @@ class Unavailability(unittest.TestCase):
         self.assertIsInstance(raised.exception.__cause__, httpx.UnsupportedProtocol)
 
     def test_an_api_url_that_cannot_be_opened_is_not_an_outage_either(self):
-        # A revived session is taken at its word: no discovery request meets the URL first.
         for api_url, error in {
-            "jmap.example.com/jmap/": TransportError,  # no scheme: httpx.UnsupportedProtocol
+            "jmap.example.com/jmap/": TransportError,
             "ftp://jmap.example.com/jmap/": TransportError,
             "https://jmap.example.com:port/jmap/": httpx.InvalidURL,
         }.items():
@@ -313,7 +312,6 @@ class NeverApplied(unittest.TestCase):
         self.assertTrue(maybe_applied(self.failure_of_a_write(httpx.ReadTimeout("timed out"))))
         self.assertTrue(maybe_applied(self.failure_of_a_write(502)))
         self.assertTrue(maybe_applied(MethodError("serverPartialFail", "c0", {})))
-        # Known not to be applied, and not about the server at all.
         self.assertFalse(maybe_applied(self.failure_of_a_write(httpx.ConnectError("connection refused"))))
         self.assertFalse(maybe_applied(MethodError("serverFail", "c0", {})))
         self.assertFalse(maybe_applied(KeyError("blobId")))
@@ -330,7 +328,7 @@ class Retries(unittest.TestCase):
     sent once."""
 
     def setUp(self):
-        sleep = mock.patch.object(jmap_client.time, "sleep")  # jmaplib backs off between attempts
+        sleep = mock.patch.object(jmap_client.time, "sleep")
         sleep.start()
         self.addCleanup(sleep.stop)
 
@@ -378,7 +376,6 @@ class Retries(unittest.TestCase):
         self.assertEqual(handle.result.destroyed, ["e1"])
 
     def test_a_write_guarded_by_a_state_read_in_the_same_batch_is_sent_once(self):
-        # A retry would read the state afresh, so the guard would pass a write that already landed.
         self.server.respond("Email/get", {"state": "s1", "list": [], "notFound": []})
         _answer_with(self.server, 503)
 
@@ -411,9 +408,11 @@ class ClientForUser(unittest.TestCase):
     """get_jmap_client: the user's credentials, the configured server and the cached session."""
 
     def setUp(self):
-        # get_jmap_client is cached per request and the session per user: a user of this test's own.
+        from suite.mail.framework import close_mail_clients
+
         self.user = f"{uuid4().hex}@example.test"
         self.addCleanup(clear_jmap_session, self.user)
+        self.addCleanup(close_mail_clients)
 
         settings = mock.Mock(username=USER)
         settings.get_password.return_value = "pw"
@@ -430,10 +429,26 @@ class ClientForUser(unittest.TestCase):
         def to_fake_server(**kwargs) -> httpx.Client:
             return SuiteHTTPClient(auth=kwargs["auth"], **server.client_kwargs())
 
-        # One client per request: this is the next request.
         frappe.local.request_cache.clear()
         with mock.patch.object(suite_jmap, "SuiteHTTPClient", side_effect=to_fake_server):
             return get_jmap_client(self.user, ignore_permissions=True)
+
+    def test_request_cleanup_closes_discovered_and_cached_session_pools_including_account_views(self):
+        from suite.mail.framework import close_mail_clients
+
+        server = _server()
+        for cached in (False, True):
+            with self.subTest(cached_session=cached):
+                client = self.client_for_user(server)
+                view = account_view(client, SHARED)
+                _mailboxes(view)
+                self.assertFalse(client.http.is_closed)
+
+                close_mail_clients()
+
+                self.assertTrue(client.http.is_closed)
+                self.assertTrue(view.http.is_closed)
+                close_mail_clients()
 
     def test_without_a_cached_session_it_discovers_one_and_caches_it(self):
         server = _server()
@@ -508,13 +523,12 @@ class ClientForUser(unittest.TestCase):
         store_cached_session(self.user, _client(server).session)
         server.session_state = "changed"
         sync = self.failing_sync(RuntimeError("database is busy"), True)
-        _mailboxes(self.client_for_user(server))  # the session is refreshed, the sync fails
+        _mailboxes(self.client_for_user(server))
         http = _watch(server)
 
         _mailboxes(self.client_for_user(server))
         _mailboxes(self.client_for_user(server))
 
-        # Neither fetched again nor synced again, by either request: the refreshed session is in use.
         self.assertEqual(http, [API, API])
         self.assertEqual(sync.call_count, 1)
         self.logged.assert_called_once()
@@ -525,12 +539,12 @@ class ClientForUser(unittest.TestCase):
         store_cached_session(self.user, _client(server).session)
         server.session_state = "changed"
         sync = self.failing_sync(RuntimeError("database is busy"), True)
-        with mock.patch.object(suite_jmap, "SYNC_BACK_OFF", -1):  # over as soon as it starts
+        with mock.patch.object(suite_jmap, "SYNC_BACK_OFF", -1):
             _mailboxes(self.client_for_user(server))
         http = _watch(server)
 
-        _mailboxes(self.client_for_user(server))  # syncs, with the session it already has
-        _mailboxes(self.client_for_user(server))  # nothing is owed any more
+        _mailboxes(self.client_for_user(server))
+        _mailboxes(self.client_for_user(server))
 
         self.assertEqual(http, [API, API])
         self.assertEqual(sync.call_count, 2)
@@ -545,7 +559,7 @@ class ClientForUser(unittest.TestCase):
 
         with mock.patch.object(suite_jmap, "SYNC_BACK_OFF", -1):
             _mailboxes(client)
-        _mailboxes(view)  # the same job, through another view of the client
+        _mailboxes(view)
         _mailboxes(client)
 
         self.assertEqual(sync.call_count, 2)
@@ -553,16 +567,15 @@ class ClientForUser(unittest.TestCase):
     def test_a_request_that_left_the_sync_to_another_does_not_wipe_what_that_one_owes(self):
         server = _server()
         store_cached_session(self.user, _client(server).session)
-        # Two requests under way with the session as it was, when the server's changes.
         first, second = self.client_for_user(server), self.client_for_user(server)
         server.session_state = "changed"
         sync = self.failing_sync(RuntimeError("database is busy"), False, True)
 
         with mock.patch.object(suite_jmap, "SYNC_BACK_OFF", -1):
-            _mailboxes(first)  # refreshes; its sync fails
-        _mailboxes(second)  # refreshes too; finds the sync taken and leaves it
+            _mailboxes(first)
+        _mailboxes(second)
 
-        _mailboxes(self.client_for_user(server))  # the next request: the sync is still owed
+        _mailboxes(self.client_for_user(server))
 
         self.assertEqual(sync.call_count, 3)
 

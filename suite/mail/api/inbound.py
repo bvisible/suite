@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import base64
 from datetime import datetime
 
@@ -77,7 +78,6 @@ def pull(
         mailbox = mailbox or "inbox"
         account = get_user_personal_jmap_account(frappe.session.user, raise_exception=True)
         sync_history = get_mail_sync_history(account, source)
-        # The API listens UTC; the sync-history fallback is a system-time DB field.
         last_received_at = normalize_utc_z(last_received_at) or to_utc_z(sync_history.last_received_at)
         result = get_mails(account, mailbox, limit, last_received_at)
         update_mail_sync_history(sync_history, result["last_received_at"], result["last_received_mail"])
@@ -158,7 +158,6 @@ def get_mails(
 
     sort = [{"property": "receivedAt", "isAscending": True}]
     messages, _total = fetch_messages(account, filter, limit=limit, sort=sort)
-    # Messages already carry UTC ``...Z`` timestamps; the fallback stamps "now" in the same shape.
     last_received_at = messages[-1]["received_at"] if messages else to_utc_z(now())
     last_received_mail = messages[-1]["name"] if messages else None
 
@@ -196,7 +195,6 @@ def update_mail_sync_history(
 ) -> None:
     """Update the last_received_at in the Mail Sync History."""
 
-    # The wire value is UTC ``...Z``; the DB field holds system time.
     kwargs = {
         "last_received_at": from_utc_z(last_received_at) or now(),
     }

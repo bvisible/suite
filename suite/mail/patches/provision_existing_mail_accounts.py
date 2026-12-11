@@ -1,7 +1,7 @@
 # //// Neoffice: deploy-time backfill — give every existing eligible desk user a
-# Stalwart mailbox (mail + calendar), so the feature works for the whole team
-# right after the app is deployed, not only for users created afterwards (those
-# are handled by the after_insert hook). Idempotent + safe when Stalwart is off. ////
+# //// Stalwart mailbox (mail + calendar), so the feature works for the whole team
+# //// right after the app is deployed, not only for users created afterwards (those
+# //// are handled by the after_insert hook). Idempotent + safe when Stalwart is off. ////
 from __future__ import annotations
 
 import frappe

@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import os
 
 import frappe
@@ -55,20 +56,20 @@ def execute():
     framework's attach hook then retries the missing blob on every save of those decks
     and logs "Error Attaching File" each time.
     """
-    presentations = frappe.get_all(
-        "Presentation",
-        filters={"thumbnail": ["like", "/%files/%"]},
-        fields=["name", "thumbnail"],
+    if not frappe.db.has_column("Presentation", "thumbnail"):
+        return
+
+    presentations = frappe.db.sql(
+        "SELECT `name`, `thumbnail` FROM `tabPresentation` WHERE `thumbnail` LIKE %s",
+        "/%files/%",
+        as_dict=True,
     )
 
     for presentation in presentations:
         if not is_dangling(presentation.thumbnail):
             continue
 
-        frappe.db.set_value(
-            "Presentation",
+        frappe.db.sql(
+            "UPDATE `tabPresentation` SET `thumbnail` = '' WHERE `name` = %s",
             presentation.name,
-            "thumbnail",
-            "",
-            update_modified=False,
         )

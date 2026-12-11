@@ -1,6 +1,5 @@
 // //// Neoffice — added file (no upstream equivalent): Neoffice's app icons in place of upstream's brand marks.
 import path from 'path'
-
 import type { Plugin } from 'vite'
 
 import { NEOFFICE_APP_ICONS as ICON } from './src/neoffice/appIcons'
@@ -12,6 +11,7 @@ import { NEOFFICE_APP_ICONS as ICON } from './src/neoffice/appIcons'
 // //// to make, not a Frappe mark that slips back in (maintenance#1316).
 export const NEOFFICE_APP_LOGOS: Record<string, string> = {
   'calendar.svg': ICON.calendar,
+  'draw.svg': ICON.drive,
   'drive.svg': ICON.drive,
   'mail.svg': ICON.mail,
   'meet.png': ICON.meet,
@@ -39,13 +39,16 @@ export function neofficeAppLogos(root: string = __dirname): Plugin {
       const file = absolute.slice(vendored.length)
       const target = NEOFFICE_APP_LOGOS[file]
       if (!target) {
-        this.error(`No Neoffice icon for upstream logo "${file}": add it to NEOFFICE_APP_LOGOS in neoffice-app-logos.ts`)
+        this.error(
+          `No Neoffice icon for upstream logo "${file}": add it to NEOFFICE_APP_LOGOS in neoffice-app-logos.ts`,
+        )
       }
       return served + target
     },
     load(id) {
-      return id.startsWith(served) ? `export default ${JSON.stringify(id.slice(served.length))}` : null
+      return id.startsWith(served)
+        ? `export default ${JSON.stringify(id.slice(served.length))}`
+        : null
     },
   }
 }
-

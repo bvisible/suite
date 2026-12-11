@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe.sessions import clear_sessions
 
@@ -68,7 +69,6 @@ def system_users_without_desk_access() -> list[str]:
         .select(user.name)
         .where(
             (user.user_type == "System User")
-            # Administrator is a System User by definition, whatever roles it holds.
             & (user.name != "Administrator")
             & user.name.isin(holders)
             & user.name.notin(desk_users)

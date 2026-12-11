@@ -1,3 +1,2 @@
-# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
-# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
-from __future__ import annotations
+# //// Neoffice — added file (no upstream equivalent): the Drive layer of upstream has no `api` package any more;
+# //// what is left here is the pairing of the computers that synchronise a folder (sync.py).

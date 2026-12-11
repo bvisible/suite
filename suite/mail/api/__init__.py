@@ -1,11 +1,12 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe.translate import get_all_translations
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_signup_settings() -> dict:
     """Returns client signup settings."""
 
@@ -14,7 +15,7 @@ def get_signup_settings() -> dict:
     }
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_signup_domains() -> list:
     """Returns signup domains."""
 
@@ -23,7 +24,7 @@ def get_signup_domains() -> list:
     return _get_signup_domains()
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_branding() -> dict:
     """Returns branding information."""
 
@@ -34,7 +35,7 @@ def get_branding() -> dict:
     }
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_translations() -> dict:
     """Returns translations for the current user's language."""
 

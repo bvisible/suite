@@ -9,9 +9,17 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from suite.drive.api.files import create_folder
-from suite.drive.utils import apply_file_size_delta, get_user_folder
-from suite.drive.utils.files import FileManager, storage_key
+from suite import drive
+from suite.drive._core import nodes as node_core
+from suite.drive._core.access import grant
+from suite.drive._core.roles import EDIT, READ, UPLOAD
+from suite.drive.webdav.tests.utils import (
+    drop_nodes,
+    file_node,
+    folder_node,
+    node_principals,
+    personal_dav_root,
+)
 from suite.drive.wopi import craft
 from suite.drive.wopi.token import validate_wopi_token
 
@@ -23,6 +31,9 @@ STAFF = "drive-nora-staff@example.com"
 PORTAL = "drive-nora-portal@example.com"
 WITH_NORA = ["frappe", "suite", "nora"]
 WITHOUT_NORA = ["frappe", "suite"]
+# What a caller with no link in the request carries into a token (craft.link_proofs), and its principals.
+NO_PROOFS = {"links": (), "tickets": ()}
+OPEN_PRINCIPALS = SimpleNamespace(open=("$PUBLIC",), link_tickets=())
 
 
 def _user(email: str, user_type: str) -> str:
@@ -46,6 +57,12 @@ def _remove_user(email: str) -> None:
     frappe.set_user("Administrator")
     if frappe.db.exists("User", email):
         frappe.delete_doc("User", email, force=True, ignore_permissions=True, delete_permanently=True)
+
+
+def _node(title: str = "quote.docx", **fields) -> frappe._dict:
+    """A file node as the editor endpoints read it, for the tests that stand the Drive's answers in."""
+    row = {"name": "a-file-id", "kind": "file", "state": "Active", "parent_node": "a-folder", "read_only": 0}
+    return frappe._dict({**row, "title": title, **fields})
 
 
 class TestWhichEditorTakesWhichFile(IntegrationTestCase):
@@ -107,19 +124,18 @@ class TestWhatThePageIsToldToOpen(IntegrationTestCase):
         requested=None,
         imports=0,
         uploadable=True,
+        state="Active",
+        read_only=0,
+        principals=OPEN_PRINCIPALS,
     ):
-        # _not_in_disk: a file whose bytes the Drive stores (craft.get_craft_editor_config, GHSA-73gm)
-        document = SimpleNamespace(
-            file_name=file_name, is_folder=0, folder="a-folder", _not_in_disk=lambda: False
-        )
-
-        def permission(doc, ptype, user=None):
-            return {"read": readable, "upload": uploadable}.get(ptype, writable)
-
+        # `readable_file` is the Drive's answer to « may this caller read this file node » (None when not), `check` its
+        # answer to the right to edit it, `may_upload_to` the right to add a file to its folder.
+        row = _node(file_name, state=state, read_only=read_only) if exists and readable else None
         with (
-            patch.object(craft.frappe.db, "exists", return_value=exists),
-            patch.object(craft.frappe, "get_doc", return_value=document),
-            patch("suite.drive.api.permissions.user_has_permission", side_effect=permission),
+            patch.object(craft, "readable_file", return_value=row),
+            patch.object(craft, "check", return_value=writable),
+            patch.object(craft, "may_upload_to", return_value=uploadable),
+            patch.object(craft, "principals_for_request", return_value=principals),
             patch.object(craft, "installed_version", return_value=version),
             patch.object(
                 craft, "generate_wopi_token", return_value={"access_token": "token", "access_token_ttl": 42}
@@ -136,7 +152,7 @@ class TestWhatThePageIsToldToOpen(IntegrationTestCase):
         self.assertEqual(answer["wopi_src"], "/wopi/files/a-file-id")
         self.assertEqual((answer["access_token"], answer["access_token_ttl"]), ("token", 42))
         self.assertTrue(answer["can_write"])
-        mint.assert_called_once_with("a-file-id", can_write=True)
+        mint.assert_called_once_with("a-file-id", can_write=True, **NO_PROOFS)
 
     def test_the_editor_is_told_the_locale_of_the_person_and_the_country(self):
         """`fr-CH`: the editor shows `CHF 5'478.45` (GridCraft's number_locale), as Excel does with Swiss settings."""
@@ -163,7 +179,7 @@ class TestWhatThePageIsToldToOpen(IntegrationTestCase):
         answer, mint = self.ask(writable=False)
         self.assertTrue(answer["available"], answer)
         self.assertFalse(answer["can_write"])
-        mint.assert_called_once_with("a-file-id", can_write=False)
+        mint.assert_called_once_with("a-file-id", can_write=False, **NO_PROOFS)
 
     def test_a_missing_file_and_an_unreadable_one_answer_the_same_and_mint_nothing(self):
         for kwargs in ({"exists": False}, {"readable": False}):
@@ -197,7 +213,7 @@ class TestWhatThePageIsToldToOpen(IntegrationTestCase):
         self.assertEqual(answer["save_as"], "Budget.xlsx")
         # the person may add the new file to the folder; the original is never written, whatever their rights on it
         self.assertTrue(answer["can_write"])
-        mint.assert_called_once_with("a-file-id", can_write=False)
+        mint.assert_called_once_with("a-file-id", can_write=False, **NO_PROOFS)
         answer, _mint = self.ask(file_name="lettre.odt", imports=1)
         self.assertEqual((answer["editor"], answer["save_as"]), ("word", "lettre.docx"))
 
@@ -229,7 +245,65 @@ class TestWhatThePageIsToldToOpen(IntegrationTestCase):
         answer, mint = self.ask(file_name="quote.docx", imports=1, writable=True)
         self.assertNotIn("imported", answer)
         self.assertNotIn("save_as", answer)
-        mint.assert_called_once_with("a-file-id", can_write=True)
+        mint.assert_called_once_with("a-file-id", can_write=True, **NO_PROOFS)
+
+    def test_a_file_in_the_trash_is_not_opened(self):
+        answer, mint = self.ask(state="Trashed")
+        self.assertEqual(answer, {"available": False, "reason": "File not found"})
+        mint.assert_not_called()
+
+    def test_a_read_only_file_is_opened_with_a_token_that_cannot_write(self):
+        answer, mint = self.ask(read_only=1, writable=True)
+        self.assertTrue(answer["available"], answer)
+        self.assertFalse(answer["can_write"])
+        mint.assert_called_once_with("a-file-id", can_write=False, **NO_PROOFS)
+
+    def test_a_visitor_of_a_share_link_carries_the_proof_of_the_link_into_the_token(self):
+        visitor = SimpleNamespace(open=("$PUBLIC", "a-link"), link_tickets=(("a-link", "a-ticket"),))
+        _answer, mint = self.ask(principals=visitor)
+        mint.assert_called_once_with(
+            "a-file-id", can_write=True, links=("a-link",), tickets=(("a-link", "a-ticket"),)
+        )
+
+
+class TestWhoMayReadWhat(IntegrationTestCase):
+    """`readable_file` answers one thing for a missing id, a folder and a file the caller cannot reach."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for email in (STAFF, PORTAL):
+            _user(email, "System User")
+        cls.addClassCleanup(_remove_user, PORTAL)
+        cls.addClassCleanup(_remove_user, STAFF)
+        cls.home = personal_dav_root(STAFF)
+
+    def setUp(self):
+        self.folder = folder_node(STAFF, self.home, f"nora-{frappe.generate_hash(length=6)}")
+        self.file = file_node(STAFF, self.folder, "quote.docx", b"DOCX").name
+        self.addCleanup(drop_nodes, [self.file, self.folder])
+
+    def readable(self, node, user):
+        from suite.drive.framework import principals_for
+
+        return craft.readable_file(node, principals_for(user))
+
+    def test_the_owner_reads_their_file(self):
+        self.assertEqual(self.readable(self.file, STAFF).name, self.file)
+
+    def test_a_folder_a_missing_id_and_a_stranger_s_file_answer_the_same(self):
+        self.assertIsNone(self.readable(self.folder, STAFF))
+        self.assertIsNone(self.readable("no-such-node", STAFF))
+        self.assertIsNone(self.readable("", STAFF))
+        self.assertIsNone(self.readable(self.file, PORTAL))
+
+    def test_the_right_to_add_a_file_follows_the_folder(self):
+        from suite.drive.framework import principals_for
+
+        self.assertTrue(craft.may_upload_to(self.folder, principals_for(STAFF)))
+        self.assertFalse(craft.may_upload_to(self.folder, principals_for(PORTAL)))
+        self.assertFalse(craft.may_upload_to(self.file, principals_for(STAFF)), "a file is no folder")
+        self.assertFalse(craft.may_upload_to(None, principals_for(STAFF)))
 
 
 class TestNoraIsForStaff(IntegrationTestCase):
@@ -278,13 +352,9 @@ class TestNoraIsForStaff(IntegrationTestCase):
         """What the page of `user` is told, through the endpoint (the file and the build stood in)."""
         frappe.set_user(user)
         with (
-            patch.object(craft.frappe.db, "exists", return_value=True),
-            patch.object(
-                craft.frappe,
-                "get_doc",
-                return_value=SimpleNamespace(file_name="quote.docx", is_folder=0, _not_in_disk=lambda: False),
-            ),
-            patch("suite.drive.api.permissions.user_has_permission", return_value=True),
+            patch.object(craft, "readable_file", return_value=_node()),
+            patch.object(craft, "check", return_value=True),
+            patch.object(craft, "principals_for_request", return_value=OPEN_PRINCIPALS),
             patch.object(craft, "installed_version", return_value="0.7.0"),
             patch.object(
                 craft, "generate_wopi_token", return_value={"access_token": "t", "access_token_ttl": 1}
@@ -346,13 +416,13 @@ class TestACopy(IntegrationTestCase):
         self.assertEqual(len(cleaned), 140)
         self.assertTrue(cleaned.endswith(".docx"))
 
-    def copy(self, source_name, new_name, body=b"x"):
-        source = SimpleNamespace(file_name=source_name, folder="a-folder", is_folder=0)
+    def copy(self, source_name, new_name, body=b"x", uploadable=True, readable=True):
+        source = _node(source_name) if readable else None
         request = SimpleNamespace(get_data=lambda: body)
         with (
-            patch.object(craft.frappe.db, "exists", return_value=True),
-            patch.object(craft.frappe.db, "get_value", return_value=source),
-            patch("suite.drive.api.permissions.user_has_permission", return_value=True),
+            patch.object(craft, "readable_file", return_value=source),
+            patch.object(craft, "may_upload_to", return_value=uploadable),
+            patch.object(craft, "principals_for_request", return_value=OPEN_PRINCIPALS),
             patch.object(craft.frappe, "request", request, create=True),
         ):
             return SAVE_COPY("a-file-id", new_name)
@@ -367,21 +437,16 @@ class TestACopy(IntegrationTestCase):
             self.copy("quote.docx", "copy.docx", body=b"")
 
     def test_a_copy_needs_the_right_to_upload_in_the_folder(self):
-        def permission(doc, ptype, user=None):
-            return ptype == "read"
+        with self.assertRaises(frappe.PermissionError):
+            self.copy("quote.docx", "copy.docx", uploadable=False)
 
-        source = SimpleNamespace(file_name="quote.docx", folder="a-folder", is_folder=0)
-        with (
-            patch.object(craft.frappe.db, "exists", return_value=True),
-            patch.object(craft.frappe.db, "get_value", return_value=source),
-            patch("suite.drive.api.permissions.user_has_permission", side_effect=permission),
-        ):
-            with self.assertRaises(frappe.PermissionError):
-                SAVE_COPY("a-file-id", "copy.docx")
+    def test_a_copy_of_a_file_the_caller_cannot_read_is_told_as_a_missing_file(self):
+        with self.assertRaises(frappe.DoesNotExistError):
+            self.copy("quote.docx", "copy.docx", readable=False)
 
 
 # The accounts of the import tests: the owner of a folder and a desk colleague. Made here, kept from one run to the next
-# with their own Drive folder, as test_drive_boundaries keeps its own; every file a test makes is removed after it.
+# with their own Personal Root; every node a test makes is removed after it.
 OWNER = "drive-import-owner@example.com"
 COLLEAGUE = "drive-import-colleague@example.com"
 # How an .xlsx begins (a ZIP archive), then anything: the server checks the package, the editor wrote it.
@@ -391,28 +456,20 @@ SAVE_IMPORT = getattr(craft.save_import, "__wrapped__", craft.save_import)
 
 
 def _drive_user(email: str) -> str:
-    """A desk account with the role every account of the site holds (Suite User) and its own Drive folder."""
+    """A desk account with the role every account of the site holds (Suite User) and its own Drive."""
     _user(email, "System User")
     user = frappe.get_doc("User", email)
     if "Suite User" not in {row.role for row in user.roles}:
         user.append("roles", {"role": "Suite User"})
         with patch("suite.mail.events._should_provision_mail", return_value=False):
             user.save(ignore_permissions=True)
-    frappe.set_user(email)
-    try:
-        get_user_folder(email)
-    finally:
-        frappe.set_user("Administrator")
+    personal_dav_root(email)
     return email
 
 
-def _grant(entity: str, user: str, **rights) -> None:
-    """The owner shares `entity` with `user` (scenery). Without the share's notification job, which a commit would let
-    into the queue (drive_permission.after_insert)."""
-    with patch.object(frappe, "enqueue"):
-        frappe.get_doc({"doctype": "Drive Permission", "entity": entity, "user": user, **rights}).insert(
-            ignore_permissions=True
-        )
+def _share(node: str, user: str, role: int) -> None:
+    """The owner shares `node` with `user` at `role` (scenery), telling nobody."""
+    grant(node, user, role, node_principals(OWNER), tell_target=False)
 
 
 class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
@@ -431,57 +488,29 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
         frappe.db.commit()
 
     def setUp(self):
-        frappe.flags.mute_drive_activity_log = True
-        self.addCleanup(setattr, frappe.flags, "mute_drive_activity_log", False)
-        self.manager = FileManager()
-        if self.manager.flat or self.manager.s3_enabled:
-            self.skipTest("the Drive keeps its files in a tree on this site's disk only there")
         self.suffix = frappe.generate_hash(length=8)
+        # every node a test makes, for the clean-up: a save commits, so what it made is removed by hand
         self.made = []
-        # where each file made here keeps its bytes, for a row a test deleted itself
-        self.places = {}
         self.addCleanup(self.remove_made)
-        with self.set_user(OWNER):
-            home = get_user_folder(OWNER).name
-            self.folder = create_folder(f"drive-import-{self.suffix}", home).name
-            self.made.append(self.folder)
-            self.original = self.store(
-                f"Budget {self.suffix}.xls", ORIGINAL_BYTES, "application/vnd.ms-excel"
-            )
-        self.before = frappe.db.get_value(
-            "File", self.original, ["file_size", "content_hash", "modified", "file_modified"], as_dict=True
-        )
-
-    def store(self, name, content, mime_type):
-        """A file of the session's person in the test folder, stored as the Drive stores a new one."""
-        with patch.object(craft.frappe, "publish_realtime"):
-            name = craft.store_new_file(name, self.folder, mime_type, content).name
-        self.made.append(name)
-        self.places[name] = frappe.db.get_value("File", name, "file_url")
-        return name
+        self.home = personal_dav_root(OWNER)
+        self.folder = folder_node(OWNER, self.home, f"drive-import-{self.suffix}")
+        self.original = file_node(OWNER, self.folder, f"Budget {self.suffix}.xls", ORIGINAL_BYTES).name
+        self.before = self.state_of(self.original)
 
     def remove_made(self):
         frappe.set_user("Administrator")
         frappe.db.rollback()
-        # files first, their folder last; the sizes they added to the folders above them taken off again
-        for name in reversed(self.made):
-            row = frappe.db.get_value(
-                "File", name, ["file_url", "is_folder", "folder", "file_size"], as_dict=True
-            )
-            if row and not row.is_folder and row.file_size:
-                apply_file_size_delta(row.folder, -row.file_size)
-            url = row.file_url if row else self.places.get(name)
-            if url:
-                place = self.manager.site_folder / storage_key(url)
-                if row and row.is_folder and place.is_dir():
-                    place.rmdir()
-                elif place.is_file():
-                    place.unlink()
-            frappe.db.delete("Drive Permission", {"entity": name})
-            for field in ("original", "saved_file"):
-                frappe.db.delete(craft.SAVED_IMPORT, {field: name})
-            frappe.db.delete("File", {"name": name})
+        nodes = [*self.made, self.original, self.folder]
+        for field in ("original", "saved_file"):
+            frappe.db.delete(craft.SAVED_IMPORT, {field: ["in", nodes]})
+        drop_nodes(nodes)
         frappe.db.commit()
+
+    def store(self, name, content, parent=None):
+        """A file of the owner's in the test folder."""
+        node = file_node(OWNER, parent or self.folder, name, content).name
+        self.made.append(node)
+        return node
 
     def save(self, user, body=XLSX_BODY, file_id=None):
         """`user` saves `body` as the editor hands it over, for the original or `file_id`."""
@@ -489,104 +518,91 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
         with (
             self.set_user(user),
             patch.object(craft.frappe, "request", request, create=True),
-            patch.object(craft.frappe, "publish_realtime"),
+            patch("suite.drive._core.previews.enqueue_render"),
         ):
             answer = SAVE_IMPORT(file_id or self.original)
         self.made.append(answer["file_id"])
-        self.places[answer["file_id"]] = frappe.db.get_value("File", answer["file_id"], "file_url")
         return answer
 
-    def bytes_of(self, name):
-        return FileManager().get_file(frappe.get_doc("File", name)).read()
+    def state_of(self, node):
+        return frappe.db.get_value(
+            "Drive Node", node, ["blob", "size", "content_modified", "modified"], as_dict=True
+        )
+
+    def bytes_of(self, node):
+        with self.set_user(OWNER):
+            stream, _mime = drive.read_file(node)
+            return stream.read()
 
     def names_in_folder(self):
-        return set(frappe.get_all("File", filters={"folder": self.folder}, pluck="file_name"))
+        return set(frappe.get_all("Drive Node", filters={"parent_node": self.folder}, pluck="title"))
 
     def assert_the_original_is_untouched(self):
         self.assertEqual(self.bytes_of(self.original), ORIGINAL_BYTES)
-        after = frappe.db.get_value(
-            "File", self.original, ["file_size", "content_hash", "modified", "file_modified"], as_dict=True
-        )
-        self.assertEqual(after, self.before)
+        self.assertEqual(self.state_of(self.original), self.before)
 
     def test_the_owner_s_save_is_a_new_private_xlsx_of_theirs_next_to_the_original(self):
-        folder_size = frappe.db.get_value("File", self.folder, "file_size")
         answer = self.save(OWNER)
         self.assertEqual(answer["file_name"], f"Budget {self.suffix}.xlsx")
         row = frappe.db.get_value(
-            "File",
+            "Drive Node",
             answer["file_id"],
-            ["folder", "owner", "is_private", "mime_type", "file_size", "content_hash"],
+            ["parent_node", "owner", "kind", "state", "size", "blob"],
             as_dict=True,
         )
-        self.assertEqual(row.folder, self.folder)
-        self.assertEqual(row.owner, OWNER)
-        self.assertEqual(row.is_private, 1)
-        self.assertEqual(row.mime_type, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        self.assertEqual(row.file_size, len(XLSX_BODY))
-        self.assertEqual(row.content_hash, hashlib.sha256(XLSX_BODY).hexdigest())
+        self.assertEqual(
+            (row.parent_node, row.owner, row.kind, row.state), (self.folder, OWNER, "file", "Active")
+        )
+        self.assertEqual(row.size, len(XLSX_BODY))
+        blob = frappe.db.get_value("File Blob", row.blob, ["checksum", "is_private"], as_dict=True)
+        self.assertEqual(blob.checksum, hashlib.sha256(XLSX_BODY).hexdigest())
+        self.assertEqual(blob.is_private, 1)
         self.assertEqual(self.bytes_of(answer["file_id"]), XLSX_BODY)
-        # the folder holds it, as it holds an upload
-        self.assertEqual(frappe.db.get_value("File", self.folder, "file_size"), folder_size + len(XLSX_BODY))
         self.assert_the_original_is_untouched()
 
     def test_a_taken_name_gets_the_first_free_one_and_the_first_file_stays(self):
         first = self.save(OWNER)
         second = self.save(OWNER, body=XLSX_BODY + b" and later")
         self.assertEqual(first["file_name"], f"Budget {self.suffix}.xlsx")
-        self.assertEqual(second["file_name"], f"Budget {self.suffix} (1).xlsx")
+        self.assertEqual(second["file_name"], f"Budget {self.suffix} (2).xlsx")
         self.assertEqual(self.bytes_of(first["file_id"]), XLSX_BODY)
         self.assertEqual(self.bytes_of(second["file_id"]), XLSX_BODY + b" and later")
         self.assert_the_original_is_untouched()
 
-    def test_bytes_no_row_names_are_never_written_over(self):
-        """A place on the disk that holds bytes without a row (an upload whose request failed) is left as it is."""
-        folder_url = frappe.db.get_value("File", self.folder, "file_url")
-        stray = self.manager.site_folder / storage_key(folder_url) / f"Budget {self.suffix}.xlsx"
-        stray.write_bytes(b"bytes nobody names")
-        self.addCleanup(lambda: stray.unlink(missing_ok=True))
-        answer = self.save(OWNER)
-        self.assertEqual(answer["file_name"], f"Budget {self.suffix} (1).xlsx")
-        self.assertEqual(stray.read_bytes(), b"bytes nobody names")
-        self.assertEqual(self.bytes_of(answer["file_id"]), XLSX_BODY)
-
     def test_a_folder_in_the_trash_takes_no_new_file(self):
-        frappe.db.set_value("File", self.folder, "status", "Trashed", update_modified=False)
+        node_core.update(node_principals(OWNER), self.folder, state="Trashed")
         frappe.db.commit()
-        self.addCleanup(frappe.db.commit)
-        self.addCleanup(frappe.db.set_value, "File", self.folder, "status", "Active", update_modified=False)
-        with self.assertRaises(frappe.ValidationError):
+        with self.assertRaises(frappe.PermissionError):
             self.save(OWNER)
         self.assertEqual(self.names_in_folder(), {f"Budget {self.suffix}.xls"})
 
     def test_a_copy_of_a_native_document_is_stored_by_the_same_rules(self):
         """Save As of an .xlsx (save_copy): a new file of its type next to it, named as asked or the first free name."""
-        with self.set_user(OWNER):
-            sheet = self.store(f"Sheet {self.suffix}.xlsx", XLSX_BODY, craft.MIME_TYPES["xlsx"])
+        sheet = self.store(f"Sheet {self.suffix}.xlsx", XLSX_BODY)
         request = SimpleNamespace(get_data=lambda: XLSX_BODY + b" saved as")
         with (
             self.set_user(OWNER),
             patch.object(craft.frappe, "request", request, create=True),
-            patch.object(craft.frappe, "publish_realtime"),
+            patch("suite.drive._core.previews.enqueue_render"),
         ):
             answer = SAVE_COPY(sheet, f"Sheet {self.suffix}.xlsx")
         self.made.append(answer["file_id"])
-        self.assertEqual(answer["file_name"], f"Sheet {self.suffix} (1).xlsx")
+        self.assertEqual(answer["file_name"], f"Sheet {self.suffix} (2).xlsx")
         self.assertEqual(self.bytes_of(answer["file_id"]), XLSX_BODY + b" saved as")
         self.assertEqual(self.bytes_of(sheet), XLSX_BODY)
-        self.assertEqual(frappe.db.get_value("File", answer["file_id"], "owner"), OWNER)
+        self.assertEqual(frappe.db.get_value("Drive Node", answer["file_id"], "owner"), OWNER)
 
     def test_a_colleague_who_may_read_the_original_but_not_add_to_its_folder_is_refused(self):
-        _grant(self.original, COLLEAGUE, read=1)
+        _share(self.original, COLLEAGUE, READ)
         with self.assertRaises(frappe.PermissionError):
             self.save(COLLEAGUE)
         self.assertEqual(self.names_in_folder(), {f"Budget {self.suffix}.xls"})
         self.assert_the_original_is_untouched()
 
     def test_a_colleague_who_may_add_to_the_folder_saves_a_file_of_their_own(self):
-        _grant(self.folder, COLLEAGUE, read=1, upload=1)
+        _share(self.folder, COLLEAGUE, UPLOAD)
         answer = self.save(COLLEAGUE)
-        self.assertEqual(frappe.db.get_value("File", answer["file_id"], "owner"), COLLEAGUE)
+        self.assertEqual(frappe.db.get_value("Drive Node", answer["file_id"], "owner"), COLLEAGUE)
         self.assert_the_original_is_untouched()
 
     def test_someone_who_cannot_read_the_original_is_told_it_does_not_exist(self):
@@ -602,9 +618,8 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
         self.assert_the_original_is_untouched()
 
     def test_a_type_no_editor_imports_is_refused(self):
-        with self.set_user(OWNER):
-            native = self.store(f"Quote {self.suffix}.docx", XLSX_BODY, craft.MIME_TYPES["docx"])
-            text = self.store(f"Notes {self.suffix}.txt", b"notes", "text/plain")
+        native = self.store(f"Quote {self.suffix}.docx", XLSX_BODY)
+        text = self.store(f"Notes {self.suffix}.txt", b"notes")
         for name in (native, text):
             with self.subTest(name=name), self.assertRaises(frappe.ValidationError):
                 self.save(OWNER, file_id=name)
@@ -613,12 +628,11 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
             {f"Budget {self.suffix}.xls", f"Quote {self.suffix}.docx", f"Notes {self.suffix}.txt"},
         )
 
-    def test_the_save_counts_against_the_person_s_quota(self):
-        full = {"limit": 100, "total_size": 100 - len(XLSX_BODY) + 1}
-        with (
-            patch("suite.drive.api.storage.get_storage_usage", return_value=full),
-            self.assertRaises(ValueError),
-        ):
+    def test_the_save_counts_against_the_roots_quota(self):
+        """The Drive's own call charges the bytes to the root of the folder, whose quota refuses what does not fit."""
+        used = int(frappe.db.get_value("Drive Root", self.home, "used_bytes") or 0)
+        frappe.db.set_value("Drive Root", self.home, "quota_bytes", used + len(XLSX_BODY) - 1)
+        with self.assertRaises(drive.DriveOverQuota):
             self.save(OWNER)
         self.assertEqual(self.names_in_folder(), {f"Budget {self.suffix}.xls"})
 
@@ -635,36 +649,30 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
             self.assertEqual(craft.saved_from(first), [])
             self.assertEqual(craft.saved_from("no-such-file"), [])
         # a colleague who may read them but not write them gets none; one who may write them gets both
-        _grant(self.folder, COLLEAGUE, read=1)
+        _share(self.folder, COLLEAGUE, READ)
         with self.set_user(COLLEAGUE):
             self.assertEqual(craft.saved_from(self.original), [])
-        frappe.db.set_value("Drive Permission", {"entity": self.folder, "user": COLLEAGUE}, "write", 1)
+        _share(self.folder, COLLEAGUE, EDIT)
         with self.set_user(COLLEAGUE):
             self.assertEqual(craft.saved_from(self.original), [second, first])
         # a file in the bin is not one, nor is any file under a folder in the bin
-        frappe.db.set_value("File", second, "status", "Trashed", update_modified=False)
+        node_core.update(node_principals(OWNER), second, state="Trashed")
         with self.set_user(OWNER):
             self.assertEqual(craft.saved_from(self.original), [first])
-        frappe.db.set_value("File", self.folder, "status", "Trashed", update_modified=False)
-        frappe.db.commit()
-        self.addCleanup(frappe.db.commit)
-        self.addCleanup(frappe.db.set_value, "File", self.folder, "status", "Active", update_modified=False)
+        node_core.update(node_principals(OWNER), self.folder, state="Trashed")
         with self.set_user(OWNER):
             self.assertEqual(craft.saved_from(self.original), [])
 
-    def test_a_file_a_record_names_is_deleted_for_good_and_takes_its_record_with_it(self):
-        """The nightly purge deletes a removed file (api/scripts.py, clear_deleted_files): the record of a save, which names
-        it, never blocks the delete (hooks.ignore_links_on_delete) and goes with it (File.after_delete)."""
+    def test_a_node_a_record_names_is_deleted_for_good_and_takes_its_record_with_it(self):
+        """The purge of the trash (nodes.purge) removes the record of a save with the original or the saved file."""
         saved = self.save(OWNER)["file_id"]
         again = self.save(OWNER)["file_id"]
+        principals = node_principals(OWNER)
 
-        def purge(name):
-            # as the bin leaves it: Removed, its size taken off its folders
-            size, folder = frappe.db.get_value("File", name, ["file_size", "folder"])
-            apply_file_size_delta(folder, -size)
-            frappe.db.set_value("File", name, "status", "Removed", update_modified=False)
-            frappe.get_doc("File", name).delete(ignore_permissions=True)
-            self.assertFalse(frappe.db.exists("File", name))
+        def purge(node):
+            node_core.update(principals, node, state="Trashed")
+            node_core.purge(principals, node)
+            self.assertFalse(frappe.db.exists("Drive Node", node))
 
         purge(saved)
         self.assertFalse(frappe.db.exists(craft.SAVED_IMPORT, {"saved_file": saved}))
@@ -674,10 +682,8 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
         # the original gone, the record of the other save goes with it
         purge(self.original)
         self.assertFalse(frappe.db.exists(craft.SAVED_IMPORT, {"saved_file": again}))
-        frappe.db.commit()
 
     def test_a_record_that_cannot_be_written_stores_nothing(self):
-        folder_size = frappe.db.get_value("File", self.folder, "file_size")
         real_get_doc = craft.frappe.get_doc
 
         def refuse_the_record(*args, **kwargs):
@@ -690,12 +696,8 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
             self.assertRaises(frappe.ValidationError),
         ):
             self.save(OWNER)
+        frappe.db.rollback()
         self.assertEqual(self.names_in_folder(), {f"Budget {self.suffix}.xls"})
-        self.assertEqual(frappe.db.get_value("File", self.folder, "file_size"), folder_size)
-        folder_url = frappe.db.get_value("File", self.folder, "file_url")
-        self.assertFalse(
-            (self.manager.site_folder / storage_key(folder_url) / f"Budget {self.suffix}.xlsx").exists()
-        )
 
     def test_a_site_without_the_record_s_table_still_saves_and_finds_nothing(self):
         # A site whose migrate has not made the table yet: as if the record had another name.
@@ -703,7 +705,7 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
             answer = self.save(OWNER)
             with self.set_user(OWNER):
                 self.assertEqual(craft.saved_from(self.original), [])
-        self.assertTrue(frappe.db.exists("File", answer["file_id"]))
+        self.assertTrue(frappe.db.exists("Drive Node", answer["file_id"]))
         self.assertFalse(frappe.db.exists(craft.SAVED_IMPORT, {"saved_file": answer["file_id"]}))
 
     def test_the_editor_s_token_for_an_import_reads_and_never_writes(self):

@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import hashlib
 import os
 from typing import Any
@@ -13,23 +14,19 @@ from frappe.utils.caching import request_cache
 from suite.utils import log_error
 
 CONFIG_KEYS = [
-    # Mail server: the JMAP URL end users connect to
     "server_url",
     "verify_ssl",
-    # SpamAssassin
     "spamd_host",
     "spamd_port",
     "spamd_scanning_mode",
     "spamd_hybrid_scanning_threshold",
-    # Defaults
+    "enable_email_classification",
     "enable_gravatar",
     "default_gravatar",
     "expand_mailing_list_participants",
-    # Logging (shared by every mail log)
     "log_level",
     "log_file_count",
     "log_max_file_size_mb",
-    # Limits
     "exchange_max_export",
     "exchange_max_import",
     "exchange_export_batch_size",
@@ -39,7 +36,6 @@ CONFIG_KEYS = [
     "max_push_notifications",
     "process_pending_emails_batch_size",
     "process_pending_emails_max_batch_size",
-    # Timeouts
     "scan_message_timeout",
     "process_pending_emails_timeout",
     "exchange_export_timeout",

@@ -12,7 +12,8 @@ interface Clock {
 
 /** Whether the active dayjs locale writes a meridiem (am/pm): 13:00 read through its `LT`. A copy of dayjs without
  *  the localizedFormat plugin prints « LT » as it is, and keeps upstream's patterns. */
-export const usesMeridiem = (day: Clock): boolean => !day.hour(13).minute(0).format('LT').includes('13')
+export const usesMeridiem = (day: Clock): boolean =>
+  !day.hour(13).minute(0).format('LT').includes('13')
 
 /** `day` as a clock time: upstream's 12-hour `pattern` where the locale has a meridiem, `pattern24` elsewhere. */
 export const clockTime = (day: Clock, pattern = 'h:mm a', pattern24 = 'LT'): string =>

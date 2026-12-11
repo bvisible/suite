@@ -54,7 +54,6 @@ POST_ONLY = [
     ("suite.mail.api.mail", None, "screen_email_addresses"),
     ("suite.mail.api.mail", None, "unscreen_email_addresses"),
     ("suite.mail.api.mail", None, "allow_screening_senders"),
-    ("suite.mail.api.mail", None, "move_screening_mails_to_inbox"),
     ("suite.mail.api.mail", None, "screen_out_senders"),
     ("suite.mail.api.mail", None, "undo_screening_verdict"),
     ("suite.calendar.api", None, "create_calendar"),

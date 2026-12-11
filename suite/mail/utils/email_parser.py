@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import re
 from email import message_from_string, policy
 from email.header import decode_header, make_header
@@ -187,9 +188,6 @@ class EmailParser:
             result[f"{check}_pass"] = 0
             result[f"{check}_description"] = None
 
-        # Only the topmost header is trusted. Each hop prepends its own, so headers[0] is the one
-        # our receiving server wrote; anything below it came in with the message and is therefore
-        # attacker-controlled. Reading all of them let a sender forge a "dkim=pass" of their own.
         if headers := self.message.get_all("Authentication-Results"):
             for segment in headers[0].split(";"):
                 segment = remove_whitespace_characters(segment)

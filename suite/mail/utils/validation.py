@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import os
 import re
 from datetime import UTC, datetime
@@ -17,14 +18,11 @@ from pydantic_core import PydanticCustomError
 from suite.mail.utils import get_config
 from suite.mail.utils.dt import UTC_DATETIME_FORMAT
 
-# A domain label is 1-63 chars of letters/digits/hyphens (no leading/trailing hyphen); a domain name is
-# two or more such labels joined by dots, at most 253 chars overall (e.g. "example.com").
 DOMAIN_NAME_PATTERN = re.compile(
     r"^(?=.{1,253}$)(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$"
 )
 
 
-# RFC 8620 §1.2: a JMAP Id is 1 to 255 characters of [A-Za-z0-9_-].
 JMAP_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,255}\Z")
 
 
@@ -46,9 +44,7 @@ def _utc_z(value: str) -> str:
     return dt.astimezone(UTC).strftime(UTC_DATETIME_FORMAT)
 
 
-# A client-supplied id, refused before it can reach a JMAP operation.
 JMAPId = Annotated[str, AfterValidator(_jmap_id)]
-# Any ISO timestamp, re-serialized to the canonical UTC ``...Z`` form; a naive one reads as UTC.
 UtcZ = Annotated[str, AfterValidator(_utc_z)]
 
 

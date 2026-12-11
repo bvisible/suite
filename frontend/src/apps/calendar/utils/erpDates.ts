@@ -15,19 +15,19 @@ export const isErpEvent = (event: any): boolean => !!event?.virtual
  * is already a colour.
  */
 export const swatch = (colour?: string | null): string | undefined => {
-	if (!colour) return undefined
-	return /^[a-z]+$/.test(colour) ? `var(--ink-${colour}-6)` : colour
+  if (!colour) return undefined
+  return /^[a-z]+$/.test(colour) ? `var(--ink-${colour}-6)` : colour
 }
 
 /** The palette an event of the grid is drawn in: late ones in pink, the others in their source's colour. */
 export const erpEventPalette = (event: any, sourcePalette?: string | null): string | undefined =>
-	event?.late ? LATE_PALETTE : sourcePalette || event?.palette || undefined
+  event?.late ? LATE_PALETTE : sourcePalette || event?.palette || undefined
 
 /**
  * Where the document of a date opens: a page of the desk. Only a path of this site is followed, whatever the server
  * says (an address of another site, or a script, would be an open door).
  */
 export const erpEventRoute = (event: any): string => {
-	const route = String(event?.route || '')
-	return /^\/app\/[^\s]*$/.test(route) ? route : ''
+  const route = String(event?.route || '')
+  return /^\/app\/[^\s]*$/.test(route) ? route : ''
 }

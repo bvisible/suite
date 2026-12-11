@@ -32,7 +32,6 @@ export class ConsumerManager {
 		rtpParameters: RtpParameters;
 		paused: boolean;
 	}> {
-		// Validate transport is not closed or failed
 		if (transport.closed) {
 			throw new Error(
 				`Transport ${transport.id} is closed - cannot create consumer`,
@@ -60,7 +59,7 @@ export class ConsumerManager {
 			const consumer = await transport.consume({
 				producerId,
 				rtpCapabilities,
-				paused: true, // Consumers should start paused by default
+				paused: true,
 			});
 			createdConsumer = consumer;
 
@@ -88,16 +87,11 @@ export class ConsumerManager {
 				producerId,
 			);
 
-			// Opted-in video receivers acknowledge readiness before media starts.
 			if (consumer.paused && !(startPaused && consumer.kind === 'video')) {
 				await consumer.resume();
 			}
 
 			if (consumer.kind === 'video' && !consumer.paused) {
-				// Fire-and-forget. PLI/RPLI is a UDP-side signal to the producer;
-				// awaiting it blocks createConsumer's return on the mediasoup
-				// internal round-trip with no observable benefit. Errors are
-				// logged but do not affect consumer readiness.
 				consumer
 					.requestKeyFrame()
 					.then(() => {
@@ -110,7 +104,7 @@ export class ConsumerManager {
 						loggers.consumerManager.warn(
 							'Failed to request key frame for consumer %s: %s',
 							consumer.id,
-							(error as Error).message,
+							error instanceof Error ? error.message : String(error),
 						);
 					});
 			}
@@ -125,7 +119,10 @@ export class ConsumerManager {
 		} catch (consumeError) {
 			if (createdConsumer) this.removeConsumer(createdConsumer.id, true);
 			loggers.consumerManager.error('Failed to create consumer: %o', {
-				error: (consumeError as Error).message,
+				error:
+					consumeError instanceof Error
+						? consumeError.message
+						: String(consumeError),
 				producerId,
 				transportId: transport.id,
 				transportState: transport.dtlsState,
@@ -154,7 +151,7 @@ export class ConsumerManager {
 				loggers.consumerManager.warn(
 					'Error closing consumer %s: %s',
 					consumerId,
-					(error as Error).message,
+					error instanceof Error ? error.message : String(error),
 				);
 			}
 		}
@@ -190,7 +187,7 @@ export class ConsumerManager {
 			loggers.consumerManager.warn(
 				'Failed to request key frame for consumer %s: %s',
 				consumerId,
-				(error as Error).message,
+				error instanceof Error ? error.message : String(error),
 			);
 			return false;
 		}
@@ -230,7 +227,7 @@ export class ConsumerManager {
 			loggers.consumerManager.warn(
 				'Failed to pause consumer %s: %s',
 				consumerId,
-				(error as Error).message,
+				error instanceof Error ? error.message : String(error),
 			);
 			return false;
 		}
@@ -244,7 +241,6 @@ export class ConsumerManager {
 
 		const { consumer } = consumerData;
 		if (consumer.closed) return false;
-		// Readiness acknowledgements may be retried after the first response is lost.
 		if (!consumer.paused) return true;
 
 		try {
@@ -258,7 +254,7 @@ export class ConsumerManager {
 			loggers.consumerManager.warn(
 				'Failed to resume consumer %s: %s',
 				consumerId,
-				(error as Error).message,
+				error instanceof Error ? error.message : String(error),
 			);
 			return false;
 		}
@@ -279,12 +275,11 @@ export class ConsumerManager {
 
 		const { consumer } = consumerData;
 
-		// An omitted temporal cap means the highest available frame rate. Keeping
-		// the previous cap here can leave a downscaled camera unnecessarily choppy.
-		await consumer.setPreferredLayers({
+		const layers: Parameters<typeof consumer.setPreferredLayers>[0] = {
 			spatialLayer,
-			...(temporalLayer == null ? {} : { temporalLayer }),
-		});
+		};
+		if (temporalLayer != null) layers.temporalLayer = temporalLayer;
+		await consumer.setPreferredLayers(layers);
 		return {
 			spatialLayer: consumer.preferredLayers?.spatialLayer ?? spatialLayer,
 			temporalLayer:

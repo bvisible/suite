@@ -1,6 +1,3 @@
-# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
-# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
-from __future__ import annotations
 import frappe
 
 
@@ -9,10 +6,12 @@ def is_thumbnail_path(thumbnail):
 
 
 def execute():
-    if not frappe.db.has_column("Slide", "thumbnail"):
+    if not frappe.db.has_column("Slide", "thumbnail") or not frappe.db.has_column(
+        "Presentation", "thumbnail"
+    ):
         return
 
-    presentations = frappe.get_all("Presentation", fields=["name", "thumbnail"])
+    presentations = frappe.db.sql("SELECT `name`, `thumbnail` FROM `tabPresentation`", as_dict=True)
 
     for presentation in presentations:
         if presentation.thumbnail:
@@ -24,10 +23,7 @@ def execute():
             "thumbnail",
         )
         if is_thumbnail_path(first_slide_thumbnail):
-            frappe.db.set_value(
-                "Presentation",
-                presentation.name,
-                "thumbnail",
-                first_slide_thumbnail,
-                update_modified=False,
+            frappe.db.sql(
+                "UPDATE `tabPresentation` SET `thumbnail` = %s WHERE `name` = %s",
+                (first_slide_thumbnail, presentation.name),
             )

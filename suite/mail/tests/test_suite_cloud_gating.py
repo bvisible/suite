@@ -4,9 +4,11 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from unittest.mock import patch
 
 import frappe
+import requests
 from frappe.tests import IntegrationTestCase
 
 from suite.api.account import forget_logged_in_users, get_logged_in_user
@@ -30,15 +32,15 @@ class SiteConnectionTestCase(IntegrationTestCase):
     """A site whose JMAP server and Suite Cloud are configured, or not, independently of each other."""
 
     def connect(self, jmap: bool, suite_cloud: bool) -> None:
+        self.enterContext(patch("requests.Session.request", side_effect=requests.ConnectionError))
         self.enterContext(self.change_settings("Mail Settings", server_url=JMAP_URL if jmap else ""))
         self.enterContext(
             self.change_settings("Suite Settings", **(SUITE_CLOUD if suite_cloud else NO_SUITE_CLOUD))
         )
-        # Neither may leak in from the site config of whoever runs the tests.
         self.enterContext(patch.dict(frappe.local.conf, {"mail": {}, **{key: None for key in SUITE_CLOUD}}))
         frappe.local.request_cache.clear()
         self.addCleanup(frappe.local.request_cache.clear)
-        forget_logged_in_users()  # kept for an hour otherwise, across tests too
+        forget_logged_in_users()
         self.addCleanup(forget_logged_in_users)
 
 
@@ -72,7 +74,7 @@ class TestMailAndCalendarNeedOnlyTheJmapServer(SiteConnectionTestCase):
         frappe.set_user("Administrator")
         with patch("suite.mail.utils.user.is_jmap_configured", return_value=True):
             self.connect(jmap=False, suite_cloud=False)
-            self.assertFalse(get_logged_in_user()["is_jmap_configured"])  # and now remembered
+            self.assertFalse(get_logged_in_user()["is_jmap_configured"])
 
             with self.change_settings("Mail Settings", server_url=JMAP_URL):
                 frappe.local.request_cache.clear()
@@ -124,10 +126,7 @@ class TestAdminDashboardNeedsSuiteCloud(SiteConnectionTestCase):
         with fake_suite_cloud() as fake:
             fake.domains__create_domain("acme.test", description="Acme")
             fake.domains["acme.test"]["is_verified"] = 1
-            self.assertRaisesRegex(
-                frappe.ValidationError,
-                "JMAP server is not configured",
-                admin.add_member,
+            result = admin.add_member(
                 "heidi",
                 "acme.test",
                 is_admin=False,
@@ -136,7 +135,7 @@ class TestAdminDashboardNeedsSuiteCloud(SiteConnectionTestCase):
                 first_name="Heidi",
                 password="a-strong-password-9",
             )
-            # Refused before Suite Cloud was asked: nothing to create, nothing to clean up.
+            self.assertEqual((result["success"], result["status"]), (False, "Setup failed"))
             self.assertNotIn("heidi@acme.test", fake.accounts)
             self.assertEqual([c for c in fake.calls if c[0] == "mail.accounts.create_account"], [])
 

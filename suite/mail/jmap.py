@@ -1,10 +1,13 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
+import re
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -38,10 +41,9 @@ from jmap.models.responses import SetResponse
 from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
 from suite.mail.store import Entity, get_data_store
 from suite.mail.utils import get_config, log_mail_error
+from suite.mail.utils.reaction import GMAIL_REACTION_TYPE, reaction_payload
 from suite.utils.user import is_system_manager
 
-# Gateway statuses a reverse proxy returns when the JMAP server behind it is down or overloaded,
-# and the rate limit a retry did not clear: all of them "try again shortly", none a bug here.
 UNAVAILABLE_STATUS_CODES = (429, 502, 503, 504)
 
 
@@ -55,9 +57,6 @@ class MailServerUnavailableError(Exception):
     """
 
     http_status_code = 503
-    #: Whether the failure proves the request did nothing on the server: the connection was never
-    #: made, or the server turned the request away unread (429). False is "it may have" - a
-    #: timeout, a dropped connection, a gateway's 502/503/504 (see never_applied).
     not_applied = False
 
     def __init__(
@@ -181,13 +180,26 @@ def get_mailbox_id_by_role(
             raise ValueError(f"No mailbox found with role '{role}'")
         return None
 
+    name = role.title()
+    existing = next(
+        (
+            mailbox["id"]
+            for mailbox in get_cached_mailboxes(account)
+            if not mailbox.get("parentId")
+            and not mailbox.get("role")
+            and (mailbox.get("name") or "").casefold() == name.casefold()
+        ),
+        None,
+    )
     client = get_account_client(account)
     with client.batch() as b:
-        h = b.mail.mailbox.set(
-            create={str(uuid7()): {"name": role.title(), "role": role, "isSubscribed": True}}
-        )
+        if existing:
+            h = b.mail.mailbox.set(update={existing: {"role": role, "isSubscribed": True}})
+        else:
+            h = b.mail.mailbox.set(create={str(uuid7()): {"name": name, "role": role, "isSubscribed": True}})
 
-    if h.result.not_created and raise_exception:
+    failed = h.result.not_updated if existing else h.result.not_created
+    if failed and raise_exception:
         raise ValueError(f"Failed to create mailbox with role '{role}'")
 
     invalidate_jmap_mailboxes_cache(account)
@@ -298,25 +310,12 @@ def format_jmap_error(error: dict | None) -> str:
     return error.get("description") or error.get("type") or _("An unknown error occurred.")
 
 
-# ---------------------------------------------------------------------------
-# jmaplib client glue
-# ---------------------------------------------------------------------------
-
 DEFAULT_TIMEOUT: tuple[float, float] = (30.0, 60.0)
 EXCHANGE_TIMEOUT: tuple[float, float] = (60.0, 180.0)
 
-# One retry, for what cannot be done twice: a read, or a write every mutation of which a literal
-# ifInState guards. A Retry-After past a few seconds is not waited out, since that would park the
-# web worker holding the request.
 RETRY_POLICY = RetryPolicy(max_attempts=2, max_retry_after=5.0)
-# Any other write goes out once. jmaplib counts a 429 or a 503 as "never reached the server" and
-# would re-send it, but a proxy can answer 503 after it forwarded the request - and a mail
-# submitted twice is worse than one reported as failed.
 NO_RETRY = RetryPolicy(max_attempts=1)
 
-# What a call can be refused with, short of the transport failing: by the server (a method
-# error) or by jmaplib before anything is sent - a limit the account advertises, a read-only
-# account, a method or account the session does not offer.
 JMAP_REFUSALS = (
     MethodError,
     CapabilityFieldError,
@@ -325,15 +324,8 @@ JMAP_REFUSALS = (
     NoAccountError,
 )
 
-# Method errors after which the call may nonetheless have been applied: `serverPartialFail` (RFC
-# 8620 §3.6.2, the one error after which server state may have changed) and the two jmaplib
-# raises itself, for an answer it could not read and for a call the server left unanswered.
 MAYBE_APPLIED_ERRORS = ("serverPartialFail", "malformedResult", MISSING_RESPONSE)
 
-# The httpx failures after which nothing can have been sent: the same three jmaplib counts as
-# "the connection never established" (jmap.client), a URL httpx will not open at all, and a proxy
-# that refused the tunnel (httpcore raises ProxyError only for a CONNECT or SOCKS handshake that
-# failed, before the request is written).
 NEVER_SENT = (
     httpx.ConnectError,
     httpx.ConnectTimeout,
@@ -342,19 +334,13 @@ NEVER_SENT = (
     httpx.ProxyError,
 )
 
-# How long a failed JMAP Account sync is left alone (seconds), so that one which keeps failing is
-# not run, and logged, by every request.
 SYNC_BACK_OFF = 5 * 60
 
 MAIL_URN = "urn:ietf:params:jmap:mail"
 SUBMISSION_URN = "urn:ietf:params:jmap:submission"
 
-# Same shape the old CoreService class cache had: shared across requests in one process,
-# keyed per account so the data is reused by every user with access to the account.
 _lookup_cache: TTLCache = TTLCache(maxsize=100_000, ttl=60 * 60)
 
-# Named rather than left to the server: Stalwart's default set leaves out `isVisible`, which
-# read as every calendar being hidden.
 CALENDAR_PROPERTIES = [
     "id",
     "name",
@@ -419,7 +405,6 @@ def translated_errors(http: httpx.Client | None = None) -> Iterator[None]:
     except TransportError as e:
         cause = e.__cause__ or getattr(http, "last_error", None)
         if isinstance(cause, httpx.UnsupportedProtocol):
-            # A server URL httpx cannot speak to is a misconfiguration, not an outage.
             raise
         raise MailServerUnavailableError(not_applied=isinstance(cause, NEVER_SENT)) from e
     except RequestError as e:
@@ -447,7 +432,6 @@ def never_applied(error: Exception) -> bool:
     if isinstance(error, RequestError):
         return error.status is not None and error.status < 500
     if isinstance(error, TransportError):
-        # translated_errors lets one through only for a URL that cannot be opened.
         return True
 
     refused_unsent = (CapabilityFieldError, CapabilityNotSupportedError, ReadOnlyAccountError, NoAccountError)
@@ -468,12 +452,7 @@ class SuiteJMAPClient(JMAPClient):
     upkeep (re-cache + JMAP Account resync) when the server reports a new session state."""
 
     user: str | None = None
-    #: When the JMAP Account sync a session refresh owes may be tried again (time.time()), after
-    #: one that failed; None when none is owed. Shared by the peers, and kept with the cached
-    #: session for the requests that follow.
     sync_owed_after: float | None = None
-    #: This client and every account view made from it, which share one session: a refresh on
-    #: any of them is a refresh for all. get_jmap_client and account_view keep the list.
     peers: list[SuiteJMAPClient] | tuple[SuiteJMAPClient, ...] = ()
 
     def execute(self, batch, *, extra_using: frozenset[str] = frozenset()) -> None:
@@ -486,9 +465,6 @@ class SuiteJMAPClient(JMAPClient):
         finally:
             self.retry_policy = policy
 
-        # The batch is answered and its handles are resolved: a refresh or a sync that fails must
-        # not turn an applied write into a failure the caller retries. A session that could not
-        # be refreshed stays marked stale, so the next call tries again.
         try:
             if self.session_stale:
                 self._refresh_and_sync()
@@ -509,8 +485,6 @@ class SuiteJMAPClient(JMAPClient):
         with translated_errors():
             self.refresh_session()
 
-        # Move the peers on too, or each would notice the same change on its next call and
-        # fetch the session and resync the accounts again in its turn.
         for peer in self.peers:
             if peer is not self:
                 peer.session = self.session
@@ -534,7 +508,6 @@ class SuiteJMAPClient(JMAPClient):
         caching from here would put "nothing owed" over the mark of a sync that failed there.
         """
 
-        # Lazy import to avoid a circular dependency (jmap_account -> suite.mail.jmap).
         from suite.mail.doctype.jmap_account.jmap_account import sync_jmap_accounts
 
         owed_after = None
@@ -550,7 +523,26 @@ class SuiteJMAPClient(JMAPClient):
         store_cached_session(self.user, self.session, sync_owed_after=owed_after)
 
 
-@request_cache
+_provisioned_user: ContextVar[str | None] = ContextVar("mail_provisioned_user", default=None)
+
+
+@contextmanager
+def provisioning(user: str) -> Iterator[None]:
+    """Let the setup of ``user``'s new Mail account reach the mail server while the user is disabled."""
+
+    token = _provisioned_user.set(user)
+    try:
+        yield
+    finally:
+        _provisioned_user.reset(token)
+
+
+def is_provisioning(user: str) -> bool:
+    """Whether ``user``'s Mail account is being set up in this context (see ``provisioning``)."""
+
+    return _provisioned_user.get() == user
+
+
 def get_jmap_client(
     user: str,
     ignore_permissions: bool = False,
@@ -560,10 +552,12 @@ def get_jmap_client(
     """Returns an authenticated JMAP client for the user, reviving the Redis-cached session
     when possible so no discovery round trip is made.
 
-    Cached per request so the many helpers that resolve a client for the same user reuse one
-    instance (and skip the repeated password decryption / session parsing).
+    The client is cached per request so the many helpers that resolve one for the same user reuse
+    it (and skip the repeated password decryption / session parsing). The checks here are not
+    cached: a client built during account setup must not outlive it for a disabled user.
     ``allow_disabled`` is for server-side cleanup that must still reach the mail server on
-    behalf of a user who has just been disabled; requests never pass it.
+    behalf of a user who has just been disabled; requests never pass it. Account setup reaches
+    a disabled user's new account through ``provisioning`` instead.
     """
 
     if not ignore_permissions:
@@ -576,9 +570,14 @@ def get_jmap_client(
             )
 
     enabled = frappe.get_cached_value("User", user, "enabled")
-    if enabled is None or (not enabled and not allow_disabled):
+    if enabled is None or (not enabled and not allow_disabled and not is_provisioning(user)):
         frappe.throw(_("User {0} does not exist or is disabled.").format(frappe.bold(user)))
 
+    return _connect_jmap_client(user, timeout)
+
+
+@request_cache
+def _connect_jmap_client(user: str, timeout: tuple[float, float]) -> SuiteJMAPClient:
     # //// Neoffice (v15) — `["!=", None]` renders as `!= NULL`, which SQL never matches: on Frappe v15 this
     # //// lookup found nothing, so every user with a mailbox was told it had no JMAP settings (is_jmap_configured
     # //// in suite/mail/utils/user.py has the same note). "is set" reads the same on v15 and v16; keep it until
@@ -635,10 +634,12 @@ def get_jmap_client(
 
     client.user = user
     client.peers = [client]
+    if not hasattr(frappe.local, "mail_http_clients"):
+        frappe.local.mail_http_clients = []
+    frappe.local.mail_http_clients.append(http)
     return client
 
 
-@request_cache
 def get_account_client(
     account: str, ignore_permissions: bool = False, timeout: tuple[float, float] = DEFAULT_TIMEOUT
 ) -> SuiteJMAPClient:
@@ -653,11 +654,11 @@ def get_account_client(
         return client
 
     user = get_user_for_jmap_account(account, raise_exception=True)
-    return account_view(
-        get_jmap_client(user, ignore_permissions=ignore_permissions, timeout=timeout), account
-    )
+    client = get_jmap_client(user, ignore_permissions=ignore_permissions, timeout=timeout)
+    return account_view(client, account)
 
 
+@request_cache
 def account_view(client: SuiteJMAPClient, account: str) -> SuiteJMAPClient:
     """Re-scopes a client to another account, sharing its session and HTTP pool."""
 
@@ -681,9 +682,6 @@ def account_view(client: SuiteJMAPClient, account: str) -> SuiteJMAPClient:
     return view
 
 
-# -- Redis session cache ---------------------------------------------------
-
-
 def get_cached_session(user: str) -> dict | None:
     """Returns the cached JMAP session document for the user, if any."""
 
@@ -705,7 +703,6 @@ def store_cached_session(user: str, session: Session, sync_owed_after: float | N
             "timestamp": time.time(),
         }
     )
-    # A revived session's document is the cached one, mark and all: set or cleared, never kept.
     doc.pop("accountSyncOwedAfter", None)
     if sync_owed_after is not None:
         doc["accountSyncOwedAfter"] = sync_owed_after
@@ -716,9 +713,6 @@ def clear_jmap_session(user: str) -> None:
     """Drops the cached JMAP session for the user."""
 
     frappe.cache.hdel("jmap:sessions", user)
-
-
-# -- error formatting -------------------------------------------------------
 
 
 def format_set_error(error: SetError | dict | None) -> str:
@@ -744,8 +738,6 @@ def format_method_error(error: Exception) -> str:
     if isinstance(error, MethodError):
         return error.arguments.get("description") or error.type or _("An unknown error occurred.")
 
-    # jmaplib's own text names account ids, methods and capability URNs: for the log, not the
-    # user. The refusals a user can run into are noted; anything else is an error to look at.
     expected = {
         ReadOnlyAccountError: _("This account is read-only."),
         NoAccountError: _("This account is not available on the mail server."),
@@ -777,13 +769,10 @@ def get_set_error_message(
     return format_set_error(errors.get(key) or next(iter(errors.values()), None))
 
 
-# -- cached lookups ---------------------------------------------------------
-
-
 def get_cached_identities(account: str) -> list[dict]:
     """Raw identity objects for the account, TTL-cached across requests."""
 
-    client = get_account_client(account)  # permission gates run even on a cache hit
+    client = get_account_client(account)
     if value := _lookup_cache.get(("identities", account)):
         return value
 
@@ -798,7 +787,7 @@ def get_cached_identities(account: str) -> list[dict]:
 def get_cached_mailboxes(account: str) -> list[dict]:
     """Raw mailbox objects for the account, TTL-cached across requests."""
 
-    client = get_account_client(account)  # permission gates run even on a cache hit
+    client = get_account_client(account)
     if value := _lookup_cache.get(("mailboxes", account)):
         return value
 
@@ -862,9 +851,6 @@ def get_default_participant_identity(account: str, raise_exception: bool = False
         raise ValueError("No default participant identity found.")
 
 
-# -- bulk /set + blob helpers ------------------------------------------------
-
-
 @dataclass
 class SetResult:
     """Merged outcome of a chunked /set."""
@@ -910,8 +896,6 @@ def chunked_set(
                 handle = run(b, chunk)
             result.absorb(handle.result)
         except Exception as e:
-            # The chunks before this one are applied. The error travels with what they did
-            # (`applied`), so a caller can report a partial outcome rather than a total failure.
             e.applied = result
             raise
 
@@ -1036,11 +1020,8 @@ def download_blobs(
     return results
 
 
-# -- send pipeline -----------------------------------------------------------
-
-# RFC 3676. MailQueue guarantees the text body is encoded this way, generated or supplied.
-# delsp=no keeps the space at a soft break, which is the word separator the reader rejoins on.
 TEXT_PLAIN_FLOWED = "text/plain; format=flowed; delsp=no"
+PRINTABLE_ASCII = re.compile(r"[\x20-\x7e]+")
 
 
 def build_email_draft(
@@ -1059,11 +1040,13 @@ def build_email_draft(
     text_body: str | None = None,
     html_body: str | None = None,
     attachments: list[dict] | None = None,
+    reaction: str | None = None,
 ) -> dict:
     """Builds an Email/set create payload for a draft.
 
     `recipients` rows carry type ("to"/"cc"/"bcc"), name, email; `attachments` rows carry
-    name, type, cid, blob_id, disposition; `reply_to` rows carry name, email.
+    name, type, cid, blob_id, disposition; `reply_to` rows carry name, email. `reaction` is the
+    emoji of a mail that is a reaction, its bodies being what a client with no chip shows instead.
     """
 
     from jmap.models.mail.create import validate_email_create
@@ -1081,11 +1064,13 @@ def build_email_draft(
         if rcpts := [{"name": r.get("name"), "email": r["email"]} for r in recipients if r["type"] == kind]:
             draft[kind] = rcpts
 
-    if subject:
-        draft["subject"] = subject
+    if subject := (subject or "").strip():
+        if PRINTABLE_ASCII.fullmatch(subject):
+            draft["header:Subject"] = subject
+        else:
+            draft["subject"] = subject
 
     if sent_at:
-        # Mail Queue's sent_at holds system time; Stalwart wants the UTC ``...Z`` form.
         draft["sentAt"] = to_utc_z(sent_at)
     if message_id:
         draft["header:Message-ID"] = f"<{message_id}>"
@@ -1093,14 +1078,12 @@ def build_email_draft(
     draft.update(
         {
             "header:User-Agent": f"Frappe Mail v{__version__} (Frappe v{frappe.__version__})",
-            "header:X-Mailer": "Frappe Mail",
+            "header:X-Mailer": f"Frappe Mail v{__version__}",
             "header:X-Mail-Queue": queue_name,
         }
     )
 
     if reply_to:
-        # The parsed property, like From and To: the server writes the header, so an address
-        # without a name, or a name with quotes or commas in it, comes out well formed.
         draft["replyTo"] = [{"name": r.get("name"), "email": r["email"]} for r in reply_to]
 
     if in_reply_to:
@@ -1113,11 +1096,6 @@ def build_email_draft(
     text_part = html_part = None
 
     if text_body:
-        # The parameters ride in `type` because that string is written to the header
-        # verbatim. They are only legal inside `bodyStructure`: reached through the
-        # `textBody` convenience property the server demands `type` be exactly
-        # "text/plain", and setting `header:Content-Type` on a part gets it a second
-        # Content-Type rather than replacing the one the server builds.
         text_part = {"partId": "text", "type": TEXT_PLAIN_FLOWED}
         draft["bodyValues"]["text"] = {"value": text_body, "charset": "utf-8", "isTruncated": False}
 
@@ -1125,10 +1103,19 @@ def build_email_draft(
         html_part = {"partId": "html", "type": "text/html"}
         draft["bodyValues"]["html"] = {"value": html_body, "charset": "utf-8", "isTruncated": False}
 
+    reaction_part = None
+    if reaction:
+        reaction_part = {"partId": "reaction", "type": GMAIL_REACTION_TYPE}
+        draft["bodyValues"]["reaction"] = {
+            "value": reaction_payload(reaction),
+            "charset": "utf-8",
+            "isTruncated": False,
+        }
+
     attachments = attachments or []
     inline_attachments = [a for a in attachments if a["disposition"] == "inline"]
     regular_attachments = [a for a in attachments if a["disposition"] != "inline"]
-    body_parts = [p for p in (text_part, html_part) if p]
+    body_parts = [p for p in (text_part, reaction_part, html_part) if p]
 
     if not body_parts:
         if attachments:
@@ -1136,18 +1123,11 @@ def build_email_draft(
         validate_email_create(draft)
         return draft
 
-    # The structure is always spelled out rather than left to the convenience properties,
-    # because the text part's Content-Type parameters only survive this way.
     body_root = (
         {"type": "multipart/alternative", "subParts": body_parts} if len(body_parts) > 1 else body_parts[0]
     )
 
     if inline_attachments:
-        # Inline images are referenced from the HTML body via `cid:` URLs. Nesting them in
-        # a `multipart/related` container beside the body, rather than leaving them as
-        # siblings in `multipart/mixed`, is what marks them inline: some providers (e.g.
-        # AWS) treat every `multipart/mixed` part as a regular attachment and reject
-        # inline images by extension.
         body_root = {
             "type": "multipart/related",
             "subParts": [body_root, *(_attachment_body_part(a) for a in inline_attachments)],
@@ -1193,7 +1173,6 @@ def build_submission_envelope(
     }
 
     if hold_until:
-        # RFC 4865 requires an RFC 3339 date-time; Stalwart >= 0.16.17 rejects epoch seconds.
         parameters["HOLDUNTIL"] = datetime.fromtimestamp(hold_until, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     return {

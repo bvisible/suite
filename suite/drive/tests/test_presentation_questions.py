@@ -15,8 +15,11 @@ from frappe.utils import get_datetime
 
 from suite.drive.presentation import api
 from suite.drive.presentation import questions as asking
+from suite.drive.webdav.tests.utils import drop_nodes, file_node, folder_node, personal_dav_root
+from suite.tests.utils import ensure_user
 
 PREFIX = "np-test-q"
+OWNER = "np-test-q-owner@example.com"
 STAFF = "np-test-q-staff@example.com"
 PORTAL = "np-test-q-portal@example.com"
 DECK = """<html><body>
@@ -131,8 +134,7 @@ class TestQuestions(FrappeTestCase):
     def setUpClass(cls):
         super().setUpClass()
         frappe.set_user("Administrator")
-        home = frappe.db.get_value("File", {"is_home_folder": 1}) or "Home"
-        cls.folder = _file(f"{PREFIX}-deck", folder=home, is_folder=1)
+        cls.folder = _file(f"{PREFIX}-deck", folder=_home(), is_folder=1)
         cls.entry = _file("index.html", folder=cls.folder.name, content=DECK)
         # a member of the staff holds a desk role: with Suite User alone (no desk access) the account is a portal one,
         # and a Neoffice instance takes Suite User from it (neoffice_theme users.keep_desk_roles_off_portal_accounts)
@@ -150,8 +152,7 @@ class TestQuestions(FrappeTestCase):
         ):
             for name in frappe.get_all(doctype, filters=_ours(doctype), pluck="name"):
                 frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
-        for file in (cls.entry, cls.folder):
-            frappe.delete_doc("File", file.name, force=True, ignore_permissions=True)
+        drop_nodes([cls.entry.name, cls.folder.name])
         for email in (STAFF, PORTAL):
             frappe.delete_doc("User", email, force=True, ignore_permissions=True)
         frappe.db.commit()
@@ -181,7 +182,7 @@ class TestQuestions(FrappeTestCase):
         self.alerts.clear()  # the owner is told a new person entered (api._notify_owner): not a question
 
     def new_link(self, **values):
-        return frappe.get_doc(
+        return _insert_link(
             {
                 "doctype": "Presentation Link",
                 "title": f"{PREFIX} link",
@@ -190,7 +191,7 @@ class TestQuestions(FrappeTestCase):
                 "questions_to": STAFF,
                 **values,
             }
-        ).insert()
+        )
 
     def enter(self, link=None, email="anna@firm-example.ch") -> str:
         link = link or self.link
@@ -616,17 +617,26 @@ def _visit(link: str, viewer: str, started_on, device: str):
     ).insert(ignore_permissions=True)
 
 
+def _home() -> str:
+    """The Personal Root of the person who owns the decks of these tests."""
+    ensure_user(OWNER)
+    return personal_dav_root(OWNER)
+
+
 def _file(name: str, folder: str, is_folder: int = 0, content: str | None = None):
-    return frappe.get_doc(
-        {
-            "doctype": "File",
-            "file_name": name,
-            "folder": folder,
-            "is_folder": is_folder,
-            "is_private": 1,
-            "content": content if not is_folder else None,
-        }
-    ).insert(ignore_permissions=True)
+    """One Drive Node of the owner's, as a row that answers `.name` (the node) and `.file_name` (its title)."""
+    if is_folder:
+        return frappe._dict(name=folder_node(OWNER, folder, name), file_name=name)
+    return frappe._dict(name=file_node(OWNER, folder, name, (content or "").encode()).name, file_name=name)
+
+
+def _insert_link(values: dict):
+    """Insert a Presentation Link as the deck's owner: a link is made by someone who reads the presentation."""
+    frappe.set_user(OWNER)
+    try:
+        return frappe.get_doc(values).insert(ignore_permissions=True)
+    finally:
+        frappe.set_user("Administrator")
 
 
 def _user(email: str, user_type: str, roles=()):

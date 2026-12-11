@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from pathlib import Path
 
 import frappe
@@ -9,7 +10,7 @@ SCHEDULER_SMOKE_METHOD = "suite.meet.api.recording.reconcile_pending_recordings"
 
 
 def enqueue_worker_smoke() -> str:
-    job = frappe.enqueue(mark_worker_ready, queue="short", job_id="suite-ci-worker-ready")
+    job = frappe.enqueue(mark_worker_ready, queue="short", job_id="suite-ci-worker-ready", at_front=True)
     return job.id
 
 

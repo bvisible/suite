@@ -1,31 +1,34 @@
 // //// Neoffice — added file (no upstream equivalent): the reader's catalogue is the page's (maintenance#1392).
 //
-// www/suite.py puts the reader's catalogue on window.translatedMessages before any script runs. The calendar, the
-// mail, Drive and Writer also keep a `translations` resource, cached in the browser for a page without one; but
-// frappe-ui restores a cached resource as soon as it is created, fetched or not, and its transform put an older
-// catalogue back over the page's: a new translation never showed until the browser's storage was cleared. The
-// resource is made only where the page carries no catalogue — an upstream merge that brings the old pattern back
-// fails here.
+// www/suite.py puts the reader's catalogue on window.translatedMessages before any script runs. Upstream v0.1.0 reads
+// it when @/platform/translation loads, then asks the site for the same catalogue once (frappe.translate.get_boot_translations).
+// The old pattern — a `translations` resource cached in the browser, which frappe-ui restored over the page's catalogue
+// so that a new translation never showed until the browser's storage was cleared — is gone from upstream. A merge
+// that brings it back, in any app, fails here.
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const APPS = ['calendar', 'mail', 'drive', 'writer']
+const SRC = path.resolve(__dirname, '..')
+
+function sources(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) return sources(full)
+    return /\.(ts|js|vue)$/.test(entry.name) && !/\.test\.(ts|js)$/.test(entry.name) ? [full] : []
+  })
+}
 
 describe("the page's catalogue is never replaced by a cached one", () => {
-  it.each(APPS)('%s makes its translations resource only when the page has no catalogue', (app) => {
-    // Upstream moved each app's boot code from routes.ts to runtime.ts (4fede41ae, merged 14.10.2026), with the
-    // same guard: the page's catalogue first, the cached resource only where the page carries none.
-    const source = fs.readFileSync(path.resolve(__dirname, `../apps/${app}/runtime.ts`), 'utf8')
-    const at = source.indexOf("cache: 'translations'")
-    expect(at, `${app}: no cached translations resource left`).toBeGreaterThan(-1)
-    // The resource is created inside the guard, not before it
-    const before = source.slice(0, at)
-    const creation = before.lastIndexOf('createResource(')
-    const guard = before.lastIndexOf('translatedMessages)')
-    expect(guard, `${app}: the guard comes first`).toBeGreaterThan(-1)
-    expect(guard, `${app}: created inside the guard`).toBeLessThan(creation)
-    expect(before.slice(guard, creation)).not.toMatch(/\n\s*\n/)
-    expect(source).not.toMatch(/const translations = createResource/)
+  it('keeps no cached translations resource in any app', () => {
+    const cached = sources(SRC).filter((file) =>
+      /cache:\s*['"]translations['"]/.test(fs.readFileSync(file, 'utf8')),
+    )
+    expect(cached.map((file) => path.relative(SRC, file))).toEqual([])
+  })
+
+  it('starts from the catalogue of the page', () => {
+    const source = fs.readFileSync(path.join(SRC, 'platform/translation/translate.ts'), 'utf8')
+    expect(source).toMatch(/window\.translatedMessages/)
   })
 })

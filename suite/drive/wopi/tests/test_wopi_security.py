@@ -3,6 +3,7 @@
 # //// them, so a later merge that drops a guard fails here instead of in production.
 from __future__ import annotations
 
+import hashlib
 import os
 import time
 from datetime import UTC, datetime, timedelta
@@ -13,8 +14,9 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from suite.drive.utils import create_drive_file, get_user_folder
-from suite.drive.utils.files import FileManager, storage_key
+from suite import drive
+from suite.drive.webdav.properties import compute_etag
+from suite.drive.webdav.tests.utils import drop_nodes, file_node, folder_node, personal_dav_root
 from suite.drive.wopi import endpoints
 from suite.drive.wopi.editor import create_office_file
 from suite.drive.wopi.token import generate_wopi_token, get_wopi_secret, validate_wopi_token
@@ -24,94 +26,61 @@ OWNER = "wopi-owner@example.com"
 INTRUDER = "wopi-intruder@example.com"
 
 
-def _office_file(owner: str, folder: str, folder_url: str):
-    """A .docx File record owned by `owner`, with real bytes behind it."""
-    name = f"{frappe.generate_hash(8)}.docx"
-    file = create_drive_file(
-        name,
-        folder,
-        "Document",
-        f"{folder_url}{name}",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        4,
-        owner=owner,
-    )
-    path = FileManager().site_folder / storage_key(file.file_url)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as fh:
-        fh.write(b"DOCX")
-    return file, path
+def _office_file(owner: str, folder: str):
+    """A .docx file node owned by `owner`, with real bytes behind it."""
+    return file_node(owner, folder, f"{frappe.generate_hash(length=8)}.docx", b"DOCX")
 
 
 class TestCreateOfficeFilePermission(IntegrationTestCase):
-    """create_office_file() inserts with ignore_permissions=True, so the guard on
-    `parent` is the only thing between a signed-in user and anybody else's folder."""
+    """create_office_file() stores through the Drive's own call, so the Drive's check on `parent` is the only thing
+    between a signed-in user and anybody else's folder."""
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         ensure_user(OWNER)
         ensure_user(INTRUDER)
-        with cls.set_user(OWNER):
-            cls.home = get_user_folder(OWNER)
+        cls.home = personal_dav_root(OWNER)
 
     def setUp(self):
-        frappe.flags.mute_drive_activity_log = True
-        with self.set_user(OWNER):
-            manager = FileManager()
-            self.folder = create_drive_file(
-                frappe.generate_hash(8),
-                self.home.name,
-                "Folder",
-                lambda file: manager.create_folder(file),
-                owner=OWNER,
-            )
+        self.folder = folder_node(OWNER, self.home, frappe.generate_hash(length=8))
 
-    def tearDown(self):
-        frappe.flags.mute_drive_activity_log = False
-        super().tearDown()
-
-    def _drop(self, file_id: str) -> None:
-        """create_office_file() commits, so the happy path is undone by hand."""
-        file_url = frappe.db.get_value("File", file_id, "file_url")
-        frappe.delete_doc("File", file_id, force=True, ignore_permissions=True, delete_permanently=True)
-        frappe.db.commit()
-        if file_url:
-            path = FileManager().site_folder / storage_key(file_url)
-            if os.path.exists(path):
-                os.remove(path)
+    def _children(self) -> list[str]:
+        return frappe.get_all("Drive Node", filters={"parent_node": self.folder}, pluck="name")
 
     def test_another_user_cannot_create_in_my_folder(self):
         with self.set_user(INTRUDER):
-            with self.assertRaises(frappe.PermissionError):
-                create_office_file("docx", "intruder", parent=self.folder.name)
+            with self.assertRaises(drive.DriveError):
+                create_office_file("docx", "intruder", parent=self.folder)
 
-        self.assertEqual(
-            frappe.get_all("File", filters={"folder": self.folder.name}, pluck="name"),
-            [],
-            "the refusal must happen before anything is inserted",
-        )
+        self.assertEqual(self._children(), [], "the refusal must happen before anything is stored")
 
     def test_a_file_that_is_not_a_folder_cannot_be_a_parent(self):
+        document = _office_file(OWNER, self.folder)
         with self.set_user(OWNER):
-            document, path = _office_file(OWNER, self.folder.name, self.folder.file_url)
-            self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
-            with self.assertRaises(frappe.ValidationError):
+            with self.assertRaises(drive.DriveError):
                 create_office_file("docx", "wrong parent", parent=document.name)
 
     def test_a_parent_that_does_not_exist_is_refused(self):
         with self.set_user(OWNER):
-            with self.assertRaises(frappe.DoesNotExistError):
+            with self.assertRaises(drive.DriveNotFound):
                 create_office_file("docx", "nowhere", parent="does-not-exist")
 
     def test_owner_can_still_create_in_their_own_folder(self):
         """The positive control: the guard refuses the intruder, not everybody."""
         with self.set_user(OWNER):
-            result = create_office_file("docx", "mine", parent=self.folder.name)
-        self.addCleanup(self._drop, result["file_id"])
+            result = create_office_file("docx", "mine", parent=self.folder)
+        self.addCleanup(drop_nodes, [result["file_id"]])
 
         self.assertEqual(result["file_name"], "mine.docx")
-        self.assertEqual(frappe.db.get_value("File", result["file_id"], "folder"), self.folder.name)
+        self.assertEqual(frappe.db.get_value("Drive Node", result["file_id"], "parent_node"), self.folder)
+
+    def test_without_a_parent_the_document_lands_in_the_callers_own_drive(self):
+        with self.set_user(OWNER):
+            result = create_office_file("xlsx", "ledger")
+        self.addCleanup(drop_nodes, [result["file_id"]])
+
+        self.assertEqual(frappe.db.get_value("Drive Node", result["file_id"], "parent_node"), self.home)
 
 
 class TestWopiSigningSecret(IntegrationTestCase):
@@ -186,26 +155,13 @@ class TestWopiEndpointsRecheckPermission(IntegrationTestCase):
         super().setUpClass()
         ensure_user(OWNER)
         ensure_user(INTRUDER)
-        with cls.set_user(OWNER):
-            cls.home = get_user_folder(OWNER)
+        cls.home = personal_dav_root(OWNER)
 
     def setUp(self):
-        frappe.flags.mute_drive_activity_log = True
-        with self.set_user(OWNER):
-            manager = FileManager()
-            self.folder = create_drive_file(
-                frappe.generate_hash(8),
-                self.home.name,
-                "Folder",
-                lambda file: manager.create_folder(file),
-                owner=OWNER,
-            )
-            self.file, path = _office_file(OWNER, self.folder.name, self.folder.file_url)
-        self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
-
-    def tearDown(self):
-        frappe.flags.mute_drive_activity_log = False
-        super().tearDown()
+        self.folder = folder_node(OWNER, self.home, frappe.generate_hash(length=8))
+        self.file = _office_file(OWNER, self.folder)
+        # a save commits, so the nodes are removed by hand
+        self.addCleanup(lambda: drop_nodes([self.file.name, self.folder]))
 
     def _request(self, token: str, method: str = "GET", data: bytes = b""):
         """An editor calls in with no session: the token is the whole identity."""
@@ -217,10 +173,15 @@ class TestWopiEndpointsRecheckPermission(IntegrationTestCase):
         )
         frappe.local.request = Request(builder.get_environ())
 
-    def _grant(self, user: str, **rights) -> None:
+    def _grant(self, user: str, role: int) -> None:
         frappe.get_doc(
-            {"doctype": "Drive Permission", "entity": self.file.name, "user": user, **rights}
+            {"doctype": "Drive Grant", "node": self.file.name, "principal": user, "role": role}
         ).insert(ignore_permissions=True)
+
+    def _bytes(self) -> bytes:
+        with self.set_user(OWNER):
+            stream, _mime = drive.read_file(self.file.name)
+            return stream.read()
 
     def test_get_file_refuses_a_token_whose_user_lost_read(self):
         token = generate_wopi_token(self.file.name, user=INTRUDER, can_write=False)
@@ -230,17 +191,15 @@ class TestWopiEndpointsRecheckPermission(IntegrationTestCase):
             endpoints.get_file(self.file.name)
 
     def test_put_file_refuses_a_token_whose_user_lost_write(self):
-        """The token still says can_write; the share behind it is gone."""
-        self._grant(INTRUDER, read=1)
+        """The token still says can_write; the share behind it only reads."""
+        self._grant(INTRUDER, drive.READ)
         token = generate_wopi_token(self.file.name, user=INTRUDER, can_write=True)
         self._request(token["access_token"], method="POST", data=b"NEW BYTES")
 
         with self.assertRaises(frappe.PermissionError):
             endpoints.put_file(self.file.name)
 
-        path = FileManager().site_folder / storage_key(self.file.file_url)
-        with open(path, "rb") as fh:
-            self.assertEqual(fh.read(), b"DOCX", "the refusal must precede the write")
+        self.assertEqual(self._bytes(), b"DOCX", "the refusal must precede the write")
 
     def test_the_owner_still_reads_and_writes(self):
         """The positive control: re-checking must not break the normal session."""
@@ -253,31 +212,31 @@ class TestWopiEndpointsRecheckPermission(IntegrationTestCase):
         self._request(token["access_token"], method="POST", data=b"NEW BYTES")
         endpoints.put_file(self.file.name)
 
-        path = FileManager().site_folder / storage_key(self.file.file_url)
-        with open(path, "rb") as fh:
-            self.assertEqual(fh.read(), b"NEW BYTES")
+        self.assertEqual(self._bytes(), b"NEW BYTES")
 
-    def test_a_saved_document_carries_the_hash_of_the_bytes_it_now_holds(self):
-        """The WebDAV's ETag and `oc:checksums` come from `content_hash`: after a save they must not be the old ones."""
-        import hashlib
+    def test_a_save_keeps_the_old_head_as_a_version(self):
+        """The Drive's own update keeps what the save replaced: an editor save is as recoverable as a WebDAV PUT."""
+        token = generate_wopi_token(self.file.name, user=OWNER, can_write=True)
+        self._request(token["access_token"], method="POST", data=b"NEW BYTES")
+        endpoints.put_file(self.file.name)
 
-        from suite.drive.webdav.properties import compute_etag, sha256_of
+        with self.set_user(OWNER):
+            kept = [
+                drive.read_version(self.file.name, row["seq"]).read()
+                for row in drive.list_versions(self.file.name)["rows"]
+            ]
+        self.assertIn(b"DOCX", kept)
 
-        before = hashlib.sha256(b"DOCX").hexdigest()
-        frappe.db.set_value("File", self.file.name, "content_hash", before, update_modified=False)
-        etag_before = compute_etag(
-            frappe.db.get_value(
-                "File", self.file.name, ["name", "content_hash", "file_size", "modified"], as_dict=True
-            )
-        )
+    def test_a_saved_document_carries_the_checksum_of_the_bytes_it_now_holds(self):
+        """The WebDAV's ETag and `oc:checksums` are the blob's checksum: after a save they must not be the old ones."""
+        fields = ["name", "blob", "size", "content_modified", "modified"]
+        before = frappe.db.get_value("Drive Node", self.file.name, fields, as_dict=True)
+        self.assertEqual(compute_etag(before), f'"{hashlib.sha256(b"DOCX").hexdigest()}"')
 
         token = generate_wopi_token(self.file.name, user=OWNER, can_write=True)
         self._request(token["access_token"], method="POST", data=b"NEW BYTES")
         endpoints.put_file(self.file.name)
 
-        row = frappe.db.get_value(
-            "File", self.file.name, ["name", "content_hash", "file_size", "modified"], as_dict=True
-        )
-        self.assertEqual(row.content_hash, hashlib.sha256(b"NEW BYTES").hexdigest())
-        self.assertEqual(sha256_of(row), hashlib.sha256(b"NEW BYTES").hexdigest())
-        self.assertNotEqual(compute_etag(row), etag_before)
+        after = frappe.db.get_value("Drive Node", self.file.name, fields, as_dict=True)
+        self.assertEqual(compute_etag(after), f'"{hashlib.sha256(b"NEW BYTES").hexdigest()}"')
+        self.assertNotEqual(compute_etag(after), compute_etag(before))

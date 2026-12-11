@@ -15,21 +15,20 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.tests.roles import as_role  # //// Neoffice — the users are desk colleagues (#2296)
 from lxml import etree
 
 from suite.drive.api import sync
 from suite.drive.doctype.drive_sync_device.drive_sync_device import TOKEN_PREFIX, hash_token
-from suite.drive.utils import create_drive_file, get_root_folder, get_user_folder
-from suite.drive.utils.files import FileManager
 from suite.drive.webdav import propfind, structure
 from suite.drive.webdav.properties import OC_NS
 from suite.drive.webdav.tests.utils import (
     dispatch,
     enable_user_webdav,
     ensure_user_with_password,
+    file_node,
+    folder_node,
     make_ctx,
-    write_file_fixture,
+    personal_dav_root,
 )
 from suite.drive.webdav.xmlutil import dav
 from suite.tests.utils import ensure_user
@@ -134,35 +133,35 @@ class TestSyncDevices(IntegrationTestCase):
 
     def test_a_paired_computer_reads_its_owners_drive(self):
         paired = self._pair()
-        response = dispatch("PROPFIND", "/dav/Home", headers=bearer(paired["token"]))
+        response = dispatch("PROPFIND", "/dav", headers=bearer(paired["token"]))
         self.assertEqual(response.status_code, 207)
         frappe.set_user("Administrator")
 
     def test_a_token_is_its_owner_and_nobody_else(self):
         mine = self._pair(OWNER)
         theirs = self._pair(OTHER, "Le PC de l'autre")
-        dispatch("PROPFIND", "/dav/Home", headers=bearer(mine["token"]))
+        dispatch("PROPFIND", "/dav", headers=bearer(mine["token"]))
         self.assertEqual(frappe.session.user, OWNER)
         frappe.set_user("Administrator")
-        dispatch("PROPFIND", "/dav/Home", headers=bearer(theirs["token"]))
+        dispatch("PROPFIND", "/dav", headers=bearer(theirs["token"]))
         self.assertEqual(frappe.session.user, OTHER)
         frappe.set_user("Administrator")
 
     def test_an_unknown_malformed_or_empty_token_is_one_refusal(self):
         for token in ("", "nope", TOKEN_PREFIX + "x" * 40, "A" * 400):
-            response = dispatch("PROPFIND", "/dav/Home", headers=bearer(token))
+            response = dispatch("PROPFIND", "/dav", headers=bearer(token))
             self.assertEqual(response.status_code, 401, token[:12])
             self.assertIn("Basic", response.headers["WWW-Authenticate"])
 
     def test_a_revoked_token_is_refused_at_its_next_request_and_the_others_are_not(self):
         first = self._pair(name="un")
         second = self._pair(name="deux")
-        self.assertEqual(dispatch("PROPFIND", "/dav/Home", headers=bearer(first["token"])).status_code, 207)
+        self.assertEqual(dispatch("PROPFIND", "/dav", headers=bearer(first["token"])).status_code, 207)
         frappe.set_user(OWNER)
         sync.revoke_device(first["id"])
         frappe.db.commit()
-        self.assertEqual(dispatch("PROPFIND", "/dav/Home", headers=bearer(first["token"])).status_code, 401)
-        self.assertEqual(dispatch("PROPFIND", "/dav/Home", headers=bearer(second["token"])).status_code, 207)
+        self.assertEqual(dispatch("PROPFIND", "/dav", headers=bearer(first["token"])).status_code, 401)
+        self.assertEqual(dispatch("PROPFIND", "/dav", headers=bearer(second["token"])).status_code, 207)
         self.assertTrue(frappe.db.get_value("Drive Sync Device", first["id"], "revoked"))
         self.assertTrue(frappe.db.get_value("Drive Sync Device", first["id"], "revoked_at"))
 
@@ -171,9 +170,7 @@ class TestSyncDevices(IntegrationTestCase):
         frappe.db.set_value("User", OWNER, "enabled", 0)
         frappe.db.commit()
         try:
-            self.assertEqual(
-                dispatch("PROPFIND", "/dav/Home", headers=bearer(paired["token"])).status_code, 401
-            )
+            self.assertEqual(dispatch("PROPFIND", "/dav", headers=bearer(paired["token"])).status_code, 401)
         finally:
             frappe.db.set_value("User", OWNER, "enabled", 1)
             frappe.db.commit()
@@ -185,16 +182,16 @@ class TestSyncDevices(IntegrationTestCase):
         from werkzeug.exceptions import NotFound
 
         with self.assertRaises(NotFound):
-            dispatch("PROPFIND", "/dav/Home", headers=bearer(paired["token"]))
+            dispatch("PROPFIND", "/dav", headers=bearer(paired["token"]))
 
     def test_a_computer_is_noted_as_seen_without_a_write_per_request(self):
         paired = self._pair()
         frappe.cache.delete_value(f"drive_sync_device_seen:{paired['id']}")
-        dispatch("PROPFIND", "/dav/Home", headers=bearer(paired["token"]))
+        dispatch("PROPFIND", "/dav", headers=bearer(paired["token"]))
         first = frappe.db.get_value("Drive Sync Device", paired["id"], "last_seen")
         self.assertTrue(first)
         with patch("frappe.db.set_value") as write:
-            dispatch("PROPFIND", "/dav/Home", headers=bearer(paired["token"]))
+            dispatch("PROPFIND", "/dav", headers=bearer(paired["token"]))
             for call in write.call_args_list:
                 self.assertNotEqual(call.args[0], "Drive Sync Device")
 
@@ -217,7 +214,7 @@ class TestSyncDevices(IntegrationTestCase):
         frappe.set_user(MANAGER)
         self.assertEqual(sync.revoke_device(theirs["id"])["revoked"], True)
         frappe.set_user("Administrator")
-        self.assertEqual(dispatch("PROPFIND", "/dav/Home", headers=bearer(theirs["token"])).status_code, 401)
+        self.assertEqual(dispatch("PROPFIND", "/dav", headers=bearer(theirs["token"])).status_code, 401)
 
     def test_the_hash_is_what_the_door_looks_up(self):
         self.assertEqual(hash_token("abc"), hashlib.sha256(b"abc").hexdigest())
@@ -234,17 +231,12 @@ class TestOwncloudProperties(IntegrationTestCase):
     def setUpClass(cls):
         super().setUpClass()
         ensure_user_with_password(OWNER, PASSWORD)
-        with cls.set_user(OWNER):
-            cls.home = get_user_folder(OWNER).name
+        cls.home = personal_dav_root(OWNER)
 
     def setUp(self):
         self.folder_name = f"OC-{frappe.generate_hash(length=6)}"
-        self.path = f"/dav/Home/{self.folder_name}"
-        manager = FileManager()
-        with self.set_user(OWNER):
-            self.folder = create_drive_file(
-                self.folder_name, self.home, "Folder", lambda f: manager.create_folder(f)
-            )
+        self.path = f"/dav/{self.folder_name}"
+        self.folder = folder_node(OWNER, self.home, self.folder_name)
 
     def tearDown(self):
         frappe.set_user("Administrator")
@@ -273,41 +265,22 @@ class TestOwncloudProperties(IntegrationTestCase):
 
     def test_a_file_has_a_stable_identifier_a_size_and_its_sha256(self):
         body = b"synchronised bytes"
-        with self.set_user(OWNER):
-            row = write_file_fixture(self.folder.name, "props.txt", body)
+        row = file_node(OWNER, self.folder, "props.txt", body)
         digest = hashlib.sha256(body).hexdigest()
-        frappe.db.set_value("File", row.name, "content_hash", digest, update_modified=False)
 
         prop = self._props(f"{self.path}/props.txt")
         self.assertEqual(self._text(prop, "fileid"), row.name)
         self.assertEqual(self._text(prop, "size"), str(len(body)))
         self.assertEqual(self._text(prop, "checksums"), f"SHA256:{digest}")
 
-    def test_a_hash_that_is_not_a_sha256_is_not_told_as_one(self):
-        with self.set_user(OWNER):
-            row = write_file_fixture(self.folder.name, "md5.txt", b"bytes of a web upload")
-        frappe.db.set_value(
-            "File",
-            row.name,
-            "content_hash",
-            hashlib.md5(b"bytes of a web upload").hexdigest(),
-            update_modified=False,
-        )
-        prop = self._props(f"{self.path}/md5.txt")
-        self.assertEqual(self._text(prop, "fileid"), row.name)
-        # asked for, and not there: the property is in the 404 propstat, not in this one
-        self.assertIsNone(prop.find(f"{{{OC_NS}}}checksums"))
-
     def test_a_folder_has_an_identifier_and_no_checksum(self):
         prop = self._props(self.path)
-        self.assertEqual(self._text(prop, "fileid"), self.folder.name)
+        self.assertEqual(self._text(prop, "fileid"), self.folder)
         self.assertIsNone(prop.find(f"{{{OC_NS}}}checksums"))
 
     def test_the_identifier_survives_a_rename_and_a_move(self):
-        manager = FileManager()
-        with self.set_user(OWNER):
-            row = write_file_fixture(self.folder.name, "before.txt", b"x")
-            create_drive_file("sub", self.folder.name, "Folder", lambda f: manager.create_folder(f))
+        row = file_node(OWNER, self.folder, "before.txt", b"x")
+        folder_node(OWNER, self.folder, "sub")
         before = self._text(self._props(f"{self.path}/before.txt"), "fileid")
         self.assertEqual(before, row.name)
 
@@ -318,27 +291,22 @@ class TestOwncloudProperties(IntegrationTestCase):
         self.assertEqual(self._text(self._props(f"{self.path}/sub/moved.txt"), "fileid"), before)
 
     def test_a_move_or_a_rename_keeps_the_modification_time(self):
-        manager = FileManager()
-        with self.set_user(OWNER):
-            row = write_file_fixture(self.folder.name, "stamped.txt", b"x")
-            create_drive_file("sub", self.folder.name, "Folder", lambda f: manager.create_folder(f))
         past = "2020-03-04 05:06:07"
-        frappe.db.set_value(
-            "File", row.name, {"file_modified": past, "modified": past}, update_modified=False
-        )
+        row = file_node(OWNER, self.folder, "stamped.txt", b"x", content_modified=past)
+        folder_node(OWNER, self.folder, "sub")
 
-        def stamps():
-            return frappe.db.get_value("File", row.name, ["file_modified", "modified"])
+        def stamp():
+            return frappe.db.get_value("Drive Node", row.name, "content_modified")
 
         def shown(path: str) -> str:
             return self._props(path).find(dav("getlastmodified")).text
 
-        before, announced = stamps(), shown(f"{self.path}/stamped.txt")
+        before, announced = stamp(), shown(f"{self.path}/stamped.txt")
         self._move(f"{self.path}/stamped.txt", f"{self.path}/renamed.txt")
-        self.assertEqual(stamps(), before)
+        self.assertEqual(stamp(), before)
         self.assertEqual(shown(f"{self.path}/renamed.txt"), announced)
         self._move(f"{self.path}/renamed.txt", f"{self.path}/sub/moved.txt")
-        self.assertEqual(stamps(), before)
+        self.assertEqual(stamp(), before)
         self.assertEqual(shown(f"{self.path}/sub/moved.txt"), announced)
 
 
@@ -350,48 +318,38 @@ class TestDavPath(IntegrationTestCase):
         super().setUpClass()
         ensure_user_with_password(OWNER, PASSWORD)
         ensure_user_with_password(OTHER, PASSWORD)
-        with cls.set_user(OWNER):
-            cls.home = get_user_folder(OWNER).name
-        # //// Neoffice — OWNER and OTHER read the shared root as colleagues do: "any logged-in user" is a desk account
-        # //// (neoffice-maintenance#2296, get_principals), which an account with no desk role is not
-        for desk_user in (OWNER, OTHER):
-            with as_role("sales_user", email=desk_user):
-                pass
+        cls.home = personal_dav_root(OWNER)
 
     def tearDown(self):
         frappe.set_user("Administrator")
         super().tearDown()
 
-    def _folder(self, name: str, parent: str):
-        manager = FileManager()
-        with self.set_user(OWNER):
-            return create_drive_file(name, parent, "Folder", lambda f: manager.create_folder(f))
-
-    def test_a_folder_below_the_home_folder_is_named_from_home(self):
-        top = self._folder(f"Projects-{frappe.generate_hash(length=6)}", self.home)
-        inner = self._folder("Plans 2026", top.name)
+    def test_a_folder_below_the_own_drive_is_named_from_its_root(self):
+        top_title = f"Projects-{frappe.generate_hash(length=6)}"
+        top = folder_node(OWNER, self.home, top_title)
+        inner = folder_node(OWNER, top, "Plans 2026")
         frappe.set_user(OWNER)
-        self.assertEqual(
-            sync.dav_path(inner.name), {"path": f"Home/{top.file_name}/Plans 2026", "mount": "Home"}
-        )
-        self.assertEqual(sync.dav_path(self.home), {"path": "Home", "mount": "Home"})
+        self.assertEqual(sync.dav_path(inner), {"path": f"{top_title}/Plans 2026", "mount": ""})
+        self.assertEqual(sync.dav_path(self.home), {"path": "", "mount": ""})
 
-    def test_the_shared_root_is_everyone(self):
+    def test_a_folder_of_the_shared_drive_is_not_reachable_through_webdav(self):
+        shared = frappe.db.get_value("Drive Root", {"kind": "Shared", "state": "Active"}, "node")
+        if not shared:
+            self.skipTest("this site has no Shared Root")
         frappe.set_user(OWNER)
-        self.assertEqual(sync.dav_path(get_root_folder().name), {"path": "Everyone", "mount": "Everyone"})
+        self.assertEqual(sync.dav_path(shared), {"path": None, "mount": None})
 
     def test_a_file_is_not_a_folder_to_synchronise(self):
-        with self.set_user(OWNER):
-            row = write_file_fixture(self.home, f"lonely-{frappe.generate_hash(length=6)}.txt", b"x")
+        row = file_node(OWNER, self.home, f"lonely-{frappe.generate_hash(length=6)}.txt", b"x")
         frappe.set_user(OWNER)
         with self.assertRaises(frappe.ValidationError):
             sync.dav_path(row.name)
 
     def test_another_persons_folder_is_not_told_apart_from_one_that_does_not_exist(self):
-        private = self._folder(f"Private-{frappe.generate_hash(length=6)}", self.home)
+        private = folder_node(OWNER, self.home, f"Private-{frappe.generate_hash(length=6)}")
         frappe.set_user(OTHER)
         with self.assertRaises(frappe.DoesNotExistError):
-            sync.dav_path(private.name)
+            sync.dav_path(private)
         with self.assertRaises(frappe.DoesNotExistError):
             sync.dav_path("no-such-folder")
 

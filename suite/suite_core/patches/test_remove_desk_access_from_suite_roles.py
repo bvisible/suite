@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -70,9 +71,7 @@ class RemoveDeskAccessFromSuiteRoles(IntegrationTestCase):
     """
 
     def setUp(self) -> None:
-        # Frappe commits as it deletes a session; keep that inside the test's transaction.
         self.enterContext(patch.object(frappe.db, "commit"))
-        # The state the patch upgrades from. Users created now resolve to System Users.
         for role in SUITE_ROLES:
             frappe.db.set_value("Role", role, "desk_access", 1)
 
@@ -111,7 +110,6 @@ class RemoveDeskAccessFromSuiteRoles(IntegrationTestCase):
         self.assertFalse(has_session(member))
 
     def test_retry_finishes_a_run_that_stopped_midway(self) -> None:
-        # Logging a user out commits, so whatever the run did before it died is kept.
         members = [make_user(), make_user()]
         for member in members:
             start_session(member)

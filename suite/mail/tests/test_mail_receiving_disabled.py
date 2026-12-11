@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 from suite.mail.api.admin import get_group, set_group_receiving_enabled, set_member_receiving_enabled
@@ -17,7 +18,6 @@ class TestReceivingDisabled(StalwartIntegrationTestCase):
         cls.send_only = cls.create_member(disable_receiving=True)
         cls.member = cls.create_member()
         cls.colleague = cls.create_member()
-        # On all: mail that did get through must show in the inbox, not sit unseen in Screening.
         for member in (cls.send_only, cls.member, cls.colleague):
             cls.disable_screening(member)
 
@@ -53,8 +53,6 @@ class TestReceivingDisabled(StalwartIntegrationTestCase):
             set_group_receiving_enabled(group, True)
         self.assert_group_takes_mail(group)
 
-    # --- helpers ------------------------------------------------------------------
-
     def assert_mail_bounces(self, address: str) -> str:
         """The colleague's mail to ``address`` comes back as a delivery failure; returns its subject."""
 
@@ -62,7 +60,6 @@ class TestReceivingDisabled(StalwartIntegrationTestCase):
         result = self.send_mail(self.colleague, address, subject=subject)
         self.assertEqual(result["status"], "Submitted", result.get("error"))
 
-        # The failure notice is what tells mail that was turned away from mail that is only slow.
         self.wait_until(
             lambda: any(
                 t["from_email"].lower().startswith("mailer-daemon@") and address in t["preview"]

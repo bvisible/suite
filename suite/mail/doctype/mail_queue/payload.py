@@ -19,7 +19,6 @@ from pydantic_core import PydanticCustomError
 
 from suite.utils.validation import without_blanks
 
-# Headers the draft builder writes itself; a caller may only add its own (X-...) ones.
 STANDARD_HEADERS = frozenset(
     {
         "from",
@@ -95,7 +94,6 @@ class Attachment(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _blank_means_absent(cls, data):
-        # The compose UI sends every key and leaves the unused ones "" or None.
         return without_blanks(data)
 
     @model_validator(mode="after")
@@ -156,8 +154,6 @@ def _custom_headers_only(headers: dict[str, str]) -> dict[str, str]:
     return headers
 
 
-# A row without a type or an address is refused, never skipped: skipping would send the mail
-# without someone the sender meant to reach.
 Recipients = list[Recipient]
 Attachments = Annotated[list[Attachment], AfterValidator(_each_blob_once)]
 Headers = Annotated[dict[str, str], AfterValidator(_custom_headers_only)]

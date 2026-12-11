@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import os
 from collections.abc import Sequence
 from threading import RLock
@@ -10,8 +11,6 @@ from urllib.parse import quote
 import frappe
 from frappe.utils import random_string
 
-# A namespace is a relative path (one or more segments) that scopes a store to its own
-# directory under the base path, e.g. ``("mail", account)`` -> ``<base>/mail/<account>``.
 Namespace = str | Sequence[str]
 
 

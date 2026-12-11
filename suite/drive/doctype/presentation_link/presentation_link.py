@@ -27,6 +27,11 @@ class PresentationLink(Document):
     def validate(self):
         self.allowed_domains = "\n".join(normalize_domains(self.allowed_domains))
         self.allowed_emails = "\n".join(normalize_emails(self.allowed_emails))
+        # //// Neoffice — the Drive Node layer: a link is made by someone who reads the presentation (the old File link
+        # //// field carried frappe's own read check; a Drive Node link field does not know the Drive's grants).
+        from suite import drive
+
+        drive.check(self.presentation, drive.READ)
         entry_file(self.presentation)
         if not self.token:
             self.token = new_secret(18)

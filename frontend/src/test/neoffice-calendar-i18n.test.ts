@@ -4,13 +4,22 @@ import path from 'node:path'
 import { transformWithOxc } from 'vite'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-import { CALENDAR_REWRITES, HELPERS, neofficeCalendarI18n, rewriteCalendarFile } from '../../neoffice-calendar-i18n'
+import {
+  CALENDAR_REWRITES,
+  HELPERS,
+  neofficeCalendarI18n,
+  rewriteCalendarFile,
+} from '../../neoffice-calendar-i18n'
 
-const calendarDir = path.resolve(__dirname, '../../node_modules/frappe-ui/experimental/Calendar')
+//// Neoffice — the dependencies live in the root project's node_modules since v0.1.0 (pnpm workspace at the root).
+const calendarDir = path.resolve(__dirname, '../../../node_modules/frappe-ui/experimental/Calendar')
 
 /** frappe-ui's own file, as the build serves it: rewritten, then stripped of its types. */
 async function served(file: string): Promise<string> {
-  const { code, missing } = rewriteCalendarFile(file, fs.readFileSync(path.join(calendarDir, file), 'utf8'))
+  const { code, missing } = rewriteCalendarFile(
+    file,
+    fs.readFileSync(path.join(calendarDir, file), 'utf8'),
+  )
   if (missing) throw new Error(`${file}: ${missing}`)
   return (await transformWithOxc(code, file, { lang: 'ts' })).code.replace(
     /from (['"])\.\/(calendarUtils|eventSpan)\1/g,
@@ -23,7 +32,9 @@ const iso = (date: Date) =>
 
 const names = (lang: string) => {
   document.documentElement.lang = lang
-  return new Function(`${HELPERS}; return { months: neoMonths('long'), days: neoDays('short'), full: neoDays('long') }`)()
+  return new Function(
+    `${HELPERS}; return { months: neoMonths('long'), days: neoDays('short'), full: neoDays('long') }`,
+  )()
 }
 
 describe("frappe-ui's calendar in the reader's language", () => {
@@ -34,9 +45,14 @@ describe("frappe-ui's calendar in the reader's language", () => {
   it('finds every text it rewrites in the frappe-ui this build installs', () => {
     // A frappe-ui update that changes one of them must fail here, not bring English back.
     for (const file of Object.keys(CALENDAR_REWRITES)) {
-      const { code, missing } = rewriteCalendarFile(file, fs.readFileSync(path.join(calendarDir, file), 'utf8'))
+      const { code, missing } = rewriteCalendarFile(
+        file,
+        fs.readFileSync(path.join(calendarDir, file), 'utf8'),
+      )
       expect(missing, file).toBeUndefined()
-      expect(code, file).not.toMatch(/toLocaleDateString\('en-US'|label="Today"|label: 'Day'|return 'All day'|\+ ' more'/)
+      expect(code, file).not.toMatch(
+        /toLocaleDateString\('en-US'|label="Today"|label: 'Day'|return 'All day'|\+ ' more'/,
+      )
       expect(code, file).not.toMatch(/>\s*All day\s*<|\$\{shortMonth\(date\)\} 1/)
     }
   })
@@ -57,7 +73,9 @@ describe("frappe-ui's calendar in the reader's language", () => {
   it('puts the days of the header in the order of the week', () => {
     const order = (start?: string) => {
       ;(window as unknown as Record<string, unknown>).first_day_of_the_week = start
-      return new Function(`${HELPERS}; return neoWeekOrder(['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'])`)()
+      return new Function(
+        `${HELPERS}; return neoWeekOrder(['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'])`,
+      )()
     }
     expect(order('Monday')).toEqual(['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'])
     expect(order(undefined)).toEqual(['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'])
@@ -80,23 +98,34 @@ describe("frappe-ui's calendar in the reader's language", () => {
     // the weeks of the list and the day that is today
     const agenda = read('CalendarAgenda.vue')
     expect(agenda).toContain("row.isToday ? __('Today')")
-    for (const week of ['This week', 'Next week', 'Last week']) expect(agenda).toContain(`__('${week}')`)
+    for (const week of ['This week', 'Next week', 'Last week'])
+      expect(agenda).toContain(`__('${week}')`)
 
     // the fourth view of the picker
-    expect(read('Calendar.vue')).toContain("{ label: __('Agenda', null, 'Calendar view'), value: 'Agenda',")
+    expect(read('Calendar.vue')).toContain(
+      "{ label: __('Agenda', null, 'Calendar view'), value: 'Agenda',",
+    )
   })
 
   it("leaves the Vue plugin's compiled parts of a file alone, and fails a file whose text moved", () => {
     const plugin = neofficeCalendarI18n()
-    const transform = plugin.transform as (this: { error(m: string): never }, code: string, id: string) => unknown
+    const transform = plugin.transform as (
+      this: { error(m: string): never },
+      code: string,
+      id: string,
+    ) => unknown
     const context = {
       error(message: string): never {
         throw new Error(message)
       },
     }
     const id = path.join(calendarDir, 'Calendar.vue')
-    expect(transform.call(context, 'compiled', `${id}?vue&type=script&setup=true&lang.ts`)).toBeNull()
-    expect(() => transform.call(context, '<template>moved</template>', id)).toThrow(/no longer contains/)
+    expect(
+      transform.call(context, 'compiled', `${id}?vue&type=script&setup=true&lang.ts`),
+    ).toBeNull()
+    expect(() => transform.call(context, '<template>moved</template>', id)).toThrow(
+      /no longer contains/,
+    )
   })
 })
 
@@ -104,7 +133,7 @@ describe("frappe-ui's calendar in the reader's language", () => {
 // window.first_day_of_the_week): Monday in Switzerland. frappe-ui's grid assumed Sunday (#1346).
 describe("frappe-ui's calendar starts the week on the site's first day", () => {
   // Inside the project, where the test runner loads modules from (not the system's temporary folder).
-  const cache = path.resolve(__dirname, '../../node_modules/.cache')
+  const cache = path.resolve(__dirname, '../../../node_modules/.cache')
   fs.mkdirSync(cache, { recursive: true })
   const dir = fs.mkdtempSync(path.join(cache, 'neo-calendar-'))
   let utils: Record<string, (...args: never[]) => unknown>
@@ -118,7 +147,10 @@ describe("frappe-ui's calendar starts the week on the site's first day", () => {
     fs.writeFileSync(path.join(dir, 'calendarUtils.mjs'), await served('calendarUtils.ts'))
     fs.writeFileSync(path.join(dir, 'monthStrip.mjs'), await served('monthStrip.ts'))
     // monthStrip's week helpers never call these.
-    fs.writeFileSync(path.join(dir, 'eventSpan.mjs'), 'export const eventDayCount = () => 1\nexport const eventDays = () => ({})\n')
+    fs.writeFileSync(
+      path.join(dir, 'eventSpan.mjs'),
+      'export const eventDayCount = () => 1\nexport const eventDays = () => ({})\n',
+    )
     utils = await import(/* @vite-ignore */ path.join(dir, 'calendarUtils.mjs'))
     strip = await import(/* @vite-ignore */ path.join(dir, 'monthStrip.mjs'))
   })
@@ -126,13 +158,16 @@ describe("frappe-ui's calendar starts the week on the site's first day", () => {
   afterEach(() => startOn(undefined))
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-  const grid = (month: number, year: number) => (utils.getCalendarDates as (m: number, y: number) => Date[])(month, year)
+  const grid = (month: number, year: number) =>
+    (utils.getCalendarDates as (m: number, y: number) => Date[])(month, year)
 
   it('the grid of October 2026 opens on Monday 28 September, and every row on a Monday', () => {
     startOn('Monday')
     const dates = grid(9, 2026)
     expect(iso(dates[0]!)).toBe('2026-09-28')
-    expect(dates.filter((_, i) => i % 7 === 0).map((d) => d.getDay())).toEqual(Array(dates.length / 7).fill(1))
+    expect(dates.filter((_, i) => i % 7 === 0).map((d) => d.getDay())).toEqual(
+      Array(dates.length / 7).fill(1),
+    )
     expect(dates.map(iso)).toContain('2026-10-31')
   })
 

@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from unittest import mock
 
 import frappe
@@ -53,8 +54,6 @@ class TestMailSieve(StalwartIntegrationTestCase):
         self.assertIn("discard;", script["content"])
 
         with self.set_user(self.member.email):
-            # An active script cannot be deleted - deactivate it first, then restore the
-            # automation script as the active one for later tests.
             update_sieve_script(
                 self.account, script["id"], name, 'require ["fileinto"];\ndiscard;\n', active=False
             )
@@ -63,10 +62,6 @@ class TestMailSieve(StalwartIntegrationTestCase):
         self.assertNotIn(name, self._scripts())
 
     def test_script_content_travels_inside_the_request(self):
-        # Stalwart offers RFC 9404, so a save uploads the script in the request and names its blob
-        # as `#script` - a creation reference the server has to resolve in a create and in an
-        # update alike. With the upload endpoint closed off, content that reads back got there
-        # no other way.
         name = unique_name("inline")
         closed = mock.patch.object(
             SuiteJMAPClient, "upload", side_effect=AssertionError("the upload endpoint was used")
@@ -102,7 +97,6 @@ class TestMailSieve(StalwartIntegrationTestCase):
             )
 
     def test_automation_rule_files_inbound_mail(self):
-        # A mailbox automation rule (from a specific sender -> file into the mailbox, mark read).
         folder = unique_name("filtered")
         with self.set_user(self.member.email):
             create_mailbox(
@@ -129,16 +123,15 @@ class TestMailSieve(StalwartIntegrationTestCase):
 
         def filed():
             with self.set_user(self.member.email):
-                threads, _ = get_threads(self.account, mailbox_id, limit=20)
+                threads = get_threads(self.account, mailbox_id, limit=20)["rows"]
                 return next((t for t in threads if t["subject"] == subject), None)
 
         thread = self.wait_until(
             filed, timeout=60, message="Inbound mail was not filed by the automation rule."
         )
-        self.assertTrue(thread["seen"])  # the rule marks it read
+        self.assertTrue(thread["seen"])
         self.assertNotIn(subject, [t["subject"] for t in self.get_inbox_threads(self.member)])
 
-        # The rebuild endpoint regenerates the same script from its backups.
         with self.set_user(self.member.email):
             rebuild_automation_script_for_account(self.account)
         rebuilt = self._scripts()[AUTOMATION_SCRIPT_NAME]

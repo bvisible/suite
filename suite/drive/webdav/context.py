@@ -9,19 +9,17 @@ request.args, bodies on ctx.body.
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-import frappe
 from werkzeug.wrappers import Request
 
+from suite.drive._core.principals import Principals
 from suite.drive.webdav import DAV_PREFIX
 from suite.drive.webdav.errors import BadRequest
-
-if TYPE_CHECKING:
-    from suite.drive.utils.files import FileManager
 
 CHUNK_SIZE = 1024 * 1024
 
@@ -68,8 +66,6 @@ class StreamingBody(BodySource):
 
 
 def build_body_source(request: Request) -> BodySource:
-    # make_form_dict caches raw bytes on the request; its absence means the
-    # streaming hook claimed this path and the stream is still consumable.
     cached = getattr(request, "_cached_data", None)
     if cached is not None:
         return BufferedBody(cached)
@@ -79,20 +75,38 @@ def build_body_source(request: Request) -> BodySource:
 @dataclass
 class DavContext:
     request: Request
-    user: str  # canonical authenticated user, never Guest
-    segments: list[str]  # decoded path below /dav; [] = the virtual root
+    user: str
+    segments: list[str]
     had_trailing_slash: bool
-    depth: str | None  # "0" | "1" | "infinity" | None (verb applies its RFC default)
+    depth: str | None
     overwrite: bool
     body: BodySource
-    path: Any = None  # ResolvedPath, filled by the dispatcher once resolved
+    path: Any = None
     extras: dict = field(default_factory=dict)
 
     @cached_property
-    def manager(self) -> FileManager:
-        from suite.drive.utils.files import FileManager
+    def principals(self) -> Principals:
+        """The identity this DAV session reaches with.
 
-        return FileManager()
+        §6.9: a DAV client presents credentials and has nowhere to put a link
+        token, so the session is the signed-in user's own principals - their
+        address, their groups, `$GENERAL`, and `$PUBLIC`. Honouring an
+        `X-Drive-Links` header here would turn Basic auth into a carrier for an
+        anonymous bearer on a PUT-able, lockable endpoint, which §6.9 rejects by
+        name.
+
+        The dispatcher already drops that header from the environ, so there is
+        normally nothing to strip. This stays because it is cheap and because it
+        is the one place a reader looks to learn what a DAV session reaches
+        with.
+        """
+        from suite.drive import framework
+
+        return dataclasses.replace(
+            framework.principals_for(self.user),
+            open=("$PUBLIC",),
+            link_tickets=(),
+        )
 
 
 def build(request: Request, user: str) -> DavContext:
@@ -117,7 +131,6 @@ def validate_segments(segments: list[str]) -> list[str]:
 
 
 def _decode_segments(path: str) -> list[str]:
-    # werkzeug has already percent-decoded request.path exactly once (UTF-8)
     remainder = path[len(DAV_PREFIX) :]
     return validate_segments([segment for segment in remainder.split("/") if segment])
 

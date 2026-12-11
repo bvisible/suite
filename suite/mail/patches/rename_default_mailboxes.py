@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe.utils import create_batch
 
@@ -46,23 +47,14 @@ def _rename_default_mailboxes(account_users: dict[str, str]) -> None:
     """Rename each account's default mailboxes, isolating per-account failures."""
 
     for account, user in account_users.items():
-        # The job runs async after the fan-out committed, so an account can vanish in between.
         if not frappe.db.exists("JMAP Account", account):
             continue
 
         try:
-            # Reached over JMAP as the account's own (enabled) user, not as Administrator:
-            # resolving the connection as Administrator picks an arbitrary linked user,
-            # which may be disabled.
             with user_context(user):
                 if rename_default_mailboxes(account):
-                    # The automation sieve files into mailboxes by path, so the stored
-                    # script still references the old names. activate=False on purpose:
-                    # activating here would override an account whose active script is the
-                    # vacation auto-responder or one the user wrote themselves.
                     build_automation_sieve(account)
         except Exception:
-            # Already logged by rename_default_mailboxes; move on to the next account.
             pass
 
 

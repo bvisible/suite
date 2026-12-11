@@ -6,10 +6,13 @@
 // //// calendar, mail and slides helpers) and as `dayjs` (frappe-ui and a few components), and
 // //// each copy keeps its own locale, so both are set (#1316).
 import dayjsEsm from 'dayjs/esm'
+
 import 'dayjs/esm/locale/de'
 import 'dayjs/esm/locale/fr'
 import 'dayjs/esm/locale/it'
+
 import dayjs from 'dayjs'
+
 import 'dayjs/locale/de'
 import 'dayjs/locale/fr'
 import 'dayjs/locale/it'
@@ -17,7 +20,9 @@ import 'dayjs/locale/it'
 // The languages Neoffice ships besides English. Anything else keeps dayjs' English.
 const SUPPORTED = ['de', 'fr', 'it']
 
-export function setDateLocale(lang: string | null | undefined = document.documentElement.lang): string {
+export function setDateLocale(
+  lang: string | null | undefined = document.documentElement.lang,
+): string {
   const base = (lang || 'en').toLowerCase().split(/[-_]/)[0]
   const locale = SUPPORTED.includes(base) ? base : 'en'
   dayjsEsm.locale(locale)

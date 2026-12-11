@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from re import fullmatch
 from zoneinfo import ZoneInfo
@@ -14,13 +16,7 @@ import isodate
 from frappe import _
 from frappe.utils import add_to_date, cint, get_datetime, now_datetime
 
-from suite.drive.api.storage import (
-    acquire_owner_storage_lock,
-    create_storage_reservation,
-    get_storage_usage,
-    grow_storage_reservation,
-)
-from suite.drive.utils import get_user_folder
+from suite import drive
 from suite.meet.doctype.meet_recording.meet_recording import (
     ACTIVE_RECORDING_STATUSES,
     recording_storage_reservation_key,
@@ -43,6 +39,7 @@ from suite.meet.recording.ingest import (
     begin_upload,
     complete_upload,
     finalization_status,
+    notify_recording,
     reject_upload_metadata,
 )
 from suite.meet.recording.recorder_client import RecorderClient, RecorderOutcome
@@ -51,8 +48,6 @@ MAX_SECONDS = 4 * 60 * 60
 DEFAULT_ESTIMATE_SECONDS = 60 * 60
 BYTES_PER_SECOND = int(((5_000_000 + 128_000) / 8) * 1.1)
 MAX_BUDGET_BYTES = MAX_SECONDS * BYTES_PER_SECOND
-# Successor-gated adoption, validation, and callback shutdown can leave up to
-# three full segments in flight before capture stops.
 MINIMUM_BUDGET_BYTES = BYTES_PER_SECOND * 90 + 5 * 1024 * 1024
 RECONCILIATION_GRACE_SECONDS = 5 * 60
 FAILED_RETENTION_DAYS = 30
@@ -102,15 +97,49 @@ def _get_room(meeting_id: str):
     return room
 
 
-def _get_drive_destination(owner: str) -> str:
-    return get_user_folder(owner).name
-
-
 def _get_free_bytes(owner: str) -> int:
-    usage = get_storage_usage(owner)
-    if not usage["limit"]:
+    return _get_free_bytes_for_root(_get_drive_root(owner))
+
+
+def _get_free_bytes_for_root(root: str) -> int:
+    usage = drive.get_storage_usage(root)
+    if not usage["effective_quota"]:
         return MAX_BUDGET_BYTES
-    return max(0, cint(usage["limit"]) - cint(usage["total_size"]))
+    return max(0, cint(usage["effective_quota"]) - cint(usage["used_bytes"]))
+
+
+def _get_drive_root(owner: str) -> str:
+    root = drive.personal_root_for(owner)
+    if not root:
+        frappe.throw(_("The Room Owner has no Active Personal Drive root"))
+    return root
+
+
+def _lock_room_owner(owner: str) -> None:
+    """Serialize concurrent recording starts for one Room Owner.
+
+    Two rooms with the same owner start in two transactions that share no Meet
+    row, so nothing else orders them. Drive locks the same `User` row before it
+    locks a Personal Root, so taking it first here keeps the lock order
+    `User` -> `Meet Recording` -> `Drive Root` for both transactions.
+    """
+    frappe.db.get_value("User", owner, "name", for_update=True)
+
+
+def _count_active_owner_recordings(owner: str) -> int:
+    """Count the owner's live recordings, reading past the caller's snapshot.
+
+    `frappe.db.count` would answer from the REPEATABLE READ snapshot taken
+    before a competing transaction committed. A locking read sees the latest
+    committed rows, which is what makes the limit authoritative.
+    """
+    return len(
+        frappe.db.sql(
+            """SELECT name FROM `tabMeet Recording`
+               WHERE room_owner = %(owner)s AND video_enabled = 1 AND status IN %(statuses)s FOR UPDATE""",
+            {"owner": owner, "statuses": ("Pending", *ACTIVE_RECORDING_STATUSES)},
+        )
+    )
 
 
 def _get_estimate(room) -> tuple[int, int]:
@@ -155,27 +184,52 @@ def _recorder_available() -> bool:
     return True
 
 
+def _capture_options(video_enabled, transcription_enabled, language):
+    def selected(value):
+        if value in (True, 1, "1", "true", "True"):
+            return True
+        if value in (False, 0, "0", "false", "False"):
+            return False
+        frappe.throw(_("Invalid capture selection"))
+
+    video, transcript = selected(video_enabled), selected(transcription_enabled)
+    if not video and not transcript:
+        frappe.throw(_("Select video recording or transcription"))
+    if transcript and language != "en":
+        frappe.throw(_("Only English transcription is supported"))
+    return video, transcript
+
+
 @frappe.whitelist()
-def get_preflight(meeting_id: str) -> dict:
+def get_preflight(
+    meeting_id: str, video_enabled: bool = True, transcription_enabled: bool = False, language: str = "en"
+) -> dict:
+    video_enabled, transcription_enabled = _capture_options(video_enabled, transcription_enabled, language)
     room = _get_room(meeting_id)
     estimated_seconds, estimated_bytes = _get_estimate(room)
     global_enabled = bool(frappe.get_cached_doc("Meet Settings").enable_recording)
     free_bytes = 0
     storage_available = True
     try:
-        _get_drive_destination(room.owner)
         free_bytes = _get_free_bytes(room.owner)
     except frappe.ValidationError:
         storage_available = False
 
-    budget_bytes = min(MAX_BUDGET_BYTES, free_bytes)
+    budget_bytes = min(MAX_BUDGET_BYTES, free_bytes) if video_enabled else 0
+    from suite.meet.transcription.capture import admission, enabled
+
+    transcription_available = enabled() and admission()
     return {
         "eligible": global_enabled
         and not bool(room.e2ee_enabled)
         and storage_available
-        and budget_bytes >= MINIMUM_BUDGET_BYTES
+        and (not video_enabled or budget_bytes >= MINIMUM_BUDGET_BYTES)
+        and (video_enabled or transcription_available)
         and _recorder_available(),
         "global_enabled": global_enabled,
+        "transcription_available": transcription_available,
+        "video_enabled": video_enabled,
+        "transcription_enabled": transcription_enabled,
         "e2ee_conflict": bool(room.e2ee_enabled),
         "storage_available": storage_available,
         "recorder_available": _recorder_available(),
@@ -196,23 +250,82 @@ def get_state(meeting_id: str) -> dict | None:
     return get_active_recording_state(meeting_id)
 
 
-def get_active_recording_state(meeting_id: str) -> dict | None:
-    state = frappe.db.get_value(
-        "Meet Recording",
-        {"meet_room": meeting_id, "status": ["in", ACTIVE_RECORDING_STATUSES]},
-        [
-            "name",
-            "status",
-            "started_at",
-            "capture_started_at",
-            "state_revision",
-            "interruption_id",
-            "interrupted_at",
-            "interruption_deadline",
-        ],
-        as_dict=True,
+def _active_audio_capture(meeting_id):
+    return frappe.db.get_value(
+        "Meet Transcription Job", {"meet_room": meeting_id, "status": "Capturing"}, "capture"
     )
-    if state and state.status == "Starting":
+
+
+def _participant_recording_state(recording):
+    state = frappe._dict(
+        {
+            key: recording.get(key)
+            for key in (
+                "name",
+                "status",
+                "started_at",
+                "capture_started_at",
+                "state_revision",
+                "interruption_id",
+                "interrupted_at",
+                "interruption_deadline",
+                "video_enabled",
+                "transcription_enabled",
+                "transcription_language",
+            )
+        }
+    )
+    state.video_enabled = bool(state.video_enabled)
+    state.transcription_enabled = bool(state.transcription_enabled)
+    state.video_capture_state = (
+        (
+            "starting"
+            if state.status == "Starting"
+            else "capturing"
+            if state.status in ACTIVE_RECORDING_STATUSES
+            else "complete"
+            if state.status in ("Processing", "Ready", "Partial")
+            else "failed"
+        )
+        if state.video_enabled
+        else None
+    )
+    if state.transcription_enabled:
+        from suite.meet.transcription.capture import participant_state
+
+        job = frappe.db.get_value(
+            "Meet Transcription Job",
+            {"capture": state.name},
+            [
+                "status",
+                "stop_requested",
+                "participant_revision",
+                "capture_started_at",
+                "manifest",
+                "failure_code",
+            ],
+            as_dict=True,
+        )
+        state.transcription_capture_state = participant_state(job)
+        if job:
+            state.state_revision = cint(state.state_revision) + cint(job.participant_revision)
+            if state.transcription_capture_state == "capturing":
+                audio_started = _system_datetime_as_utc(job.capture_started_at).replace(tzinfo=None)
+                state.started_at = state.started_at or audio_started
+                state.capture_started_at = state.capture_started_at or audio_started
+                if state.status not in ("Recording", "Interrupted"):
+                    state.status = "Stopping" if job.stop_requested else "Recording"
+    return state
+
+
+def get_active_recording_state(meeting_id: str) -> dict | None:
+    name = frappe.db.get_value(
+        "Meet Recording", {"meet_room": meeting_id, "status": ["in", ACTIVE_RECORDING_STATUSES]}, "name"
+    ) or _active_audio_capture(meeting_id)
+    if not name or not frappe.db.exists("Meet Recording", name):
+        return None
+    state = _participant_recording_state(frappe.get_doc("Meet Recording", name))
+    if state.status == "Starting":
         room = frappe.get_doc("Meet Room", meeting_id)
         if not room.is_host_or_cohost(frappe.session.user):
             return None
@@ -223,31 +336,17 @@ def _validate_request_id(request_id: str):
     try:
         if str(uuid.UUID(request_id)) != request_id.lower():
             raise ValueError
+    # //// Neoffice — PEP 758 (unparenthesized `except A, B:`) is Python 3.14 syntax; the fleet runs 3.12.
     except (ValueError, AttributeError):
         frappe.throw(_("Request ID must be a UUID"))
 
 
 def _publish_state(room, recording, *, hosts_only: bool = False):
-    payload = {
-        "meeting_id": room.name,
-        "recording": (
-            {
-                "name": recording.name,
-                "status": recording.status,
-                "started_at": recording.started_at,
-                "capture_started_at": recording.capture_started_at,
-                "state_revision": recording.state_revision,
-                "interruption_id": recording.interruption_id,
-                "interrupted_at": recording.interrupted_at,
-                "interruption_deadline": recording.interruption_deadline,
-            }
-            if recording
-            else None
-        ),
-    }
+    state = _participant_recording_state(recording) if recording else None
+    payload = {"meeting_id": room.name, "recording": state}
     users = (
         {room.owner, *room.get_co_hosts()}
-        if hosts_only or (recording and recording.status == "Starting")
+        if hosts_only or (state and state.status == "Starting")
         else set(room.get_members())
     )
     for user in users:
@@ -278,9 +377,11 @@ def _client() -> RecorderClient:
 
 
 def _limits(recording) -> dict:
+    pending = recording.pending_deadline
+    reserved_end = add_to_date(pending, seconds=MAX_SECONDS) if pending else recording.max_ends_at
     return {
         "budget_bytes": recording.budget_bytes,
-        "max_ends_at": _system_datetime_as_utc(recording.max_ends_at)
+        "max_ends_at": _system_datetime_as_utc(reserved_end)
         .isoformat(timespec="milliseconds")
         .replace("+00:00", "Z"),
         "output": {"width": 1920, "height": 1080, "fps": 30, "video": "h264", "audio": "aac"},
@@ -371,12 +472,43 @@ def _reject_pending(room, recording):
 def _fail_startup(room, recording, failure_code: str):
     if recording.status not in ("Pending", "Starting"):
         return
+    audio_active = bool(recording.transcription_enabled and _active_audio_capture(room.name))
     recording.status = "Failed"
     recording.state_revision += 1
     recording.failure_code = failure_code
     recording.flags.startup_failure = True
     recording.save(ignore_permissions=True)
-    _publish_state(room, None, hosts_only=True)
+    if recording.video_enabled:
+        notify_recording(recording)
+    _publish_state(room, recording if audio_active else None, hosts_only=not audio_active)
+
+
+@contextmanager
+def _admission_transaction() -> Iterator[None]:
+    """Undo one refused admission without waiting for the caller to roll back.
+
+    The owner limit is only authoritative once this recording and its
+    reservation exist, so a refusal has to remove writes that are already in
+    the transaction. A savepoint drops exactly those writes, which keeps the
+    contract the same for an HTTP caller and for an in-process one.
+
+    `drive.create_storage_reservation` takes `FOR UPDATE` locks, so this
+    request can be the InnoDB deadlock victim, and InnoDB discards the
+    victim's savepoints along with its transaction. A bare
+    `frappe.db.rollback(save_point=...)` would then raise "SAVEPOINT does not
+    exist" over the `QueryDeadlockError` the caller has to retry on. Drive's
+    shared helper, exported on its package-root interface for exactly this,
+    reports the deadlock instead.
+    """
+    savepoint = f"meet_recording_admission_{frappe.generate_hash(length=12)}"
+    frappe.db.savepoint(savepoint)
+    try:
+        yield
+    except Exception as error:
+        drive.rollback_savepoint(savepoint, error)
+        raise
+    else:
+        frappe.db.release_savepoint(savepoint)
 
 
 def _fixture_enabled() -> bool:
@@ -387,7 +519,14 @@ def _fixture_enabled() -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
-def start(meeting_id: str, request_id: str) -> dict:
+def start(
+    meeting_id: str,
+    request_id: str,
+    video_enabled: bool = True,
+    transcription_enabled: bool = False,
+    language: str = "en",
+) -> dict:
+    video_enabled, transcription_enabled = _capture_options(video_enabled, transcription_enabled, language)
     _validate_request_id(request_id)
     room = _get_room(meeting_id)
     existing = frappe.db.get_value(
@@ -400,6 +539,8 @@ def start(meeting_id: str, request_id: str) -> dict:
         if existing.status != "Pending":
             if existing.status in ("Starting", "Recording"):
                 recording = frappe.get_doc("Meet Recording", existing.name)
+                if not recording.video_enabled:
+                    return {"name": recording.name, "status": recording.status, "grant_delivered": True}
                 if existing.status == "Starting" and not recording.recorder_accepted_at:
                     client = None if _fixture_enabled() else _client()
                     outcome = (
@@ -457,21 +598,12 @@ def start(meeting_id: str, request_id: str) -> dict:
     )
     if active:
         return active
-    destination = _get_drive_destination(room.owner)
-    acquire_owner_storage_lock(room.owner)
+    if _active_audio_capture(meeting_id):
+        return get_active_recording_state(meeting_id)
+    _lock_room_owner(room.owner)
+    drive_root = _get_drive_root(room.owner)
     owner_limit = max(1, cint(frappe.conf.get("recorder_max_concurrent_per_owner") or 1))
-    if (
-        frappe.db.count(
-            "Meet Recording",
-            {
-                "room_owner": room.owner,
-                "status": ["in", ("Pending", *ACTIVE_RECORDING_STATUSES)],
-            },
-        )
-        >= owner_limit
-    ):
-        frappe.throw(_("The Room Owner already has the maximum number of active recordings"))
-    preflight = get_preflight(meeting_id)
+    preflight = get_preflight(meeting_id, video_enabled, transcription_enabled, language)
     if not preflight["eligible"]:
         frappe.throw(_("Recording is not currently available for this meeting"))
     if frappe.db.exists(
@@ -479,36 +611,68 @@ def start(meeting_id: str, request_id: str) -> dict:
     ):
         frappe.throw(_("A recording is already starting or active"))
 
-    # //// Neoffice — read the clock in UTC, not now_datetime() (local clock): adding
-    # //// seconds to a local-time reading landed an hour off across a DST change (the
-    # //// US fallback on 1 Nov 2026), outlasting the recording's max by an hour
-    # //// (6bb707b21 "fix(meet): the deadlines of a recording are added in UTC, not to the local clock")
+    # //// Neoffice — read the clock in UTC and add the deadlines to it (see _system_naive_after): adding seconds to a
+    # //// reading of the local clock landed an hour off across a change of the clock.
     now = datetime.now(UTC)
-    recording = frappe.get_doc(
-        {
-            "doctype": "Meet Recording",
-            "meet_room": room.name,
-            "room_owner": room.owner,
-            "initiated_by": frappe.session.user,
-            "calendar_event": room.calendar_event,
-            "status": "Starting",
-            "estimated_seconds": preflight["estimated_seconds"],
-            "estimated_bytes": preflight["estimated_bytes"],
-            "budget_bytes": preflight["budget_bytes"],
-            # //// Neoffice — see the block marker above: UTC-based deadline
-            "max_ends_at": _system_naive_after(MAX_SECONDS + STARTUP_TIMEOUT_SECONDS, now),
-            "recorder_job_id": frappe.generate_hash(length=32),
-            "request_id": request_id,
-            # //// Neoffice — see the block marker above: UTC-based deadline
-            "pending_deadline": _system_naive_after(STARTUP_TIMEOUT_SECONDS, now),
-            "drive_home_folder": destination,
-        }
-    ).insert(ignore_permissions=True)
-    create_storage_reservation(
-        room.owner,
-        recording_storage_reservation_key(recording.name),
-        cint(recording.budget_bytes),
-    )
+    with _admission_transaction():
+        recording = frappe.get_doc(
+            {
+                "doctype": "Meet Recording",
+                "video_enabled": video_enabled,
+                "transcription_enabled": transcription_enabled,
+                "transcription_language": language,
+                "capture_contract": 1,
+                "meet_room": room.name,
+                "room_owner": room.owner,
+                "initiated_by": frappe.session.user,
+                "status": "Starting",
+                "budget_bytes": preflight["budget_bytes"],
+                "max_ends_at": _system_naive_after(
+                    MAX_SECONDS + STARTUP_TIMEOUT_SECONDS, now
+                ),  # //// Neoffice — UTC
+                "recorder_job_id": frappe.generate_hash(length=32),
+                "request_id": request_id,
+                "pending_deadline": _system_naive_after(STARTUP_TIMEOUT_SECONDS, now),  # //// Neoffice — UTC
+                "drive_home_folder": drive_root,
+            }
+        ).insert(ignore_permissions=True)
+        if video_enabled:
+            drive.create_storage_reservation(
+                drive_root,
+                recording_storage_reservation_key(recording.name),
+                cint(recording.budget_bytes),
+            )
+            if _count_active_owner_recordings(room.owner) > owner_limit:
+                frappe.throw(_("The Room Owner already has the maximum number of active recordings"))
+    if transcription_enabled and preflight["transcription_available"]:
+        from suite.meet.transcription.capture import prepare
+
+        try:
+            prepare(recording)
+        except Exception:
+            if not video_enabled:
+                _fail_startup(room, _locked_recording(recording.name), "capture_failed")
+                frappe.db.commit()
+                raise
+            frappe.logger("meet_transcription").warning("Transcription startup failed for %s", recording.name)
+        else:
+            _publish_state(room, recording)
+        if not video_enabled:
+            recording = _locked_recording(recording.name)
+            if recording.status != "Starting":
+                return {"name": recording.name, "status": recording.status}
+            recording.started_at = _utc_now_naive()
+            recording.capture_started_at = recording.started_at
+            recording.max_ends_at = _system_naive_after(
+                MAX_SECONDS
+            )  # //// Neoffice — UTC, see _system_naive_after
+            recording.status = "Recording"
+            recording.state_revision += 1
+            recording.recorder_event_sequence = cint(recording.recorder_event_sequence) + 1
+            recording.flags.reconciliation_update = True
+            recording.save(ignore_permissions=True)
+            _publish_state(room, recording)
+            return {"name": recording.name, "status": recording.status, "grant_delivered": True}
     frappe.db.commit()
     client = None if _fixture_enabled() else _client()
     outcome = (
@@ -535,9 +699,13 @@ def _finish_start(
 ) -> dict:
     if outcome.outcome == "rejected":
         _reject_pending(room, recording)
-        return {"status": "Rejected"}
+        return get_active_recording_state(room.name) or {"status": "Rejected"}
     if outcome.outcome != "accepted":
-        return {"name": recording.name, "status": recording.status}
+        return (
+            _participant_recording_state(recording)
+            if recording.transcription_enabled
+            else {"name": recording.name, "status": recording.status}
+        )
 
     room = frappe.get_doc("Meet Room", recording.meet_room)
     if not room_locked:
@@ -601,7 +769,6 @@ def _finish_start(
     if not delivered:
         return _stop_after_grant_delivery_failure(room, current, client)
     current.grant_delivered = True
-    current.grant_delivered_at = _utc_now_naive()
     current.save(ignore_permissions=True)
     frappe.db.commit()
     if client is None:
@@ -623,7 +790,9 @@ def _stop_after_grant_delivery_failure(room, recording, client: RecorderClient |
     recording.flags.startup_failure = True
     operation_id = _stop_operation_id(recording)
     recording.save(ignore_permissions=True)
-    _publish_state(room, None, hosts_only=True)
+    notify_recording(recording)
+    audio_active = bool(recording.transcription_enabled and _active_audio_capture(room.name))
+    _publish_state(room, recording if audio_active else None, hosts_only=not audio_active)
     frappe.db.commit()
     if client:
         client.stop(
@@ -633,7 +802,11 @@ def _stop_after_grant_delivery_failure(room, recording, client: RecorderClient |
             limits=_limits(recording),
             operation_id=operation_id,
         )
-    return {"name": recording.name, "status": recording.status, "grant_delivered": False}
+    return (
+        {**_participant_recording_state(recording), "grant_delivered": False}
+        if audio_active
+        else {"name": recording.name, "status": recording.status, "grant_delivered": False}
+    )
 
 
 @frappe.whitelist(methods=["POST"])
@@ -646,9 +819,14 @@ def stop(meeting_id: str) -> dict | None:
     recording_name = frappe.db.get_value(
         "Meet Recording", {"meet_room": meeting_id, "status": ["in", ACTIVE_RECORDING_STATUSES]}, "name"
     )
+    recording_name = recording_name or _active_audio_capture(meeting_id)
     if not recording_name:
         return None
     recording = _locked_recording(recording_name)
+    if recording.transcription_enabled:
+        from suite.meet.transcription.capture import request_stop
+
+        request_stop(recording.name)
     if recording.status == "Starting":
         recording.status = "Cancelled"
         recording.state_revision += 1
@@ -660,7 +838,7 @@ def stop(meeting_id: str) -> dict | None:
         recording.end_reason = "host_stop"
         _stop_operation_id(recording)
         recording.save(ignore_permissions=True)
-        if _fixture_enabled():
+        if _fixture_enabled() and recording.video_enabled:
             recording.status = "Processing"
             recording.state_revision += 1
             recording.recorder_event_sequence += 1
@@ -668,7 +846,14 @@ def stop(meeting_id: str) -> dict | None:
             recording.save(ignore_permissions=True)
     _publish_state(room, recording, hosts_only=recording.status == "Cancelled")
     frappe.db.commit()
-    if not _fixture_enabled():
+    if recording.transcription_enabled:
+        from suite.meet.transcription.capture import stop as stop_audio
+
+        try:
+            stop_audio(recording)
+        except Exception:
+            frappe.logger("meet_transcription").warning("Audio stop deferred")
+    if not _fixture_enabled() and recording.video_enabled and recording.status in ("Cancelled", "Stopping"):
         _client().stop(
             room=recording.meet_room,
             recording=recording.name,
@@ -676,7 +861,11 @@ def stop(meeting_id: str) -> dict | None:
             limits=_limits(recording),
             operation_id=recording.stop_operation_id,
         )
-    return {"name": recording.name, "status": recording.status}
+    return (
+        _participant_recording_state(recording)
+        if recording.transcription_enabled
+        else {"name": recording.name, "status": recording.status}
+    )
 
 
 def _stop_operation_id(recording) -> str:
@@ -842,13 +1031,16 @@ def _apply_segment_progress(recording_id: str, captured_bytes: int, *, grow_budg
         recording.save(ignore_permissions=True)
         return {"budget_bytes": cint(recording.budget_bytes)}
 
-    acquire_owner_storage_lock(recording.room_owner)
-    free_bytes = _get_free_bytes(recording.room_owner)
+    reservation_key = recording_storage_reservation_key(recording.name)
+    reservation = drive.get_storage_reservation(reservation_key)
+    if not reservation:
+        frappe.throw(_("The recording has no storage reservation"))
+    free_bytes = _get_free_bytes_for_root(reservation.root)
     budget_bytes = min(MAX_BUDGET_BYTES, cint(recording.budget_bytes) + free_bytes)
     if budget_bytes > cint(recording.budget_bytes):
-        grow_storage_reservation(
-            recording.room_owner,
-            recording_storage_reservation_key(recording.name),
+        drive.grow_storage_reservation(
+            reservation.root,
+            reservation_key,
             budget_bytes,
         )
 
@@ -911,6 +1103,7 @@ def _apply_interruption(
     try:
         if str(uuid.UUID(interruption_id)) != interruption_id.lower():
             raise ValueError
+    # //// Neoffice — PEP 758 (unparenthesized `except A, B:`) is Python 3.14 syntax; the fleet runs 3.12.
     except (ValueError, AttributeError):
         frappe.throw(_("Invalid recording interruption ID"))
     interrupted = _startup_timestamp(interrupted_at)
@@ -967,7 +1160,6 @@ def recorder_replacement_ready(
         ready_at,
         _client(),
     )
-    # Protocol v1 status responses exclude internal grant-delivery metadata.
     return _callback_response({"status": result["status"]})
 
 
@@ -989,6 +1181,7 @@ def _apply_replacement_ready(
     generation = cint(endpoint_generation)
     try:
         normalized_jwk = normalize_public_jwk(frappe.parse_json(public_jwk))
+    # //// Neoffice — PEP 758 (unparenthesized `except A, B:`) is Python 3.14 syntax; the fleet runs 3.12.
     except (TypeError, ValueError):
         frappe.throw(_("Invalid replacement Recorder Endpoint key"))
     ready = _startup_timestamp(ready_at)
@@ -1052,7 +1245,6 @@ def _apply_replacement_ready(
     recording.grant_issued_at = issued_at
     recording.grant_expires_at = expires_at
     recording.grant_delivered = False
-    recording.grant_delivered_at = None
     recording.flags.replacement_reconciliation = reconcile
     recording.save(ignore_permissions=True)
     _deliver_replacement_grant(recording, client)
@@ -1100,7 +1292,6 @@ def _deliver_replacement_grant(recording, client: RecorderClient) -> bool:
         and not current.grant_delivered
     ):
         current.grant_delivered = True
-        current.grant_delivered_at = _utc_now_naive()
         current.save(ignore_permissions=True)
         frappe.db.commit()
     return True
@@ -1248,7 +1439,7 @@ def recorder_stopped(
             end_reason=end_reason_code,
         )
     except frappe.ValidationError as error:
-        frappe.db.rollback(save_point=savepoint)
+        drive.rollback_savepoint(savepoint, error)
         result = reject_upload_metadata(recording_id, event_sequence=event_sequence, error=error)
     finally:
         frappe.db.release_savepoint(savepoint)
@@ -1354,22 +1545,18 @@ def recorder_failed(
         recording.ended_at = recording.ended_at or _bounded_end(recording)
     if startup_failure:
         recording.flags.startup_failure = True
-    else:
-        recording.notification_pending = 1
-        recording.notification_next_retry_at = now_datetime()
     recording.save(ignore_permissions=True)
+    if recording.video_enabled:
+        notify_recording(recording)
     _publish_state(
         frappe.get_doc("Meet Room", recording.meet_room),
-        None if startup_failure else recording,
-        hosts_only=startup_failure,
+        None if startup_failure and not _active_audio_capture(recording.meet_room) else recording,
+        hosts_only=startup_failure and not _active_audio_capture(recording.meet_room),
     )
     return _callback_response({"status": "Failed"})
 
 
 def reconcile_pending_recordings():
-    # Pending/Stopping reconciliation needs the recorder server. Without one configured,
-    # skip those phases instead of erroring per recording; the stale sweep below fails
-    # such recordings with "recorder_unavailable" once they pass max_ends_at.
     utc_now = _utc_now_naive()
     fixture_enabled = _fixture_enabled()
     recorder_available = not fixture_enabled and _recorder_available()
@@ -1442,6 +1629,8 @@ def _run_reconciliation(name: str, operation):
 
 
 def _fail_stale_recording(name: str):
+    if not frappe.db.get_value("Meet Recording", name, "video_enabled"):
+        return
     recording = frappe.get_doc("Meet Recording", name)
     if recording.status not in ("Pending", "Starting", "Recording", "Interrupted", "Stopping"):
         return
@@ -1455,11 +1644,12 @@ def _fail_stale_recording(name: str):
         recording.ended_at = recording.ended_at or _bounded_end(recording)
     recording.flags.reconciliation_update = True
     recording.save(ignore_permissions=True)
+    notify_recording(recording)
     startup_failure = previous_status in ("Pending", "Starting")
     _publish_state(
         frappe.get_doc("Meet Room", recording.meet_room),
-        None if startup_failure else recording,
-        hosts_only=startup_failure,
+        None if startup_failure and not _active_audio_capture(recording.meet_room) else recording,
+        hosts_only=startup_failure and not _active_audio_capture(recording.meet_room),
     )
 
 
@@ -1472,6 +1662,8 @@ def _delete_expired_failed_recording(name: str):
 
 
 def _retry_stopping(name: str):
+    if not frappe.db.get_value("Meet Recording", name, "video_enabled"):
+        return
     recording = frappe.get_doc("Meet Recording", name)
     if _fixture_enabled():
         return
@@ -1497,6 +1689,8 @@ def _timeout_interruption(name: str):
 
 
 def _reconcile_recording(name: str):
+    if not frappe.db.get_value("Meet Recording", name, "video_enabled"):
+        return
     recording = frappe.get_doc("Meet Recording", name)
     client = _client()
     outcome = client.query(

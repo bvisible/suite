@@ -3,6 +3,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import json
 
 import frappe
@@ -24,9 +25,6 @@ from suite.mail.utils.dt import normalize_utc_z
 from suite.utils import parse_filters
 from suite.utils.validation import JSONList
 
-# ``CalendarEventNotification/get`` must always name the properties it wants: Stalwart returns a
-# reduced default property set when a ``get`` omits ``properties``, which silently drops
-# ``event``/``eventPatch`` from every notification.
 EVENT_NOTIFICATION_PROPERTIES = [
     "id",
     "created",
@@ -102,8 +100,6 @@ class EventNotification(Document):
         limit = cint(kwargs.get("start")) + page_length
         notifications, total = fetch_event_notifications(account, filter, limit=limit)
         if total is not None:
-            # A query the server refuses says nothing of how many notifications there are, so the
-            # cached total is left as the last listing set it.
             frappe.cache.set_value(_get_total_cache_key(account), total, expires_in_sec=600)
 
         if not notifications:
@@ -181,7 +177,6 @@ def get_event_notifications(account: str, ids: list[str]) -> list[dict]:
     try:
         fetched = fetch_notifications(client, ids)
     except MethodError:
-        # A read the server refuses finds nothing, rather than failing the page that asked.
         fetched = []
 
     notifications = {}
@@ -229,7 +224,6 @@ def fetch_notifications(
             h = b.calendars.calendar_event_notification.get(properties=properties)
         notifications = h.result.items
     elif not ids:
-        # A query that matched nothing asks for nothing: `ids: []` is not "every notification".
         notifications = []
     else:
         notifications = chunked_get(
@@ -258,9 +252,6 @@ def _query_notifications(
     while len(ids) < limit:
         current_batch_size = min(batch_size, limit - len(ids))
 
-        # An explicit ``filter=None`` serializes as ``"filter": null``, which Stalwart
-        # rejects with ``notRequest`` — omit the argument instead (UNSET), like the old
-        # transport did for every None argument.
         filter_kwargs = {"filter": filter} if filter is not None else {}
         with client.batch() as b:
             h = b.calendars.calendar_event_notification.query(
@@ -271,8 +262,6 @@ def _query_notifications(
                 **filter_kwargs,
             )
         if h.error:
-            # A refused page ends the listing with what the pages before it found, as an
-            # empty one would.
             break
         response = h.result
 

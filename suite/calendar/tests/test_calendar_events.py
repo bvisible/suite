@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 from suite.calendar.api import (
@@ -68,11 +69,9 @@ class TestCalendarEvents(StalwartIntegrationTestCase):
             self.assertEqual([loc["_name"] for loc in detail["locations"]], ["Room 1"])
             self.assertEqual(len(detail["links"]), 1)
 
-        # The range query expands into synthetic instance ids; the real id is master_id.
         found = self._wait_for_event(title)
         self.assertEqual(found[0]["master_id"], event_id)
 
-        # A partial patch must not clobber the child collections (_with_name regression).
         renamed = f"{title} v2"
         with self.set_user(self.member.email):
             edit_calendar_event(self.account, event_id, title=renamed)
@@ -105,14 +104,12 @@ class TestCalendarEvents(StalwartIntegrationTestCase):
 
         self.assertTrue(rows, "Density returned nothing for a range holding an event.")
 
-        # Placed by when it runs and whose calendar it is on — the two things a tick is.
         on_the_day = [row for row in rows if (row["start"] or "").startswith("2026-09-08")]
         self.assertTrue(on_the_day, "The event's own day is missing from the density.")
         self.assertEqual(on_the_day[0]["duration"], "PT1H")
         self.assertTrue(on_the_day[0]["calendars"])
         self.assertFalse(on_the_day[0]["is_declined"])
 
-        # The point of a separate call: none of the payload a full event drags along.
         for row in rows:
             self.assertNotIn("description", row)
             self.assertNotIn("participants", row)
@@ -165,7 +162,6 @@ class TestCalendarEvents(StalwartIntegrationTestCase):
             self.assertEqual(instance["master_id"], master_id)
             self.assertTrue(instance["recurrence_id"])
 
-        # Override one instance, then delete another.
         target, other = instances[0], instances[1]
         with self.set_user(self.member.email):
             update_calendar_event_instance(

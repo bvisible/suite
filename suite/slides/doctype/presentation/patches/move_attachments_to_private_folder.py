@@ -1,6 +1,3 @@
-# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
-# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
-from __future__ import annotations
 import json
 import os
 import uuid
@@ -99,7 +96,6 @@ def get_updated_elements(elements, presentation_name):
 
 def execute():
     if not frappe.db.has_column("Presentation", "is_public"):
-        # The legacy flag never existed on this site — nothing to move.
         return
 
     presentations = frappe.get_all("Presentation", filters={"is_public": 1, "is_composite": 0}, pluck="name")
@@ -119,5 +115,4 @@ def execute():
 
         presentation.save()
 
-        # can now delete all public attachments not being used in slides
         delete_public_attachments(presentation.name)

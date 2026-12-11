@@ -1,8 +1,8 @@
 // //// Neoffice — added file (no upstream equivalent): tests of boot/dateLocale.ts (#1316).
-import { afterEach, describe, expect, it } from 'vitest'
-import dayjsEsm from 'dayjs/esm'
 import dayjs from 'dayjs'
+import dayjsEsm from 'dayjs/esm'
 import localizedFormat from 'dayjs/esm/plugin/localizedFormat'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { setDateLocale } from './dateLocale'
 

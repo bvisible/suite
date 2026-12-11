@@ -7,10 +7,6 @@ AI Assist reads cell values out of a payload the browser wrote, so the column
 labelling and row offsets must agree exactly.
 """
 
-# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
-# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
-from __future__ import annotations
-
 import unittest
 
 from suite.sheets.doctype.sheet.cell_codec import cell_map
@@ -18,8 +14,6 @@ from suite.sheets.doctype.sheet.cell_codec import cell_map
 
 class CellMapCompact(unittest.TestCase):
     def test_reads_compact_v2_slice(self):
-        # As produced by packSheet: rows keyed by 0-based row, value arrays by
-        # 0-based column.
         slice_ = {
             "v": 2,
             "current": "Sheet1",
@@ -31,7 +25,6 @@ class CellMapCompact(unittest.TestCase):
         )
 
     def test_column_labels_past_z(self):
-        # Column 26 -> "AA"; holes before it must not become cells.
         slice_ = {"v": 2, "sheets": {"S": {"rows": {"0": [None] * 26 + ["wide"]}}}}
         self.assertEqual(cell_map(slice_, "S"), {"AA1": "wide"})
 

@@ -1,11 +1,11 @@
+# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
+# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
+from __future__ import annotations
+
 import frappe
 
 from suite.suite_core.utils import is_suite_cloud_configured
 
-# A hosted site sent through a notification@ mailbox that Suite Cloud set up and now drops, so the
-# account can no longer log in. Suite Cloud sends Suite's emails itself; other mail of the site
-# goes through an Email Account its owner sets up. A site Suite Cloud never set up keeps its own
-# Notifications account, as does one at another address.
 ACCOUNT = "Notifications"
 
 

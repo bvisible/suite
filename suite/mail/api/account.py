@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import json
 from typing import Literal
 
@@ -9,7 +10,9 @@ from frappe import _
 from frappe.utils import cint, get_datetime, get_system_timezone, get_url, now_datetime
 from frappe.utils.data import sha256_hash
 
-from suite.mail.api.mail import normalize_filter
+from suite.mail import classification
+from suite.mail.account_setup import InvitationClosed, WeakPassword
+from suite.mail.api.mail import MAX_ATTACHMENT_SIZE, normalize_filter
 from suite.mail.api.utils import get_avatar_url
 from suite.mail.directory import get_domains
 from suite.mail.doctype.identity.identity import fetch_identities
@@ -21,7 +24,9 @@ from suite.mail.doctype.user_account.user_account import (
     get_user_personal_jmap_account,
     is_jmap_account_belongs_to_user,
 )
+from suite.mail.notify import stored_categories
 from suite.mail.utils import get_config, is_jmap_server_configured, log_mail_error
+from suite.mail.utils.dt import to_utc_z
 from suite.mail.utils.logger import log_admin_action
 from suite.mail.utils.user import (
     can_use_mail,
@@ -33,7 +38,6 @@ from suite.utils import user_context
 from suite.utils.rate_limiter import dynamic_rate_limit
 from suite.utils.user import is_suite_admin, is_system_manager
 
-# SRV service label -> (protocol, connection security). See RFC 6186.
 _SRV_SERVICE_MAP = {
     "_submissions": ("SMTP", "SSL/TLS"),
     "_submission": ("SMTP", "STARTTLS"),
@@ -54,7 +58,7 @@ def _plain_text(*values) -> None:
 
 
 # permission-check: ok the self-signup form, closed while signup is off
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @dynamic_rate_limit()
 def validate_email_assigned(email: str) -> None:
     """Checks if email is already assigned"""
@@ -70,7 +74,7 @@ def validate_email_assigned(email: str) -> None:
 
 
 # permission-check: ok self-signup, gated by allow_signup
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @dynamic_rate_limit()
 def signup(username: str, domain: str, email: str) -> str:
     """Start a self-serve signup: record the request and email a verification code.
@@ -92,8 +96,6 @@ def signup(username: str, domain: str, email: str) -> str:
         account_request.account = f"{username}@{domain}"
         account_request.backup_email = email
         account_request.send_invite = 0
-        # The insert runs elevated, so mark the request as self-serve: an empty
-        # invited_by is what distinguishes a self-signup from an admin invite.
         account_request.flags.self_signup = True
         account_request.insert(ignore_permissions=True)
 
@@ -103,7 +105,7 @@ def signup(username: str, domain: str, email: str) -> str:
 
 
 # permission-check: ok mails the request's own address only
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @dynamic_rate_limit()
 def resend_otp(account_request: str) -> None:
     """Resend OTP to the user"""
@@ -116,7 +118,7 @@ def resend_otp(account_request: str) -> None:
 
 
 # permission-check: ok the mailed code is the right
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @dynamic_rate_limit()
 def verify_otp(account_request: str, otp: str) -> str:
     """Verify the OTP and return the request key"""
@@ -131,28 +133,30 @@ def verify_otp(account_request: str, otp: str) -> str:
 
 
 # permission-check: ok the secret request key is the right
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @dynamic_rate_limit()
 def get_account_request(request_key: str) -> dict | None:
-    """Return the account request details"""
+    """Return the account request details and who is inviting."""
 
     _plain_text(request_key)  # //// Neoffice — see _plain_text (neoffice-maintenance#2296)
-    if account_request := frappe.db.get_value(
-        "Mail Account Request",
-        {"request_key": request_key},
-        ["backup_email", "is_verified", "expires_at", "account"],
-        as_dict=True,
-    ):
-        is_expired = 0
-        if expires_at := account_request["expires_at"]:
-            is_expired = cint(get_datetime(expires_at) < now_datetime())
-        account_request.pop("expires_at")
-        account_request["is_expired"] = is_expired
-        return account_request
+    if name := frappe.db.get_value("Mail Account Request", {"request_key": request_key}):
+        doc = frappe.get_doc("Mail Account Request", name)
+        return {
+            "backup_email": doc.backup_email,
+            "account": doc.account,
+            "is_verified": doc.is_verified,
+            "is_expired": cint(doc.is_expired),
+            "is_admin": cint(doc.is_admin),
+            "sets_up_site": cint(
+                doc.is_admin and not frappe.db.get_single_value("Suite Settings", "is_onboarded")
+            ),
+            "expires_at": to_utc_z(doc.expires_at),
+            **doc.invitation,
+        }
 
 
 # permission-check: ok the secret request key is the right
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @dynamic_rate_limit()
 def get_account_setup_options(request_key: str) -> dict:
     """Returns the locale and time zone choices for the invite setup form.
@@ -176,13 +180,13 @@ def get_account_setup_options(request_key: str) -> dict:
         or account_request.is_verified
         or (account_request.expires_at and get_datetime(account_request.expires_at) < now_datetime())
     ):
-        frappe.throw(_("This request has expired. Please create a new one."))
+        frappe.throw(_("This request has expired. Please create a new one."), InvitationClosed)
 
     return get_account_metadata()
 
 
 # permission-check: ok the secret key of a pending request is the right
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @dynamic_rate_limit()
 def create_account(
     request_key: str,
@@ -198,19 +202,51 @@ def create_account(
     # //// request of anyone and made its account with the caller's password.
     _plain_text(request_key)
     account_request = frappe.get_last_doc("Mail Account Request", {"request_key": request_key})
+    from suite.suite_core.storage import state
+
+    state(lock=True)
+    frappe.db.get_value("Mail Account Request", account_request.name, "name", for_update=True)
+    account_request.reload()
+    if account_request.request_key != request_key:
+        frappe.throw(_("This invitation link has been replaced"), InvitationClosed)
+    if account_request.is_verified:
+        frappe.throw(_("This invitation has already been accepted"), InvitationClosed)
     account_request.validate_expired()
+    _require_strong_password(password, (first_name, last_name, account_request.account))
     account_request.is_verified = 1
     account_request.save(ignore_permissions=True)
 
     if account_request.account:
-        # Account setup (JMAP account sync, archive mailbox, sieve) resolves ownership
-        # against the session user, which is Guest on this endpoint — run it elevated,
-        # same as signup().
+        from suite.mail.directory import get_account_metadata
+
+        options = get_account_metadata()
+        locales = {option["value"] for option in options["locales"]}
+        zones = {option["value"] for option in options["time_zones"]}
+        locale = locale if locale in locales else "en-US"
+        site_zone = get_system_timezone()
+        time_zone = time_zone if time_zone in zones else site_zone if site_zone in zones else "UTC"
         with user_context("Administrator"):
             account_request.create_account(first_name, last_name, password, locale, time_zone)
 
 
-@frappe.whitelist(allow_guest=True)
+def _require_strong_password(password: str, user_data: tuple) -> None:
+    """Refuse a weak password before setup starts, so the form says why.
+
+    Creating the User checks it too, but inside the Drive stage, where a weak password would read
+    as a failed Drive setup (suite.mail.account_setup).
+    """
+    from frappe.core.doctype.user.user import test_password_strength
+
+    feedback = test_password_strength(password, user_data=user_data).get("feedback")
+    if feedback and not feedback.get("password_policy_validation_passed"):
+        reasons = [feedback.get("warning"), *feedback.get("suggestions", [])]
+        sentences = [
+            reason if reason.endswith((".", "!", "?")) else reason + "." for reason in reasons if reason
+        ]
+        frappe.throw(" ".join(sentences) or _("Choose a stronger password."), WeakPassword)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 def get_user_info() -> dict | None:
     """Returns user information."""
 
@@ -242,9 +278,12 @@ def get_user_info() -> dict | None:
             USER.username,
             USER.api_key,
             USER.time_zone,
-            USER_SETTINGS.group_messages_by,
+            USER_SETTINGS.group_by_date,
             USER_SETTINGS.show_reading_pane,
             USER_SETTINGS.undo_send_period,
+            USER_SETTINGS.all_mail_tab,
+            USER_SETTINGS.notify_categories,
+            USER_SETTINGS.notify_unknown_senders,
             USER_SETTINGS.name.as_("user_settings"),
         )
         .where(USER.name == user)
@@ -255,25 +294,22 @@ def get_user_info() -> dict | None:
 
     data = result[0]
 
-    # The APIs speak UTC, so the interface needs a zone to render those timestamps in. The User's own
-    # choice wins; sites that never set one fall back to the system zone. The system zone is sent
-    # separately: plain DB datetime fields (e.g. the exchange doctypes) arrive as naive strings in
-    # that zone, and the interface needs it to read them correctly.
     data.time_zone = data.time_zone or get_system_timezone()
     data.system_time_zone = get_system_timezone()
 
     data.is_suite_admin = is_suite_admin(user)
     data.is_system_manager = is_system_manager(user)
     data.is_jmap_configured = can_use_mail(user)
-    # The Admin Dashboard is offered only on a site connected to a Suite Cloud, and only admins
-    # are told whether it is.
+    data.max_attachment_size = MAX_ATTACHMENT_SIZE
+    data.email_classification = classification.is_enabled()
+    split, chosen = classification.chosen_tabs(user)
+    data.split_inbox = int(split)
+    data.inbox_tabs = [tab.value for tab in chosen]
+    data.notify_categories = [category.value for category in stored_categories(data.notify_categories)]
     data.is_suite_cloud_configured = (
         data.is_suite_admin or data.is_system_manager
     ) and is_suite_cloud_configured()
     data.accounts = frappe.db.get_all("User Account", {"user": user}, ["account"])
-    # An account shared with the user is personal to its owner, not to them; see
-    # pick_personal_account. And each app lists only the accounts with something for the user
-    # in it (get_account_apps) — the rest stay linked, for what is shared from them.
     personal = get_user_personal_jmap_account(user) if data.is_jmap_configured else None
     apps = get_account_apps(user) if data.is_jmap_configured else {}
 
@@ -287,9 +323,9 @@ def get_user_info() -> dict | None:
                 "_name",
                 "is_personal",
                 "default_outgoing_email",
-                "on_mark_as_junk",
                 "enable_screening",
                 "block_remote_images",
+                "on_block_old_mail",
             ],
         )
     }
@@ -302,9 +338,9 @@ def get_user_info() -> dict | None:
         account["in_calendar"] = apps.get(account["account"], {}).get("calendar", True)
         account["jmap_account"] = settings["name"] if settings else None
         account["default_outgoing_email"] = settings["default_outgoing_email"] if settings else None
-        account["on_mark_as_junk"] = settings["on_mark_as_junk"] if settings else "Junk Sender's Mail"
         account["enable_screening"] = bool(settings["enable_screening"]) if settings else False
         account["block_remote_images"] = bool(settings["block_remote_images"]) if settings else True
+        account["on_block_old_mail"] = (settings["on_block_old_mail"] if settings else None) or "Ask"
 
     # //// Neoffice — a desk user without a mail account gets a calendar kept in Frappe (maintenance#1387,
     # //// suite/calendar/local.py). Not in `accounts`: the mail app would take it for a mailbox.
@@ -345,7 +381,7 @@ def get_mail_client_config() -> list[dict]:
             for row in settings.mail_client_configurations
         ]
 
-    if is_suite_cloud_configured():  # the DNS records are Suite Cloud's to tell
+    if is_suite_cloud_configured():
         return _get_client_config_from_dns()
 
     return []
@@ -385,7 +421,7 @@ def _get_client_config_from_dns() -> list[dict]:
     """
 
     try:
-        from suite.mail.suite_cloud import get_client
+        from suite.mail.mailroom import get_client
 
         domains = get_domains()
         if not domains:
@@ -393,8 +429,6 @@ def _get_client_config_from_dns() -> list[dict]:
 
         config = []
 
-        # Every domain of the site points at the same cluster, so their SRV records resolve to
-        # identical client endpoints. Any one domain's records are enough.
         records = get_client().call("mail.domains.get_dns_records", domain=domains[0]["domain"])["records"]
 
         for record in records:
@@ -448,25 +482,20 @@ def set_reset_password_key(email: str) -> str:
     return key
 
 
-def censor_email(email: str) -> str:
-    """Censor the email address to protect privacy"""
-
-    username, domain = email.split("@")
-    censored_username = username[0] + "*" * (len(username) - 1)
-    return f"{censored_username}@{domain}"
-
-
 # permission-check: ok forgot-password form, mails the account's own address
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @dynamic_rate_limit()
-def send_reset_password_link(user: str) -> str:
-    """Send reset password link to the user"""
+def send_reset_password_link(user: str) -> None:
+    """Send reset password link to the user.
+
+    The public "forgot password" form calls this, so it answers the same way whether or not the
+    account exists and never returns where the link went: either would tell a stranger which
+    addresses have accounts.
+    """
 
     # //// Neoffice — see _plain_text (neoffice-maintenance#2296)
     _plain_text(user)
 
-    # Only an admin resetting somebody else's password is an administrative act; this same endpoint
-    # backs the public "forgot password" form, and a user asking for their own link is not audited.
     if frappe.session.user != user:
         log_admin_action("send reset password link", user)
 
@@ -492,14 +521,9 @@ def send_reset_password_link(user: str) -> str:
         local={"subject": _("Reset Password"), "template": "reset_password", "args": {"link": link}},
     )
 
-    if email == user:
-        return email
-
-    return censor_email(email)
-
 
 # permission-check: ok the secret reset key is the right
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @dynamic_rate_limit()
 def get_user_for_reset_password_key(key: str) -> str:
     """Return the user for a reset password key"""
@@ -620,7 +644,6 @@ def normalize_calendar_filter(filter: dict) -> dict:
         normalized["title"] = title
     if in_calendar := filter.get("inCalendar"):
         normalized["inCalendar"] = in_calendar
-    # The API listens UTC: a naive filter value is read as UTC, not system time.
     for key in ("after", "before"):
         if value := filter.get(key):
             normalized[key] = normalize_utc_z(value)
@@ -701,10 +724,6 @@ def is_push_notification_relay_enabled() -> bool:
 def get_quota(account: str) -> dict:
     """Return quota usage for the user"""
 
-    # The Quota rows are read straight out of the local table, which bypasses permissions,
-    # and this endpoint never reaches a JMAP service that would resolve ownership on the
-    # way — so the account has to be established as the caller's here. Same omission as
-    # get_mailboxes had.
     is_jmap_account_belongs_to_user(account, raise_exception=True)
 
     result = {

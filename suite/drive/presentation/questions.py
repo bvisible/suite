@@ -267,13 +267,13 @@ def deck_slides(link) -> list[dict]:
     from suite.drive.presentation.renderer import _read
 
     _, entry = rules.entry_file(link.presentation)
-    modified = frappe.db.get_value("File", entry.name, "modified")
+    modified = entry.modified
     # v3: each slide carries its part and, apart, its images' texts
     key = f"presentation_slides:v3:{entry.name}:{modified}"
     cached = frappe.cache.get_value(key)
     if cached is not None:
         return cached
-    html = _read(frappe.get_doc("File", entry.name)).decode("utf-8", errors="replace")
+    html = _read(entry).decode("utf-8", errors="replace")
     slides = extract_slides(html)
     frappe.cache.set_value(key, slides, expires_in_sec=DECK_CACHE_SECONDS)
     return slides

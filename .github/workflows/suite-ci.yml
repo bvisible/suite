@@ -11,14 +11,39 @@ on:
     paths:
       - "suite/**"
       - "frontend/**"
+      - "scripts/**"
+      - "tools/oxlint/**"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.jsx"
+      - "**/*.ts"
+      - "**/*.mts"
+      - "**/*.cts"
+      - "**/*.tsx"
+      - "**/*.vue"
+      - ".pre-commit-config.yaml"
+      - "baselines/**"
+      - "*.js"
+      - "*.ts"
+      - "tsconfig*.json"
+      - ".oxlintrc.json"
+      - ".prettierrc"
+      - ".prettierignore"
       - "realtime/**"
       - "package.json"
-      - "yarn.lock"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - "pyproject.toml"
+      - ".coveragerc"
       - ".github/scripts/**"
       - ".github/workflows/suite-ci.yml"
   workflow_dispatch:
     inputs:
+      sqlite_backend_only:
+        description: Run only the Pilot SQLite backend tests
+        type: boolean
+        default: false
       run_recorder_integration:
         description: Run the recorder integration scenarios
         type: boolean
@@ -42,16 +67,15 @@ jobs:
     if: github.repository_owner == 'frappe'
     runs-on: ubuntu-latest
     name: Backend
-    # One bench and test site serve the backend, mail and calendar tests. Setting
-    # them up takes most of the job, so splitting the tests across jobs would
-    # repeat that work on more runners.
-    timeout-minutes: 30
+    timeout-minutes: ${{ github.event_name == 'schedule' && 30 || 60 }}
+    env:
+      DB_ENGINE: ${{ github.event_name == 'schedule' && 'mariadb' || 'sqlite' }}
 
     # Pilot runs with --ci, so it provisions no database server of its own;
     # the bench points at this container instead (see Setup Pilot).
     services:
       mariadb:
-        image: mariadb:11.8
+        image: ${{ github.event_name == 'schedule' && 'mariadb:11.8' || '' }}
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
@@ -62,44 +86,27 @@ jobs:
       - name: Clone
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
 
-      - name: Check changes
+      - name: Check backend changes
         id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          # node server suites are exercised by the node-servers job; changes
-          # confined to them do not need the bench
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "schedule" ]; then
-            run_backend=1
-            run_mail_calendar=1
-          else
-            if [ "${{ github.event_name }}" = "pull_request" ]; then
-              changed_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}")"
-            else
-              if [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
-                changed_files="$(git diff --name-only HEAD~1 HEAD)"
-              else
-                changed_files="$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")"
-              fi
-            fi
-            backend_paths="$(printf '%s\n' "$changed_files" \
-              | grep -Ev '^(suite/sheets/collab-server/|suite/meet/sfu-server/|suite/meet/recorder-server/|suite/meet/types/)' \
-              | grep -E '^(suite/|pyproject\.toml|\.github/scripts/|\.github/workflows/suite-ci\.yml)' || true)"
-            [ -n "$backend_paths" ] && run_backend=1 || run_backend=0
-            # Mail and calendar tests run together whenever either module changes,
-            # since the calendar tests build on the mail harness and Stalwart accounts.
-            printf '%s\n' "$changed_files" | grep -Eq '^(suite/mail/|suite/calendar/|pyproject\.toml|\.github/scripts/|\.github/workflows/suite-ci\.yml)' && run_mail_calendar=1 || run_mail_calendar=0
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "backend=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed_files="$(bash .github/scripts/pr-changed-files.sh "$BASE_SHA" "$GITHUB_SHA")"
+          backend_paths="$(printf '%s\n' "$changed_files" \
+            | grep -Ev '^(suite/meet/sfu-server/|suite/meet/recorder-server/|suite/meet/types/)' \
+            | grep -E '^(suite/|pyproject\.toml|\.coveragerc$|\.github/scripts/|\.github/workflows/suite-ci\.yml)' || true)"
+          if [ -n "$backend_paths" ]; then
+            echo "backend=1" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$run_backend" = 1 ] || [ "$run_mail_calendar" = 1 ]; then run_bench=1; else run_bench=0; fi
-          echo "backend=$run_backend" >> $GITHUB_OUTPUT
-          echo "mail-calendar=$run_mail_calendar" >> $GITHUB_OUTPUT
-          echo "bench=$run_bench" >> $GITHUB_OUTPUT
-          echo "Run backend tests: $run_backend"
-          echo "Run mail/calendar tests: $run_mail_calendar"
-
       - name: Start Stalwart
-        if: steps.changes.outputs.mail-calendar == '1'
+        if: ${{ env.DB_ENGINE == 'mariadb' && steps.changes.outputs.backend == '1' }}
         run: |
           # The JMAP session advertises URLs at https://mail.example.test (the bootstrap
           # serverHostname), which must resolve to the local container.
@@ -112,20 +119,20 @@ jobs:
           STALWART_ADMIN_PASSWORD: admin
 
       - name: Setup Python
-        if: steps.changes.outputs.bench == '1'
+        if: steps.changes.outputs.backend == '1'
         uses: actions/setup-python@v7
         with:
           python-version: "3.14"
 
       - name: Setup Node
-        if: steps.changes.outputs.bench == '1'
+        if: steps.changes.outputs.backend == '1'
         uses: actions/setup-node@v7
         with:
           node-version: 24
           check-latest: true
 
       - name: Cache pip
-        if: steps.changes.outputs.bench == '1'
+        if: steps.changes.outputs.backend == '1'
         uses: actions/cache@v6
         with:
           path: |
@@ -137,27 +144,33 @@ jobs:
             ${{ runner.os }}-
 
       - name: Setup Pilot
-        if: steps.changes.outputs.bench == '1'
+        if: steps.changes.outputs.backend == '1'
         run: |
           curl -fsSL https://raw.githubusercontent.com/frappe/pilot/develop/install.sh | sh -s -- --ci
           export PATH="$HOME/pilot/bin:$HOME/.local/bin:$PATH"
           printf '%s\n' "$HOME/pilot/bin" "$HOME/.local/bin" >> "$GITHUB_PATH"
-          pilot new frappe-bench --frappe-branch develop
+          echo "Backend database: $DB_ENGINE"
+          pilot new frappe-bench --frappe-branch develop --database "$DB_ENGINE"
           pilot -b frappe-bench set-bench-config admin_allow_site_to_pilot_communication false
-          pilot -b frappe-bench set-bench-config mariadb_existing true
-          pilot -b frappe-bench set-bench-config mariadb_host 127.0.0.1
-          pilot -b frappe-bench set-bench-config mariadb_port 3306
-          pilot -b frappe-bench set-bench-config mariadb_admin_user root
-          pilot -b frappe-bench set-bench-config mariadb_password root
+          if [ "$DB_ENGINE" = mariadb ]; then
+            pilot -b frappe-bench set-bench-config mariadb_existing true
+            pilot -b frappe-bench set-bench-config mariadb_host 127.0.0.1
+            pilot -b frappe-bench set-bench-config mariadb_port 3306
+            pilot -b frappe-bench set-bench-config mariadb_admin_user root
+            pilot -b frappe-bench set-bench-config mariadb_password root
+          fi
           pilot -b frappe-bench init --skip-frontend
-          # The external MariaDB service has no utf8mb4 defaults; Frappe needs them.
-          printf '[client]\nskip-ssl\n' > ~/.my.cnf
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_snapshot_isolation = OFF"
+          if [ "$DB_ENGINE" = mariadb ]; then
+            # The external MariaDB service has no utf8mb4 defaults; Frappe needs them.
+            printf '[client]\nskip-ssl\n' > ~/.my.cnf
+            mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
+            mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+            mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_snapshot_isolation = OFF"
+          fi
 
       - name: Install Suite
-        if: steps.changes.outputs.bench == '1'
+        id: install-suite
+        if: steps.changes.outputs.backend == '1'
         working-directory: /home/runner/pilot/benches/frappe-bench
         run: |
           uv pip install --python env/bin/python -e "apps/frappe[test]"
@@ -165,28 +178,121 @@ jobs:
         env:
           CI: "Yes"
 
+      - name: Setup pnpm
+        if: steps.changes.outputs.backend == '1'
+        uses: pnpm/action-setup@v6
+
+      - name: Build backend content bundles
+        if: steps.changes.outputs.backend == '1'
+        working-directory: /home/runner/pilot/benches/frappe-bench/apps/suite
+        run: |
+          # Pilot clones the app with --skip-assets; tests use this clone, not the Actions checkout.
+          pnpm install --frozen-lockfile
+          pnpm exec vite build --config vite.checker.config.ts
+          pnpm exec vite build --config vite.checker.config.ts --mode converter
+          pnpm exec vite build --config vite.sheets-checker.config.ts
+          pnpm exec vite build --config vite.sheets-checker.config.ts --mode converter
+          pnpm exec vite build --config vite.slides-checker.config.ts
+          pnpm exec vite build --config vite.slides-checker.config.ts --mode converter
+
       - name: Start Pilot
         id: start-pilot
-        if: steps.changes.outputs.bench == '1'
+        if: ${{ env.DB_ENGINE == 'mariadb' && steps.changes.outputs.backend == '1' }}
         run: |
           pilot -b frappe-bench start > "$RUNNER_TEMP/pilot.log" 2>&1 &
           curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
             http://127.0.0.1:7000/api/v1/health
 
-      - name: Create Test Site
-        id: create-site
-        if: steps.changes.outputs.bench == '1'
+      - name: Start Redis and create SQLite test site
+        if: ${{ env.DB_ENGINE == 'sqlite' && steps.changes.outputs.backend == '1' }}
         working-directory: /home/runner/pilot/benches/frappe-bench
         run: |
+          for service in cache queue; do
+            redis-server "config/redis_$service.conf" > "$RUNNER_TEMP/redis-$service.log" 2>&1 &
+            url=$(jq -r ".redis_$service" sites/common_site_config.json)
+            timeout 15 bash -c 'until redis-cli -u "$1" ping | grep -qx PONG; do sleep 1; done' _ "$url"
+          done
           pilot new-site test_site --admin-password admin --apps frappe suite --skip-assets
+          ./env/bin/python -c 'import json; assert json.load(open("sites/test_site/site_config.json"))["db_type"] == "sqlite"'
+          pilot frappe --site test_site disable-scheduler
           pilot frappe --site test_site set-config allow_tests true
+          pilot frappe --site test_site set-config throttle_user_limit 1000 --parse
 
-      - name: Run Backend Tests
+      - name: Check Collab Compaction With Yjs
+        if: ${{ env.DB_ENGINE == 'sqlite' && steps.changes.outputs.backend == '1' }}
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        run: |
+          ./env/bin/python apps/suite/suite/content/tests/differential/compact.py "$RUNNER_TEMP/compacted.json"
+          node apps/suite/suite/content/tests/differential/judge.cjs "$RUNNER_TEMP/compacted.json"
+
+      - name: Create Test Site and Compare Collab Compaction With Yjs
+        id: create-site
+        if: ${{ env.DB_ENGINE == 'mariadb' && !cancelled() && ((success() && steps.changes.outputs.backend == '1') || (steps.changes.outputs.backend == '1' && steps.install-suite.outcome == 'success')) }}
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        env:
+          CREATE_TEST_SITE: ${{ job.status == 'success' }}
+          CHECK_COMPACTION: ${{ steps.changes.outputs.backend == '1' }}
+        run: |
+          # The differential check uses fixture files and does not need a test site.
+          if [[ "$CHECK_COMPACTION" == true ]]; then
+            (
+              ./env/bin/python apps/suite/suite/content/tests/differential/compact.py "$RUNNER_TEMP/compacted.json"
+              node apps/suite/suite/content/tests/differential/judge.cjs "$RUNNER_TEMP/compacted.json"
+            ) > "$RUNNER_TEMP/yjs-comparison.log" 2>&1 &
+            comparison_pid=$!
+          fi
+
+          site_status=0
+          if [[ "$CREATE_TEST_SITE" == true ]]; then
+            pilot new-site test_site --admin-password admin --apps frappe suite --skip-assets &&
+              pilot frappe --site test_site set-config allow_tests true || site_status=$?
+          fi
+
+          if [[ "$CHECK_COMPACTION" == true ]]; then
+            if wait "$comparison_pid"; then
+              echo "compaction=success" >> "$GITHUB_OUTPUT"
+            fi
+            cat "$RUNNER_TEMP/yjs-comparison.log"
+          fi
+          exit "$site_status"
+
+      - name: Check HTTP contract
         if: steps.changes.outputs.backend == '1'
         working-directory: /home/runner/pilot/benches/frappe-bench
         run: |
+          # The route tables export to contract.json. The frontend job checks
+          # that generated.ts matches contract.json; this step checks that
+          # contract.json matches the Python route tables.
+          pilot frappe --site test_site execute suite.composition.contract.write_all
+          git -C apps/suite diff --exit-code --stat -- ':(glob)frontend/src/**/contract.json'
+
+      - name: Type-check Python
+        if: steps.changes.outputs.backend == '1'
+        working-directory: /home/runner/pilot/benches/frappe-bench/apps/suite
+        run: |
+          pip install "mypy~=2.4"
+          mypy
+
+      - name: Run Backend Tests
+        if: ${{ env.DB_ENGINE == 'sqlite' && steps.changes.outputs.backend == '1' }}
+        shell: bash
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        env:
+          CI: "Yes"
+          COVERAGE_RCFILE: ${{ github.workspace }}/.coveragerc
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/scripts/run-sqlite-backend-shards.sh" test_site "$(nproc)" "$RUNNER_TEMP/suite-sqlite-shards" 2>&1 | tee "$RUNNER_TEMP/suite-sqlite-tests.log"
+          exit "${PIPESTATUS[0]}"
+
+      - name: Run MariaDB backend tests
+        if: ${{ env.DB_ENGINE == 'mariadb' && steps.changes.outputs.backend == '1' }}
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        run: |
           mkdir -p "$GITHUB_WORKSPACE/test-results/backend"
-          printf '[run]\nbranch = true\n' > "$RUNNER_TEMP/suite-coveragerc"
+          pilot frappe --site test_site set-config allow_tests true
+          # Frappe refuses a new User once 60 were created in the last hour.
+          # The suite creates more than that, so the later modules would fail.
+          pilot frappe --site test_site set-config throttle_user_limit 1000 --parse
           status=0
           pilot frappe --site test_site run-tests --app suite --coverage --junit-xml-output "$GITHUB_WORKSPACE/test-results/backend/junit-fragments.xml" || status=$?
           python "$GITHUB_WORKSPACE/.github/scripts/merge_junit.py" \
@@ -195,14 +301,82 @@ jobs:
           rm "$GITHUB_WORKSPACE/test-results/backend/junit-fragments.xml"
           exit "$status"
         env:
-          COVERAGE_RCFILE: ${{ runner.temp }}/suite-coveragerc
+          COVERAGE_RCFILE: ${{ github.workspace }}/.coveragerc
           TYPE: server
 
-      # Connecting the site to Stalwart comes after the backend tests, so that run
-      # still skips the tests that need a mail server, as it did on its own.
+      - name: Check Collab Compaction Result
+        if: ${{ env.DB_ENGINE == 'mariadb' && !cancelled() && steps.changes.outputs.backend == '1' && steps.install-suite.outcome == 'success' }}
+        env:
+          COMPACTION_RESULT: ${{ steps.create-site.outputs.compaction }}
+        run: |
+          if [[ "$COMPACTION_RESULT" != success ]]; then
+            echo "::error::Collab compaction comparison failed"
+            exit 1
+          fi
+
+      - name: Check Background Worker
+        if: ${{ env.DB_ENGINE == 'mariadb' && always() && steps.changes.outputs.backend == '1' && steps.install-suite.outcome == 'success' }}
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        run: |
+          marker=/home/runner/pilot/benches/frappe-bench/sites/test_site/private/suite-ci-worker-ready
+          rm -f "$marker"
+          mkdir -p "$GITHUB_WORKSPACE/test-results/backend"
+          pilot frappe --site test_site execute suite.tests.ci_smoke.enqueue_worker_smoke
+          timeout 60 bash -c 'until [ -f /home/runner/pilot/benches/frappe-bench/sites/test_site/private/suite-ci-worker-ready ]; do sleep 1; done'
+
+      - name: Create Rehearsal Site
+        id: create-rehearsal-site
+        if: ${{ env.DB_ENGINE == 'mariadb' && !cancelled() && steps.changes.outputs.backend == '1' && steps.start-pilot.outcome == 'success' }}
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        run: pilot new-site rehearsal_site --admin-password admin --apps frappe suite --skip-assets
+
+      - name: Run Drive Migration Rehearsal
+        if: ${{ env.DB_ENGINE == 'mariadb' && !cancelled() && steps.create-rehearsal-site.outcome == 'success' }}
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/test-results/drive-migration"
+          pilot frappe --site rehearsal_site set-config allow_tests true
+          pilot frappe --site rehearsal_site set-config storage_v2 1
+          # The whole-migration rehearsal test opts in through this key; it seeds a
+          # legacy Drive dataset, runs Build and Cleanup, and checks the result.
+          pilot frappe --site rehearsal_site set-config drive_migration_rehearsal 1
+          status=0
+          pilot frappe --site rehearsal_site run-tests --module suite.drive.tests.test_migration --junit-xml-output "$GITHUB_WORKSPACE/test-results/drive-migration/junit-fragments.xml" || status=$?
+          python "$GITHUB_WORKSPACE/.github/scripts/merge_junit.py" \
+            "$GITHUB_WORKSPACE/test-results/drive-migration/junit-fragments.xml" \
+            "$GITHUB_WORKSPACE/test-results/drive-migration/junit.xml"
+          rm "$GITHUB_WORKSPACE/test-results/drive-migration/junit-fragments.xml"
+          exit "$status"
+        env:
+          TYPE: server
+
+      - name: Upload Drive Migration Evidence
+        if: ${{ env.DB_ENGINE == 'mariadb' && always() && steps.changes.outputs.backend == '1' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: suite-drive-migration-evidence
+          path: test-results/drive-migration/
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Last, since it swaps Node for the oldest one the converter supports (suite/content/convert.py NODE_MIN)
+      - name: Setup Node 22.13
+        if: ${{ env.DB_ENGINE == 'mariadb' && always() && steps.changes.outputs.backend == '1' && steps.install-suite.outcome == 'success' }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.13.0
+
+      - name: Run Converter Tests On Node 22.13
+        if: ${{ env.DB_ENGINE == 'mariadb' && always() && steps.changes.outputs.backend == '1' && steps.install-suite.outcome == 'success' }}
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        run: |
+          test "$(node --version)" = v22.13.0
+          pilot frappe --site test_site run-tests --module suite.writer.content.tests.test_converter
+      # The standalone Stalwart container supports Sieve validation. Tests that
+      # provision mail accounts require a Suite Cloud-managed server.
       - name: Connect Site to Stalwart
         id: connect-stalwart
-        if: ${{ !cancelled() && steps.changes.outputs.mail-calendar == '1' && steps.create-site.outcome == 'success' }}
+        if: ${{ env.DB_ENGINE == 'mariadb' && !cancelled() && steps.changes.outputs.backend == '1' && steps.create-site.outcome == 'success' }}
         working-directory: /home/runner/pilot/benches/frappe-bench
         run: |
           # Invite/OTP flows send transactional emails; with mute_emails set, frappe
@@ -214,53 +388,65 @@ jobs:
           pilot frappe --site test_site execute frappe.db.set_single_value --args "['Mail Settings', 'verify_ssl', 0]"
           pilot frappe --site test_site clear-cache
 
-      - name: Run Mail Tests
-        if: ${{ !cancelled() && steps.connect-stalwart.outcome == 'success' }}
+      - name: Validate Sieve on Stalwart
+        if: ${{ env.DB_ENGINE == 'mariadb' && !cancelled() && steps.connect-stalwart.outcome == 'success' }}
         working-directory: /home/runner/pilot/benches/frappe-bench
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/run_module_tests.sh" mail
-        env:
-          TYPE: server
-
-      - name: Run Calendar Tests
-        if: ${{ !cancelled() && steps.connect-stalwart.outcome == 'success' }}
-        working-directory: /home/runner/pilot/benches/frappe-bench
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/run_module_tests.sh" calendar
+        run: |
+          results="$GITHUB_WORKSPACE/test-results/mail"
+          mkdir -p "$results"
+          module=suite.mail.tests.test_automation_sieve_compiles
+          status=0
+          pilot frappe --site test_site run-tests --module "$module" --junit-xml-output "$results/$module-fragments.xml" || status=$?
+          python "$GITHUB_WORKSPACE/.github/scripts/merge_junit.py" "$results/$module-fragments.xml" "$results/$module.xml"
+          rm "$results/$module-fragments.xml"
+          exit "$status"
         env:
           TYPE: server
 
       - name: Collect Pilot Logs
-        if: always() && steps.start-pilot.outcome == 'success'
+        if: ${{ env.DB_ENGINE == 'mariadb' && always() && steps.start-pilot.outcome == 'success' }}
         run: |
           mkdir -p test-results
           cp "$RUNNER_TEMP/pilot.log" test-results/pilot.log
 
       - name: Collect Backend Coverage
-        if: always() && steps.changes.outputs.backend == '1'
+        if: ${{ env.DB_ENGINE == 'mariadb' && always() && steps.changes.outputs.backend == '1' }}
         run: |
           if [ -f /home/runner/pilot/benches/frappe-bench/sites/coverage.xml ]; then
             cp /home/runner/pilot/benches/frappe-bench/sites/coverage.xml test-results/backend/coverage.xml
           fi
 
       - name: Upload Evidence
-        if: always() && steps.changes.outputs.bench == '1'
+        if: ${{ env.DB_ENGINE == 'mariadb' && always() && steps.changes.outputs.backend == '1' }}
         uses: actions/upload-artifact@v7
         with:
           name: suite-backend-evidence
           path: |
             test-results/
+            !test-results/drive-migration/
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Upload SQLite test results
+        if: ${{ env.DB_ENGINE == 'sqlite' && always() && steps.changes.outputs.backend == '1' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: suite-sqlite-backend
+          path: |
+            ${{ runner.temp }}/suite-sqlite-tests.log
+            ${{ runner.temp }}/redis-*.log
+
       - name: Upload Backend Coverage
-        if: always() && steps.changes.outputs.backend == '1' && (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule')
+        if: always() && steps.changes.outputs.backend == '1' && github.event_name != 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: suite-backend-coverage
-          path: test-results/backend/coverage.xml
+          path: /home/runner/pilot/benches/frappe-bench/sites/coverage.xml
           if-no-files-found: warn
           retention-days: 7
 
   node-servers:
+    if: ${{ !inputs.sqlite_backend_only }}
     runs-on: ubuntu-latest
     name: Node Servers
     timeout-minutes: 30
@@ -269,20 +455,18 @@ jobs:
       - name: Clone
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
 
       - name: Check node server changes
         id: node-server-changes
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "schedule" ]; then
             run_realtime=1
-            run_sheets=1
             run_meet=1
             run_recorder=1
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            changed_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}")"
+            changed_files="$(bash .github/scripts/pr-changed-files.sh "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}")"
             printf '%s\n' "$changed_files" | grep -Eq '^(realtime/|\.github/workflows/suite-ci\.yml)' && run_realtime=1 || run_realtime=0
-            printf '%s\n' "$changed_files" | grep -Eq '^(suite/sheets/collab-server/|\.github/workflows/suite-ci\.yml)' && run_sheets=1 || run_sheets=0
             printf '%s\n' "$changed_files" | grep -Eq '^(suite/meet/sfu-server/|suite/meet/types/|\.github/workflows/suite-ci\.yml)' && run_meet=1 || run_meet=0
             printf '%s\n' "$changed_files" | grep -Eq '^(suite/meet/recorder-server/|suite/meet/types/|\.github/workflows/suite-ci\.yml)' && run_recorder=1 || run_recorder=0
           else
@@ -292,19 +476,20 @@ jobs:
               changed_files="$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")"
             fi
             printf '%s\n' "$changed_files" | grep -Eq '^(realtime/|\.github/workflows/suite-ci\.yml)' && run_realtime=1 || run_realtime=0
-            printf '%s\n' "$changed_files" | grep -Eq '^(suite/sheets/collab-server/|\.github/workflows/suite-ci\.yml)' && run_sheets=1 || run_sheets=0
             printf '%s\n' "$changed_files" | grep -Eq '^(suite/meet/sfu-server/|suite/meet/types/|\.github/workflows/suite-ci\.yml)' && run_meet=1 || run_meet=0
             printf '%s\n' "$changed_files" | grep -Eq '^(suite/meet/recorder-server/|suite/meet/types/|\.github/workflows/suite-ci\.yml)' && run_recorder=1 || run_recorder=0
           fi
 
           echo "run_realtime=$run_realtime" >> $GITHUB_OUTPUT
-          echo "run_sheets=$run_sheets" >> $GITHUB_OUTPUT
           echo "run_meet=$run_meet" >> $GITHUB_OUTPUT
           echo "run_recorder=$run_recorder" >> $GITHUB_OUTPUT
           echo "Run realtime handler tests: $run_realtime"
-          echo "Run sheets collab server tests: $run_sheets"
           echo "Run meet sfu server tests: $run_meet"
           echo "Run meet recorder server tests: $run_recorder"
+
+      - name: Setup pnpm
+        if: steps.node-server-changes.outputs.run_recorder == '1'
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -320,17 +505,6 @@ jobs:
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=junit --test-reporter-destination=test-results/realtime/junit.xml \
             'realtime/*.test.js'
-
-      - name: Run Sheets Collab Server Tests
-        if: always() && steps.node-server-changes.outputs.run_sheets == '1'
-        working-directory: suite/sheets/collab-server
-        run: |
-          npm install
-          mkdir -p "$GITHUB_WORKSPACE/test-results/sheets-collab"
-          node --test \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=junit --test-reporter-destination="$GITHUB_WORKSPACE/test-results/sheets-collab/junit.xml" \
-            'test/**/*.test.js'
 
       - name: Run Meet SFU Server Tests
         if: always() && steps.node-server-changes.outputs.run_meet == '1'
@@ -348,8 +522,8 @@ jobs:
       - name: Build Meet Recorder UI
         if: always() && steps.node-server-changes.outputs.run_recorder == '1'
         run: |
-          yarn install --frozen-lockfile --ignore-scripts
-          yarn workspace @suite/frontend build:recorder
+          pnpm install --frozen-lockfile
+          pnpm build:recorder
 
       - name: Run Meet Recorder Server Tests
         if: always() && steps.node-server-changes.outputs.run_recorder == '1'
@@ -380,6 +554,7 @@ jobs:
           retention-days: 30
 
   frontend:
+    if: ${{ !inputs.sqlite_backend_only }}
     runs-on: ubuntu-latest
     name: Frontend
     timeout-minutes: 15
@@ -388,7 +563,7 @@ jobs:
       - name: Clone
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
 
       - name: Check frontend changes
         id: frontend-changes
@@ -396,46 +571,76 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "schedule" ]; then
             run_frontend=1
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            changed_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}")"
-            printf '%s\n' "$changed_files" | grep -Eq '^(frontend/|package\.json|yarn\.lock|\.github/workflows/suite-ci\.yml)' && run_frontend=1 || run_frontend=0
+            changed_files="$(bash .github/scripts/pr-changed-files.sh "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}")"
+            printf '%s\n' "$changed_files" | grep -Eq '^(.*\.(js|mjs|cjs|jsx|ts|mts|cts|tsx|vue)$|frontend/|scripts/|tools/oxlint/|suite/meet/type-policy/|\.pre-commit-config\.yaml$|baselines/|[^/]+\.(js|ts)$|tsconfig[^/]*\.json$|\.oxlintrc\.json|\.prettier|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.github/workflows/suite-ci\.yml)' && run_frontend=1 || run_frontend=0
           else
             if [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
               changed_files="$(git diff --name-only HEAD~1 HEAD)"
             else
               changed_files="$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")"
             fi
-            printf '%s\n' "$changed_files" | grep -Eq '^(frontend/|package\.json|yarn\.lock|\.github/workflows/suite-ci\.yml)' && run_frontend=1 || run_frontend=0
+            printf '%s\n' "$changed_files" | grep -Eq '^(.*\.(js|mjs|cjs|jsx|ts|mts|cts|tsx|vue)$|frontend/|scripts/|tools/oxlint/|suite/meet/type-policy/|\.pre-commit-config\.yaml$|baselines/|[^/]+\.(js|ts)$|tsconfig[^/]*\.json$|\.oxlintrc\.json|\.prettier|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.github/workflows/suite-ci\.yml)' && run_frontend=1 || run_frontend=0
           fi
 
           echo "run=$run_frontend" >> $GITHUB_OUTPUT
           echo "Run frontend: $run_frontend"
 
-      # //// Neoffice — the frontend is installed and built as build-frontend.yml does, the build that ships
-      # //// (neoffice-maintenance#2366): pnpm in frontend/, frappe-ui as a git submodule with its own
-      # //// dependencies. The root `yarn install` of upstream no longer installs it since the upstream merge of
-      # //// 14.10 (the build died on `Could not load node_modules/dayjs/locale/it`).
-      - name: Fetch the frappe-ui submodule
-        if: steps.frontend-changes.outputs.run == '1'
-        run: git submodule update --init --recursive
-
       - name: Setup pnpm
         if: steps.frontend-changes.outputs.run == '1'
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node
         if: steps.frontend-changes.outputs.run == '1'
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
 
       - name: Install frappe-ui dependencies
         if: steps.frontend-changes.outputs.run == '1'
-        working-directory: frappe-ui
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Install E2E dependencies for typed lint
+        if: steps.frontend-changes.outputs.run == '1'
+        working-directory: e2e
+        run: corepack yarn install --frozen-lockfile --non-interactive
+
+      - name: Check frontend formatting and types
+        if: steps.frontend-changes.outputs.run == '1'
+        run: |
+          pnpm format:check > "$RUNNER_TEMP/frontend-format.log" 2>&1 &
+          format_pid=$!
+          typecheck_status=0
+          pnpm typecheck || typecheck_status=$?
+          format_status=0
+          wait "$format_pid" || format_status=$?
+          cat "$RUNNER_TEMP/frontend-format.log"
+          test "$typecheck_status" -eq 0 && test "$format_status" -eq 0 || exit 1
+
+      - name: Test anti-slop integration
+        if: steps.frontend-changes.outputs.run == '1'
+        run: pnpm test:anti-slop
+
+      - name: Test Meet type policy
+        if: steps.frontend-changes.outputs.run == '1'
+        run: |
+          mkdir -p frontend/test-results
+          node --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=frontend/test-results/meet-type-policy.xml \
+            suite/meet/type-policy/check.test.mjs
+
+      - name: Lint JavaScript and TypeScript
+        if: steps.frontend-changes.outputs.run == '1'
+        run: pnpm lint
+
+      - name: Check untranslated text
+        if: steps.frontend-changes.outputs.run == '1'
+        run: pnpm check:untranslated
+
+      - name: Check generated contract types
+        if: steps.frontend-changes.outputs.run == '1'
+        run: pnpm check:contract
 
       - name: Install dependencies
         if: steps.frontend-changes.outputs.run == '1'
@@ -448,21 +653,27 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/../../sites"
           printf '{"default_site":"localhost","webserver_port":8000,"socketio_port":9000}\n' > "$GITHUB_WORKSPACE/../../sites/common_site_config.json"
 
+      - name: Check frontend import boundaries
+        if: steps.frontend-changes.outputs.run == '1'
+        run: pnpm check:import-boundaries
+
       - name: Build
         if: steps.frontend-changes.outputs.run == '1'
-        working-directory: frontend
-        run: pnpm run build
+        run: pnpm build
+        env:
+          SUITE_BUILD_MANIFEST: .vite/bundle-budget-manifest.json
+
+      - name: Check frontend bundle budget
+        if: steps.frontend-changes.outputs.run == '1'
+        run: pnpm check:bundle-budget --built
 
       - name: Test
         if: steps.frontend-changes.outputs.run == '1'
-        working-directory: frontend
         run: |
-          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
-            mkdir -p test-results
-            pnpm run test:ci
-          else
-            echo "No frontend test script configured"
-          fi
+          mkdir -p frontend/test-results
+          pnpm test:coverage-reporting
+          VITEST_MAX_WORKERS="$(nproc)" pnpm test:ci
+          test -s frontend/test-results/coverage/cobertura-coverage.xml
 
       - name: Upload Frontend Evidence
         if: always() && steps.frontend-changes.outputs.run == '1'
@@ -481,3 +692,113 @@ jobs:
           path: frontend/test-results/coverage/cobertura-coverage.xml
           if-no-files-found: warn
           retention-days: 7
+
+  unified-e2e:
+    if: ${{ !inputs.sqlite_backend_only }}
+    name: Unified Frontend E2E
+    runs-on: suite-e2e-drive
+    timeout-minutes: 60
+    permissions:
+      contents: read
+
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: --health-cmd="mariadb-admin ping" --health-interval=5s --health-timeout=2s --health-retries=3
+
+    env:
+      SITE: unified.test
+
+    steps:
+      - name: Clone
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14.7"
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.12.0"
+
+      - name: Setup Yarn
+        # Frappe and the e2e package use Yarn 1. Frappe builds Suite with pnpm.
+        run: corepack enable && corepack prepare yarn@1.22.22 --activate
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Add to hosts
+        run: echo "127.0.0.1 $SITE" | sudo tee -a /etc/hosts
+
+      - name: Set up Pilot and install E2E dependencies
+        timeout-minutes: 20
+        run: |
+          (
+            cd e2e
+            yarn install --frozen-lockfile --non-interactive
+            yarn playwright install --only-shell chromium
+            if ! node --input-type=module -e 'import { chromium } from "@playwright/test"; const browser = await chromium.launch(); await browser.close()'; then
+              yarn playwright install --with-deps --only-shell chromium
+            fi
+          ) > "$RUNNER_TEMP/playwright-install.log" 2>&1 &
+          playwright_pid=$!
+          pilot_status=0
+          bash .github/scripts/setup-pilot-e2e.sh || pilot_status=$?
+          playwright_status=0
+          wait "$playwright_pid" || playwright_status=$?
+          cat "$RUNNER_TEMP/playwright-install.log"
+          test "$pilot_status" -eq 0 && test "$playwright_status" -eq 0 || exit 1
+
+      - name: Configure site for E2E
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        run: |
+          pilot new-site "$SITE" --admin-password admin --apps frappe suite --skip-assets
+          pilot frappe --site "$SITE" set-config allow_tests true
+          pilot frappe --site "$SITE" set-config storage_v2 1
+          pilot frappe --site "$SITE" set-config ignore_csrf 1
+          pilot frappe --site "$SITE" set-config host_name "http://$SITE:8000"
+          pilot frappe --site "$SITE" disable-scheduler
+          # A fresh site sends everyone to the setup wizard; the journeys start past it.
+          pilot frappe --site "$SITE" execute suite.api.account.mark_onboarded
+
+      - name: Wait for the test site
+        run: |
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+            "http://$SITE:8000/api/method/ping"
+
+      - name: Run E2E tests
+        working-directory: ${{ github.workspace }}/e2e
+        run: |
+          yarn typecheck
+          status=0
+          for suite in shell files home; do
+            yarn "test:unified-$suite" || status=1
+          done
+          exit $status
+        env:
+          BASE_URL: http://unified.test:8000
+          BENCH_WEB_URL: http://unified.test:8000
+          BENCH_PATH: /home/runner/pilot/benches/frappe-bench
+          BENCH_SITE: unified.test
+          CI: true
+
+      - name: Upload test results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: unified-e2e-playwright-report
+          path: |
+            e2e/unified-frontend/*/playwright-report/
+            e2e/unified-frontend/*/test-results/
+            ${{ runner.temp }}/pilot.log
+          compression-level: 1
+          retention-days: 14

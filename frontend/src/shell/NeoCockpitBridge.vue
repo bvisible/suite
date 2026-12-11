@@ -1,14 +1,12 @@
 <!-- //// Neoffice: new file — shared NeoCockpit chrome bridge (ported from the drive fork) //// -->
 <template>
-  <div
-    ref="host"
-    class="neocockpit-host w-full md:w-auto md:h-full md:flex-shrink-0"
-  />
+  <div ref="host" class="neocockpit-host w-full md:w-auto md:h-full md:flex-shrink-0" />
   <!-- //// Neoffice: global-search fallback for apps without their own search //// -->
   <GlobalSearchDialog v-model="showGlobalSearch" />
 </template>
 
 <script setup>
+//// Neoffice — added file (no upstream equivalent): mounts the shared Neoffice chrome (NeoCockpit) on a Vue surface.
 /**
  * NeoCockpitBridge — mounts the shared Neoffice chrome (React IIFE bundle,
  * React inlined — no dependency added to this Vue app) in place of the
@@ -23,8 +21,9 @@
  * Boot: fetched once from neoffice_theme.cockpit_boot.get_cockpit_boot —
  * no www controller change in the host app.
  */
-import { ref, onMounted, onUnmounted, watch } from "vue"
-import GlobalSearchDialog from "./GlobalSearchDialog.vue"
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+
+import GlobalSearchDialog from './GlobalSearchDialog.vue'
 
 const props = defineProps({
   /** {name, title, logo} — how this app appears in the module switcher */
@@ -39,26 +38,27 @@ const props = defineProps({
   /** Open the app's own search overlay from the cockpit search bar. */
   onSearch: { type: Function, default: null },
   /** Keyboard hint shown in the search bar (the app's native shortcut). */
-  searchKbd: { type: String, default: "" },
+  searchKbd: { type: String, default: '' },
 })
 
 const host = ref(null)
 //// Neoffice — the cockpit is served by neoffice_theme, not by our Frappe fork: on a stock Frappe 16 the fork's copy
 //// does not exist and the app fell back to its native sidebar (neoffice-maintenance#3262).
-const BUNDLE = "/assets/neoffice_theme/js/lib/neocockpit.global.js"
+const BUNDLE = '/assets/neoffice_theme/js/lib/neocockpit.global.js'
 let mounted = false
 
 // //// Neoffice: when the app doesn't provide its own search overlay, the
-// cockpit search bar falls back to Frappe's global search (same endpoint as
-// the desk awesome bar). Drive still passes its own onSearch. ////
+//// cockpit search bar falls back to Frappe's global search (same endpoint as
+//// the desk awesome bar). Drive still passes its own onSearch. ////
 const showGlobalSearch = ref(false)
 function openGlobalSearch() {
   showGlobalSearch.value = true
 }
 
 function bundleUrl() {
-  // cache-bust with the server build version (the asset has no hash of its own)
-  const v = window.frappe?.boot?.cockpit_bundle_version || window.frappe?.boot?.assets_version || "1"
+  //// cache-bust with the server build version (the asset has no hash of its own)
+  const v =
+    window.frappe?.boot?.cockpit_bundle_version || window.frappe?.boot?.assets_version || '1'
   return `${BUNDLE}?v=${encodeURIComponent(v)}`
 }
 
@@ -67,58 +67,58 @@ function loadBundle() {
     if (window.NeoCockpit && window.NeoCockpit.mount) return resolve()
     const existing = document.querySelector(`script[src^="${BUNDLE}"]`)
     if (existing) {
-      existing.addEventListener("load", () => resolve())
-      existing.addEventListener("error", reject)
+      existing.addEventListener('load', () => resolve())
+      existing.addEventListener('error', reject)
       return
     }
-    const s = document.createElement("script")
+    const s = document.createElement('script')
     s.src = bundleUrl()
     s.onload = () => resolve()
-    s.onerror = () => reject(new Error("neocockpit bundle failed to load"))
+    s.onerror = () => reject(new Error('neocockpit bundle failed to load'))
     document.head.appendChild(s)
   })
 }
 
 async function loadBoot() {
   if (window.frappe?.boot?.app_data) return
-  const r = await fetch(
-    "/api/method/neoffice_theme.cockpit_boot.get_cockpit_boot",
-    { credentials: "include", headers: { "X-Frappe-Site-Name": window.location.hostname } }
-  )
-  if (!r.ok) throw new Error("cockpit boot fetch failed: " + r.status)
+  const r = await fetch('/api/method/neoffice_theme.cockpit_boot.get_cockpit_boot', {
+    credentials: 'include',
+    headers: { 'X-Frappe-Site-Name': window.location.hostname },
+  })
+  if (!r.ok) throw new Error('cockpit boot fetch failed: ' + r.status)
   const boot = (await r.json()).message || {}
   window.frappe = window.frappe || {}
   window.frappe.boot = { ...(window.frappe.boot || {}), ...boot }
 }
 
 // //// Neoffice: the NORA orb (button.nc-nora) is enhanced by nora's
-// nora_cockpit_orb.js, which the desk loads via app_include_js but the SPAs do
-// not. Load it here so the orb shows on the Suite surfaces too (it paints an
-// instant CSS orb, then upgrades to WebGL). No-op if already present. ////
+//// nora_cockpit_orb.js, which the desk loads via app_include_js but the SPAs do
+//// not. Load it here so the orb shows on the Suite surfaces too (it paints an
+//// instant CSS orb, then upgrades to WebGL). No-op if already present. ////
 function loadNoraOrb() {
-  if (document.querySelector("script[data-nora-cockpit-orb]")) return
-  const s = document.createElement("script")
-  s.src = "/assets/nora/js/nora_cockpit_orb.js?v=6"
-  s.dataset.noraCockpitOrb = "1"
+  if (document.querySelector('script[data-nora-cockpit-orb]')) return
+  const s = document.createElement('script')
+  s.src = '/assets/nora/js/nora_cockpit_orb.js?v=6'
+  s.dataset.noraCockpitOrb = '1'
   document.head.appendChild(s)
 }
 
 function render() {
   if (!host.value || !window.NeoCockpit?.mount) return
-  // frame the whole app row: warm page bg + 8px gutter, siblings become
-  // the floating rounded panel (cockpit.css .nc-frame-host, desktop only)
-  host.value.parentElement?.classList.add("nc-frame-host")
+  //// frame the whole app row: warm page bg + 8px gutter, siblings become
+  //// the floating rounded panel (cockpit.css .nc-frame-host, desktop only)
+  host.value.parentElement?.classList.add('nc-frame-host')
   window.NeoCockpit.mount(host.value, {
-    env: "spa",
-    layout: "sidebar",
+    env: 'spa',
+    layout: 'sidebar',
     surfaceApp: props.surfaceApp,
     contextNav: props.contextNav,
     contextFooter: props.contextFooter,
     onSearch: props.onSearch || openGlobalSearch,
-    searchKbd: props.searchKbd || (props.onSearch ? undefined : "⌘G"),
+    searchKbd: props.searchKbd || (props.onSearch ? undefined : '⌘G'),
     onNavigate: (route) => {
       if (!route) return
-      if (route.startsWith("/app") || route.startsWith("http")) {
+      if (route.startsWith('/app') || route.startsWith('http')) {
         window.location.href = route
       } else {
         props.navigate(route)
@@ -136,30 +136,30 @@ onMounted(async () => {
     render()
     loadNoraOrb()
   } catch (e) {
-    // never break the host app over chrome — the native sidebar fallback
-    // is handled by the parent (v-if on bridgeFailed)
-    console.warn("[neocockpit] bridge failed, keeping native sidebar", e)
+    //// never break the host app over chrome — the native sidebar fallback
+    //// is handled by the parent (v-if on bridgeFailed)
+    console.warn('[neocockpit] bridge failed, keeping native sidebar', e)
     emitFailed()
   }
 })
 
-const emit = defineEmits(["failed"])
+const emit = defineEmits(['failed'])
 function emitFailed() {
-  emit("failed")
+  emit('failed')
 }
 
-// live updates: route changes (active flags) + badge/teams refreshes
+//// live updates: route changes (active flags) + badge/teams refreshes
 watch(
   () => [props.contextNav, props.contextFooter],
   () => {
     if (mounted) render()
   },
-  { deep: true }
+  { deep: true },
 )
 
 onUnmounted(() => {
   if (host.value && window.NeoCockpit?.unmount) {
-    host.value.parentElement?.classList.remove("nc-frame-host")
+    host.value.parentElement?.classList.remove('nc-frame-host')
     window.NeoCockpit.unmount(host.value)
   }
 })

@@ -1,0 +1,259 @@
+# //// Neoffice — added file (no upstream equivalent): the Frappe v16 APIs that upstream Suite (written against
+# //// Frappe `develop`) calls and that Frappe v15, which the fleet runs, does not have. Each graft is installed
+# //// only when the API is absent, so it vanishes by itself on Frappe 16: drop this file and its call in
+# //// suite/__init__.py when the fleet moves there (the line under each graft says what to remove).
+# //// Called from suite/__init__.py, which always runs before any suite.* module resolves one of these names.
+from __future__ import annotations
+
+import importlib.util
+import sys
+import types
+import warnings
+
+
+def graft() -> None:
+    _graft_transaction_control()
+    _graft_permission_type_map()
+    _graft_utils_names()
+    _graft_system_settings_cache()
+    _graft_boot_translations()
+    _graft_query_builder_interval()
+    _graft_cache_expire_key()
+    _graft_logging_connection()
+    _graft_sqlite_db_type()
+    _graft_rate_limit_user_based()
+    _graft_clear_meta_cache()
+
+
+def _module_exists(name: str) -> bool:
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _graft_transaction_control() -> None:
+    """`frappe.db._disable_transaction_control`, a counter (v16): while it is above zero `commit()` and a full
+    `rollback()` only warn, and `rollback(save_point=...)` keeps working. Drive's `app_callback` raises it around
+    the callback of a content app, so that the app cannot end the transaction Drive is in the middle of.
+    Remove when Frappe is 16 (the class then carries it)."""
+    from frappe.database.database import Database
+
+    if hasattr(Database, "_disable_transaction_control"):
+        return
+
+    commit, rollback = Database.commit, Database.rollback
+    Database._disable_transaction_control = 0
+
+    def guarded_commit(self, *args, **kwargs):
+        if self._disable_transaction_control:
+            warnings.warn("commit() ignored: transaction control is disabled", stacklevel=2)
+            return None
+        return commit(self, *args, **kwargs)
+
+    def guarded_rollback(self, *args, save_point=None, **kwargs):
+        if self._disable_transaction_control and not save_point:
+            warnings.warn("rollback() ignored: transaction control is disabled", stacklevel=2)
+            return None
+        return rollback(self, *args, save_point=save_point, **kwargs)
+
+    Database.commit = guarded_commit
+    Database.rollback = guarded_rollback
+
+
+def _graft_permission_type_map() -> None:
+    """`frappe.core.doctype.permission_type.permission_type.get_doctype_ptype_map` (v16: custom permission
+    types per DocType). Frappe 15 has none, so the map is empty. Remove when Frappe is 16."""
+    name = "frappe.core.doctype.permission_type.permission_type"
+    if name in sys.modules or _module_exists(name):
+        return
+    package = types.ModuleType("frappe.core.doctype.permission_type")
+    package.__path__ = []  # a package, so that the submodule below resolves
+    module = types.ModuleType(name)
+    module.get_doctype_ptype_map = lambda: {}
+    package.permission_type = module
+    sys.modules["frappe.core.doctype.permission_type"] = package
+    sys.modules[name] = module
+
+
+def _graft_utils_names() -> None:
+    """`frappe.utils.get_attr` and `frappe.utils.response.respond_as_web_page` (v16 moved them there; v15 has
+    them on `frappe` itself). Remove when Frappe is 16."""
+    import frappe
+    import frappe.utils
+    import frappe.utils.response
+
+    if not hasattr(frappe.utils, "get_attr"):
+        frappe.utils.get_attr = frappe.get_attr
+    if not hasattr(frappe.utils.response, "respond_as_web_page"):
+        frappe.utils.response.respond_as_web_page = frappe.respond_as_web_page
+
+
+def _graft_system_settings_cache() -> None:
+    """`clear_system_settings_cache()` of the System Settings module (v16). On v15 the settings are one cached
+    document plus a request-local copy, and `clear_document_cache` drops both. Remove when Frappe is 16."""
+    import frappe
+    from frappe.core.doctype.system_settings import system_settings
+
+    if hasattr(system_settings, "clear_system_settings_cache"):
+        return
+
+    def clear_system_settings_cache() -> None:
+        frappe.clear_document_cache("System Settings", "System Settings")
+
+    system_settings.clear_system_settings_cache = clear_system_settings_cache
+
+
+def _graft_boot_translations() -> None:
+    """`frappe.translate.get_boot_translations()` (v16): the catalogue of the session's language, which the
+    Suite shell loads once at start. v15 has the same catalogue as `get_all_translations(lang)`.
+    Remove when Frappe is 16."""
+    import frappe
+    from frappe import translate
+
+    if hasattr(translate, "get_boot_translations"):
+        return
+
+    def get_boot_translations() -> dict[str, str]:
+        return translate.get_all_translations(frappe.local.lang or "en")
+
+    translate.get_boot_translations = get_boot_translations
+
+
+def _graft_query_builder_interval() -> None:
+    """`frappe.query_builder.functions.Interval` (v16 re-exports pypika's). Remove when Frappe is 16."""
+    from frappe.query_builder import functions
+
+    if hasattr(functions, "Interval"):
+        return
+    from pypika.terms import Interval
+
+    functions.Interval = Interval
+
+
+def _graft_cache_expire_key() -> None:
+    """`frappe.cache.expire_key(key, seconds)` (v16): a time to live on a key written through the wrapper, so on
+    the site-prefixed name that `sadd` and `get_value` use. Remove when Frappe is 16."""
+    from frappe.utils.redis_wrapper import RedisWrapper
+
+    if hasattr(RedisWrapper, "expire_key"):
+        return
+
+    def expire_key(self, key, time, user=None, shared=False):
+        return self.expire(self.make_key(key, user, shared), time)
+
+    RedisWrapper.expire_key = expire_key
+
+
+def _graft_logging_connection() -> None:
+    """`frappe.utils.logging.connection_for(doctype)` (v16 keeps the log DocTypes on a connection of their own;
+    only Suite's tests ask for it). On v15 they live in the site's database, so it is that connection. Only
+    `sys.modules` gets the module: setting `frappe.utils.logging` would hide the standard library's `logging`
+    that `frappe.utils` itself uses. Remove when Frappe is 16."""
+    name = "frappe.utils.logging"
+    if name in sys.modules or _module_exists(name):
+        return
+    import frappe
+
+    module = types.ModuleType(name)
+    module.connection_for = lambda doctype: frappe.db
+    sys.modules[name] = module
+
+
+def _graft_sqlite_db_type() -> None:
+    """`db_type_is.SQLITE` (v16 runs on SQLite too). The content modules name it as a key of a per-engine
+    table at import; a v15 site is never on SQLite, so the member is only ever a key that nothing selects.
+    An Enum takes no new member after its class is made, so the member is built by hand. Remove when Frappe
+    is 16."""
+    from frappe.query_builder.utils import db_type_is
+
+    if "SQLITE" in db_type_is.__members__:
+        return
+    member = object.__new__(db_type_is)
+    member._name_ = "SQLITE"
+    member._value_ = "sqlite"
+    # Before the member map: an Enum refuses to set a name that it already holds.
+    type.__setattr__(db_type_is, "SQLITE", member)
+    db_type_is._member_map_["SQLITE"] = member
+    db_type_is._member_names_.append("SQLITE")
+    db_type_is._value2member_map_["sqlite"] = member
+
+
+def _graft_rate_limit_user_based() -> None:
+    """`frappe.rate_limiter.rate_limit(user_based=True)` (v16): the limit counts per signed-in user, not per
+    address. v15's decorator has no such argument; without a key or an address it refuses to build. The
+    counter is named after the decorated function: v15 names it after `form_dict.cmd`, which a path-routed
+    endpoint does not carry, so two endpoints would share one counter. Without `user_based`, v15's own
+    decorator runs. Remove when Frappe is 16."""
+    import inspect
+    from collections.abc import Callable
+    from functools import wraps
+
+    import frappe
+    import frappe.rate_limiter as rate_limiter
+    from frappe import _
+
+    original = rate_limiter.rate_limit
+    if "user_based" in inspect.signature(original).parameters:
+        return
+
+    def rate_limit(
+        key: str | None = None,
+        limit: int | Callable = 5,
+        seconds: int = 24 * 60 * 60,
+        methods: str | list = "ALL",
+        ip_based: bool = True,
+        user_based: bool = False,
+    ):
+        if not user_based:
+            return original(key=key, limit=limit, seconds=seconds, methods=methods, ip_based=ip_based)
+
+        def decorator(fn):
+            @wraps(fn)
+            def wrapper(*args, **kwargs):
+                if not frappe.request or (
+                    methods != "ALL"
+                    and frappe.request.method
+                    and frappe.request.method.upper() not in methods
+                ):
+                    return fn(*args, **kwargs)
+
+                identity = ":".join(
+                    part
+                    for part in (
+                        frappe.local.request_ip if ip_based else "",
+                        frappe.session.user,
+                        frappe.form_dict.get(key, "") if key else "",
+                    )
+                    if part
+                )
+                cache_key = frappe.cache.make_key(f"rl:{fn.__module__}.{fn.__qualname__}:{identity}")
+                # nosemgrep: frappe-cache-breaks-multitenancy
+                frappe.cache.set(cache_key, 0, ex=seconds, nx=True)
+                if frappe.cache.incrby(cache_key, 1) > (limit() if callable(limit) else limit):
+                    frappe.throw(
+                        _("You hit the rate limit because of too many requests. Please try after sometime."),
+                        frappe.RateLimitExceededError,
+                    )
+                return fn(*args, **kwargs)
+
+            return wrapper
+
+        return decorator
+
+    rate_limiter.rate_limit = rate_limit
+
+
+def _graft_clear_meta_cache() -> None:
+    """`frappe.model.meta.clear_meta_cache(doctype=None)` (v16), which Suite's WebDAV test setup imports. On v15
+    the metadata is part of the document cache that `frappe.clear_cache` empties. Remove when Frappe is 16."""
+    import frappe
+    from frappe.model import meta
+
+    if hasattr(meta, "clear_meta_cache"):
+        return
+
+    def clear_meta_cache(doctype: str | None = None) -> None:
+        frappe.clear_cache(doctype=doctype)
+
+    meta.clear_meta_cache = clear_meta_cache

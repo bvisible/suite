@@ -1,17 +1,42 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import os
 
 import frappe
+from frappe.core.api.file import get_max_file_size
 
-from suite import __version__
+# //// Neoffice — the reader's catalog (see reader_translations below).
+from frappe.translate import get_all_translations
+
+from suite import __version__, drive
 from suite.api.account import get_onboarding_state, get_workspace
 
 # //// Neoffice — the reader's catalog, carried by the page's boot (see get_boot).
-from suite.drive.api.product import get_translations as reader_translations
 
 no_cache = 1
+
+
+# //// Neoffice — the reader's catalog for the page's boot (window.translatedMessages). The old Drive product API held this
+# //// function; the rewritten Drive layer has none, and Mail's `get_translations` has no fallback for an account that names
+# //// no language. A guest, and an account with no language of its own, read the site's.
+def reader_translations() -> dict:
+    language = None
+    if frappe.session.user != "Guest":
+        language = frappe.db.get_value("User", frappe.session.user, "language")
+    if not language:
+        language = frappe.db.get_single_value("System Settings", "language")
+    return get_all_translations(language)
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def get_boot_data() -> dict:
+    """Return the page's boot context for Vite, which does not render Jinja."""
+    context = frappe._dict()
+    get_context(context)
+    frappe.local.response_headers["Cache-Control"] = "no-store"
+    return {**context.boot, "desk_theme": context.desk_theme}
 
 
 def get_context(context):
@@ -25,7 +50,6 @@ def get_context(context):
     csrf_token = frappe.sessions.get_csrf_token()
     frappe.db.commit()
 
-    # the slides service worker must not keep this shell as the offline app
     if frappe.session.user == "Guest":
         frappe.local.response_headers["X-Suite-Guest"] = "1"
 
@@ -42,7 +66,7 @@ def get_context(context):
 
 def get_desk_theme():
     if frappe.session.user == "Guest":
-        return "Light"
+        return "Automatic"
     return frappe.get_cached_value("User", frappe.session.user, "desk_theme") or "Light"
 
 
@@ -51,14 +75,14 @@ def get_boot():
     if frappe.get_system_settings("enable_telemetry"):
         sentry_dsn = os.getenv("SUITE_FRONTEND_SENTRY_DSN")
 
-    # Guests get neutral values: the SPA redirects them to login, so the
-    # router never needs the real onboarding state or workspace branding.
     if frappe.session.user == "Guest":
         onboarding_state = {"is_onboarded": False, "can_onboard": False}
         workspace = {"workspace_name": "", "workspace_logo": ""}
+        drive_roots = None
     else:
         onboarding_state = get_onboarding_state()
         workspace = get_workspace()
+        drive_roots = drive.root_locations()
 
     return frappe._dict(
         {
@@ -67,19 +91,11 @@ def get_boot():
             "sentry_dsn": sentry_dsn,
             "sentry_environment": "development" if frappe.conf.developer_mode else "production",
             "sentry_release": f"suite@{__version__}",
-            # Surfaced on window.push_relay_server_url for mail's FCM push setup
-            # (frappe-push-notification.ts / PWASettings.vue). Mirrors the old
-            # standalone www/mail.py boot, which the suite shell replaced.
             "push_relay_server_url": frappe.conf.get("push_relay_server_url") or "",
-            # Onboarding gate, read synchronously by the router (extend_bootinfo
-            # does not reach this shell, so the flags live in its own boot).
             "suite_is_onboarded": onboarding_state["is_onboarded"],
             "suite_can_onboard": onboarding_state["can_onboard"],
-            # Workspace branding for the launcher navbar.
             "suite_workspace_name": workspace["workspace_name"],
             "suite_workspace_logo": workspace["workspace_logo"],
-            # `bench set-config disable_slides_service_worker 1` unregisters the worker
-            # on every slides visit, no deploy needed
             "disable_slides_service_worker": bool(frappe.conf.get("disable_slides_service_worker")),
             # //// Neoffice — the reader's catalog, on window.translatedMessages before any script runs.
             # //// Upstream left it to the route modules of Drive, Calendar, Mail and Writer, fetched after the
@@ -94,5 +110,7 @@ def get_boot():
             # //// do (frontend/neoffice-calendar-i18n.ts, maintenance#1346). frappe-ui's grid assumed Sunday,
             # //// which stays the answer for a site that names none.
             "first_day_of_the_week": frappe.get_system_settings("first_day_of_the_week") or "Sunday",
+            "max_file_size": get_max_file_size(),
+            "drive_roots": drive_roots,
         }
     )

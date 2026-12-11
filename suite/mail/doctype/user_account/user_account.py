@@ -5,6 +5,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from uuid import uuid7
 
 import frappe
@@ -99,6 +100,12 @@ def get_user_jmap_accounts(user: str | None = None, raise_exception: bool = Fals
         frappe.throw(_("User {0} does not have any JMAP accounts configured.").format(frappe.bold(user)))
 
     return accounts
+
+
+def get_account_users(account: str) -> list[str]:
+    """Every user who holds the JMAP account: one for a personal account, each member for a shared one."""
+
+    return frappe.db.get_all("User Account", {"account": account}, pluck="user")
 
 
 def is_jmap_account_belongs_to_user(
@@ -208,8 +215,6 @@ def get_enabled_account_user(account: str) -> str | None:
     )
     name, is_personal = frappe.db.get_value("JMAP Account", account, ["_name", "is_personal"]) or (None, 0)
 
-    # A personal account's owner is the user whose personal account it is, decided the way the app
-    # decides it everywhere else — the account need not be named after their login.
     personal_owners = (
         {user for user in logins if get_user_personal_jmap_account(user) == account} if is_personal else set()
     )
@@ -291,9 +296,6 @@ def get_account_apps(user: str | None = None) -> dict[str, dict[str, bool]]:
                     ),
                 }
     except Exception:
-        # Better every account listed than one hidden for a failed request. log_error keeps the
-        # traceback. Kept only briefly: long enough that a mail server that is down doesn't hold
-        # up every page load and fill the error log, short enough to be asked again soon.
         frappe.log_error(title="Account apps check failed")
         apps = {account: {"mail": True, "calendar": True} for account in accounts}
         frappe.cache.set_value(cache_key, apps, expires_in_sec=60)

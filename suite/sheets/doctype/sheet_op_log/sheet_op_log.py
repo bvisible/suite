@@ -1,26 +1,22 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe.model.document import Document
 
-# Stable taxonomy of op_types — keep the list narrow so the UI can render
-# meaningful summaries without a per-op switch statement.  Add to this set
-# rather than inventing new values at the call site.
 VALID_OP_TYPES = {
-    # ── Lifecycle (written by versioning.save) ─────────────────────────
-    "create",  # initial save when a new Sheet is inserted
-    "save",  # subsequent save events advancing the head pointer
-    "restore",  # non-destructive restore of a snapshot
-    # ── User actions ───────────────────────────────────────────────────
-    "edit",  # single-cell typed edit
-    "paste",  # paste from clipboard (internal or external)
-    "fill",  # drag-fill / fill series
-    "import",  # CSV/XLSX import
-    "find-replace",  # bulk find & replace
-    "delete",  # delete row(s) / col(s)
-    "insert",  # insert row(s) / col(s)
-    "format",  # formatting (excluded from cell-history per spec)
+    "create",
+    "save",
+    "restore",
+    "edit",
+    "paste",
+    "fill",
+    "import",
+    "find-replace",
+    "delete",
+    "insert",
+    "format",
     "sort",
     "filter",
     "merge",
@@ -29,12 +25,12 @@ VALID_OP_TYPES = {
     "freeze",
     "hide",
     "unhide",
-    "sheet",  # add/rename/delete/duplicate/reorder sheets
+    "sheet",
     "validation",
     "comment",
     "cond-format",
-    "chart",  # chart add / edit / move / resize / delete
-    "ai_assist",  # cells written by an accepted AI Assist action plan
+    "chart",
+    "ai_assist",
 }
 
 

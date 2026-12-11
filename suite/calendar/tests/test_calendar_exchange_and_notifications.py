@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 from suite.calendar.doctype.calendar_event.calendar_event import add_calendar_event
@@ -106,13 +107,11 @@ class TestCalendarExchangeAndNotifications(StalwartIntegrationTestCase):
             self.assertEqual(imported.status, "Completed", imported.get("output"))
 
     def test_event_notifications_contract(self):
-        # Without server-side scheduling traffic the listing stays empty but must answer cleanly.
         with self.set_user(self.member.email):
             notifications, total = fetch_event_notifications(self.account)
             self.assertIsInstance(notifications, list)
             self.assertIsInstance(total, int)
 
-        # Another user cannot read this account's notifications.
         other = self.create_member()
         with self.set_user(other.email):
             self.assertRaises(Exception, fetch_event_notifications, self.account)

@@ -1,7 +1,13 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from suite.suite_core.doctype.rate_limit.rate_limit import create_rate_limit
+
+BOOKING_PAGE_RATE_LIMITS = [
+    {"method_path": "suite.calendar.http.routes.booking_page_get", "limit": 30, "seconds": 60},
+    {"method_path": "suite.calendar.http.routes.booking_page_slots", "limit": 30, "seconds": 60},
+]
 
 
 def after_install() -> None:
@@ -20,17 +26,11 @@ def add_rate_limits() -> None:
     """
 
     rate_limits = [
-        # suite.calendar.api — invite attachments in the mail thread view
         {"method_path": "suite.calendar.api.invites.get_invite_details", "limit": 120, "seconds": 60},
         {"method_path": "suite.calendar.api.invites.add_invite_to_calendar", "limit": 60, "seconds": 60},
         {"method_path": "suite.calendar.api.invites.rsvp_to_invite", "limit": 60, "seconds": 60},
-        # suite.calendar.api — each RSVP writes the response and emails the organizer
         {"method_path": "suite.calendar.api.rsvp_calendar_event", "limit": 60, "seconds": 60},
-        # Delegates to update_calendar_event, so an edit spends from that limit as well.
         {"method_path": "suite.calendar.api.edit_calendar_event", "limit": 120, "seconds": 60},
-        # suite.calendar.doctype.calendar_event
-        # Creating an event mails an invitation to every participant, and a mailing list
-        # participant expands to many - hence the hourly ceiling alongside the burst one.
         {
             "method_path": "suite.calendar.doctype.calendar_event.calendar_event.add_calendar_event",
             "limit": 60,
@@ -41,8 +41,6 @@ def add_rate_limits() -> None:
             "limit": 600,
             "seconds": 60 * 60,
         },
-        # Edits are the most frequent write (dragging an event reschedules it) and each one can
-        # send an update to every participant.
         {
             "method_path": "suite.calendar.doctype.calendar_event.calendar_event.update_calendar_event",
             "limit": 120,
@@ -53,7 +51,6 @@ def add_rate_limits() -> None:
             "limit": 120,
             "seconds": 60,
         },
-        # Deleting sends a cancellation to every participant.
         {
             "method_path": "suite.calendar.doctype.calendar_event.calendar_event.delete_calendar_events",
             "limit": 60,
@@ -64,7 +61,6 @@ def add_rate_limits() -> None:
             "limit": 60,
             "seconds": 60,
         },
-        # suite.calendar.doctype.calendar — calendars are created once and then lived in
         {"method_path": "suite.calendar.doctype.calendar.calendar.add_calendar", "limit": 20, "seconds": 60},
         {
             "method_path": "suite.calendar.doctype.calendar.calendar.update_calendar",
@@ -76,6 +72,7 @@ def add_rate_limits() -> None:
             "limit": 20,
             "seconds": 60,
         },
+        *BOOKING_PAGE_RATE_LIMITS,
     ]
 
     for rl in rate_limits:

@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe import _
 from frappe.utils import create_batch
@@ -9,16 +10,11 @@ from suite.mail.store import MAIL_NAMESPACE, Entity, get_data_store
 from suite.mail.utils.dt import to_utc_z
 from suite.store import get_data_base_path, list_namespaces
 
-# Timestamp fields each cached entity carries. Records cached before the UTC wire change hold
-# naive system-time strings in these fields; the APIs now serve the cache verbatim, reading a
-# naive value as UTC — so the stale values must be converted, not reinterpreted.
 ENTITY_TIMESTAMP_FIELDS = {
     Entity.EMAIL: ("sent_at", "received_at", "creation", "modified"),
     Entity.CONTACT_CARD: ("created_at", "updated_at", "creation", "modified"),
 }
 
-# Records converted per get/set round-trip. Message values carry full bodies, so batching
-# bounds both memory and the size of each LMDB write transaction.
 BATCH_SIZE = 500
 
 
@@ -64,7 +60,6 @@ def _migrate_account(account: str) -> None:
 
     store = get_data_store(account)
 
-    # Collect keys per entity without deserializing any values, then convert in bounded batches.
     entity_by_prefix = {entity.value: entity for entity in ENTITY_TIMESTAMP_FIELDS}
     keys_by_entity = {entity: [] for entity in ENTITY_TIMESTAMP_FIELDS}
     state_keys = []
@@ -85,7 +80,6 @@ def _migrate_account(account: str) -> None:
 
             store.set_many(entity, changed)
 
-    # Sync-state stamps (``<type>_state_last_update``) are bare timestamp strings.
     changed = {}
     for key, value in store.get_many(Entity.STATE, state_keys).items():
         converted = _to_wire(value)

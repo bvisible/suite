@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import os
 import shutil
 
@@ -33,23 +34,18 @@ def _migrate_base(base_path: str) -> None:
 
     target = os.path.join(base_path, MAIL_NAMESPACE)
 
-    # Snapshot the listing first: the moves add entries to `base_path`, which must not perturb
-    # the iteration.
     for name in os.listdir(base_path):
         if name == MAIL_NAMESPACE:
             continue
 
         source = os.path.join(base_path, name)
 
-        # Only per-account directories move; leave stray files and symlinks untouched.
         if os.path.islink(source) or not os.path.isdir(source):
             continue
 
         os.makedirs(target, exist_ok=True)
         destination = os.path.join(target, name)
 
-        # Already migrated for this account: the namespaced copy is authoritative, so drop the
-        # stale pre-namespace directory rather than overwrite it.
         if os.path.exists(destination):
             shutil.rmtree(source, ignore_errors=True)
             continue

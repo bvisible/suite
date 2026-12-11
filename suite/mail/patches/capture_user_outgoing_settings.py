@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 CACHE_KEY = "migrate:user_outgoing_settings"
@@ -17,7 +18,6 @@ def execute() -> None:
     """
 
     if not frappe.db.table_exists("User Settings"):
-        # Site never had the mail schema — nothing to capture.
         return
 
     if not frappe.db.has_column("User Settings", "default_outgoing_email"):

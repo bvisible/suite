@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 from suite.calendar.doctype.calendar.calendar import fetch_calendars
@@ -60,8 +61,6 @@ def get_account_mailboxes(
         return []
 
     result = []
-    # The whole list rather than fetch_mailboxes' first page: a parent picker that only offers
-    # the folders sorting first is one you cannot reach the rest of the account with.
     if mailboxes := fetch_mailboxes(account, limit=None):
         for mailbox in mailboxes:
             if txt and txt.lower() not in mailbox["name"].lower():

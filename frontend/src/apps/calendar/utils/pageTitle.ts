@@ -3,9 +3,9 @@
 // //// day in full in the day view.
 
 type DayjsDate = {
-	format: (pattern: string) => string
-	isSame: (other: DayjsDate, unit: 'month' | 'year') => boolean
-	toDate: () => Date
+  format: (pattern: string) => string
+  isSame: (other: DayjsDate, unit: 'month' | 'year') => boolean
+  toDate: () => Date
 }
 type Dayjs = (date?: string) => DayjsDate
 
@@ -16,9 +16,9 @@ export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text
 
 /** ISO 8601 week number: week 1 holds the year's first Thursday. */
 export function isoWeek(date: Date): number {
-	const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
-	day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7))
-	return Math.ceil(((day.getTime() - Date.UTC(day.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7)
+  const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7))
+  return Math.ceil(((day.getTime() - Date.UTC(day.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7)
 }
 
 /**
@@ -26,17 +26,17 @@ export function isoWeek(date: Date): number {
  * across two months names both (« Septembre – octobre 2026 »), across two years both years.
  */
 export function pageTitle(range: VisibleRange, monthYear: string, dayjs: Dayjs, week: string) {
-	if (range?.view === 'Day') {
-		const day = dayjs(range.startDate)
-		return { title: capitalized(`${day.format('dddd')} ${day.format('LL')}`), sub: '' }
-	}
-	if (range?.view === 'Week') {
-		const start = dayjs(range.startDate)
-		const end = dayjs(range.endDate)
-		const months = start.isSame(end, 'month')
-			? start.format('MMMM YYYY')
-			: `${start.format(start.isSame(end, 'year') ? 'MMMM' : 'MMMM YYYY')} – ${end.format('MMMM YYYY')}`
-		return { title: capitalized(months), sub: `${week} ${isoWeek(start.toDate())}` }
-	}
-	return { title: capitalized(monthYear || ''), sub: '' }
+  if (range?.view === 'Day') {
+    const day = dayjs(range.startDate)
+    return { title: capitalized(`${day.format('dddd')} ${day.format('LL')}`), sub: '' }
+  }
+  if (range?.view === 'Week') {
+    const start = dayjs(range.startDate)
+    const end = dayjs(range.endDate)
+    const months = start.isSame(end, 'month')
+      ? start.format('MMMM YYYY')
+      : `${start.format(start.isSame(end, 'year') ? 'MMMM' : 'MMMM YYYY')} – ${end.format('MMMM YYYY')}`
+    return { title: capitalized(months), sub: `${week} ${isoWeek(start.toDate())}` }
+  }
+  return { title: capitalized(monthYear || ''), sub: '' }
 }

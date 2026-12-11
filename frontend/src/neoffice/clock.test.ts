@@ -1,7 +1,9 @@
 // //// Neoffice — added file (no upstream equivalent): tests of src/neoffice/clock.ts (maintenance#1321).
 import dayjs from 'dayjs/esm'
+
 import 'dayjs/esm/locale/fr'
 import 'dayjs/esm/locale/de'
+
 import localizedFormat from 'dayjs/esm/plugin/localizedFormat'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -10,7 +12,7 @@ import { clockTime, usesMeridiem } from './clock'
 dayjs.extend(localizedFormat)
 const at = (time: string) => dayjs(`2026-10-08T${time}:00`)
 
-describe('clock times in the reader\'s language', () => {
+describe("clock times in the reader's language", () => {
   afterEach(() => {
     dayjs.locale('en')
   })

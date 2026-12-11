@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe import _
 from frappe.core.doctype.user.user import User, generate_keys
@@ -73,8 +74,6 @@ def assign_role(user: User, role_name: str) -> None:
     keys the new user's `user_type` off it, so leaving it out here would
     silently make the user a System User.
     """
-    # `before_insert` runs ahead of `set_new_name`, so `user.name` is still unset
-    # on a fresh User — fall back to the email it will be named after.
     identifier = user.name or user.email
     if not identifier or identifier in RESERVED_USERS:
         return

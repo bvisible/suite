@@ -5,13 +5,14 @@ authors = [
 ]
 description = "Frappe Suite — Drive, Slides, Writer, Sheets, Meet, Mail, Calendar in one app."
 readme = "README.md"
-version = "0.0.1"
+dynamic = ["version"]
 # //// Neoffice — upstream pins ">=3.14,<3.15"; the fleet runs Frappe v15 on Python
 # //// 3.12, and that pin alone makes `pip install -e apps/suite` refuse to install.
-# //// It is a declaration, not a real floor: the 643 Python files of upstream all
-# //// compile on 3.12, and the only 3.14-only API actually imported (uuid.uuid7,
-# //// 34 files) is grafted in suite/__init__.py. Restore upstream's pin the day the
-# //// fleet moves to 3.14.
+# //// It is a declaration, not a real floor: upstream's Python files compile on 3.12
+# //// once the graft below is in place (`from __future__ import annotations`, and
+# //// `except (A, B):` for PEP 758), and the only 3.14-only API actually imported
+# //// (uuid.uuid7) is grafted in suite/__init__.py. Restore upstream's pin the day
+# //// the fleet moves to 3.14.
 requires-python = ">=3.12"
 dependencies = [
     # drive
@@ -19,11 +20,10 @@ dependencies = [
     "mimemapper==0.4.1",
     "pymupdf>=1.24.0",
     "boto3~=1.43.29",
-    "pycrdt==0.12.26",
+    "pycrdt==0.14.8",
     "lxml~=6.1",  # drive: WebDAV XML (previously only a transitive dep via frappe)
-    # kept for other suite modules (drive dropped these): PyJWT→meet, Markdown→writer, beautifulsoup4→mail/client
+    # kept for other suite modules (drive dropped these): PyJWT→meet, beautifulsoup4→mail/client
     "PyJWT>=2.8.0",
-    "Markdown==3.8.2",
     "beautifulsoup4>=4.13.5,<5",
     # mail
     "lmdb~=1.7.1",
@@ -34,13 +34,10 @@ dependencies = [
     "icalendar~=6.1.0",
     "pydenticon~=0.3.1",
     "jmaplib[push]~=3.0.1",
+    # sheets
+    "openpyxl~=3.1.5",  # sheets: xlsx import (previously only a transitive dep via frappe)
     # sheets — AI Assist (Claude)
     "anthropic>=0.40",
-]
-
-[deploy.dependencies.apt]
-packages = [
-    "ffmpeg",   # drive: video thumbnails/transcode
 ]
 
 [build-system]
@@ -55,6 +52,9 @@ frappe = ">=15.124.0,<18.0.0"
 [tool.ruff]
 line-length = 110
 target-version = "py314"
+
+[tool.ruff.per-file-target-version]
+"suite/meet/transcription-server/**/*.py" = "py311"
 
 [tool.ruff.lint]
 select = [
@@ -91,11 +91,49 @@ quote-style = "double"
 indent-style = "space"
 docstring-code-format = true
 
+# mypy checks the packages written to STANDARDS.md. Run `mypy` from this
+# directory inside a bench; `python_executable` points at the bench env so
+# frappe and the app's dependencies resolve. Tests and patches are excluded as
+# frappe does. Every module not listed under `ignore_errors` must stay clean.
+[tool.mypy]
+files = ["suite/drive", "suite/composition", "suite/content", "suite/writer/content", "suite/sheets/content"]
+python_executable = "../../env/bin/python"
+exclude = ['/tests/', '/patches/', '/test_[^/]+\.py$', 'benchmark_']
+ignore_missing_imports = true
+pretty = true
+
+# Target: an empty list. Remove a module when `mypy` reports nothing for it;
+# a module gains no entry here. Owner: Drive.
+[[tool.mypy.overrides]]
+module = [
+    "suite.composition.redirects",
+    "suite.drive._core.access",
+    "suite.drive._core.activity",
+    "suite.drive._core.content",
+    "suite.drive._core.nodes",
+    "suite.drive._core.quota",
+    "suite.drive._core.roots",
+    "suite.drive._core.upload",
+    "suite.drive._core.versions",
+    "suite.drive.doctype.drive_node.drive_node",
+    "suite.drive.http.routes",
+    "suite.drive.http.shapes",
+    "suite.drive.webdav.copy",
+    "suite.drive.webdav.get",
+    "suite.drive.webdav.lock",
+    "suite.drive.webdav.propfind",
+    "suite.drive.webdav.proppatch",
+    "suite.drive.webdav.put",
+    "suite.drive.webdav.structure",
+]
+ignore_errors = true
+
 [tool.bench]
 validation-ignore = [
     # standalone services, each deployed and run outside the Frappe site
     "suite/meet/sfu-server/*",  # includes the nested stt-server
     "suite/meet/recorder-server/*",
+    "suite/meet/transcription-server/*",
     "suite/sheets/collab-server/*",
 ]
 

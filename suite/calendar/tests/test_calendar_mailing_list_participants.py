@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from email import message_from_string
 from unittest.mock import patch
 
@@ -90,7 +91,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
         self.assertEqual(team["schedule_agent"], "none")
         self.assertIsNone(team["send_to"])
         self.assertIsNone(team["schedule_id"])
-        # The organizer's reply expectation is what the members inherit, so it is left alone.
         self.assertTrue(team["expect_reply"])
 
     def test_members_point_back_at_the_list(self):
@@ -102,7 +102,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
     def test_a_list_without_a_uid_is_given_one_up_front(self):
         team, alice, _ = self.expand([participant("team@example.com", uid=None)])
 
-        # The server would mint one, but the members' memberOf has to name it before that.
         self.assertTrue(team["uid"])
         self.assertEqual(alice["member_of"], {team["uid"]: True})
 
@@ -125,7 +124,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
         expanded = self.expand([participant("alice@example.com"), participant("team@example.com")])
 
         self.assertEqual(emails(expanded), ["alice@example.com", "team@example.com", "bob@example.com"])
-        # The explicit entry wins, so a response already recorded against it is not discarded.
         self.assertEqual(expanded[0]["uid"], "uid-alice@example.com")
         self.assertNotIn("member_of", expanded[0])
 
@@ -136,14 +134,11 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
             emails(expanded),
             ["everyone@example.com", "alice@example.com", "bob@example.com", "carol@example.com"],
         )
-        # Members point at the list the organizer named, not the nested one they sit on.
         self.assertEqual(expanded[1]["member_of"], {expanded[0]["uid"]: True})
 
     def test_a_membership_cycle_terminates(self):
         expanded = self.expand([participant("loop-a@example.com")])
 
-        # loop-b is expanded where it sits, ahead of dave, and its reference back to loop-a is
-        # dropped as already visited.
         self.assertEqual(emails(expanded), ["loop-a@example.com", "erin@example.com", "dave@example.com"])
 
     def test_members_inherit_the_lists_role_but_get_their_own_identity(self):
@@ -153,8 +148,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
         self.assertEqual(alice["roles"], {"attendee": True, "optional": True})
         self.assertTrue(alice["expect_reply"])
         self.assertEqual(alice["kind"], "individual")
-        # Cleared so the server mints a fresh uid (and RSVP link) and rebuilds routing from the
-        # member's own address instead of pointing back at the list.
         self.assertIsNone(alice["uid"])
         self.assertIsNone(alice["send_to"])
         self.assertIsNone(alice["schedule_id"])
@@ -175,9 +168,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
         self.assertEqual(report.call_args.args[1], ["carol@example.com"])
 
     def test_the_cap_never_drops_an_explicitly_invited_participant(self):
-        # The list fills the cap on its own, so a naive total cap would truncate the attendee the
-        # organizer named after it — and on the next update _plan() reads a vanished participant as
-        # withdrawn and mails them a cancellation.
         with patch(f"{MODULE}._report_truncation"):
             expanded = self.expand(
                 [participant("everyone@example.com"), participant("boss@example.org")], limit=2
@@ -194,8 +184,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
                 [participant("boss@example.org"), participant("everyone@example.com")], limit=2
             )
 
-        # The cap bounds the invited total, so boss takes one of the two slots and expansion adds
-        # one member; the list itself is never mailed and does not use up a slot.
         self.assertEqual(emails(expanded), ["boss@example.org", "everyone@example.com", "alice@example.com"])
         self.assertEqual(report.call_args.args[1], ["bob@example.com", "carol@example.com"])
 
@@ -203,7 +191,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
         expanded = self.expand([participant("team@example.com"), participant("alice@example.com")])
 
         self.assertEqual(emails(expanded), ["team@example.com", "bob@example.com", "alice@example.com"])
-        # The explicit uid survives; a member entry would reset the RSVP recorded against it.
         self.assertEqual(expanded[-1]["uid"], "uid-alice@example.com")
 
     def test_a_member_on_two_invited_lists_points_at_both(self):
@@ -221,7 +208,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
                 "carol@example.com",
             ],
         )
-        # Stored once, but the membership behind both invitations is kept (RFC 8984 memberOf is a set).
         self.assertEqual(alice["member_of"], {team["uid"]: True, everyone["uid"]: True})
         self.assertEqual(carol["member_of"], {everyone["uid"]: True})
 
@@ -231,7 +217,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
         )
         alice["uid"] = "uid-alice"
 
-        # Alice leaves team but is named on everyone directly, so one membership remains.
         index = INDEX | {
             "team@example.com": ["bob@example.com"],
             "everyone@example.com": ["team@example.com", "alice@example.com", "carol@example.com"],
@@ -251,7 +236,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
         expanded = self.expand([team, alice, bob], index=index)
 
         self.assertEqual(emails(expanded), ["team@example.com", "alice@example.com", "carol@example.com"])
-        # Alice's entry survives as it is, so her RSVP stays recorded; Carol is new.
         self.assertEqual(expanded[1]["uid"], "uid-alice")
         self.assertEqual(expanded[1]["participation_status"], "accepted")
         self.assertIsNone(expanded[2]["uid"])
@@ -270,7 +254,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
         index = {k: v for k, v in INDEX.items() if k != "team@example.com"}
         expanded = self.expand([team, alice, bob], index=index)
 
-        # Deleting the list is an admin's doing, not the organizer's; nobody is uninvited over it.
         self.assertEqual(emails(expanded), ["team@example.com", "alice@example.com", "bob@example.com"])
         self.assertEqual(expanded[1], alice)
 
@@ -297,7 +280,6 @@ class TestMailingListParticipantExpansion(IntegrationTestCase):
             self.assertEqual(expand_mailing_list_participants(participants), participants)
 
     def test_expanded_participants_serialise_for_the_server(self):
-        # Members reset fields to None rather than leaving them out, which the serialiser must take.
         team, alice, _ = self.expand([participant("team@example.com", kind=None)])
 
         serialised = participants_map([team, alice])
@@ -375,14 +357,12 @@ class TestMailingListInviteAddressing(IntegrationTestCase):
             patch(f"{INVITATIONS}.get_user_for_jmap_account", return_value="organizer@example.com"),
             patch(f"{INVITATIONS}.get_participant_identities", return_value=[]),
             patch(f"{INVITATIONS}.MailQueue._create", side_effect=lambda **kw: sent.append(kw)),
-            # The sender logs and moves on; a failure here should fail the test instead.
             patch(f"{INVITATIONS}.log_error", side_effect=AssertionError),
         ):
             notify_participants("acc", "update", event_snapshot=after, previous_attendees=before)
 
         cancel = next(kw for kw in sent if kw["recipients"][0]["email"] == "alice@example.com")
         self.assertEqual(message_from_string(cancel["raw_message"])["To"], "Team <team@example.com>")
-        # The list itself is still never mailed, and the organizer is not diffed as gone.
         self.assertEqual(
             {kw["recipients"][0]["email"] for kw in sent}, {"alice@example.com", "boss@example.org"}
         )
@@ -413,7 +393,6 @@ class TestMailingListInviteAddressing(IntegrationTestCase):
             "timeZone": "UTC",
         }
 
-        # Unfolded, so a long ATTENDEE line can be matched whole.
         ics = jscalendar_to_vevent(event).to_ical().decode().replace("\r\n ", "")
         attendees = [line for line in ics.splitlines() if line.startswith("ATTENDEE")]
         team = next(line for line in attendees if line.endswith(":mailto:team@example.com"))
@@ -421,7 +400,6 @@ class TestMailingListInviteAddressing(IntegrationTestCase):
 
         self.assertIn('MEMBER="mailto:team@example.com"', alice)
         self.assertIn("CUTYPE=GROUP", team)
-        # The list is on the event for display, so it is not asked to reply.
         self.assertIn("RSVP=FALSE", team)
         self.assertIn("RSVP=TRUE", alice)
 
@@ -470,7 +448,6 @@ class TestMailingListInvite(StalwartIntegrationTestCase):
             add_mailing_list_recipients(list_id, [self.first.email, self.second.email])
             list_email = get_mailing_list(list_id)["email"]
 
-        # The list index is cached, and the list was created after this run started.
         clear_mailing_list_index()
 
         with self.set_user(self.organizer.email):
@@ -494,14 +471,11 @@ class TestMailingListInvite(StalwartIntegrationTestCase):
             set(by_email), {self.organizer.email, list_email, self.first.email, self.second.email}
         )
 
-        # The list stays for display only: a group with scheduling off and no routing.
         team = by_email[list_email]
         self.assertEqual(team["kind"], "Group")
         self.assertEqual(team["schedule_agent"], "none")
         self.assertFalse(team["send_to"])
 
-        # A distinct uid per member is what gives each of them their own RSVP link, and the
-        # link back to the list is what puts the list in their invitation's To header.
         members = [by_email[self.first.email], by_email[self.second.email]]
         self.assertEqual(len({p["uid"] for p in members}), 2)
         self.assertTrue(all(p["expect_reply"] for p in members))

@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import json
 from unittest.mock import patch
 
@@ -13,8 +14,8 @@ from suite.mail.suite_cloud import (
     SuiteCloudClient,
     SuiteCloudCredentialsError,
     SuiteCloudUnavailableError,
-    verb_for,
 )
+from suite.mail.tenant_client import verb_for
 
 BASE = "https://cloud.frappemail.com/api/v2/method/suite_cloud.api."
 
@@ -36,7 +37,8 @@ class TestSuiteCloudClient(UnitTestCase):
     def setUp(self) -> None:
         self.client = SuiteCloudClient("https://cloud.frappemail.com", "key", "secret")
         self.addCleanup(patch.stopall)
-        patch("suite.mail.suite_cloud.log_mail_error").start()
+        patch("suite.mail.tenant_client.log_mail_error").start()
+        self.addCleanup(frappe.cache.delete_value, "suite:provider_suspended")
 
     def _call(self, response: requests.Response, method: str = "mail.domains.get_domain", **params):
         params = params or {"domain": "acme.com", "description": None}
@@ -51,7 +53,7 @@ class TestSuiteCloudClient(UnitTestCase):
     def test_a_read_is_a_get_with_the_query_string(self) -> None:
         self._call(_response(200, {"data": {"domain": "acme.com"}}))
         self.assertEqual(self.request.args, ("GET", f"{BASE}mail.domains.get_domain"))
-        self.assertEqual(self.request.kwargs["params"], {"domain": "acme.com"})  # None is dropped
+        self.assertEqual(self.request.kwargs["params"], {"domain": "acme.com"})
         self.assertFalse(self.request.kwargs["allow_redirects"])
 
     def test_a_read_with_a_list_is_a_query_with_a_json_body(self) -> None:
@@ -88,6 +90,18 @@ class TestSuiteCloudClient(UnitTestCase):
     def test_success_unwraps_data(self) -> None:
         self.assertEqual(self._call(_response(200, {"data": {"domain": "acme.com"}})), {"domain": "acme.com"})
 
+    def test_a_successful_tenant_ping_clears_suspension_and_returns_data(self) -> None:
+        with patch.object(frappe.cache, "delete_value") as clear:
+            result = self._call(_response(200, {"data": {"limits": {"max_disk_gb": 50}}}), "tenant.ping")
+        self.assertEqual(result, {"limits": {"max_disk_gb": 50}})
+        clear.assert_called_once_with("suite:provider_suspended")
+
+    def test_a_tenant_suspension_is_recorded_before_the_refusal(self) -> None:
+        with patch.object(frappe.cache, "set_value") as record:
+            with self.assertRaises(frappe.PermissionError):
+                self._call(_frappe_error(403, "TenantSuspendedError", "Suspended"))
+        record.assert_called_once_with("suite:provider_suspended", True)
+
     def test_a_delete_answers_nothing(self) -> None:
         self.assertIsNone(
             self._call(_response(204, text=""), "mail.domains.delete_domain", domain="acme.com")
@@ -119,6 +133,11 @@ class TestSuiteCloudClient(UnitTestCase):
             with self.subTest(status=status), self.assertRaises(expected):
                 self._call(_response(status, text="not json"))
 
+    def test_malformed_errors_fall_back_to_the_status_code(self) -> None:
+        for errors in ({"type": "DuplicateEntryError"}, "DuplicateEntryError", 409):
+            with self.subTest(errors=errors), self.assertRaises(frappe.DuplicateEntryError):
+                self._call(_response(409, {"errors": errors}))
+
     def test_bad_credentials_keep_the_settings_hint(self) -> None:
         for response in (
             _frappe_error(401, "TenantAuthError", "Tenant authentication failed."),
@@ -147,7 +166,6 @@ class TestSuiteCloudClient(UnitTestCase):
                 self._call(_frappe_error(status, exc_type, "The mail server is not reachable right now."))
 
     def test_a_mail_server_failure_type_wins_over_its_status(self) -> None:
-        # A 409 alone would raise a duplicate; only the mapping by name makes it unavailable.
         for exc_type in ("ClusterFailedError", "ClusterUnavailableError", "ClusterMisconfiguredError"):
             with self.subTest(exc_type), self.assertRaises(SuiteCloudUnavailableError):
                 self._call(_frappe_error(409, exc_type, "Refused by the cloud"))

@@ -13,8 +13,6 @@ from __future__ import annotations
 
 TEMPLATE_DIR = "templates/emails"
 
-# action -> template name (file under TEMPLATE_DIR without the .html extension). "response" is
-# the organizer-facing notification sent when a guest RSVPs; the rest go to the guests.
 DEFAULT_TEMPLATES = {
     "invite": "event_invite",
     "update": "event_update",
@@ -22,7 +20,6 @@ DEFAULT_TEMPLATES = {
     "response": "event_response",
 }
 
-# action -> email subject (Jinja string rendered with the invite context)
 DEFAULT_SUBJECTS = {
     "invite": "Invitation: {{ title }}",
     "update": "Updated: {{ title }}",

@@ -78,7 +78,6 @@ async function prepareContext(context: BrowserContext): Promise<void> {
 					return;
 				}
 				const body = await response.json();
-				// Preserve Frappe-issued JWTs and claims; redirect only endpoint metadata.
 				if (body.data && "sfu_url" in body.data) {
 					body.data.sfu_url = endpoint.origin;
 					body.data.sfu_port = Number(
@@ -103,14 +102,14 @@ async function waitForMeetingReady(page: Page): Promise<void> {
 		timeout: meetingReadyTimeout,
 	});
 	await expect(page.getByRole("toolbar", { name: "Meeting controls" })).toBeVisible();
-	await expect(page.getByRole("button", { name: "End Call" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "End call" })).toBeVisible();
 }
 
 async function joinFromPreview(page: Page): Promise<void> {
 	const preview = page.getByRole("heading", { name: "Ready to join?" });
 	const meetingLayout = page.getByTestId("meeting-layout");
 	const joinButton = page.getByRole("button", {
-		name: /^(Join Meeting|Switch here)$/,
+		name: /^(Join meeting|Switch here)$/,
 	});
 
 	await expect(preview.or(meetingLayout)).toBeVisible({ timeout: previewTimeout });
@@ -137,7 +136,6 @@ async function joinFromPreview(page: Page): Promise<void> {
 	await waitForMeetingReady(page);
 }
 
-/** Host and guest join the same open meeting concurrently. */
 async function joinHostAndGuest(
 	hostPage: Page,
 	guest: Participant,
@@ -195,7 +193,7 @@ async function buildParticipant(browser: Browser): Promise<Participant> {
 			const guestNameInput = page.getByPlaceholder("John Doe");
 			await guestNameInput.fill(guestName);
 			await expect(guestNameInput).toHaveValue(guestName);
-			await expect(page.getByRole("button", { name: "Join Meeting" })).toBeEnabled({
+			await expect(page.getByRole("button", { name: "Join meeting" })).toBeEnabled({
 				timeout: previewTimeout,
 			});
 			await joinFromPreview(page);
@@ -221,7 +219,6 @@ export const test = base.extend<TestFixtures>({
 		await context.close();
 	},
 
-	// API-only meeting create so tests do not share rooms across workers.
 	createMeeting: async ({ playwright }, use) => {
 		const api = await playwright.request.newContext({ baseURL });
 		await loginViaApi(api, meetHost);

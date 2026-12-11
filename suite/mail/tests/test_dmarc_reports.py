@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 from suite.mail.api import admin
@@ -29,10 +30,10 @@ class TestDmarcReports(SuiteCloudTestCase):
         )
         self.assertEqual(admin.get_dmarc_reports(txt="yahoo")["total"], 1)
         self.assertEqual(admin.get_dmarc_reports(domain_id=DOMAIN, page_length=20)["total"], 2)
-        self.assertEqual(self.fake.calls[-1][1]["days"], 30)  # the list takes the summary's window
+        self.assertEqual(self.fake.calls[-1][1]["days"], 30)
         self.assertEqual(admin.get_dmarc_reports(days=90)["total"], 2)
         self.assertRaises(frappe.ValidationError, admin.get_dmarc_reports, days=45)
-        self.assertEqual(admin.get_dmarc_reports(days=0)["total"], 2)  # everything held, no window
+        self.assertEqual(admin.get_dmarc_reports(days=0)["total"], 2)
         self.assertRaises(frappe.DoesNotExistError, admin.get_dmarc_reports, domain_id="nobody.test")
         self.assertEqual(admin.get_dmarc_reports(domain_id=f"  {DOMAIN.upper()} ")["total"], 2)
         self.assertEqual(admin.get_dmarc_summary(domain_id="")["totals"]["reports"], 2)

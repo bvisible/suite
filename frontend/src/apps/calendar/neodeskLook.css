@@ -3,23 +3,23 @@
    (week, month and day views) turns clay. The day labels stay frappe-ui's own (« lun. 12 », one text). */
 
 @font-face {
-	font-family: 'Forum';
-	src: url('/assets/frappe/fonts/forum/Forum-Regular.woff2') format('woff2');
-	font-display: swap;
+  font-family: 'Forum';
+  src: url('/assets/frappe/fonts/forum/Forum-Regular.woff2') format('woff2');
+  font-display: swap;
 }
 
 /* The month in the header, as Neodesk writes it */
 .neo-cal-title {
-	font-family: 'Forum', Georgia, serif;
-	font-size: 26px;
-	line-height: 30px;
-	font-weight: 400;
-	letter-spacing: -0.2px;
+  font-family: 'Forum', Georgia, serif;
+  font-size: 26px;
+  line-height: 30px;
+  font-weight: 400;
+  letter-spacing: -0.2px;
 }
 
 /* frappe-ui marks today with a disc (« bg-surface-gray-10 … rounded-full », in the week and the month since its
    Agenda release, 4fede41ae; it was a rounded square « rounded-4 size-[25px] » before): clay, its ink light */
 .neo-calendar .bg-surface-gray-10.rounded-full {
-	background-color: #d68a59;
-	color: #fffdf8;
+  background-color: #d68a59;
+  color: #fffdf8;
 }

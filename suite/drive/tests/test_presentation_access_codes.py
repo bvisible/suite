@@ -13,7 +13,8 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_to_date, now_datetime
 
 from suite.drive.presentation import api, rules
-from suite.drive.tests.test_presentation_questions import _file, _user
+from suite.drive.tests.test_presentation_questions import _file, _home, _insert_link, _user
+from suite.drive.webdav.tests.utils import drop_nodes
 
 PREFIX = "np-test-ac"
 STAFF = "np-test-ac-staff@example.com"
@@ -36,8 +37,7 @@ class TestAccessCodes(FrappeTestCase):
     def setUpClass(cls):
         super().setUpClass()
         frappe.set_user("Administrator")
-        home = frappe.db.get_value("File", {"is_home_folder": 1}) or "Home"
-        cls.folder = _file(f"{PREFIX}-deck", folder=home, is_folder=1)
+        cls.folder = _file(f"{PREFIX}-deck", folder=_home(), is_folder=1)
         cls.entry = _file(
             "index.html", folder=cls.folder.name, content="<html><body><p>Slide</p></body></html>"
         )
@@ -55,8 +55,7 @@ class TestAccessCodes(FrappeTestCase):
                 frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
         for name in links:
             frappe.delete_doc("Presentation Link", name, force=True, ignore_permissions=True)
-        for file in (cls.entry, cls.folder):
-            frappe.delete_doc("File", file.name, force=True, ignore_permissions=True)
+        drop_nodes([cls.entry.name, cls.folder.name])
         for email in (STAFF, PORTAL):
             frappe.delete_doc("User", email, force=True, ignore_permissions=True)
         frappe.db.commit()
@@ -71,14 +70,14 @@ class TestAccessCodes(FrappeTestCase):
         self.addCleanup(patcher.stop)
 
     def new_link(self):
-        return frappe.get_doc(
+        return _insert_link(
             {
                 "doctype": "Presentation Link",
                 "title": f"{PREFIX} link",
                 "presentation": self.folder.name,
                 "allowed_domains": "firm-example.ch",
             }
-        ).insert()
+        )
 
     def give(self, email="Laurent@Firm-Example.ch", first_name="Laurent", link=None) -> dict:
         with as_role(STAFF):

@@ -6,6 +6,10 @@
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import re
+
+_RECIPIENT_LINE = re.compile(r"^<([^<>\s]+@[^<>\s]+)>:?\s*(.*)$")
+
 
 def parse_delivery_status(content: bytes | str) -> dict:
     """Parses a `message/delivery-status` part into per-message and per-recipient fields.
@@ -22,7 +26,6 @@ def parse_delivery_status(content: bytes | str) -> dict:
     report_fields = {}
     recipients = []
     for group in _parse_field_groups(content):
-        # Per RFC 3464 only recipient groups carry these fields; anything else extends the report group.
         if "final-recipient" in group or "original-recipient" in group or "action" in group:
             recipients.append(
                 {
@@ -42,8 +45,32 @@ def parse_delivery_status(content: bytes | str) -> dict:
     return {
         "reporting_mta": _strip_address_type(report_fields.get("reporting-mta") or ""),
         "arrival_date": report_fields.get("arrival-date") or "",
+        "original_envelope_id": report_fields.get("original-envelope-id") or "",
         "recipients": recipients,
     }
+
+
+def parse_bounce_reasons(text: str) -> dict[str, str]:
+    """The reason a bounce's human-readable part gives for each recipient, by lower-cased address.
+
+    A report's Diagnostic-Code is optional: Stalwart leaves it out when the delivery failed before
+    any server answered (no MX record, say), and says why only in the text. Lines indented under a
+    recipient line continue its reason; one wrapped in parentheses is unwrapped.
+    """
+
+    reasons: dict[str, list[str]] = {}
+    current = None
+    for line in text.splitlines():
+        if match := _RECIPIENT_LINE.match(line):
+            current = match.group(1).lower()
+            reasons[current] = [match.group(2).strip()]
+        elif current and line[:1] in (" ", "\t") and line.strip():
+            reasons[current].append(line.strip())
+        else:
+            current = None
+
+    joined = {email: " ".join(part for part in parts if part) for email, parts in reasons.items()}
+    return {email: _unwrap(reason) for email, reason in joined.items() if reason}
 
 
 def _parse_field_groups(content: str) -> list[dict[str, str]]:
@@ -76,3 +103,9 @@ def _strip_address_type(value: str) -> str:
     if sep and " " not in type_token.strip():
         return rest.strip()
     return value.strip()
+
+
+def _unwrap(reason: str) -> str:
+    if reason.startswith("(") and reason.endswith(")"):
+        return reason[1:-1].strip()
+    return reason

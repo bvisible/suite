@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import json
 
 import frappe
@@ -42,8 +43,6 @@ class TestMeetRecording(IntegrationTestCase):
                 "room_owner": room.owner,
                 "initiated_by": room.owner,
                 "status": "Recording",
-                "estimated_seconds": 3600,
-                "estimated_bytes": 1,
                 "budget_bytes": 1,
                 "recorder_job_id": frappe.generate_hash(),
                 "request_id": frappe.generate_hash(),
@@ -62,8 +61,6 @@ class TestMeetRecording(IntegrationTestCase):
                 "room_owner": "Guest",
                 "initiated_by": room.owner,
                 "status": "Pending",
-                "estimated_seconds": 3600,
-                "estimated_bytes": 1,
                 "budget_bytes": 1,
                 "recorder_job_id": frappe.generate_hash(),
                 "request_id": frappe.generate_hash(),
@@ -146,8 +143,6 @@ class TestMeetRecording(IntegrationTestCase):
                 "room_owner": room.owner,
                 "initiated_by": room.owner,
                 "status": "Pending",
-                "estimated_seconds": 3600,
-                "estimated_bytes": 1024,
                 "budget_bytes": 1024,
                 "max_ends_at": "2026-08-02 00:00:00",
                 "recorder_job_id": frappe.generate_hash(),

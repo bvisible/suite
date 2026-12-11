@@ -1,7 +1,7 @@
-"""The site's mail directory as Suite Cloud holds it.
+"""The site's mail directory as Mailroom holds it.
 
 Accounts, groups, mailing lists and domains are identified by their addresses. Everything here
-goes through the Suite Cloud client; nothing touches the cluster directly.
+goes through the Mailroom client; nothing touches the cluster directly.
 """
 
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
@@ -11,29 +11,34 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
-from suite.mail.suite_cloud import SuiteCloudUnavailableError, get_client, is_suite_cloud_configured
+from suite.mail import suite_cloud
+from suite.mail.mailroom import MailroomUnavailableError, get_client
 from suite.mail.utils import log_mail_error
 from suite.mail.utils.user import get_account_email
+from suite.suite_core.utils import is_suite_cloud_configured
 
 GB = 1024**3
-# Suite Cloud hands out recipients a page at a time; this is its largest page.
 RECIPIENT_PAGE = 1000
-LIST_PAGE = 500  # groups and lists per call, the cap Suite Cloud allows
-MAX_PAGES = 200  # more than any site holds; a peer that never ends must not hold a worker
+LIST_PAGE = 500
+MAX_PAGES = 200
 INDEX_KEY = "mail:mailing_list_index"
 INDEX_FRESH_KEY = "mail:mailing_list_index:fresh"
-INDEX_TTL = 60  # seconds an index is served before Suite Cloud is asked again
-INDEX_KEEP = 24 * 3600  # the last good index stays this long to cover a refresh Suite Cloud refuses
+INDEX_TTL = 60
+INDEX_KEEP = 24 * 3600
+
+
+class ListingCutShortError(frappe.ValidationError):
+    """A paged listing was still going after ``MAX_PAGES``; what came back is not the whole set."""
 
 
 def get_domains() -> list[dict]:
-    """The site's domains, read from Suite Cloud on every call so the dashboard is never stale."""
+    """The site's domains, read from Mailroom on every call so the dashboard is never stale."""
 
     return get_client().call("mail.domains.list_domains")
 
 
 def get_active_domain_names() -> list[str]:
-    """Domains that take new accounts, groups and lists: enabled and verified on Suite Cloud."""
+    """Domains that take new accounts, groups and lists: enabled and verified in Mailroom."""
 
     return sorted(d["domain"] for d in get_domains() if d.get("enabled") and d.get("is_verified"))
 
@@ -42,7 +47,7 @@ def get_mailing_list_index() -> dict[str, list[str]]:
     """``{list address: [recipient addresses]}`` for every list, refreshed once a minute.
 
     Membership edits are visible once the index expires; mail routing itself is unaffected, so the
-    only window is between a membership change and the next calendar invitation. When Suite Cloud
+    only window is between a membership change and the next calendar invitation. When Mailroom
     refuses or cannot answer a refresh, the last good index is served for another minute before
     the next attempt: a rate limit hit by other traffic must not turn a list invitation into one
     sent to nobody, and retrying on every lookup would only keep the site over the limit.
@@ -57,14 +62,11 @@ def get_mailing_list_index() -> dict[str, list[str]]:
 
     try:
         index = build_mailing_list_index()
-    # //// Neoffice — PEP 758 (unparenthesized `except A, B:`) is Python 3.14 syntax; the fleet runs 3.12.
-    # //// Upstream's formatter (target py314) strips these parentheses again: put them back at each merge.
-    except (frappe.TooManyRequestsError, SuiteCloudUnavailableError):
+    except (frappe.TooManyRequestsError, MailroomUnavailableError, ListingCutShortError) as e:
         if index is None:
             raise
-        log_mail_error("Mailing list index could not be refreshed; the previous one is in use")
+        log_mail_error("Mailing list index could not be refreshed; the previous one is in use", str(e))
     else:
-        # Only a successful build writes the index, so a failed one cannot undo a parallel success.
         frappe.cache.set_value(INDEX_KEY, index, expires_in_sec=INDEX_KEEP)
 
     frappe.cache.set_value(INDEX_FRESH_KEY, 1, expires_in_sec=INDEX_TTL)
@@ -72,7 +74,7 @@ def get_mailing_list_index() -> dict[str, list[str]]:
 
 
 def build_mailing_list_index() -> dict[str, list[str]]:
-    """The index read from Suite Cloud: every list, with its enabled recipients in address order."""
+    """The index read from Mailroom: every list, with its enabled recipients in address order."""
 
     index = {ml["email"]: [] for ml in all_pages("mail.mailing_lists.list_mailing_lists")}
     for row in all_pages("mail.mailing_lists.list_all_recipients", limit=RECIPIENT_PAGE):
@@ -86,7 +88,11 @@ def clear_mailing_list_index() -> None:
 
 
 def all_pages(method: str, limit: int = LIST_PAGE, **params) -> list[dict]:
-    """Every item of a paged listing (``{items, total}``), read page by page."""
+    """Every item of a paged listing (``{items, total}``), read page by page.
+
+    Raises ``ListingCutShortError`` rather than return part of the set: a caller that checks for
+    a duplicate or expands a list must not act on a listing with the tail missing.
+    """
 
     client = get_client()
     items: list[dict] = []
@@ -97,8 +103,7 @@ def all_pages(method: str, limit: int = LIST_PAGE, **params) -> list[dict]:
         start += len(page["items"])
         if not page["items"] or start >= page["total"]:
             return items
-    log_mail_error(f"{method} kept answering after {MAX_PAGES} pages; the listing was cut short")
-    return items
+    raise ListingCutShortError(f"{method} kept answering after {MAX_PAGES} pages")
 
 
 def get_group_addresses() -> set[str]:
@@ -119,12 +124,22 @@ def get_account_metadata() -> dict:
     }
 
 
-def account_exists(email: str) -> bool:
+def find_account(email: str) -> dict | None:
+    """The account at ``email``, or ``None`` when Mailroom has none.
+
+    A miss is an answer here, not a refusal: the client's 404 message is dropped so it cannot
+    reach the user ahead of whatever error the caller raises next.
+    """
+
     try:
-        get_client().call("mail.accounts.get_account", email=email)
+        return get_client().call("mail.accounts.get_account", email=email)
     except frappe.DoesNotExistError:
-        return False
-    return True
+        frappe.clear_last_message()
+        return None
+
+
+def account_exists(email: str) -> bool:
+    return find_account(email) is not None
 
 
 def create_account(
@@ -138,6 +153,7 @@ def create_account(
     locale: str | None = None,
     time_zone: str | None = None,
     disable_receiving: bool = False,
+    operation: str | None = None,
 ) -> dict:
     """Creates the account and returns its payload, including the app password (shown once).
 
@@ -156,7 +172,26 @@ def create_account(
         locale=locale,
         time_zone=time_zone,
         disable_receiving=disable_receiving or None,
+        description=f"Suite setup {operation}" if operation else None,
     )
+
+
+def provision_account(email: str, password: str, *, operation: str, **options) -> dict:
+    """Retry only an account positively identified as this operation's resource.
+
+    A durable non-secret description bridges provider/local transactions. A lost
+    response is recovered by rotating the app credential, never deleting an
+    account whose ownership is uncertain or retrieving a previous secret.
+    """
+    existing = find_account(email)
+    if existing is None:
+        return create_account(email, password, operation=operation, **options)
+    client = get_client()
+    if existing.get("description") != f"Suite setup {operation}":
+        frappe.throw(_("This business address is already claimed by another account"), frappe.ValidationError)
+    client.call("mail.accounts.set_password", email=email, password=password)
+    client.call("mail.accounts.set_account_enabled", email=email, enabled=True)
+    return {**existing, **client.call("mail.accounts.rotate_app_password", email=email)}
 
 
 def update_password(user: str | None = None, new_password: str | None = None) -> None:
@@ -179,7 +214,7 @@ def delete_account_by_email(email: str) -> None:
     try:
         get_client().call("mail.accounts.delete_account", email=email)
     except frappe.DoesNotExistError:
-        pass  # already gone: nothing to delete
+        pass
 
 
 def set_account_enabled(user: str, enabled: bool) -> None:
@@ -199,6 +234,6 @@ def push_tenant_profile(**changes: str) -> None:
     if not changes or not is_suite_cloud_configured():
         return
     try:
-        get_client().call("tenant.update_tenant_profile", **changes)
+        suite_cloud.get_client().call("tenant.update_tenant_profile", **changes)
     except Exception:
         log_mail_error("Failed to push the tenant profile to Suite Cloud", frappe.get_traceback())

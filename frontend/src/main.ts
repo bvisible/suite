@@ -1,41 +1,65 @@
 import './index.css'
 
-import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { spritePlugin } from 'frappe-ui/experimental'
+import { createApp, type App as VueApp } from 'vue'
 
 import App from '@/App.vue'
-import router from '@/router'
-import { configureFrappeUI } from '@/boot/config'
-import { translationPlugin } from '@/boot/translation'
-// //// Neoffice — dates in the reader's language (boot/dateLocale.ts, #1316).
+import { installEventReminders } from '@/apps/calendar'
+import { installMailReminders } from '@/apps/mail'
+import { clearSlidesUserData } from '@/apps/slides/utils/serviceWorker'
+//// Neoffice — dates in the reader's language (boot/dateLocale.ts, #1316).
 import { setDateLocale } from '@/boot/dateLocale'
-import { userResource, getSessionUser } from '@/boot/session'
 import { initSentry } from '@/boot/sentry'
+import { documentTypes } from '@/composition/documentRegistry'
+import { watchBuild } from '@/platform/build'
+import { DOCUMENT_TYPES_KEY } from '@/platform/contracts'
+import { initializeCursor } from '@/platform/cursor'
+import { installErrorLog } from '@/platform/error-log'
+import { installApiErrorHandler } from '@/platform/server-state'
+import { useSession } from '@/platform/session'
+import { initializeTheme } from '@/platform/theme'
+import { installUserTimeZone } from '@/platform/time-zone'
+import { translationPlugin, ready as translationsReady } from '@/platform/translation'
+import router, { preloadPage } from '@/router'
 
-// //// Neoffice — before anything formats a date: dayjs reads English until told otherwise (#1316).
+//// Neoffice — before anything formats a date: dayjs reads English until told otherwise (#1316).
 setDateLocale()
-
-// One frappe-ui resource/session configuration for the whole suite.
-configureFrappeUI()
-if (getSessionUser()) {
-  userResource.fetch()
-}
+initializeCursor()
+installUserTimeZone()
+watchBuild()
+installEventReminders({ open: (path) => void router.push(path) })
+installMailReminders({ open: (path) => void router.push(path) })
 
 const app = createApp(App)
-
-//// Neoffice — before the router: it copies a route's `meta` when it is installed, and the titles that the build says
-//// through __() (neoffice-i18n, #1592) read `window.__`, which this plugin sets: after the router, the whole Suite was
-//// blank on 15.10 (« __ is not defined » at install). Identity until the catalogue is loaded, as before.
 app.use(translationPlugin)
+app.provide(DOCUMENT_TYPES_KEY, documentTypes)
 
-await initSentry(app, router)
+useSession().onLogout(clearSlidesUserData)
+
+import('@/shell/ShellLayout.vue').catch(() => {})
+void translationsReady.then(() => preloadPage(window.location.pathname))
+
+void initializeTheme()
+await Promise.all([
+  initSentry(app, router),
+  translationsReady,
+  import('@/boot/config').catch((error: unknown) => console.error(error)),
+])
+
+installErrorLog(app)
+installApiErrorHandler(app)
 
 app.use(createPinia())
 app.use(router)
-app.use(spritePlugin)
-//// Neoffice — translationPlugin is installed above, before the router (a title read at install needs window.__).
 
-router.isReady().then(() => {
+Promise.all([
+  router.isReady().catch(() => {}),
+  installLegacySprite(app).catch((error: unknown) => console.error(error)),
+]).then(() => {
   app.mount('#app')
 })
+
+async function installLegacySprite(target: VueApp) {
+  const { spritePlugin } = await import('frappe-ui/experimental')
+  target.use(spritePlugin)
+}

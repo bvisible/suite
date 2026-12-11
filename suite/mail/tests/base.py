@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import itertools
 import secrets
 import time
@@ -19,9 +20,6 @@ from suite.mail.jmap import SuiteJMAPClient
 from suite.mail.utils import get_config, is_jmap_server_configured
 from suite.suite_core.utils import is_suite_cloud_configured
 
-# Names embed a fresh per-run token: Stalwart state never rolls back with the test database, and
-# deleted accounts reuse ids on recreation (see stalwart/connection.py), so nothing created by a
-# test may ever collide with earlier runs against the same server. Cleanup stays best-effort.
 _RUN_ID = secrets.token_hex(3)
 _counter = itertools.count(1)
 
@@ -37,7 +35,7 @@ def unique_name(prefix: str = "user") -> str:
 def clear_mail_caches() -> None:
     """Drops every cache through which a test could see a stale Stalwart config or session."""
 
-    frappe.local.request_cache.clear()  # get_config, get_client, get_jmap_client
+    frappe.local.request_cache.clear()
     frappe.cache.delete_value("jmap:sessions")
 
     from suite.mail import directory
@@ -55,7 +53,6 @@ def _stalwart_available() -> bool:
 
     global _stalwart_probe
     if _stalwart_probe is None:
-        # Accounts are made through Suite Cloud and used over JMAP: these tests need both.
         if not (is_suite_cloud_configured() and is_jmap_server_configured()):
             _stalwart_probe = False
         else:
@@ -86,8 +83,6 @@ class StalwartIntegrationTestCase(IntegrationTestCase):
         clear_mail_caches()
 
         cls._stalwart_cleanups = []
-        # Registered after super(), so this runs before the class-level DB rollback and the
-        # created Frappe documents are still around while Stalwart objects are torn down.
         cls.addClassCleanup(cls._run_stalwart_cleanups)
 
         cls.domain = cls.create_domain()
@@ -100,8 +95,6 @@ class StalwartIntegrationTestCase(IntegrationTestCase):
             except Exception:
                 pass
         clear_mail_caches()
-
-    # --- assertions/helpers -------------------------------------------------
 
     @staticmethod
     def wait_until(condition, timeout: float = 30, interval: float = 0.5, message: str | None = None):
@@ -206,7 +199,7 @@ class StalwartIntegrationTestCase(IntegrationTestCase):
         with cls.set_user(member.email):
             account = get_user_personal_jmap_account(member.email, raise_exception=True)
             inbox = get_mailbox_id_by_role(account, "inbox", raise_exception=True)
-            threads, _mailbox = get_threads(account, inbox, limit=20)
+            threads = get_threads(account, inbox, limit=20)["rows"]
             return threads
 
     @classmethod
@@ -236,8 +229,6 @@ class StalwartIntegrationTestCase(IntegrationTestCase):
                 html_body=html_body,
                 **kwargs,
             )
-
-    # --- factories ----------------------------------------------------------
 
     @classmethod
     def create_domain(cls, name: str | None = None) -> str:
@@ -273,9 +264,11 @@ class StalwartIntegrationTestCase(IntegrationTestCase):
         """Provisions a member end-to-end through the admin API and returns its details.
 
         With ``send_invite`` the account is completed the way an invited user would - via the
-        request key as Guest - otherwise it is force-created like the dashboard's non-invite path.
+        request key as Guest - otherwise it is force-created like the dashboard's non-invite path,
+        and its user replaces the temporary password with ``password``.
         """
 
+        from suite.mail.account_lifecycle import complete_password_change
         from suite.mail.api.account import create_account as complete_signup
         from suite.mail.api.admin import add_member
 
@@ -304,6 +297,8 @@ class StalwartIntegrationTestCase(IntegrationTestCase):
         if send_invite:
             with cls.set_user("Guest"):
                 complete_signup(request.request_key, first_name, last_name, password)
+        else:
+            complete_password_change(request.suite_user, password)
 
         return frappe._dict(
             user=email,

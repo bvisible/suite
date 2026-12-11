@@ -4,11 +4,12 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe.utils.caching import redis_cache
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @redis_cache(ttl=10 * 60)
 def oauth_providers(redirect_url: str = "") -> list[dict]:
     from frappe.utils.html_utils import get_icon_html

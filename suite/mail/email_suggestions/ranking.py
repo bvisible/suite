@@ -1,7 +1,9 @@
+# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
+# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
+from __future__ import annotations
+
 from suite.mail.store.indexes.email_address import tokenize
 
-# Ranks a hit that matched the "<name> <email>" text as a whole without any one field explaining it
-# ("doe jane" against "Jane Doe jane@…") below every explained match.
 _NO_MATCH = (2, 1, 1, 1, 1, 0)
 
 
@@ -60,7 +62,6 @@ def _match_field(query: list[str], field: list[str]) -> tuple | None:
     if not all(term in field for term in query[:-1]):
         return None
 
-    # Shortest word carrying the trailing prefix: "doe" over "doeringer" when both are present.
     tails = sorted(len(word) for word in field if word.startswith(query[-1]))
     if not tails:
         return None

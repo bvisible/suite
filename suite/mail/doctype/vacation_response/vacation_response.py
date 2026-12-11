@@ -4,6 +4,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from datetime import datetime
 
 import frappe
@@ -116,16 +117,12 @@ def update_vacation_response(
     """Updates the vacation response settings for the given account."""
 
     enabled = bool(enabled)
-    # The API listens UTC: naive values are read as UTC and sent to Stalwart in the ``...Z`` form.
     from_date = normalize_utc_z(from_date)
     to_date = normalize_utc_z(to_date)
 
     if enabled and (from_date and to_date) and (from_date >= to_date):
         frappe.throw(_("To Date must be after From Date."))
 
-    # Where there is an HTML body it is authoritative, so both parts say the same thing rather
-    # than the text being a flattened trace of it. Plain rather than flowed: Stalwart composes
-    # the auto-reply itself, and nothing on that path declares what a soft break needs.
     if derived := html_to_text(html_body):
         text_body = derived
     else:
@@ -156,7 +153,6 @@ def update_vacation_response(
         frappe.throw(format_method_error(e), title=title)
 
     if "singleton" not in response.updated:
-        # Refused as an object rather than as a call: not a success to report.
         frappe.throw(format_set_error(response.not_updated.get("singleton")), title=title)
 
     if enabled:

@@ -16,6 +16,8 @@ import { RouteManager } from './server/RouteManager';
 import { SocketHandlerManager } from './server/SocketHandlerManager';
 import { SttManager } from './stt/SttManager';
 import { Telemetry } from './telemetry/Telemetry';
+import { transcriptionRoutes } from './transcription/routes';
+import { TranscriptionManager } from './transcription/TranscriptionManager';
 import { configureLogging, loggers } from './utils/logger';
 import { captureException, flushSentry, initSentry } from './utils/sentry';
 
@@ -30,6 +32,7 @@ export class SFUServer {
 	private routeManager: RouteManager;
 	private socketHandlerManager: SocketHandlerManager;
 	private sttManager: SttManager;
+	private transcriptionManager: TranscriptionManager;
 	private config: SFUConfig['server'];
 	private telemetry: Telemetry;
 	private recordingGrantPersistence?: RecordingGrantPersistenceFile;
@@ -74,6 +77,12 @@ export class SFUServer {
 			onAudioSent: (seconds) => this.telemetry.sttAudioSeconds.inc(seconds),
 		});
 		this.mediasoup.setSttManager(this.sttManager);
+		this.transcriptionManager = new TranscriptionManager(
+			this.mediasoup,
+			(room, event) => {
+				this.io.to(room).emit('transcription:state', event);
+			},
+		);
 		const recordingPersistencePath = config.persistence.recordingGrantFile;
 		this.recordingGrantPersistence = recordingPersistencePath
 			? new RecordingGrantPersistenceFile(recordingPersistencePath)
@@ -117,6 +126,13 @@ export class SFUServer {
 
 		this.setupMiddleware();
 		this.routeManager.setupRoutes();
+		transcriptionRoutes(
+			this.app,
+			this.io,
+			this.transcriptionManager,
+			this.config.jwtSecret,
+			process.env.TRANSCRIPTION_RECORDER_ORIGIN,
+		);
 		this.socketHandlerManager.setupSocketHandlers();
 	}
 
@@ -143,7 +159,7 @@ export class SFUServer {
 				if (!this.recordingGrantFailureReported) {
 					loggers.server.error(
 						'Recording authorization unavailable: %s',
-						(error as Error).message,
+						error instanceof Error ? error.message : String(error),
 					);
 					captureException(error);
 					this.recordingGrantFailureReported = true;
@@ -180,7 +196,7 @@ export class SFUServer {
 		} catch (error) {
 			loggers.server.error(
 				'Failed to start SFU server: %s',
-				(error as Error).message,
+				error instanceof Error ? error.message : String(error),
 			);
 			captureException(error);
 			await flushSentry();
@@ -195,6 +211,7 @@ export class SFUServer {
 
 		try {
 			this.socketHandlerManager.stop();
+			await this.transcriptionManager.close();
 			await this.mediasoup.cleanup();
 			this.sttManager.destroy();
 
@@ -204,9 +221,10 @@ export class SFUServer {
 		} catch (error) {
 			loggers.server.error(
 				'Error during server shutdown: %s',
-				(error as Error).message,
+				error instanceof Error ? error.message : String(error),
 			);
 			this.socketHandlerManager.stop();
+			await this.transcriptionManager.close();
 			this.sttManager.destroy();
 			this.server.close(() => {
 				loggers.server.info('SFU Server force stopped');
@@ -255,7 +273,7 @@ function main(): void {
 	try {
 		config = loadConfig();
 	} catch (error) {
-		console.error((error as Error).message);
+		console.error(error instanceof Error ? error.message : String(error));
 		process.exit(1);
 	}
 
@@ -267,7 +285,7 @@ function main(): void {
 		sfuServer.start().catch((error) => {
 			loggers.server.error(
 				'Failed to start SFU server: %s',
-				(error as Error).message,
+				error instanceof Error ? error.message : String(error),
 			);
 			captureException(error);
 			void flushSentry().finally(() => process.exit(1));
@@ -275,7 +293,7 @@ function main(): void {
 	} catch (error) {
 		loggers.server.error(
 			'Failed to configure SFU server: %s',
-			(error as Error).message,
+			error instanceof Error ? error.message : String(error),
 		);
 		captureException(error);
 		void flushSentry().finally(() => process.exit(1));

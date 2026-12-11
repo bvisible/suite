@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import unittest
 
 from context_bias import FRAPPE_TERMS, MAX_NAMES, UtteranceBias, validate_names
@@ -22,9 +23,24 @@ class ContextBiasTest(unittest.TestCase):
         self.assertIn("DocType", FRAPPE_TERMS)
         self.assertNotIn("app", FRAPPE_TERMS)
 
-    def test_no_room_names_does_not_allocate_a_per_stream_bias_model(self):
+    def test_interleaved_rooms_keep_their_own_metadata(self):
+        first = UtteranceBias(
+            object(), ["Anita"], context={"vocabulary_version": "frappe-v1", "title": "Atlas signup"}
+        )
+        second = UtteranceBias(
+            object(), ["Rohan"], context={"vocabulary_version": "frappe-v1", "title": "Payroll review"}
+        )
+        self.assertIn("Atlas signup", first.phrases)
+        self.assertNotIn("Rohan", first.phrases)
+        self.assertNotIn("Atlas signup", second.phrases)
+        self.assertIn("Rohan", second.phrases)
+        first.release()
+        self.assertIn("Rohan", second.phrases)
+
+    def test_empty_roster_still_selects_versioned_product_hints(self):
         bias = UtteranceBias(object(), [])
-        self.assertIsNone(bias.initial_hypotheses())
+        self.assertIn("ERPNext", bias.phrases)
+        self.assertEqual(bias.context["vocabulary_version"], "frappe-v1")
         bias.release()
 
 

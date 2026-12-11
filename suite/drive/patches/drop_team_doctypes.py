@@ -1,16 +1,17 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 
 
 def execute():
-    """Drop the Drive Team doctypes and every leftover team column, after
-    remove_teams has restructured the tree."""
+    """Drop the Drive Team doctypes and every leftover team column. The patch
+    that collapsed the per-team trees into one ran before this on every
+    upgraded site and has since been deleted."""
     frappe.delete_doc_if_exists("Custom Field", "File-team")
     frappe.delete_doc_if_exists("DocType", "Drive Team Member")
     frappe.delete_doc_if_exists("DocType", "Drive Team")
-    # deleting a DocType leaves its table behind
     frappe.db.sql_ddl("DROP TABLE IF EXISTS `tabDrive Team Member`")
     frappe.db.sql_ddl("DROP TABLE IF EXISTS `tabDrive Team`")
 

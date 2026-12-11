@@ -4,16 +4,17 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 from unittest.mock import patch
 
 import frappe
 from frappe.auth import CookieManager, LoginManager
 from frappe.utils import set_request
-from frappe.utils.password import check_password
+from frappe.utils.password import check_password, update_password
 
 from suite.mail import events
 from suite.mail.api import admin
-from suite.mail.api.account import set_reset_password_key
+from suite.mail.api.account import send_reset_password_link, set_reset_password_key
 from suite.mail.tests.test_suite_cloud_directory import DOMAIN, SuiteCloudTestCase
 
 OLD_PASSWORD = "a-strong-password-9"
@@ -22,7 +23,6 @@ NEW_PASSWORD = "Another-strong-pw-9"
 
 class TestResetPassword(SuiteCloudTestCase):
     def setUp(self) -> None:
-        # Logging in commits, which would keep the Suite Cloud settings past the test's rollback.
         self.enterContext(patch.object(frappe.db, "commit"))
         super().setUp()
         throttle = patch("frappe.core.doctype.user.user.throttle_user_creation")
@@ -31,7 +31,6 @@ class TestResetPassword(SuiteCloudTestCase):
         self.email = f"reset-member@{DOMAIN}"
         frappe.delete_doc("User", self.email, force=True, ignore_permissions=True, ignore_missing=True)
         frappe.db.delete("Mail Account Request", {"account": self.email})
-        # Rate limiters key on the request IP once a request is set.
         frappe.local.request_ip = "127.0.0.1"
         admin.add_member(
             "reset-member",
@@ -41,8 +40,9 @@ class TestResetPassword(SuiteCloudTestCase):
             backup_email="reset-member@backup.test",
             first_name="Reset",
             last_name="Member",
-            password=OLD_PASSWORD,
         )
+        update_password(self.email, OLD_PASSWORD)
+        self.mail_password = self.fake.passwords[self.email]
         set_request(path="/random")
         frappe.local.response = frappe._dict()
         frappe.local.cookie_manager = CookieManager()
@@ -67,7 +67,8 @@ class TestResetPassword(SuiteCloudTestCase):
             events.update_password(NEW_PASSWORD, key=key),
             "The reset password link has either been used before or is invalid",
         )
-        self.assertEqual(self.fake.passwords[self.email], OLD_PASSWORD)
+        self.assertEqual(check_password(self.email, OLD_PASSWORD), self.email)
+        self.assertEqual(self.fake.passwords[self.email], self.mail_password)
 
     def test_an_expired_reset_link_leaves_the_mail_password_alone(self) -> None:
         expiry = frappe.db.get_single_value("System Settings", "reset_password_link_expiry_duration")
@@ -81,4 +82,18 @@ class TestResetPassword(SuiteCloudTestCase):
         self.assertEqual(
             events.update_password(NEW_PASSWORD, key=key), "The reset password link has been expired"
         )
-        self.assertEqual(self.fake.passwords[self.email], OLD_PASSWORD)
+        self.assertEqual(self.fake.passwords[self.email], self.mail_password)
+
+    def test_a_reset_request_answers_the_same_for_an_unknown_address(self) -> None:
+        self.enterContext(patch("suite.utils.rate_limiter.get_rate_limits", return_value=[]))
+
+        sent_before = len(self.fake.emails)
+
+        known = send_reset_password_link(self.email)
+        unknown = send_reset_password_link(f"nobody-here@{DOMAIN}")
+
+        self.assertEqual(known, unknown)
+        self.assertNotIn("backup.test", str(known))
+        self.assertEqual(
+            [email["recipient"] for email in self.fake.emails[sent_before:]], ["reset-member@backup.test"]
+        )

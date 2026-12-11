@@ -121,7 +121,7 @@ def load_manifest(path: Path) -> list[dict]:
             raise ValueError("Name hints must be unique after normalization")
         end = entry.get("speech_end_seconds")
         if end is not None and (
-            isinstance(end, bool) or not isinstance(end, (int, float)) or not math.isfinite(end) or end < 0
+            isinstance(end, bool) or not isinstance(end, int | float) or not math.isfinite(end) or end < 0
         ):
             raise ValueError("Annotate nonnegative speech_end_seconds (last spoken sound)")
         clips.append(
@@ -176,7 +176,7 @@ def score_clip(clip: dict, prediction: dict) -> dict:
         value = prediction.get(field)
         if value is not None and (
             isinstance(value, bool)
-            or not isinstance(value, (int, float))
+            or not isinstance(value, int | float)
             or not math.isfinite(value)
             or value < 0
         ):
@@ -359,7 +359,6 @@ async def transcribe(
                         receiver.cancel()
                     await asyncio.gather(receiver, return_exceptions=True)
     except Exception as error:
-        # Do not serialize server error messages, credentials or transcript-bearing exceptions.
         result["error_type"] = type(error).__name__
     return result
 
@@ -370,7 +369,6 @@ async def replay(args, clips):
     key = os.environ.get("STT_API_KEY")
     if not key:
         raise ValueError("Set STT_API_KEY for the isolated replica")
-    # Preflight every clip before opening any connection.
     audio = {clip["id"]: read_pcm(clip["audio_path"]) for clip in clips}
     for clip in clips:
         duration = len(audio[clip["id"]]) / (SAMPLE_RATE * 2)

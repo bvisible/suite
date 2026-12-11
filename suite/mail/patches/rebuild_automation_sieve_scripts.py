@@ -1,6 +1,7 @@
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
+
 import frappe
 from frappe.utils import create_batch
 
@@ -54,14 +55,10 @@ def _rebuild_automation_sieve_scripts(accounts: list[str]) -> None:
     """Rebuild each account's automation script inline, isolating per-account failures."""
 
     for account in accounts:
-        # The job runs async after the fan-out committed, so an account can vanish in between.
         if not account or not frappe.db.exists("JMAP Account", account):
             continue
 
         try:
-            # activate=False on purpose: this refreshes the script's content only. Activating here
-            # would override an account whose active script is the vacation auto-responder or one
-            # the user wrote themselves.
             build_automation_sieve(account)
             frappe.db.commit()
         except Exception:

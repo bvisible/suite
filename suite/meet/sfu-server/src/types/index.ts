@@ -1,4 +1,8 @@
-import type { CameraLayerDemand } from "../../../types/cameraLayers";
+import type {
+	ChatReactionRequest,
+	ChatReactionsUpdated,
+	ChatSnapshot,
+} from '../../../types/chatReactions';
 import type {
 	AppData,
 	AudioLevelObserver,
@@ -15,12 +19,10 @@ import type {
 	RtpParameters,
 	WebRtcServer,
 	WebRtcTransport,
-	WorkerLogLevel,
 	WorkerSettings,
 } from 'mediasoup/types';
 import type {
 	ActiveSpeakerEvent,
-	SharedStageState,
 	AuthExpiredEvent,
 	ChatMessage,
 	ChatSendRequest,
@@ -68,16 +70,16 @@ import type {
 	ScreenShareStoppedEvent,
 	SFUErrorEvent,
 	SFUScope,
+	SharedStageState,
 	SttSegmentEvent,
 	SttToggleRequest,
 	TranscriptSegment,
 	UpdateTokenRequest,
 	UserData,
 } from '../../../types';
+import type { CameraLayerDemand } from '../../../types/cameraLayers';
 
-// Types shared with other SFU modules
 export type {
-	SharedStageState,
 	AppData,
 	ChatMessage,
 	Consumer,
@@ -101,22 +103,21 @@ export type {
 	RecorderStageSnapshot,
 	RecordingProofChallenge,
 	RecordingProofRequest,
+	RouterRtpCodecCapability,
 	RtpCapabilities,
 	RtpCodecCapability,
 	RtpParameters,
 	ScreenShareStartedEvent,
 	ScreenShareStoppedEvent,
-	SFUScope,
+	SharedStageState,
 	TranscriptSegment,
 	UserData,
 	WebRtcTransport,
-	WorkerLogLevel,
 	WorkerSettings,
 };
 
-// Socket.IO types
 export interface ServerToClientEvents {
-	"producer:camera_layers": (data: CameraLayerDemand) => void;
+	'producer:camera_layers': (data: CameraLayerDemand) => void;
 	'recording:challenge': (data: RecordingProofChallenge) => void;
 	'recording:projection': (data: RecorderStageProjectionEvent) => void;
 	participant_joined: (data: ParticipantJoinedEvent) => void;
@@ -132,7 +133,10 @@ export interface ServerToClientEvents {
 	host_control_update: (data: HostControlUpdateEvent) => void;
 	screen_share_started: (data: ScreenShareStartedEvent) => void;
 	screen_share_stopped: (data: ScreenShareStoppedEvent) => void;
+	'chat:snapshot': (data: ChatSnapshot) => void;
+	'chat:message_evicted': (data: { messageId: string }) => void;
 	'chat:message': (data: ChatMessage) => void;
+	'chat:reactions_updated': (data: ChatReactionsUpdated) => void;
 	'chat:restriction_updated': (data: { enabled: boolean }) => void;
 	'chat:pin_updated': (data: { pinned: PinnedChatMessage | null }) => void;
 	existing_pinned_message: (data: { pinned: PinnedChatMessage | null }) => void;
@@ -155,7 +159,11 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
 	'producer:get_camera_layers': (
 		data: { producerId: string },
-		callback: (response: { success: true; demand: CameraLayerDemand | null } | { success: false; error: string }) => void,
+		callback: (
+			response:
+				| { success: true; demand: CameraLayerDemand | null }
+				| { success: false; error: string },
+		) => void,
 	) => void;
 	'recording:proof': (
 		data: RecordingProofRequest,
@@ -260,6 +268,10 @@ export interface ClientToServerEvents {
 			response: SFUResponse & { timestamp?: string; messageId?: string },
 		) => void,
 	) => void;
+	'chat:react': (
+		data: ChatReactionRequest,
+		callback?: (response: SFUResponse) => void,
+	) => void;
 	'chat:toggle_restriction': (data: { enabled: boolean }) => void;
 	'chat:pin': (
 		data: {
@@ -353,6 +365,7 @@ export type ClientTelemetryEvent =
 	  };
 
 export interface SocketData {
+	speechContext?: import('../speechHints').SpeechScope;
 	userId: string;
 	peerId?: string;
 	userName: string;
@@ -463,8 +476,8 @@ export interface ExistingProducer {
 	isScreen: boolean;
 }
 
-// Mediasoup Manager types
 export interface Room {
+	speechContext?: import('../speechHints').SpeechScope;
 	id: string;
 	workerId: number;
 	router: Router;
@@ -516,7 +529,6 @@ export interface ConsumerData {
 	consumer: Consumer;
 }
 
-// Configuration types
 export interface MediasoupConfig {
 	numWorkers: number;
 	worker: WorkerSettings;
@@ -540,8 +552,8 @@ export interface WebRTCServerOptions {
 	basePort: number;
 }
 
-// JWT types
 export interface JWTPayload {
+	speech_context?: import('../speechHints').SpeechScope;
 	user_id: string;
 	user_name: string;
 	meeting_id: string;
@@ -583,7 +595,6 @@ export interface ActivePoll {
 	createdAt: string;
 }
 
-// for FE, sending the votedUser each payload not a good idea, if the votedUser are in huge qty
 interface PollPayloadFE {
 	pollId: string;
 	createdBy: string;
@@ -594,9 +605,9 @@ interface PollPayloadFE {
 	hasVoted?: boolean;
 	createdAt: string;
 }
-// Socket.IO module augmentation
 declare module 'socket.io' {
 	interface Socket {
+		speechContext?: import('../speechHints').SpeechScope;
 		userId: string;
 		peerId?: string;
 		userName: string;

@@ -60,16 +60,32 @@ export { neoMonths, neoWeekColumn, neoWeekOrder }
 
 export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
   'calendarUtils.ts': [
-    { find: /export const monthList = \[[^\]]*\]/, replace: "export const monthList = neoMonths('long')" },
-    { find: /export const daysList = \[[^\]]*\]/, replace: "export const daysList = neoDays('short')" },
-    { find: /export const daysListFull = \[[^\]]*\]/, replace: "export const daysListFull = neoDays('long')" },
-    { find: "toLocaleDateString('en-US', options)", replace: 'toLocaleDateString(neoLang(), options)' },
+    {
+      find: /export const monthList = \[[^\]]*\]/,
+      replace: "export const monthList = neoMonths('long')",
+    },
+    {
+      find: /export const daysList = \[[^\]]*\]/,
+      replace: "export const daysList = neoDays('short')",
+    },
+    {
+      find: /export const daysListFull = \[[^\]]*\]/,
+      replace: "export const daysListFull = neoDays('long')",
+    },
+    {
+      find: "toLocaleDateString('en-US', options)",
+      replace: 'toLocaleDateString(neoLang(), options)',
+    },
     // the first of the month in the column of its weekday, counted from the site's first day
-    { find: 'let leftPadding = firstDay.getDay()', replace: 'let leftPadding = neoWeekColumn(firstDay)' },
+    {
+      find: 'let leftPadding = firstDay.getDay()',
+      replace: 'let leftPadding = neoWeekColumn(firstDay)',
+    },
     // a 24-hour time without the seconds the grid pads its times with: « 10:00 », not « 10:00:00 » (#1392)
     {
       find: '    time = `${hours}:${minutes} ${ampm}`\n  }\n  return time\n}',
-      replace: "    time = `${hours}:${minutes} ${ampm}`\n    return time\n  }\n  return time.split(':').slice(0, 2).join(':')\n}",
+      replace:
+        "    time = `${hours}:${minutes} ${ampm}`\n    return time\n  }\n  return time.split(':').slice(0, 2).join(':')\n}",
     },
   ],
   'Calendar.vue': [
@@ -86,10 +102,22 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
   ],
   // The Agenda: the list of weeks of the phone, and of the desktop's fourth view (#1392).
   'CalendarAgenda.vue': [
-    { find: "{{ row.isToday ? 'Today' : weekday(row.date) }}", replace: "{{ row.isToday ? __('Today') : weekday(row.date) }}" },
-    { find: "if (week.isCurrent) return 'This week'", replace: "if (week.isCurrent) return __('This week')" },
-    { find: "if (week.isNext) return 'Next week'", replace: "if (week.isNext) return __('Next week')" },
-    { find: "if (week.isPrevious) return 'Last week'", replace: "if (week.isPrevious) return __('Last week')" },
+    {
+      find: "{{ row.isToday ? 'Today' : weekday(row.date) }}",
+      replace: "{{ row.isToday ? __('Today') : weekday(row.date) }}",
+    },
+    {
+      find: "if (week.isCurrent) return 'This week'",
+      replace: "if (week.isCurrent) return __('This week')",
+    },
+    {
+      find: "if (week.isNext) return 'Next week'",
+      replace: "if (week.isNext) return __('Next week')",
+    },
+    {
+      find: "if (week.isPrevious) return 'Last week'",
+      replace: "if (week.isPrevious) return __('Last week')",
+    },
   ],
   // The range of a week, in the reader's order (« 12–18 oct. », « Oct 12 – 18 »).
   'agendaDays.ts': [
@@ -102,8 +130,14 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
   ],
   // What a listed event says about itself: « All day », « Ends 5 pm », « From 9 am », « Day 2/3 », « Now ».
   'eventRow.ts': [
-    { find: "if (event.isFullDay) return 'All day'", replace: "if (event.isFullDay) return __('All day')" },
-    { find: "if (start < key && end > key) return 'All day'", replace: "if (start < key && end > key) return __('All day')" },
+    {
+      find: "if (event.isFullDay) return 'All day'",
+      replace: "if (event.isFullDay) return __('All day')",
+    },
+    {
+      find: "if (start < key && end > key) return 'All day'",
+      replace: "if (start < key && end > key) return __('All day')",
+    },
     {
       find: "return ends ? `Ends ${formatTime(ends, format)}` : 'All day'",
       replace: "return ends ? __('Ends {0}', [formatTime(ends, format)]) : __('All day')",
@@ -112,25 +146,42 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
       find: "return begins ? `From ${formatTime(begins, format)}` : 'All day'",
       replace: "return begins ? __('From {0}', [formatTime(begins, format)]) : __('All day')",
     },
-    { find: 'return `Day ${day}/${total}`', replace: "return __('Day {0}/{1}', [String(day), String(total)])" },
-    { find: "return { label: 'Now', theme: 'blue', variant: 'solid' }", replace: "return { label: __('Now'), theme: 'blue', variant: 'solid' }" },
-    { find: "return { label: 'Soon', theme: 'amber' }", replace: "return { label: __('Soon'), theme: 'amber' }" },
+    {
+      find: 'return `Day ${day}/${total}`',
+      replace: "return __('Day {0}/{1}', [String(day), String(total)])",
+    },
+    {
+      find: "return { label: 'Now', theme: 'blue', variant: 'solid' }",
+      replace: "return { label: __('Now'), theme: 'blue', variant: 'solid' }",
+    },
+    {
+      find: "return { label: 'Soon', theme: 'amber' }",
+      replace: "return { label: __('Soon'), theme: 'amber' }",
+    },
   ],
   'CalendarDaily.vue': [
     {
       find: ':label="`+${hiddenFullDayEvents || dayFullDayEvents.length} more`"',
-      replace: ":label=\"`+${__('{0} more', [String(hiddenFullDayEvents || dayFullDayEvents.length)])}`\"",
+      replace:
+        ':label="`+${__(\'{0} more\', [String(hiddenFullDayEvents || dayFullDayEvents.length)])}`"',
     },
     // the label of the all-day row, a bare text node
-    { find: /(calendar-all-day-label[^>]*>)\s*All day\s*(<\/div>)/, replace: "$1{{ __('All day') }}$2" },
+    {
+      find: /(calendar-all-day-label[^>]*>)\s*All day\s*(<\/div>)/,
+      replace: "$1{{ __('All day') }}$2",
+    },
   ],
   'CalendarWeekly.vue': [
     {
       find: 'isNarrow ? `+${hiddenCount(col)}` : `+${hiddenCount(col)} more`',
-      replace: "isNarrow ? `+${hiddenCount(col)}` : `+${__('{0} more', [String(hiddenCount(col))])}`",
+      replace:
+        "isNarrow ? `+${hiddenCount(col)}` : `+${__('{0} more', [String(hiddenCount(col))])}`",
     },
     // the label of the all-day row, a bare text node
-    { find: /(calendar-all-day-label[^>]*>)\s*All day\s*(<\/div>)/, replace: "$1{{ __('All day') }}$2" },
+    {
+      find: /(calendar-all-day-label[^>]*>)\s*All day\s*(<\/div>)/,
+      replace: "$1{{ __('All day') }}$2",
+    },
   ],
   // the Month view's week rows, from the site's first day; the months abbreviated by Intl, not cut at three letters
   'monthStrip.ts': [
@@ -138,8 +189,14 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
       find: "import { monthList } from './calendarUtils'",
       replace: "import { monthList, neoMonths, neoWeekColumn } from './calendarUtils'",
     },
-    { find: 'return addDays(date, -date.getDay())', replace: 'return addDays(date, -neoWeekColumn(date))' },
-    { find: 'return monthList[date.getMonth()]!.slice(0, 3)', replace: "return neoMonths('short')[date.getMonth()]!" },
+    {
+      find: 'return addDays(date, -date.getDay())',
+      replace: 'return addDays(date, -neoWeekColumn(date))',
+    },
+    {
+      find: 'return monthList[date.getMonth()]!.slice(0, 3)',
+      replace: "return neoMonths('short')[date.getMonth()]!",
+    },
   ],
   // the column a timed event moves within, when dragged sideways
   'CalendarWeekDayEvent.vue': [
@@ -168,7 +225,10 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
 const CALENDAR_DIR = /[\\/]frappe-ui[\\/]experimental[\\/]Calendar[\\/]([^\\/]+)$/
 
 /** Applies the rewrites of one file; reports the first text it cannot find. */
-export function rewriteCalendarFile(file: string, code: string): { code: string; missing?: string } {
+export function rewriteCalendarFile(
+  file: string,
+  code: string,
+): { code: string; missing?: string } {
   const rewrites = CALENDAR_REWRITES[file]
   if (!rewrites) return { code }
   let out = code
