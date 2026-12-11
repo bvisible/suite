@@ -270,7 +270,7 @@ importers:
         specifier: ^10.0.0
         version: 10.67.0(pinia@3.0.4(typescript@6.0.3)(vue@3.5.39(typescript@6.0.3)))(vue@3.5.39(typescript@6.0.3))
       '@suite/collab-client':
-        specifier: workspace:*
+        specifier: link:./frontend/packages/collab-client
         version: link:frontend/packages/collab-client
       '@tanstack/vue-virtual':
         specifier: ^3.13.24

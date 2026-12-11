@@ -203,6 +203,18 @@ upstream's file has 84. The six more are the same kind as upstream's (`dayjs` re
 reader's clock, the calendar kept in Neoffice). At a merge: take upstream's file, re-run
 `pnpm typecheck -- --update-baseline`, and look at that one line.
 
+#### `package.json`, `pnpm-lock.yaml` (the repository root)
+Ours (12.12.2026, found by the fleet CI on the push of the v0.1.0 merge: `Tests` died in `bench get-app`). Two things differ from upstream:
+* `dependencies."@suite/collab-client"` is `link:./frontend/packages/collab-client`, upstream's is `workspace:*`; the lockfile's
+  `specifier` for that entry follows (its `version` is unchanged). **Why**: bench installs node dependencies with **yarn 1**
+  wherever an app has a root `package.json` (`bench get-app`, `bench update` through the fleet's `apps` phase): yarn 1 does not
+  know pnpm's `workspace:` protocol, asks the registry for `@suite/collab-client` and stops (404), so no instance could be
+  updated and no CI could install the app. `link:` is read by yarn 1 and by pnpm.
+* The top-level key `"//// Neoffice"` carries the marker (JSON has no comment); `scripts."//// Neoffice"` is the older one (the committed build).
+At a merge: take upstream's file, put the `link:` spec back, edit the lockfile's `specifier` of that one entry, and check
+`pnpm install --frozen-lockfile` and `yarn install --check-files` (in a copy of the root `package.json` and `frontend/packages/`).
+Not solved here: with no `yarn.lock`, yarn 1 resolves the root's ~130 packages afresh at every update of an instance.
+
 #### `frontend/package.json`
 Ours (`2c44b2064 fix(build): rendre le build reproductible hors de mon poste`),
 two lines in `dependencies`:
@@ -474,6 +486,8 @@ the row and say why; never delete a row to get a green run.
 | `frontend/public/pwa/mail/manifest.webmanifest` | absent | `Frappe Mail` | #1592: the Mail app installed on its own is « Neoffice Mail », not upstream's brand (12.12.2026). |
 | `frontend/public/pwa/calendar/manifest.webmanifest` | absent | `Frappe Calendar` | #1592: same for the Calendar app. |
 | `frontend/public/pwa/suite/manifest.webmanifest` | absent | `Frappe Suite` | #1592: the Suite is installed as « Neoffice ». |
+| `package.json` | present | `"@suite/collab-client": "link:` | yarn 1 (bench) cannot read `workspace:*`: `bench get-app` and `bench update` stop on a 404 (12.12.2026). |
+| `package.json` | absent | `"@suite/collab-client": "workspace:` | same. |
 | `.github/scripts/comment-policy.mjs` | present | `permission-check:` | the audit annotation `# permission-check: ok <why>` (frappe-app-audit) passes the policy; ~60 methods carry it |
 | `scripts/check-api-client.mjs` | present | `const forkDirectCalls = ` | the files of ours that call a method directly (Craft editors, ERP dates, Séance notes, cockpit bridge) are listed, not hidden: `check:import-boundaries` stays green and the list is the map of what a route has to replace |
 | `.prettierignore` | present | `i18nRegistry\.ts` | the registry is generated and a test compares it with the generator's output byte for byte: prettier must not reformat it |

@@ -2,6 +2,7 @@
   "name": "suite",
   "version": "0.0.1",
   "private": true,
+  "//// Neoffice": "bench installs the node dependencies of an app with yarn 1 (`bench get-app`, `bench update`: `yarn install --check-files` in the app root, whatever the package manager of the repository), and yarn 1 reads neither pnpm's `workspace:` protocol (the registry answers 404 for @suite/collab-client) nor its catalog. The one local package is therefore declared with `link:`, which yarn 1 and pnpm both read. Upstream: `workspace:*`; back to it the day the fleet no longer runs bench's yarn step.",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"
@@ -80,7 +81,7 @@
     "@noble/ciphers": "2.1.1",
     "@noble/hashes": "^2.2.0",
     "@sentry/vue": "^10.0.0",
-    "@suite/collab-client": "workspace:*",
+    "@suite/collab-client": "link:./frontend/packages/collab-client",
     "@tanstack/vue-virtual": "^3.13.24",
     "@tiptap/core": "^3.26.0",
     "@tiptap/extension-bold": "^3.26.0",
