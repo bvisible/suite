@@ -1,0 +1,1 @@
+import{g as e}from"./dist-DZ7Qn6VK.js";import"./useScreenSize-BFwqgTIR.js";var t=e(`(max-width: 767px)`);export{t};

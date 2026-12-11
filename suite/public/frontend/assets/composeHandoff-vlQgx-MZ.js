@@ -1,0 +1,1 @@
+var e={},t=()=>{let t=e;return e={},t},n=(t,n,r,i)=>(e={draft:r,startAt:i},t.push({name:`mail-compose`,params:{accountId:n}}));export{t as n,n as t};

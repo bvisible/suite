@@ -1,0 +1,1 @@
+import{t as e}from"./DialogTitle-l4Sc-B3i.js";import{n as t,r as n,t as r}from"./Dialog-zLP60PV8.js";var i=r;i.Title=e,i.Description=t,i.Close=n;export{i as t};

@@ -1,5 +1,5 @@
-<!DOCTYPE html>
-<!-- //// Neoffice — lang comes from the page context (www/suite.py), the user's language, not a fixed "en" (#1316). -->
+<!doctype html>
+<!-- //// Neoffice — lang is the account's language (context.lang, suite/www/suite.py), not upstream's fixed « en » (#1316). -->
 <html
   lang="{{ lang or 'en' }}"
   data-theme-mode="{{ desk_theme.lower() if desk_theme else 'light' }}"
@@ -8,132 +8,128 @@
   <head>
     <script>
       if (document.documentElement.dataset.theme === 'automatic') {
-        document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light'
       }
     </script>
     <meta charset="UTF-8" />
     <!-- //// Neoffice — Neoffice's name and icon before any script runs (the router then sets each app's own): upstream showed « Frappe Suite » and its mark. -->
     <title>Neoffice</title>
     <link rel="icon" type="image/png" href="/assets/neoffice_theme/images/neoffice_icon.png" />
-    <!-- viewport-fit=cover: draw edge-to-edge in iOS standalone — required for the
-         env(safe-area-inset-*) paddings to be non-zero at all.
-
-         interactive-widget=resizes-content: the on-screen keyboard shrinks the layout viewport
-         instead of leaving it full-height and sliding the visible part around underneath. Without
-         it a full-screen pane runs on under the keyboard, and iOS pans the whole page to reveal a
-         focused field — the compose sheet jumping on every focus change. -->
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <!-- Status-bar/browser-chrome color; kept in sync with the active scheme at
-         runtime (see mail's MailLayout) so the bar never sits white over a dark app. -->
+    <script>
+      var path = location.pathname
+      var app = path.split('/')[1]
+      if ((app === 'mail' || app === 'calendar') && innerWidth < 640)
+        document.documentElement.dataset.bootApp = app
+    </script>
     <meta
       name="theme-color"
       content="{{ '#171717' if desk_theme and desk_theme.lower() == 'dark' else '#ffffff' }}"
     />
-    <!-- No manifest / standalone metas here on purpose: this shell is shared by
-         all seven apps, and only those with a phone layout offer the install.
-         The router attaches the suite's set on entering one of them and removes
-         it on leaving (see router/index.ts setPwaTags). -->
-    <script type="module" crossorigin src="/assets/suite/frontend/assets/index-BAZO5mhf.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/rolldown-runtime-C0FnF6B9.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/runtime-core.esm-bundler-CaODJcyn.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/runtime-dom.esm-bundler-CngAXjEY.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/dist-BjCMfq8e.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/TooltipTrigger-BL0w9OUo.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/pinia-BoM1sIFu.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/is-equal-8VOV02sH.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/getActiveElement-DWEoD8ZB.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/FocusScope-DqUJhFWj.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useFocusGuards-Cb_bDfRv.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Collection-DUTuNYbX.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useTypeahead-BqoNbqqm.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/utils-C-tBG-tA.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/SelectViewport-DR7LIi20.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/utils-BSPwc6Vv.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/ComboboxViewport-Dz-PbvGr.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/DialogTitle-D6v-_fhr.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/vue-router-OdK2B1xM.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/_plugin-vue_export-helper-BDNMzG2s.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/TooltipBubble-B9qlebO1.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Button-BQmH-oWW.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Avatar-C16tFRv4.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/preload-helper-z1L8cojz.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/timezone-DCUZA_g0.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/PopoverPanel-CJN3m8Qj.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Popover-CUT8YCwa.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useInputLabeling-CNLGFN4D.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/ItemListRow-VG3bNo1s.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/LabelingWrapper-DzBcoing.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Select-DuY9CEbH.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/debounce-CBHZy1lM.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Combobox-DApf9zTn.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/customParseFormat-BLS35S7J.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/config-BnDYwH6g.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Textarea-Dab4u2hf.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Checkbox-Bv1j5b_j.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/FormControl-dZIzyTh_.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/keyboardShortcutCombo-DguqFOD2.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useKeyboardShortcut-sAVPtEAS.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Dialog-8fZL1K3i.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Dialog-ANG8CwdF.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Tooltip-CnItRgAb.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Icon-CwXbJUyH.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/resources-6XP6haKT.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useForwardScopeId-BYg6mViA.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/SwitchThumb-DfI3FB3O.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/Switch-DL7RQrYJ.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/KeyboardShortcut-Dr-Iaw5V.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/serviceWorker-BkH821sR.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/session-Dcbhav-o.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/registry-B5QFQ4AE.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/constants-CY7xvlZb.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/localStorage-CwmnLzMO.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/calendar-DiOzK8x1.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/video-camera-BIskusAd.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/router-CN6NKTtI.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/user-Ca1ol7hR.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/purify.es-BQK0RoQz.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/toast-CyG5AMJK.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/createLucideIcon-DzuAF9dp.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/isYesterday-p6mn6VpX.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/utils-CupHHGOZ.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/datetime-DHA8j5W_.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useScreenSize-ByPhRTdZ.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/frappeRequest-t4_0NFIj.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/setupTheme-DxC7UMoE.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useTheme-DjLe2-pX.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/root-CGEoZXxa.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/composables-ueBLf6EY.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/ContactOption-CJ2casZx.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/user-BO0A28h5.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/dayjs-DBKdXJYo.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/datetime-BBL8zAVR.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/HighlightedText-CfrR_NMK.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/clock-DI6vmFWv.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/eventTime-D9PO3JXt.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/DateChip-BBZ5Xkza.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useCalendarSearchFilters-C81Zrlqs.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/useFileUpload-SMXMj2lp.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/toasts-Cehl5HY7.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/emitter-I4JosRyw.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/format-Bl18JsG6.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/timeAgo-DIP7o3GI.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/dayjs.min-QUnUIOl1.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/files-OhGLnbo5.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/translation-D6uPgUzp.js">
-    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/config-CBBnwW_L.js">
-    <link rel="stylesheet" crossorigin href="/assets/suite/frontend/assets/Button-mJFjaGEE.css">
-    <link rel="stylesheet" crossorigin href="/assets/suite/frontend/assets/PopoverPanel-CZqEOzWA.css">
-    <link rel="stylesheet" crossorigin href="/assets/suite/frontend/assets/Select-fjwgQ2Az.css">
-    <link rel="stylesheet" crossorigin href="/assets/suite/frontend/assets/Combobox-CQ0pKYNC.css">
-    <link rel="stylesheet" crossorigin href="/assets/suite/frontend/assets/FormControl-BHjXEd_D.css">
-    <link rel="stylesheet" crossorigin href="/assets/suite/frontend/assets/Dialog-CNpu0yh9.css">
-    <link rel="stylesheet" crossorigin href="/assets/suite/frontend/assets/index-tscyEgwS.css">
-  </head>
+    <style>
+      .suite-boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #ffffff;
+      }
+      .suite-boot svg {
+        width: 32px;
+        height: 32px;
+        opacity: 0;
+        animation:
+          suite-boot-in 240ms ease-out 400ms forwards,
+          suite-boot-pulse 1.6s ease-in-out 640ms infinite;
+      }
+      .suite-boot .suite-boot-mail,
+      .suite-boot .suite-boot-calendar,
+      :root[data-boot-app] .suite-boot .suite-boot-suite {
+        display: none;
+      }
+      :root[data-boot-app='mail'] .suite-boot .suite-boot-mail,
+      :root[data-boot-app='calendar'] .suite-boot .suite-boot-calendar {
+        display: block;
+        width: 29.7vmin;
+        height: 29.7vmin;
+        opacity: 1;
+        animation: suite-boot-pulse 1.6s ease-in-out 640ms infinite;
+      }
+      :root[data-boot-app='calendar'] .suite-boot .suite-boot-calendar {
+        width: 30vmin;
+        height: 30vmin;
+      }
+      :root[data-theme='dark'] .suite-boot {
+        background: #171717;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) .suite-boot {
+          background: #171717;
+        }
+      }
+      @keyframes suite-boot-in {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes suite-boot-pulse {
+        50% {
+          opacity: 0.55;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .suite-boot svg {
+          animation: suite-boot-in 0s linear 400ms forwards;
+        }
+        :root[data-boot-app] .suite-boot svg {
+          animation: none;
+        }
+      }
+    </style>
+    <script type="module" crossorigin src="/assets/suite/frontend/assets/index-Dtfq5tWI.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/suite/frontend/assets/preload-helper-Bitfz_qk.js">
+  <meta name="suite-build" content="1797030120051">
+</head>
   <body>
-    <div id="app" class="h-screen"></div>
+    <div id="app" class="h-screen">
+      <!-- //// Neoffice — Neoffice's name in place of upstream's Frappe brand (#1316). -->
+      <div class="suite-boot" role="status" aria-label="Loading Neoffice">
+        <svg class="suite-boot-suite" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path
+            d="M0 14.4C0 9.35953 0 6.83929 0.980941 4.91409C1.8438 3.22063 3.22063 1.8438 4.91409 0.980941C6.83929 0 9.35953 0 14.4 0H21.6C26.6405 0 29.1607 0 31.0859 0.980941C32.7794 1.8438 34.1562 3.22063 35.0191 4.91409C36 6.83929 36 9.35953 36 14.4V21.6C36 26.6405 36 29.1607 35.0191 31.0859C34.1562 32.7794 32.7794 34.1562 31.0859 35.0191C29.1607 36 26.6405 36 21.6 36H14.4C9.35953 36 6.83929 36 4.91409 35.0191C3.22063 34.1562 1.8438 32.7794 0.980941 31.0859C0 29.1607 0 26.6405 0 21.6V14.4Z"
+            fill="black"
+          />
+          <path
+            d="M22.4999 10.9286H26.3571C27.4222 10.9286 28.2857 11.792 28.2857 12.8571V24.4286C28.2857 25.4937 27.4222 26.3571 26.3571 26.3571H9.64281C8.57769 26.3571 7.71423 25.4937 7.71423 24.4286V16.8424H10.2857V23.7857H25.7142V13.5H7.71423V10.9286H13.4999V9H22.4999V10.9286ZM21.2142 19.415H14.7857V16.8436H21.2142V19.415Z"
+            fill="white"
+          />
+        </svg>
+        <svg class="suite-boot-mail" viewBox="0.838 0.691 100 100" fill="none" aria-hidden="true">
+          <path
+            d="M29.4096 100.691L72.2667 100.691C88.0463 100.691 100.838 87.8991 100.838 72.1195L100.838 29.2623C100.838 13.4828 88.0463 0.690918 72.2667 0.690918L29.4096 0.690918C13.63 0.690918 0.838135 13.4828 0.838135 29.2623L0.838135 72.1195C0.838135 87.8991 13.63 100.691 29.4096 100.691Z"
+            fill="#0466DC"
+          />
+          <path
+            d="M22.2664 29.2622V34.5479L29.4092 40.3693L43.0521 51.4765C45.2306 53.2622 48.0164 54.2622 50.8378 54.2622C53.6592 54.2622 56.4449 53.2622 58.6235 51.4765L72.2664 40.3336V64.9408H29.4092V49.6194L22.2664 43.7979V63.1551C22.2664 68.0836 26.2664 72.0836 31.1949 72.0836H70.4807C75.4092 72.0836 79.4092 68.0836 79.4092 63.1551V29.2622H22.2664ZM54.1235 45.9408C52.2664 47.4408 49.4092 47.4408 47.5878 45.9408L35.8735 36.4051H65.8378L54.1235 45.9408Z"
+            fill="white"
+          />
+        </svg>
+        <svg class="suite-boot-calendar" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+          <rect width="44" height="44" fill="#08A7D5" rx="12.375" />
+          <path
+            stroke="#fff"
+            stroke-width="3.12"
+            d="M10.498 13.866h5.66m-4.127 5.64v9.227a3 3 0 0 0 3 3h14.658a3 3 0 0 0 3-3V13.866h-3.96m-12.57 0V8.97m0 4.895h12.57m0 0V8.97"
+          />
+          <path fill="#fff" d="M27.875 23.684h-3.12v3.12h3.12v-3.12Z" />
+        </svg>
+      </div>
+    </div>
     <div id="modals"></div>
     <div id="popovers"></div>
 

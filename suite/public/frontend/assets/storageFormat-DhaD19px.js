@@ -1,0 +1,1 @@
+import{n as e}from"./translate-CfbpaE9b.js";import"./translation-Dy_LXu2d.js";function t(t){return t<1e9?e(`{0} MB`,[Math.round(t/1e6).toLocaleString()]):e(`{0} GB`,[(t/1e9).toLocaleString(void 0,{maximumFractionDigits:2})])}function n(e){return e.drive_bytes+(e.mail_bytes??0)}export{n,t};

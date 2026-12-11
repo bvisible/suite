@@ -1,0 +1,1 @@
+function e(e){let t=Number(e);return t>0?t:1.5}function t(e){return Math.round(240*(Number(e)||1.5)/1.2)}function n(e){return Math.round((parseFloat(String(e))||0)*15)}export{n,t as r,e as t};

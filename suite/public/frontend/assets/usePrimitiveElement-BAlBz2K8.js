@@ -1,0 +1,1 @@
+import{h as e,yt as t}from"./vue.runtime.esm-bundler-BMttC9b1.js";import{c as n}from"./dist-DZ7Qn6VK.js";function r(){let r=t();return{primitiveElement:r,currentElement:e(()=>[`#text`,`#comment`].includes(r.value?.$el.nodeName)?r.value?.$el.nextElementSibling:n(r))}}export{r as t};

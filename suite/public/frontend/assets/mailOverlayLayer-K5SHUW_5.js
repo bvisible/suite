@@ -1,0 +1,1 @@
+import{gt as e}from"./vue.runtime.esm-bundler-BMttC9b1.js";import{t}from"./usePortalTarget-CeYwmSPi.js";function n(){let n=document.createElement(`div`);n.className=`mail-app`,document.body.append(n),t(n),e(()=>n.remove())}export{n as t};

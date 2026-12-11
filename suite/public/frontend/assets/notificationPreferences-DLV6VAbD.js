@@ -1,0 +1,1 @@
+import{yt as e}from"./vue.runtime.esm-bundler-BMttC9b1.js";import{a as t,t as n}from"./localStorage-CwmnLzMO.js";var r=e(n(`notificationPref.chimesEnabled`,!0));function i(e){r.value=!!e,t(`notificationPref.chimesEnabled`,r.value)}export{i as n,r as t};

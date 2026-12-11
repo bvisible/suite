@@ -1,0 +1,1 @@
+import{i as e,r as t}from"./realtime-B_u0vMVG.js";var n=()=>{let e=window.location.hostname,n=t(window),r=window.socketio_port||9e3,i=window.location.port?`:${r}`:``;return`${i?`http`:`https`}://${e}${i}/${n}`};function r(t={}){return e(n(),{withCredentials:!0,reconnectionAttempts:5,...t})}export{r as t};

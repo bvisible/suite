@@ -145,17 +145,11 @@
 			});
 		}
 	}
-	//#endregion
-	//#region src/apps/slides/utils/slidesCaches.js
-	var MEDIA_CACHE_NAME = "slides-media";
-	var API_CACHE_NAME = "slides-api";
-	var ASSETS_CACHE_NAME = "slides-assets";
-	var SHELL_CACHE_NAME = "slides-shell";
-	var PINNED_CACHE_NAME = "slides-pinned";
 	var GUEST_HEADER = "x-suite-guest";
-	var isMedia = (url) => url.pathname.startsWith("/api/method/suite.slides.api.file.get_media_file") || url.pathname.startsWith("/private/files/") && url.searchParams.has("slides_media");
+	function isMedia(url) {
+		return url.pathname.startsWith("/api/method/suite.slides.api.file.get_media_file") || url.pathname.startsWith("/private/files/") && url.searchParams.has("slides_media");
+	}
 	var isAPI = (url) => url.pathname.startsWith("/api/method/suite.slides.");
-	var isPresentationDoc = (url) => url.pathname === "/api/method/frappe.client.get" && url.searchParams.get("doctype") === "Presentation";
 	var isBundleAsset = (url) => url.pathname.startsWith("/assets/suite/frontend/assets/") && !url.pathname.endsWith(".map");
 	var isSlidesStatic = (url) => url.pathname.startsWith("/assets/suite/slides/");
 	var isSlidesPath = (pathname) => pathname === "/slides" || pathname.startsWith("/slides/");
@@ -167,14 +161,25 @@
 		if (clientState === "entered") return true;
 		return isFromSlidesPage(request) && clientState !== "left";
 	};
-	var isShell = (request, url) => isSlidesPath(url.pathname) && (request.mode === "navigate" || request.headers.get("x-slides-pin") === "shell");
+	function isShell(request, url) {
+		return isSlidesPath(url.pathname) && request.mode === "navigate";
+	}
+	function shellKey(pathname) {
+		const [key = null] = pathname.match(/^\/d\/[^/]+/) ?? [];
+		return key;
+	}
+	var PINNED_DRIVE_READ = /^\/api\/suite\/drive\/nodes\/[^/]+(\/media)?$/;
+	function isPinnable(request, url) {
+		if (request.mode === "navigate") return shellKey(url.pathname) !== null;
+		return PINNED_DRIVE_READ.test(url.pathname) || url.pathname.startsWith("/private/files/") || isAPI(url) || isBundleAsset(url);
+	}
 	var getRequestType = (request, clientState) => {
 		const url = new URL(request.url);
 		if (isShell(request, url)) return "shell";
 		if (isMedia(url)) return "media";
 		if (isSlidesStatic(url)) return "asset";
 		if (!isSlidesClient(request, clientState)) return "other";
-		if (isAPI(url) || isPresentationDoc(url)) return "api";
+		if (isAPI(url)) return "api";
 		if (isBundleAsset(url)) return "asset";
 		return "other";
 	};
@@ -190,7 +195,7 @@
 		return !response.redirected && contentType.includes("application/json");
 	};
 	//#endregion
-	//#region src/apps/slides/utils/canonicalMediaKey.ts
+	//#region frontend/src/apps/slides/utils/canonicalMediaKey.ts
 	var parseUrl = (url) => {
 		try {
 			return new URL(url, "https://slides.invalid");
@@ -208,9 +213,27 @@
 		return null;
 	};
 	//#endregion
-	//#region src/apps/slides/service-worker.js
-	var SHELL_CACHE_KEY = "/slides";
-	var DAY = 864e5;
+	//#region frontend/src/apps/slides/utils/slidesCaches.js
+	var MEDIA_CACHE_NAME = "slides-media";
+	var API_CACHE_NAME = "slides-api";
+	var ASSETS_CACHE_NAME = "slides-assets";
+	var SHELL_CACHE_NAME = "slides-shell";
+	var PINNED_CACHE_NAME = "slides-pinned";
+	var VISITED_CACHE_NAME = "slides-visited";
+	function withCachedTime(response) {
+		const headers = new Headers(response.headers);
+		headers.set("x-cached-time", Date.now().toString());
+		return new Response(response.body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers
+		});
+	}
+	var VISITED_NODE_HEADER = "x-visited-node";
+	var VISITED_SHELL_KEY = "/slides-visited-shell";
+	//#endregion
+	//#region frontend/src/apps/slides/service-worker.js
+	var DAY = 1440 * 60 * 1e3;
 	var CACHE_MAX_AGE = {
 		[MEDIA_CACHE_NAME]: DAY,
 		[ASSETS_CACHE_NAME]: 30 * DAY
@@ -239,22 +262,11 @@
 	};
 	var handleSWActivate = async () => {
 		await self.clients.claim();
-		await Promise.all(Object.entries(CACHE_MAX_AGE).map(([name, maxAge]) => cleanupOldCacheEntries(name, maxAge).catch(() => {})));
+		await Promise.all([...Object.entries(CACHE_MAX_AGE).map(([name, maxAge]) => cleanupOldCacheEntries(name, maxAge).catch(() => {})), caches.delete(SHELL_CACHE_NAME).catch(() => {})]);
 	};
 	self.addEventListener("activate", (event) => {
 		event.waitUntil(handleSWActivate());
 	});
-	var getModifiedResponse = (response, type) => {
-		const responseToCache = response.clone();
-		const headers = new Headers(responseToCache.headers);
-		headers.set("x-cached-time", Date.now().toString());
-		if (type === "shell") headers.delete("Vary");
-		return new Response(responseToCache.body, {
-			status: responseToCache.status,
-			statusText: responseToCache.statusText,
-			headers
-		});
-	};
 	var slidesClientState = /* @__PURE__ */ new Map();
 	var forgetClosedClients = async () => {
 		const clients = await self.clients.matchAll({ type: "window" });
@@ -271,9 +283,8 @@
 	});
 	var addCacheEntry = async (type, cache, request, response) => {
 		if (!isCacheable(type, response)) return;
-		const modifiedResponse = getModifiedResponse(response, type);
-		const key = type === "shell" ? SHELL_CACHE_KEY : request;
-		await cache.put(key, modifiedResponse);
+		const modifiedResponse = withCachedTime(response.clone());
+		await cache.put(request, modifiedResponse);
 	};
 	var fetchAndCache = async (event, type, cache) => {
 		const response = await fetch(event.request);
@@ -285,12 +296,12 @@
 		}
 		return response;
 	};
-	var networkFirst = async (event, type, cache, key = event.request) => {
+	var networkFirst = async (event, type, cache) => {
 		const network = fetchAndCache(event, type, cache);
 		try {
 			return await network;
 		} catch {}
-		const cached = await matchCache(cache, key);
+		const cached = await matchCache(cache, event.request);
 		if (!cached) return network;
 		return cached;
 	};
@@ -322,7 +333,6 @@
 		return pinned ? respondFromCache(event, pinned) : null;
 	};
 	var getMediaResponse = async (event) => {
-		if (event.request.headers.has("x-slides-pin")) return fetch(event.request);
 		const pinned = await getPinnedResponse(event);
 		if (pinned) return pinned;
 		const cache = await openCache(MEDIA_CACHE_NAME);
@@ -334,26 +344,72 @@
 		if (isBundleAsset(url)) return cacheFirst(event, "asset", cache);
 		return staleWhileRevalidate(event, cache);
 	};
-	var getShellResponse = async (event) => {
-		const cache = await openCache(SHELL_CACHE_NAME);
-		if (!cache) return fetch(event.request);
-		return networkFirst(event, "shell", cache, SHELL_CACHE_KEY);
-	};
 	var getResponseForRequest = async (event, type, url) => {
 		if (type === "media") return getMediaResponse(event);
 		if (type === "asset") return getAssetResponse(event, url);
-		if (type === "shell") return getShellResponse(event);
 		const cache = await openCache(API_CACHE_NAME);
 		if (!cache) return fetch(event.request);
 		return networkFirst(event, "api", cache);
 	};
+	function pinnedKey(request, url) {
+		if (request.mode === "navigate") return shellKey(url.pathname);
+		return canonicalMediaKey(url.href) ?? `${url.pathname}${url.search}`;
+	}
+	function matchPinnedKey(key) {
+		if (!key) return null;
+		return caches.match(key, { cacheName: PINNED_CACHE_NAME }).catch(() => null);
+	}
+	async function pinnedOnFailure(event, url, answer) {
+		try {
+			return await answer;
+		} catch (err) {
+			const pinned = await matchPinnedKey(pinnedKey(event.request, url));
+			if (pinned) return respondFromCache(event, pinned);
+			throw err;
+		}
+	}
+	function matchVisited(key) {
+		return caches.match(key, { cacheName: VISITED_CACHE_NAME }).catch(() => null);
+	}
+	async function getVisitedResponse(request, url) {
+		const marker = shellKey(url.pathname);
+		if (request.mode !== "navigate") {
+			if (marker) return null;
+			const entry = await matchVisited(`${url.pathname}${url.search}`);
+			const node = entry?.headers.get(VISITED_NODE_HEADER);
+			if (node && !await matchVisited(`/d/${node}`)) return null;
+			return entry;
+		}
+		if (marker && await matchVisited(marker)) return matchVisited(VISITED_SHELL_KEY);
+		return null;
+	}
+	async function getOfflineResponse(event, type, url) {
+		const key = pinnedKey(event.request, url);
+		const pinned = await matchPinnedKey(key);
+		if (pinned) return respondFromCache(event, pinned);
+		const visited = await getVisitedResponse(event.request, url);
+		if (visited) return respondFromCache(event, visited);
+		const stored = type === "other" && key && await caches.match(key, { cacheName: "slides-media" }).catch(() => null);
+		if (stored) return respondFromCache(event, stored);
+		if (type === "other" || type === "shell") return fetch(event.request);
+		return getResponseForRequest(event, type, url);
+	}
 	self.addEventListener("fetch", (event) => {
 		const request = event.request;
 		const url = new URL(request.url);
 		if (request.method !== "GET" || url.origin !== self.location.origin) return;
+		if (request.headers.has("x-slides-pin")) return;
 		const requestType = getRequestType(request, slidesClientState.get(event.clientId));
-		if (requestType === "other") return;
-		event.respondWith(getResponseForRequest(event, requestType, url));
+		if (!self.navigator.onLine) {
+			event.respondWith(getOfflineResponse(event, requestType, url));
+			return;
+		}
+		if (requestType === "other" || requestType === "shell") {
+			if (!isPinnable(request, url)) return;
+			event.respondWith(pinnedOnFailure(event, url, fetch(request)));
+			return;
+		}
+		event.respondWith(pinnedOnFailure(event, url, getResponseForRequest(event, requestType, url)));
 	});
 	//#endregion
 })();

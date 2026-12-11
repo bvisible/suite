@@ -1,0 +1,1 @@
+function e(e,t){return!t||typeof t!=`object`?e:e.replace(/\{([^}]+)\}/g,(e,n)=>{let r=Array.isArray(t)?t[Number(n)]:t[n];return r===void 0?e:String(r)})}var t=typeof window>`u`?{}:window.translatedMessages??{};function n(e){t=e}function r(n,r,i=null){return!n||typeof n!=`string`?n:e((i?t[`${n}:${i}`]:void 0)||t[n]||n,r)}export{r as n,n as t};

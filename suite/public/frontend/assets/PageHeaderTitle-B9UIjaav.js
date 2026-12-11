@@ -1,0 +1,1 @@
+import{Pt as e,S as t,T as n,W as r,q as i,y as a}from"./vue.runtime.esm-bundler-BMttC9b1.js";var o={class:`truncate text-lg font-semibold text-ink-gray-9`},s=n({__name:`PageHeaderTitle`,props:{title:{}},setup(n){return(s,c)=>(r(),a(`span`,o,[i(s.$slots,`default`,{},()=>[t(e(n.title),1)])]))}});export{s as t};

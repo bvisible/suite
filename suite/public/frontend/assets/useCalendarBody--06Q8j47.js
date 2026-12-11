@@ -1,0 +1,1 @@
+import{gt as e,rt as t}from"./vue.runtime.esm-bundler-BMttC9b1.js";var n=0;function r(r=()=>!0){let i=!1,a=e=>{e!==i&&(i=e,n+=e?1:-1,document.body.classList.toggle(`calendar-app`,n>0))};t(r,a,{immediate:!0}),e(()=>a(!1))}export{r as t};

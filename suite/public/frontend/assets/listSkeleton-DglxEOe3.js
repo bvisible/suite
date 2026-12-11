@@ -1,0 +1,1 @@
+import{R as e,St as t,h as n,rt as r}from"./vue.runtime.esm-bundler-BMttC9b1.js";var i=`!bg-surface-gray-2 motion-reduce:animate-none`,a=180;function o(i,o=a){let s=t(!1),c;return r(i,l,{immediate:!0}),e(()=>clearTimeout(c)),n(()=>i.value&&!s.value);function l(e){clearTimeout(c),s.value=!1,e&&(c=setTimeout(u,o))}function u(){s.value=!0}}export{o as n,i as t};

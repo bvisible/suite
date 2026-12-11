@@ -1,0 +1,1 @@
+import{yt as e}from"./vue.runtime.esm-bundler-BMttC9b1.js";import{s as t}from"./generated-eHu4izzg.js";import{n}from"./translate-CfbpaE9b.js";import"./translation-Dy_LXu2d.js";var r=e(!1);t(e=>{e.type===`MailServerUnavailableError`&&(e.message=n(`The mail server is temporarily unavailable. Please try again in a few minutes.`),r.value=!0)});export{r as t};

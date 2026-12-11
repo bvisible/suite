@@ -1,0 +1,1 @@
+import{h as e,yt as t}from"./vue.runtime.esm-bundler-BMttC9b1.js";import{c as n}from"./useReactiveSlots-CVVSA1zP.js";function r(r){let i=n({nonce:t()});return e(()=>r?.value||i.nonce?.value)}function i(e,t=-1/0,n=1/0){return Math.min(n,Math.max(t,e))}export{r as n,i as t};

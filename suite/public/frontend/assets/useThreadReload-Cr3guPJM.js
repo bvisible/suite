@@ -1,0 +1,1 @@
+import{yt as e}from"./vue.runtime.esm-bundler-BMttC9b1.js";var t=e(),n=()=>({threadReloadRequest:t,requestThreadReload:e=>t.value={threadId:e}});export{n as t};

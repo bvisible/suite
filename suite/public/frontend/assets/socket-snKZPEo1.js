@@ -1,0 +1,1 @@
+import{A as e}from"./vue.runtime.esm-bundler-BMttC9b1.js";import{t}from"./realtime-DWNL_iLZ.js";var n=()=>t({reconnectionAttempts:1/0});function r(){let t=e(`$socket`);if(!t)throw Error(`Mail socket is unavailable outside the Mail layout`);return t}export{r as n,n as t};

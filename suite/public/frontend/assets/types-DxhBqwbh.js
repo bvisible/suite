@@ -1,0 +1,1 @@
+var e={read:10,comment:20,upload:30,edit:40,manage:50};function t(e,t){return(e?.access?.role??0)>=t}function n(n){return n?.access?.can_manage??t(n,e.manage)}function r(t,n){let r=t.role??0,i=[];return(n||r>=e.comment)&&i.push(`comments`),(n||r>=e.edit)&&i.push(`versions`),i}export{t as i,n,r,e as t};

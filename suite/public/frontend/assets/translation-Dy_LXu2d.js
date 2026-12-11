@@ -1,0 +1,1 @@
+import{c as e,t}from"./generated-eHu4izzg.js";import{n,t as r}from"./translate-CfbpaE9b.js";var i=null;function a(){return i||(i=e.request(t.translations.get,{}).then(e=>{r(e??{}),typeof window<`u`&&(window.translatedMessages=e??{})}).catch(()=>{}),i)}var o=a(),s={install(e){e.config.globalProperties.__=n,typeof window<`u`&&(window.__=n)}};export{s as n,o as t};

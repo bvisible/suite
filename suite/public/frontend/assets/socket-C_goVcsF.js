@@ -1,0 +1,1 @@
+import{gt as e}from"./vue.runtime.esm-bundler-BMttC9b1.js";import{t}from"./realtime-DWNL_iLZ.js";var n=null,r=0;function i(){return n??=t(),r+=1,e(()=>{--r,!(r>0)&&(n?.disconnect(),n=null)}),n}export{i as t};

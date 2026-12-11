@@ -1,1 +1,0 @@
-var e=`/assets/neoffice_theme/icons/streamline/video-camera.svg`;export{e as t};

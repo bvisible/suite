@@ -1,0 +1,1 @@
+(function(){self.onmessage=({data:e})=>{setTimeout(()=>self.postMessage(null),e)},self.postMessage(null)})();

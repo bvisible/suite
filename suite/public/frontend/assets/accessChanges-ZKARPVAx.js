@@ -1,0 +1,1 @@
+var e=new Map;function t(t,n){let r=e.get(t)??new Set;return r.add(n),e.set(t,r),()=>{r.delete(n),r.size||e.delete(t)}}function n(t){for(let n of[...e.get(t)??[]])n()}export{t as n,n as t};

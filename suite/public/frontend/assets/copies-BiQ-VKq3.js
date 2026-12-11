@@ -1,0 +1,1 @@
+import{t as e}from"./copies-Cr_8Imxp.js";export{e as copyEntries};

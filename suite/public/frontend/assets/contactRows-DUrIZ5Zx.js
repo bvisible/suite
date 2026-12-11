@@ -1,0 +1,1 @@
+import{t as e}from"./utils-XJjjUZoC.js";function t(t){let n=t.emails[0]?.address??``;return{...t,full_name:t.full_name||e(n),email:t.emails.length>1?__(`{0} + {1} more`,[n,t.emails.length-1]):n}}export{t};

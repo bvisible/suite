@@ -1,0 +1,1 @@
+import{h as e,yt as t}from"./vue.runtime.esm-bundler-BMttC9b1.js";var n=t([]),r=e(()=>n.value[n.value.length-1]??null);function i(e){n.value=[...n.value,e]}function a(e){n.value=n.value.filter(t=>t!==e)}var o=Symbol(`shellScrollElement`);function s(){r.value?.scrollTo({top:0,behavior:`smooth`})}export{a,o as i,s as n,r,i as t};

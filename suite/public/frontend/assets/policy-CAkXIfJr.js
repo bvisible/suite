@@ -1,0 +1,1 @@
+var e={policy(e){if(e.kind===`query`)return{};if(e.id!==`save_document`)throw TypeError(`Missing Draw effects: ${e.id}`);return{effects:{invalidates:[`document`,`drive.node_get`,`drive.node_versions`,`drive.view_list`,`drive.node_children`]}}}};export{e as registration};

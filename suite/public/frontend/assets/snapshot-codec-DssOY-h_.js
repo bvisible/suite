@@ -1,0 +1,1 @@
+var e=`0.9.0`,t=32768;function n(e){let n=``;for(let r=0;r<e.length;r+=t)n+=String.fromCharCode(...e.subarray(r,r+t));return btoa(n)}function r(e){let t=atob(e),n=new Uint8Array(t.length);for(let e=0;e<t.length;e++)n[e]=t.charCodeAt(e);return n}export{r as n,n as r,e as t};

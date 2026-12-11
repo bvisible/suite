@@ -1,0 +1,1 @@
+import{Et as e,gt as t,h as n,rt as r,yt as i}from"./vue.runtime.esm-bundler-BMttC9b1.js";var a=i(0),o=n(()=>a.value>0);function s(n=!0){let i=!1;function o(e){e!==i&&(i=e,e?a.value+=1:--a.value)}r(()=>e(n),o,{immediate:!0}),t(()=>o(!1))}export{s as n,o as t};
