@@ -1,8 +1,8 @@
 {
   "id": "/calendar",
-  "name": "Frappe Calendar",
-  "short_name": "Frappe Calendar",
-  "description": "Calendar, powered by Frappe",
+  "name": "Neoffice Calendar",
+  "short_name": "Neoffice Calendar",
+  "description": "Calendar, by Neoffice",
   "display": "standalone",
   "start_url": "/calendar",
   "scope": "/calendar",

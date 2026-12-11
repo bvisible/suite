@@ -216,13 +216,17 @@ two lines in `dependencies`:
 The reasoning lives in full at the top of `frontend/pnpm-workspace.yaml`, which
 is marked.
 
-#### `frontend/public/pwa/suite/manifest.webmanifest`
-Ours (neoffice-maintenance#1592, decided by Jérémy 15.10.2026). The installed app is called « Neoffice »: `name` and
-`short_name`, a description in the same words, instead of « Frappe Suite ». The `id` stays `/mail` on purpose (Chrome
-keys an install on it: existing installs take the new name and icons on launch, see `frontend/src/router/index.ts`).
-The icons it names and the iOS launch screens beside it are in the `| Binary |` table below. Same change in
-`frontend/src/shell/InstallPrompt.vue` (« Install Neoffice »), and `apple-mobile-web-app-title` in `PWA_METAS`.
-At a merge: keep ours.
+#### `frontend/public/pwa/suite/manifest.webmanifest`, `frontend/public/pwa/mail/manifest.webmanifest`, `frontend/public/pwa/calendar/manifest.webmanifest`
+Ours (neoffice-maintenance#1592, decided by Jérémy 15.10.2026; the two per-app manifests added at the merge of upstream
+v0.1.0, 12.12.2026). The installed app is called « Neoffice »: `name` and `short_name`, a description in the same words,
+instead of « Frappe Suite » (the Mail and Calendar apps installed on their own: « Neoffice Mail », « Neoffice Calendar »,
+instead of « Frappe Mail », « Frappe Calendar »). The icons they name and the iOS launch screens beside them are in the
+`| Binary |` table below.
+**The `id` is no longer ours**: the Suite manifest says `/suite`, upstream's since v0.1.0, because the Mail app now has a
+manifest of its own whose `id` is `/mail` (the old fork kept `/mail` for the Suite so that installs took the new name; two
+manifests cannot share an id). Not verified: what an install made under the old `/mail` id does after the update.
+The install prompt (`InstallPrompt.vue`) and the `apple-mobile-web-app-title` tag of the old layout are gone upstream.
+At a merge: keep our names, take upstream's `id`.
 
 #### E-mail templates and the invitation of Mail: « Neoffice », not « Frappe »
 Ours (neoffice-maintenance#1592, Jérémy 15.10: « c'est pas Frappe, c'est Neoffice »). These e-mails reach our customers
@@ -467,6 +471,9 @@ the row and say why; never delete a row to get a green run.
 | Contract | Rule | Pattern | Why |
 | --- | --- | --- | --- |
 | `.github/scripts/comment-policy.mjs` | present | `const addedFile = ` | the policy against comments lets a file this fork adds (header « added file (no upstream equivalent) ») keep its own comments; without it `check:comments` refuses about a thousand lines of ours |
+| `frontend/public/pwa/mail/manifest.webmanifest` | absent | `Frappe Mail` | #1592: the Mail app installed on its own is « Neoffice Mail », not upstream's brand (12.12.2026). |
+| `frontend/public/pwa/calendar/manifest.webmanifest` | absent | `Frappe Calendar` | #1592: same for the Calendar app. |
+| `frontend/public/pwa/suite/manifest.webmanifest` | absent | `Frappe Suite` | #1592: the Suite is installed as « Neoffice ». |
 | `.github/scripts/comment-policy.mjs` | present | `permission-check:` | the audit annotation `# permission-check: ok <why>` (frappe-app-audit) passes the policy; ~60 methods carry it |
 | `scripts/check-api-client.mjs` | present | `const forkDirectCalls = ` | the files of ours that call a method directly (Craft editors, ERP dates, Séance notes, cockpit bridge) are listed, not hidden: `check:import-boundaries` stays green and the list is the map of what a route has to replace |
 | `.prettierignore` | present | `i18nRegistry\.ts` | the registry is generated and a test compares it with the generator's output byte for byte: prettier must not reformat it |

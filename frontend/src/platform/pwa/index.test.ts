@@ -420,8 +420,9 @@ describe('Suite PWA', () => {
   })
 
   it.each([
-    ['mail', 'Frappe Mail'],
-    ['calendar', 'Frappe Calendar'],
+    //// Neoffice — the Mail and Calendar apps installed on their own carry Neoffice's name, not upstream's brand (#1592).
+    ['mail', 'Neoffice Mail'],
+    ['calendar', 'Neoffice Calendar'],
   ])('ships %s a manifest of its own, kept to its own pages', (app, name) => {
     const dir = resolve(__dirname, `../../../public/pwa/${app}`)
     const manifest = fromPartial<

@@ -1,8 +1,8 @@
 {
   "id": "/mail",
-  "name": "Frappe Mail",
-  "short_name": "Frappe Mail",
-  "description": "Mail, powered by Frappe",
+  "name": "Neoffice Mail",
+  "short_name": "Neoffice Mail",
+  "description": "Mail, by Neoffice",
   "display": "standalone",
   "start_url": "/mail",
   "scope": "/mail",
