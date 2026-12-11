@@ -486,6 +486,7 @@ the row and say why; never delete a row to get a green run.
 | `frontend/public/pwa/mail/manifest.webmanifest` | absent | `Frappe Mail` | #1592: the Mail app installed on its own is « Neoffice Mail », not upstream's brand (12.12.2026). |
 | `frontend/public/pwa/calendar/manifest.webmanifest` | absent | `Frappe Calendar` | #1592: same for the Calendar app. |
 | `frontend/public/pwa/suite/manifest.webmanifest` | absent | `Frappe Suite` | #1592: the Suite is installed as « Neoffice ». |
+| `pyproject.toml` | present | `"nh3~=` | `suite/content/copies.py` imports nh3 and upstream does not declare it (Frappe v16 brings it, v15 does not): without it `bench install-app suite` fails (12.12.2026). |
 | `package.json` | present | `"@suite/collab-client": "link:` | yarn 1 (bench) cannot read `workspace:*`: `bench get-app` and `bench update` stop on a 404 (12.12.2026). |
 | `package.json` | absent | `"@suite/collab-client": "workspace:` | same. |
 | `.github/scripts/comment-policy.mjs` | present | `permission-check:` | the audit annotation `# permission-check: ok <why>` (frappe-app-audit) passes the policy; ~60 methods carry it |
