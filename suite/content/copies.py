@@ -294,11 +294,16 @@ def cleaned(html: str) -> tuple[str, str]:
     """Sanitize a render as frappe does but keep its safe embeds, and read its text, as the copy check takes them."""
     clean = nh3.clean(
         html,
-        tags=acceptable_elements
-        | svg_elements
-        | mathml_elements
+        # //// Neoffice — Frappe v15 keeps these allow-lists as lists (v16, which upstream targets, as sets): `list | list`
+        # //// raised TypeError and nh3 takes sets only; and v15's attribute list holds `rel`, which nh3 refuses while it
+        # //// sets `rel` on links itself (ValueError). Drop the `set(...)` calls and the `- {"rel"}` the day the fleet
+        # //// runs Frappe v16.
+        tags=set(acceptable_elements)
+        | set(svg_elements)
+        | set(mathml_elements)
         | {"html", "head", "meta", "link", "body", "o:p", "iframe"},
-        attributes={"*": acceptable_attributes, "svg": svg_attributes},
+        # //// Neoffice — sets, and no `rel` (see above)
+        attributes={"*": set(acceptable_attributes) - {"rel"}, "svg": set(svg_attributes) - {"rel"}},
         generic_attribute_prefixes={"data-"},
         strip_comments=False,
         filter_style_properties=set(bleach_allowlist.all_styles) | {"gap", "row-gap"},
