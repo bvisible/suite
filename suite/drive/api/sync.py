@@ -144,6 +144,8 @@ def revoke_device(device: str) -> dict:
     return {"id": row.name, "revoked": True}
 
 
+# //// Neoffice — the permission check of neoffice-ci does not read `drive.check(entity, drive.READ)` below as a check.
+# //// Neoffice — permission-check: ok drive.check below refuses a folder the person cannot read
 @frappe.whitelist()
 def dav_path(entity: str) -> dict:
     """The path of a folder of the Drive as a synchronising client names it: the folders' titles from the person's own

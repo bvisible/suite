@@ -2280,7 +2280,7 @@ def get_global_screened_addresses() -> list[dict]:
     return get_global_screened_email_addresses()
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked (screen_email_address)
+@frappe.whitelist(methods=["POST"])  # //// Neoffice — POST only: a GET skips CSRF (screen_email_address)
 def screen_email_address(account: str, email: str, action: str = "Spam") -> None:
     """Screens a single email address for the given account with the given action.
 
@@ -2641,7 +2641,7 @@ def junk_senders_inbox_mail(account: str, from_emails: list[str]) -> list[str]:
     return ids
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked (undo_screening_verdict)
+@frappe.whitelist(methods=["POST"])  # //// Neoffice — POST only: a GET skips CSRF (undo_screening_verdict)
 def undo_screening_verdict(account: str, from_emails: list[str], ids: list[str]) -> None:
     """Reverse a screening verdict: drop the rules it wrote and put the mail back as waiting.
 
