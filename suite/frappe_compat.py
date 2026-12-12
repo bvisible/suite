@@ -283,9 +283,9 @@ def _graft_client_cache() -> None:
 
 
 def _graft_database_drop_columns() -> None:
-    """`frappe.db.drop_columns(doctype, fieldnames)` (Frappe 17), which the legacy-schema helper of the Drive Build
+    """`frappe.db.drop_columns(doctype, fieldnames)` (Frappe 16), which the legacy-schema helper of the Drive Build
     tests calls to take back the columns it added. Frappe 15 has the DDL call and the column-list cache, not this
-    method. Production code does not call it (Cleanup drops columns through its own port). Remove when Frappe is 17."""
+    method. Production code does not call it (Cleanup drops columns through its own port). Remove when the fleet runs Frappe 16."""
     import frappe
     from frappe.database.database import Database
 
