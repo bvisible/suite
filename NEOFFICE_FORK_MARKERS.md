@@ -507,6 +507,10 @@ must stay *before* `remove_desk_access_from_suite_roles`.
 * **Not mounted:** the NeoCockpit chrome (`frontend/src/shell/NeoCockpitBridge.vue`, `GlobalSearchDialog.vue`) is no
   longer wrapped around Calendar, Meet and Drive; the files stay for the decision of mounting it in the `#rail` slot of
   upstream's `ShellLayout.vue`.
+* **Tailwind in the build:** `css: { postcss: __dirname }` in `vite.config.ts`. Vite 8.1 searches the PostCSS config from its
+  `root` (`frontend/`) and not above it, so the root `postcss.config.js` was never read and the built SPA had no utility class
+  (the build log counted 46 « Unknown at rule: @tailwind » warnings). To drop when a build of upstream's tag without the line
+  carries utility classes (`.items-center` in the built CSS).
 * **Fork rules of the checks:** `check:comments` lets the files that carry « added file (no upstream equivalent) », the
   `# permission-check: ok` annotation and the build output through (contracts below);
   `check:import-boundaries` lists our direct calls (`forkDirectCalls`) and our imports of the clock and the date locale
@@ -556,6 +560,7 @@ the row and say why; never delete a row to get a green run.
 | `vite.config.ts` | present | `neofficeI18n\(\)` | maintenance#1592: what upstream left English goes through `__()` |
 | `vite.config.ts` | present | `neofficeCalendarI18n\(\)` | maintenance#1321: frappe-ui's calendar grid in the reader's language and week |
 | `vite.config.ts` | present | `sourcemap: false` | the build is committed (`suite/public/frontend`): no source maps in the repository |
+| `vite.config.ts` | present | `postcss: __dirname` | Vite 8.1 does not read the repository's `postcss.config.js` from `root` (frontend/): without this line Tailwind never ran and the committed SPA held no utility class (a Drive page drawn with 1024 px icons) |
 | `frontend/src/apps/drive/files/features/preview/FilePreviewSurface.vue` | present | `<CraftPreview` | Office files (docx, xlsx, pptx, pdf and their imports) open in our Craft editors from the Drive's file page |
 | `frontend/src/apps/drive/files/pages/FilesPage.vue` | present | `<NewOfficeFileDialog` | the Drive's New menu makes our Office files (Writer, Sheets and Slides of upstream are not offered) |
 | `frontend/src/apps/drive/files/internal/format.ts` | present | `pageLocale\(\)` | maintenance#1321: sizes and dates are written in the reader's language, not the browser's |

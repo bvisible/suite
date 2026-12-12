@@ -79,6 +79,12 @@ const suiteBuild = String(Date.now())
 
 export default defineConfig(({ mode }) => ({
   root: path.resolve(__dirname, 'frontend'),
+  // //// Neoffice — Vite 8.1 looks for the PostCSS config from `root` (frontend/) and not above it: the repository's
+  // //// postcss.config.js (Tailwind, autoprefixer) was never read, the `@tailwind utilities` of frappe-ui's style.css
+  // //// reached the output as it was, and the built SPA held no utility class (a Drive page drawn with 1024 px
+  // //// icons). Naming the folder makes Vite read it. Drop it once a build of upstream's tag without it carries
+  // //// utility classes (`.items-center` in the built CSS); the contract row of NEOFFICE_FORK_MARKERS.md says so.
+  css: { postcss: __dirname },
   define: {
     __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
     __SITE_NAME__: JSON.stringify(defaultSite),
