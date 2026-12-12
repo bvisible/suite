@@ -30,6 +30,9 @@ jobs:
       app: suite
       install_apps: erpnext   # the tests reach Global Defaults (an erpnext DocType)
       skip_build: true   # SPA commit-the-build: assets committed, never built on instances
+      # //// Neoffice — Node 24, as upstream's own CI: the Writer, Sheets and Slides tests run their checker and
+      # //// converter bundles under it, and 18 of them refuse Node 22 (the runner default).
+      node_version: "24"
       test_args: ${{ inputs.test_args || '' }}
     # inherit: CI_REPORT_SECRET (deps are public forks: no read token needed)
     secrets: inherit
