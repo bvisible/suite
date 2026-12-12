@@ -102,9 +102,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # //// Neoffice — the server bundles of Writer, Sheets and Slides ride with the SPA (see .gitignore).
+          # //// The trailing `/*` is needed: a wildcard pathspec does not take a directory's content
+          # //// (`'suite/*/content/dist'` alone dies with « did not match any files », 12.12).
           git add suite/public/frontend suite/www/suite.html \
                   suite/www/event_rsvp.html suite/www/service-worker.js \
-                  'suite/*/content/dist'
+                  'suite/*/content/dist/*'
           if git diff --cached --quiet; then
             echo "No artifact changes to commit"
             exit 0

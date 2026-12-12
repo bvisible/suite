@@ -521,7 +521,7 @@ the row and say why; never delete a row to get a green run.
 | `suite/drive/webdav/auth.py` | present | `login hours` | a password sign-in on WebDAV obeys the account's login hours and forced password change |
 | `suite/drive/wopi/token.py` | present | `Neoffice` | the editors' signed tokens are ours (added file): upstream has no such module |
 | `.gitignore` | absent | `(?m)^/suite/\*\*/content/dist/` | the Writer, Sheets and Slides server bundles are committed by the build bot: upstream ignores them, and without them 344 server tests fail on CI |
-| `.github/workflows/build-frontend.yml` | present | `'suite/\*/content/dist'` | the bot commits the server bundles with the SPA |
+| `.github/workflows/build-frontend.yml` | present | `'suite/\*/content/dist/\*'` | the bot commits the server bundles with the SPA |
 | `.github/workflows/tests.yml` | present | `node_version: "24"` | the server tests of Writer, Sheets and Slides run their bundles under Node 24 (18 refuse 22) |
 
 ## Auto-marked (fork-markers workflow)
