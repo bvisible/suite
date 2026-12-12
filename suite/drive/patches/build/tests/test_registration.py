@@ -192,6 +192,14 @@ class TestTheLegacyBackendIsGoneFromTheSource(unittest.TestCase):
     def test_the_legacy_packages_are_no_longer_shipped(self):
         for path in REMOVED_PACKAGES:
             with self.subTest(path=path):
+                # //// Neoffice — `drive/api` keeps `sync.py`, the pairing of the computers that synchronise a
+                # //// folder (a file this fork adds, `suite.drive.api.sync.register_device`, called by the
+                # //// Neodesk clients in the field). The legacy modules of that package stay gone: only these
+                # //// two files may remain. Drop this branch if the pairing moves out of `suite.drive.api`.
+                if path == "drive/api":
+                    kept = sorted(module.name for module in (SUITE_ROOT / path).glob("*.py"))
+                    self.assertEqual(kept, ["__init__.py", "sync.py"])
+                    continue
                 self.assertFalse((SUITE_ROOT / path).exists())
 
     def test_no_fixture_adds_a_file_custom_field_or_property_setter(self):
