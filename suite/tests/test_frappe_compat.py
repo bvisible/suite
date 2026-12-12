@@ -38,6 +38,15 @@ class TestFrappeCompat(IntegrationTestCase):
 
         self.assertIsInstance(get_boot_translations(), dict)
 
+    def test_the_catalogue_is_a_web_method_that_a_guest_may_read(self):
+        # The shell loads it over /api/v2/method/frappe.translate.get_boot_translations: a function that is not
+        # whitelisted answers every page with a 403.
+        from frappe.translate import get_boot_translations
+
+        self.assertIn(get_boot_translations, frappe.whitelisted)
+        self.assertIn(get_boot_translations, frappe.guest_methods)
+        self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[get_boot_translations], ("GET",))
+
     def test_a_commit_and_a_full_rollback_wait_while_transaction_control_is_disabled(self):
         todo = frappe.get_doc({"doctype": "ToDo", "description": "compat: kept"}).insert(
             ignore_permissions=True

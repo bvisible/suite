@@ -108,14 +108,17 @@ def _graft_system_settings_cache() -> None:
 
 def _graft_boot_translations() -> None:
     """`frappe.translate.get_boot_translations()` (v16): the catalogue of the session's language, which the
-    Suite shell loads once at start. v15 has the same catalogue as `get_all_translations(lang)`.
-    Remove when Frappe is 16."""
+    Suite shell loads once at start through `/api/v2/method/frappe.translate.get_boot_translations`. v15 has the same
+    catalogue as `get_all_translations(lang)`. The graft is a web method a guest may call, as v16's is (the login page
+    reads it): a plain function answered every page with a 403. Remove when Frappe is 16."""
     import frappe
     from frappe import translate
 
     if hasattr(translate, "get_boot_translations"):
         return
 
+    # permission-check: ok the catalogue of a language holds no document: a guest reads the site's, as in Frappe 16
+    @frappe.whitelist(allow_guest=True, methods=["GET"])
     def get_boot_translations() -> dict[str, str]:
         return translate.get_all_translations(frappe.local.lang or "en")
 
