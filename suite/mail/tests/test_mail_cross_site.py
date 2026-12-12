@@ -205,7 +205,13 @@ class TestWritesArePostOnly(UnitTestCase):
 class TestPushNotification(UnitTestCase):
     user = "mailbox-owner@example.test"
 
+    def enabled_user(self, doctype, *args, **kwargs):
+        if doctype == "User" and args and args[0] == self.user:
+            return 1
+        return self.real_get_value(doctype, *args, **kwargs)
+
     def push(self, payload: dict, linked: set[str]):
+        self.real_get_value = frappe.db.get_value
         with (
             as_role("Guest"),
             RequestAs(
@@ -215,6 +221,8 @@ class TestPushNotification(UnitTestCase):
                 data=json.dumps(payload),
                 content_type="application/json",
             ),
+            # the endpoint refuses a user that is not an enabled account of the site (upstream v0.1.0)
+            patch.object(jmap_api.frappe.db, "get_value", side_effect=self.enabled_user),
             patch.object(jmap_api, "get_push_subscription_keys", return_value=None),
             patch.object(jmap_api, "is_jmap_push_notifications_frozen", return_value=False),
             patch.object(
@@ -268,7 +276,9 @@ class TestMailScreens(UnitTestCase):
     def test_attachment_print_escapes_the_file_name(self):
         source = self.read("mail/components/AttachmentViewer.vue")
         self.assertNotIn("<title>${currentAttachment.value?.filename", source)
-        self.assertIn("escapeHtml(currentAttachment.value?.filename || 'Print')", source)
+        # the title goes through `imagePrintDocument`, which escapes it (the helper is upstream's, v0.1.0)
+        self.assertIn("imagePrintDocument(currentAttachment.value?.filename || 'Print'", source)
+        self.assertIn("<title>${escapeHtml(title)}</title>", self.read("mail/utils/html.ts"))
 
     def test_forward_and_quote_headers_escape_the_senders_text(self):
         source = self.read("mail/components/MailThread.vue")
@@ -285,8 +295,8 @@ class TestMailScreens(UnitTestCase):
 
     def test_an_attachment_opens_in_a_tab_only_as_a_type_that_cannot_script(self):
         source = self.read("mail/composables/useComposeMail.ts")
-        self.assertIn("getAttachmentUrl(blob_id, inlineSafeType(type)", source)
-        pattern = re.search(r"const INLINE_SAFE_TYPE = /(.+)/i\n", source).group(1)
+        self.assertRegex(source, r"getAttachmentUrl\(\s*blob_id,\s*inlineSafeType\(type\)")
+        pattern = re.search(r"const INLINE_SAFE_TYPE =\s*/(.+)/i\s*\n", source).group(1)
         allowed = re.compile(pattern, re.I)
         for kept in ("image/png", "image/jpeg", "application/pdf", "text/plain", "video/mp4", "audio/mpeg"):
             self.assertTrue(allowed.match(kept), kept)
@@ -302,19 +312,21 @@ class TestMailScreens(UnitTestCase):
     def test_the_mail_frame_takes_messages_from_itself_and_opens_links_without_an_opener(self):
         source = self.read("mail/components/EmailContent.vue")
         handler = source[source.index("const handleMessage") : source.index("onMounted(")]
-        first = handler.index(
-            "event.source !== (frame.value?.$el as HTMLIFrameElement | undefined)?.contentWindow"
-        )
-        self.assertLess(first, handler.index("type === 'swipe'"))
-        self.assertLess(first, handler.index("!== 'keyboard'"))
+        # every kind of message the frame can send is checked against the frame's own window, as upstream v0.1.0 does
+        branches = re.split(r"\n  if \(event\.data\?\.type", handler)[1:]
+        self.assertGreaterEqual(len(branches), 3)
+        for branch in branches:
+            self.assertIn("event.source", branch[:260])
         self.assertIn("window.open(anchor.href, '_blank', 'noopener,noreferrer')", source)
         event = self.read("calendar/components/EventDetail.vue")
-        self.assertIn("window.open(location, '_blank', 'noopener,noreferrer')", event)
+        self.assertIn("window.open(meetUrl.value, '_blank', 'noopener')", event)
 
     def test_remote_content_is_blocked_by_a_policy_and_a_refresh_never_runs(self):
-        source = self.read("mail/components/EmailContent.vue")
-        self.assertIn("effectiveBlock.value ? remoteContentPolicy() : ''", source)
-        self.assertIn("\"default-src 'none'\"", source)
-        self.assertIn('<meta http-equiv="Content-Security-Policy"', source)
-        self.assertIn("doc.querySelectorAll('meta[http-equiv]')", source)
-        self.assertIn("refresh", source[source.index("meta[http-equiv]") :][:200])
+        # upstream v0.1.0 carries both halves: the policy of the frame and the sanitiser that keeps only two headers
+        self.assertIn("mailDocumentPolicy(blockImages, nonce)", self.read("mail/components/EmailContent.vue"))
+        policy = self.read("mail/utils/mailDocumentPolicy.ts")
+        self.assertIn("\"default-src 'none'\"", policy)
+        self.assertIn('<meta http-equiv="Content-Security-Policy"', policy)
+        sanitiser = self.read("mail/utils/sanitizeEmail.ts")
+        self.assertIn("const MAIL_HEADERS = new Set(['content-type', 'content-language'])", sanitiser)
+        self.assertNotIn("refresh", sanitiser[sanitiser.index("MAIL_HEADERS") :][:300])

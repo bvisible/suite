@@ -168,7 +168,9 @@ def dav_path(entity: str) -> dict:
 
     # //// Neoffice — the DAV namespace of the Drive layer has one mount, the person's own Drive at `/dav/` itself (there
     # //// was a `Home` and an `Everyone` mount before): the path is the titles below that root.
-    if row.root != drive.personal_root_for(user):
+    # //// Neoffice — a root node carries no `root` of its own: for it, the person's own Drive is the node itself.
+    own_root = row.name if row.kind == "root" else row.root
+    if own_root != drive.personal_root_for(user):
         return {"path": None, "mount": None}
     segments: list[str] = []
     current = row
