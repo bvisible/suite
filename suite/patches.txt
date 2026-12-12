@@ -164,6 +164,9 @@ suite.patches.v1_0.restore_presentation_guest_read
 # //// (`private/files/…`); Build follows only `/private/files/…`, so each of those would become a node with no
 # //// bytes (rehearsal on a copy of the work instance, 12.12.2026: 857 rows). Put the slash back first. Idempotent.
 suite.drive.patches.normalize_relative_file_urls
+# //// Neoffice — a document whose legacy File sits outside Drive's tree makes Build stop (`legacy File … has no
+# //// document node`) while the dry run says GO. Cut that link first: the document is then adopted as an orphan.
+suite.drive.patches.unlink_content_files_outside_the_tree
 suite.drive.patches.build
 suite.drive.patches.adopt_drawings
 suite.drive.patches.cleanup
