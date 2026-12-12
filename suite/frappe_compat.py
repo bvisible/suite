@@ -23,6 +23,7 @@ def graft() -> None:
     _graft_sqlite_db_type()
     _graft_rate_limit_user_based()
     _graft_clear_meta_cache()
+    _graft_client_cache()
 
 
 def _module_exists(name: str) -> bool:
@@ -257,3 +258,24 @@ def _graft_clear_meta_cache() -> None:
         frappe.clear_cache(doctype=doctype)
 
     meta.clear_meta_cache = clear_meta_cache
+
+
+def _graft_client_cache() -> None:
+    """`frappe.client_cache` (v16), which the Drive Build tests and two helpers call to forget a table's column list
+    (`delete_value("table_columns::tabX")`). Frappe 15 has no client cache: the column lists are the Redis hash
+    `table_columns`, keyed by table name. Production code does not call it. Remove when Frappe is 16."""
+    import frappe
+
+    if hasattr(frappe, "client_cache"):
+        return
+
+    class ClientCache:
+        def delete_value(self, keys) -> None:
+            for key in [keys] if isinstance(keys, str) else keys:
+                kind, _, table = key.partition("::")
+                if kind == "table_columns":
+                    frappe.cache.hdel("table_columns", table)
+                else:
+                    frappe.cache.delete_value(key)
+
+    frappe.client_cache = ClientCache()

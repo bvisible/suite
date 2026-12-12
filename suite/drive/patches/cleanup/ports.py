@@ -389,6 +389,12 @@ class SiteSchemaGateway:
                 dropped += 1
         if dropped:
             frappe.clear_cache(doctype=doctype)
+            # //// Neoffice — Frappe 15 caches a table's column list under the TABLE name and `clear_cache(doctype=)`
+            # //// clears by doctype name, so the check that follows this drop (`columns_present`) read the old list
+            # //// and refused to report the phase complete with the columns already gone (rehearsal on a copy of
+            # //// the work instance, 12.12.2026). Clear the entry here. Not checked on Frappe 16: drop it once
+            # //// `clear_cache(doctype=)` is known to do it.
+            frappe.cache.hdel("table_columns", table)
         return dropped
 
     def drop_single_values(self, doctype: str, fieldnames: tuple[str, ...]) -> int:

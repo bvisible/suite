@@ -125,6 +125,8 @@ Frappe 16 requires Python 3.14 (`requires-python` of `version-16`), so every « 
 | `get_attr`, `respond_as_web_page` (utils), `get_boot_translations`, `connection_for` | `suite/frappe_compat.py` | **not on v16**, only on `develop` | 17 |
 | `frappe.storage` (15 files) | `bvisible/frappe`, `frappe/storage/` | Suite imports it at startup; **404 on `version-16`**, present on `develop` | 17 |
 | `streaming_request_paths` hook | our `frappe` fork (WebDAV streaming) | **not on v16**, only on `develop` | 17, or carry it into the v16 fork |
+| `frappe.client_cache` (`delete_value` only) | `suite/frappe_compat.py` | the Drive Build tests and two helpers forget a table's column list through it; Frappe 15 keeps the lists in the `table_columns` cache, keyed by table name | 16 (looked up on `develop` only) |
+| `table_columns` entry cleared after a column drop | `suite/drive/patches/cleanup/ports.py` | Frappe 15 clears `clear_cache(doctype=)` by doctype name, the column list is cached by table name: Cleanup's own check read the old list and refused | not checked on `version-16` |
 | `link:` for `@suite/collab-client` | `package.json` | bench installs the root with yarn 1, which does not read `workspace:` | when bench installs with pnpm (not tied to Frappe 16) |
 | SQL and cache behaviours of Mail | `suite/mail/jmap.py`, `suite/mail/directory.py`, `suite/mail/utils/user.py` | v15 renders `!= NULL` and keeps a miss differently | 16 — not checked on `version-16` |
 | realtime poll for Meet guests | `frontend/src/apps/meet/composables/useGuestRealtime.ts` | v15's realtime server loads no app handlers | 16 — not checked on `version-16` |
@@ -532,6 +534,8 @@ the row and say why; never delete a row to get a green run.
 | `pyproject.toml` | present | `"nh3~=` | `suite/content/copies.py` imports nh3 and upstream does not declare it (Frappe v16 brings it, v15 does not): without it `bench install-app suite` fails (12.12.2026). |
 | `package.json` | present | `"@suite/collab-client": "link:` | yarn 1 (bench) cannot read `workspace:*`: `bench get-app` and `bench update` stop on a 404 (12.12.2026). |
 | `package.json` | absent | `"@suite/collab-client": "workspace:` | same. |
+| `suite/patches.txt` | present | `(?m)^suite\.drive\.patches\.normalize_relative_file_urls$` | the Drive code of this fleet wrote `file_url` without the leading slash; Build follows only `/private/files/…`, so without this patch those files become nodes with no bytes (857 rows on the work instance, 12.12.2026). It runs just before Build. |
+| `suite/drive/patches/cleanup/ports.py` | present | `frappe\.cache\.hdel\("table_columns", table\)` | Cleanup refuses to finish on Frappe 15 without it (stale column list after the drop, 12.12.2026). |
 | `.github/scripts/comment-policy.mjs` | present | `permission-check:` | the audit annotation `# permission-check: ok <why>` (frappe-app-audit) passes the policy; ~60 methods carry it |
 | `scripts/check-api-client.mjs` | present | `const forkDirectCalls = ` | the files of ours that call a method directly (Craft editors, ERP dates, Séance notes, cockpit bridge) are listed, not hidden: `check:import-boundaries` stays green and the list is the map of what a route has to replace |
 | `.prettierignore` | present | `i18nRegistry\.ts` | the registry is generated and a test compares it with the generator's output byte for byte: prettier must not reformat it |

@@ -160,6 +160,10 @@ suite.patches.v1_0.restore_presentation_guest_read
 # when Cleanup starts. Cleanup refuses until the operator has recorded the
 # backup taken before this migrate (`drive_cleanup_backup` in site config);
 # restoring that backup is the only rollback (§14.11).
+# //// Neoffice — the Drive code this fleet ran kept local files under a `file_url` with no leading slash
+# //// (`private/files/…`); Build follows only `/private/files/…`, so each of those would become a node with no
+# //// bytes (rehearsal on a copy of the work instance, 12.12.2026: 857 rows). Put the slash back first. Idempotent.
+suite.drive.patches.normalize_relative_file_urls
 suite.drive.patches.build
 suite.drive.patches.adopt_drawings
 suite.drive.patches.cleanup
