@@ -10,10 +10,12 @@ import ts from 'typescript'
 import { parse as parseVue } from 'vue/compiler-sfc'
 
 const scriptExtensions = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'])
-//// Neoffice — the build this fork commits (`suite/public/frontend`, the shell pages and the service worker, written by
-//// build-frontend.yml) is output, not source: its comments belong to the bundler and the libraries it bundles.
+//// Neoffice — the build this fork commits (`suite/public/frontend`, the shell pages, the service worker and the
+//// Writer, Sheets and Slides server bundles `suite/<app>/content/dist/*.cjs`, written by build-frontend.yml) is
+//// output, not source: its comments belong to the bundler and the libraries it bundles (about 13 000 of them in the
+//// six server bundles; the first push that touched Python after they were committed turned the linter red, 12.12.2026).
 const generatedOrVendored =
-  /^(?:frontend\/packages\/collab-prosemirror\/dist\/|tools\/oxlint\/anti-slop\/|suite\/public\/mail\/css\/email\.css$|suite\/public\/frontend\/|suite\/www\/(?:suite\.html|service-worker\.js)$)/
+  /^(?:frontend\/packages\/collab-prosemirror\/dist\/|tools\/oxlint\/anti-slop\/|suite\/public\/mail\/css\/email\.css$|suite\/public\/frontend\/|suite\/(?:writer|sheets|slides)\/content\/dist\/|suite\/www\/(?:suite\.html|service-worker\.js)$)/
 const supported = (path) =>
   !generatedOrVendored.test(path) &&
   (scriptExtensions.has(extname(path)) || /\.(py|vue|html|css)$/.test(path))
