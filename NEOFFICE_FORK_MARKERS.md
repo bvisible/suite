@@ -102,6 +102,35 @@ each now marked with a two-line `#////` comment.
 * **Merge cost**: 69 of the 86 files touched on both sides diverge *only* by
   this graft — trivial resolutions.
 
+### Every Frappe 15 and Python 3.12 shim, and when each goes (checked 12.12.2026)
+
+Upstream Suite is written against Frappe `develop` (now 17.0.0-dev), not against Frappe 16. Each shim below was
+looked up in the `version-16` branch of `frappe/frappe`: **« 16 »** means it can go when the fleet runs Frappe 16;
+**« 17 »** means `version-16` does not have the API either, so the shim stays on Frappe 16 (those installed by
+`suite/frappe_compat.py` install themselves only when the API is missing, so they stay harmless).
+Frappe 16 requires Python 3.14 (`requires-python` of `version-16`), so every « 3.14 » marker below is a Frappe 16 one.
+
+| Shim | Where | Why | Goes at |
+|---|---|---|---|
+| `from __future__ import annotations` | 828 modules, a four-line block each (`scripts/suite_py312_graft.py` of neoffice-devops puts it back) | upstream relies on lazy annotations (PEP 649, Python 3.14) | 16 (= Python 3.14) |
+| `except (A, B):` for PEP 758 | 28 places in 19 files, one marker each | `except A, B:` is Python 3.14 syntax | 16 |
+| `uuid.uuid7` | `suite/__init__.py` | Python 3.14 API | 16 |
+| `requires-python`, `frappe>=16` pins | `pyproject.toml` | bench refused the fork's own bench | 16 |
+| `nh3` dependency | `pyproject.toml` | Frappe 16 brings it, Frappe 15 does not | 16 |
+| allow-lists as lists, not sets | `suite/content/copies.py` | `html_utils` holds lists on v15 and sets on v16 (both read) | 16 |
+| `delete_keys(key, user=…)` | `suite/api/account.py` | the `user` argument exists on v16, not v15 | 16 |
+| response headers per request | `suite/hooks.py`, `suite/suite_core/v15_response_headers.py` | `frappe.local.response_headers` exists on v16 | 16 |
+| `deprecation_dumpster` shim | `suite/__init__.py` | module present on v16 | 16 |
+| seven APIs: transaction control, permission type map, system settings cache, `Interval`, `expire_key`, `rate_limit(user_based=)`, `clear_meta_cache` | `suite/frappe_compat.py` | present on v16 | 16 |
+| `get_attr`, `respond_as_web_page` (utils), `get_boot_translations`, `connection_for` | `suite/frappe_compat.py` | **not on v16**, only on `develop` | 17 |
+| `frappe.storage` (15 files) | `bvisible/frappe`, `frappe/storage/` | Suite imports it at startup; **404 on `version-16`**, present on `develop` | 17 |
+| `streaming_request_paths` hook | our `frappe` fork (WebDAV streaming) | **not on v16**, only on `develop` | 17, or carry it into the v16 fork |
+| `link:` for `@suite/collab-client` | `package.json` | bench installs the root with yarn 1, which does not read `workspace:` | when bench installs with pnpm (not tied to Frappe 16) |
+| SQL and cache behaviours of Mail | `suite/mail/jmap.py`, `suite/mail/directory.py`, `suite/mail/utils/user.py` | v15 renders `!= NULL` and keeps a miss differently | 16 — not checked on `version-16` |
+| realtime poll for Meet guests | `frontend/src/apps/meet/composables/useGuestRealtime.ts` | v15's realtime server loads no app handlers | 16 — not checked on `version-16` |
+
+Not found by a text search in either branch (so unverified): `db_type_is.SQLITE` and `get_safe_file_name`.
+
 ---
 
 ### Files that cannot carry a comment
@@ -364,9 +393,12 @@ frontend build** (no node, and a deploy window is not the time to find out).
 
 The six server bundles were first left ignored in the v0.1.0 merge (11.12.2026). The first real test run showed
 why that was wrong for us: upstream's tests *fail* on CI when a bundle is missing (and only skip off CI), 344 of
-them. The bot now commits them with the SPA. **Fleet instances still never run them** (no node, and we use none of
-the three apps); the commit is for the benches the tests build from this repository, and keeps Writer, Sheets and
-Slides exactly upstream's, with their own tests, at every merge.
+them. The bot now commits them with the SPA. **Instances do run them.** After the Drive migration a scheduled job
+(`suite/content/conversions.py`) converts the documents of the old format with the converter bundle, and each
+document again when someone opens it; the migration's own preflight reads the site's Node version for it (Node
+22.13 or newer for the converter, 24 for the checker, per upstream's tests). So the bundles travel with the code, as
+the SPA does, and the benches the tests build from this repository find them. Writer, Sheets and Slides stay
+exactly upstream's, with their own tests, at every merge.
 
 **Never edit an artifact — mark the source.** At a merge, take upstream's
 version of every one of them and rebuild: `yarn --cwd frontend build`.
