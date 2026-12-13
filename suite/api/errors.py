@@ -1,9 +1,8 @@
 """Browser errors recorded in the site's Error Log."""
 
-# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
-# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
-from __future__ import annotations
-
+# //// Neoffice — no `from __future__ import annotations` here, on purpose: this file has no `X | None` annotation to
+# //// defer, and a deferred annotation makes Frappe 15 check the argument types of `errors_post` in a test only,
+# //// so a source that is not a `Source` would pass on a live request. Real annotations are enforced everywhere.
 from typing import Literal, TypedDict
 
 import frappe

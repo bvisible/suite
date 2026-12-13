@@ -1708,6 +1708,14 @@ class TestContentWorkflows(IntegrationTestCase):
             doc = frappe.get_doc(CONTENT_DOCTYPE, docname)
             self.assertTrue(framework.doc_has_permission(doc=doc, ptype="read", user=OTHER))
 
+    # //// Neoffice — gives the user back the Website User identity the test borrowed (see the test above)
+    @staticmethod
+    def _back_to_portal(user: str) -> None:
+        frappe.set_user("Administrator")
+        frappe.get_doc("User", user).remove_roles("Desk User")
+        frappe.db.set_value("User", user, "user_type", "Website User")
+        frappe.db.commit()
+
     def _legacy_share(self, docname: str, **rights) -> str:
         """Write one DocShare the way a site did before Drive governed it.
 
@@ -1734,6 +1742,13 @@ class TestContentWorkflows(IntegrationTestCase):
             node = self._document("Deck")
             docname = frappe.db.get_value("Drive Node", node, "content_docname")
         self._legacy_share(docname, everyone=1)
+        # //// Neoffice — an account with no role is a portal account on Frappe 15, and the fork keeps a portal account
+        # //// out of an `everyone` share (`frappe.share.everyone_reaches`, maintenance#515): the share would reach nobody
+        # //// and the guard under test would never be asked. A share with everyone is the staff's, so OTHER is staff.
+        frappe.get_doc("User", OTHER).add_roles("Desk User")
+        frappe.db.set_value("User", OTHER, "user_type", "System User")
+        frappe.db.commit()
+        self.addCleanup(self._back_to_portal, OTHER)
 
         with registered(spec()):
             doc = frappe.get_doc(CONTENT_DOCTYPE, docname)

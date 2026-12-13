@@ -45,6 +45,17 @@ from suite.writer.content.tests.test_checker import BUNDLE, paragraph
 JUDGE = "suite.content.jobs.judge"
 
 
+# //// Neoffice — the column `fallback_judged_clean_at` is stamped with the database's own `NOW(6)` and compared with it
+# //// (`db.precise_now`), so a test that writes it by hand writes it on that clock. `now_datetime()` is the site's: on a
+# //// site whose zone is not the database's (the CI site is in New York, its database in UTC) the two differ by hours,
+# //// and « 23 hours ago » was already a day old.
+def database_now():
+    """The database's own clock, as `db.precise_now` reads it."""
+    if frappe.db.db_type == "sqlite":
+        return now_datetime()
+    return frappe.db.sql("SELECT NOW(6)")[0][0]
+
+
 @dataclass(frozen=True)
 class FallbackOutcome:
     suspect: str | None
@@ -545,7 +556,8 @@ class TestSuspect(compaction_case.CompactionCase):
         self.assertEqual(self.judge(node), "clean")
 
         self.assertEqual(falls_back(), FallbackOutcome(None, 1, []))
-        self.set_doc(node, fallback_judged_clean_at=now_datetime() - timedelta(hours=23))
+        # //// Neoffice — the database clock, as the column is stamped (see `database_now`)
+        self.set_doc(node, fallback_judged_clean_at=database_now() - timedelta(hours=23))
         self.assertEqual(falls_back(), FallbackOutcome(None, 1, []))
         judged_clean_at = self.doc_row(node).fallback_judged_clean_at
         first_pen.append_block(paragraph("unread"))
@@ -556,7 +568,8 @@ class TestSuspect(compaction_case.CompactionCase):
         self.assertEqual(self.judge(node), "clean")
         self.assertEqual(self.doc_row(node).fallback_judged_clean_at, judged_clean_at)
 
-        self.set_doc(node, fallback_judged_clean_at=now_datetime() - timedelta(hours=25))
+        # //// Neoffice — the database clock, as the column is stamped (see `database_now`)
+        self.set_doc(node, fallback_judged_clean_at=database_now() - timedelta(hours=25))
         self.assertEqual(falls_back(), FallbackOutcome("fallback", 2, [(JUDGE, doc_id)]))
         self.assertEqual(self.row_states(node), ["ok"] * 5)
 

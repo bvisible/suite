@@ -25,6 +25,8 @@ def graft() -> None:
     _graft_clear_meta_cache()
     _graft_client_cache()
     _graft_database_drop_columns()
+    _graft_v2_refusal_envelope()
+    _graft_before_login_trigger()
 
 
 def _module_exists(name: str) -> bool:
@@ -223,16 +225,19 @@ def _graft_rate_limit_user_based() -> None:
                 ):
                     return fn(*args, **kwargs)
 
-                identity = ":".join(
-                    part
-                    for part in (
-                        frappe.local.request_ip if ip_based else "",
-                        frappe.session.user,
-                        frappe.form_dict.get(key, "") if key else "",
-                    )
-                    if part
-                )
+                # The identity and the key are v16's, character for character (`rl:<endpoint>:<identity>:<seconds>`):
+                # a test, or an operator, that clears a counter by name finds the same key on both versions.
+                user = frappe.session.user
+                if user and user != "Guest":
+                    identity = user
+                else:  # v16 reads the address of a guest whether or not `ip_based` is set
+                    identity = getattr(frappe.local, "request_ip", None) or "Guest"
+                user_key = frappe.form_dict.get(key, "") if key else ""
+                if user_key:
+                    identity = f"{identity}:{user_key}"
                 cache_key = frappe.cache.make_key(f"rl:{fn.__module__}.{fn.__qualname__}:{identity}")
+                if not callable(seconds):
+                    cache_key += f":{seconds}".encode()
                 # nosemgrep: frappe-cache-breaks-multitenancy
                 frappe.cache.set(cache_key, 0, ex=seconds, nx=True)
                 if frappe.cache.incrby(cache_key, 1) > (limit() if callable(limit) else limit):
@@ -303,3 +308,69 @@ def _graft_database_drop_columns() -> None:
             frappe.cache.hdel("table_columns", table)
 
     Database.drop_columns = drop_columns
+
+
+def _graft_v2_refusal_envelope() -> None:
+    """A refused call on `/api/v2/method/...` answers in the v2 JSON envelope (v16), 403 with
+    `{"errors": [{"type": "PermissionError", ...}]}`. The fork of Frappe 15 shares `frappe.is_whitelisted` with
+    the v1 API, where a refused guest is sent to `/login`: it sets the response to a redirect before it raises,
+    and the redirect wins over the error body, so a script or the single-page app reads an HTML page with no
+    `errors` at all. The v2 module keeps its own binding of that function, so only v2 is changed: the redirect
+    is dropped, the refusal stays. Installed only where the function still sets the redirect.
+    Remove when Frappe is 16."""
+    import inspect
+    from functools import wraps
+
+    import frappe
+
+    try:
+        import frappe.api.v2 as v2
+    except ImportError:
+        return
+    original = getattr(v2, "is_whitelisted", None)
+    if original is None or getattr(original, "_suite_v2_envelope", False):
+        return
+    try:
+        if '"redirect"' not in inspect.getsource(frappe.is_whitelisted):
+            return
+    except (OSError, TypeError):
+        return
+
+    @wraps(original)
+    def is_whitelisted(method):
+        try:
+            return original(method)
+        except frappe.PermissionError:
+            for key in ("type", "location", "status_code"):
+                frappe.local.response.pop(key, None)
+            raise
+
+    is_whitelisted._suite_v2_envelope = True
+    v2.is_whitelisted = is_whitelisted
+
+
+def _graft_before_login_trigger() -> None:
+    """`LoginManager.login()` runs the `before_login` hooks first (v16). Frappe 15 never fires them, so Suite's
+    own (`composition.access.before_login`, which turns a business address into the account that holds it before
+    the password is checked) did not run and that address could not sign in. Remove when Frappe is 16."""
+    import inspect
+    from functools import wraps
+
+    from frappe.auth import LoginManager
+
+    original = LoginManager.login
+    if getattr(original, "_suite_before_login", False):
+        return
+    try:
+        if "before_login" in inspect.getsource(original):
+            return
+    except (OSError, TypeError):
+        pass
+
+    @wraps(original)
+    def login(self):
+        self.run_trigger("before_login")
+        return original(self)
+
+    login._suite_before_login = True
+    LoginManager.login = login

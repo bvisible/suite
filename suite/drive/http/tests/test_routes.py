@@ -693,7 +693,11 @@ class TestGrantRoutes(BoundaryCase):
             self.assertEqual(workflow.call_args.kwargs["role"], 20)
             self.assertIs(workflow.call_args.kwargs["password"], routes.access.KEEP)
             frappe.local.form_dict = frappe._dict(password=None)
-            routes.grant_patch(grant="g1", role=20, password=None, expires_on="2026-10-01T18:29:59Z")
+            # //// Neoffice — the stored time is site-naive, so the expected value holds for a site in Asia/Kolkata (UTC+5:30)
+            # //// only. The test site's zone is the one the CI sets (America/New_York); the zone is fixed here, as the
+            # //// tests of this file that name a zone do.
+            with patch("suite.drive._core.times.site_zone", return_value=ZoneInfo("Asia/Kolkata")):
+                routes.grant_patch(grant="g1", role=20, password=None, expires_on="2026-10-01T18:29:59Z")
             self.assertIsNone(workflow.call_args.kwargs["password"])
             self.assertEqual(workflow.call_args.kwargs["expires_on"], datetime(2026, 10, 1, 23, 59, 59))
             routes.grant_patch(grant="g1", role=20, password="secret")

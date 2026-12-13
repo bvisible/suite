@@ -29,8 +29,14 @@ def save(node: str, content: str, base_modified: str) -> DrawingBody:
     if not isinstance(content, str):
         raise frappe.ValidationError(_("Drawing content must be a JSON string."))
     document.content = content
-    with _operation.set(("save", name)):
+    # //// Neoffice — a `contextvars.Token` is a context manager from Python 3.14 only (`with var.set(...)`); the
+    # //// fleet runs 3.12, where that line raised AttributeError and no drawing could be saved. `reset` does the same.
+    token = _operation.set(("save", name))
+    try:
         document.save()
+    # //// Neoffice — the reset that replaces the end of the `with` (see above)
+    finally:
+        _operation.reset(token)
     document.drive_take_version()
     return _body(document)
 

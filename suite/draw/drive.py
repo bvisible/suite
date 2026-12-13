@@ -73,8 +73,14 @@ def restore_version(docname: str, stream: IO[bytes]) -> None:
         frappe.throw(_("The drawing version has an unsupported format."))
     document = frappe.get_doc(DOCTYPE, docname)
     document.content = envelope.get("content")
-    with _operation.set(("restore", docname)):
+    # //// Neoffice — `with var.set(...)` needs Python 3.14 (a Token is a context manager there only); on 3.12
+    # //// a restored version raised AttributeError. `reset` does the same.
+    token = _operation.set(("restore", docname))
+    try:
         document.save(ignore_permissions=True)
+    # //// Neoffice — the reset that replaces the end of the `with` (see above)
+    finally:
+        _operation.reset(token)
 
 
 def on_purge(docname: str) -> None:

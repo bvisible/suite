@@ -157,7 +157,12 @@ class TestSheetBodyThroughDrive(IntegrationTestCase):
         """The socket server asks `frappe.realtime.has_permission` before a
         `doc_subscribe` joins `doc:Sheet/<name>`, so a stranger never
         receives the updates published there."""
-        from frappe.realtime import has_permission as may_join
+        # //// Neoffice — Frappe 16 names the check `frappe.realtime.has_permission`; Frappe 15's socket server asks the
+        # //// same question (`has_permission(doctype, doc=name, throw=True)`) through `can_subscribe_doc`.
+        try:
+            from frappe.realtime import has_permission as may_join
+        except ImportError:
+            from frappe.realtime import can_subscribe_doc as may_join
 
         self.assertTrue(may_join("Sheet", self.name))
         frappe.set_user(STRANGER)

@@ -47,8 +47,11 @@ class GuardedEndpoints(AccountTestBase):
 class MarkOnboarded(AccountTestBase):
     def setUp(self):
         super().setUp()
+        # //// Neoffice — `complete_app_setup` exists only in Frappe 16's setup wizard; Frappe 15 has no such function
+        # //// and `uses_suite_setup_wizard()` is False there, so the product code never imports it. `create=True`
+        # //// stands it in for the test, which is about when Suite calls the engine. Drop at Frappe 16.
         self.engine = self.enterContext(
-            mock.patch("frappe.desk.page.setup_wizard.setup_wizard.complete_app_setup")
+            mock.patch("frappe.desk.page.setup_wizard.setup_wizard.complete_app_setup", create=True)
         )
         self.suite_wizard = self.enterContext(
             mock.patch("suite.api.account.uses_suite_setup_wizard", return_value=True)

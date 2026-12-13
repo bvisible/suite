@@ -111,7 +111,9 @@ class TestMailAccountRecovery(IntegrationTestCase):
         frappe.set_user("Guest")
         with patch.object(account.suite_email, "send") as send:
             for typed in ("Administrator", "administrator", disabled, "nobody-2296@example.test"):
-                self.assertEqual(account.send_reset_password_link(user=typed), typed)
+                # //// Neoffice — the answer is nothing, for every name (upstream 0.1.0 `-> None`); it was the typed name
+                # //// for these and nothing for a known account, which told the two apart.
+                self.assertIsNone(account.send_reset_password_link(user=typed))
         send.assert_not_called()
         self.assertEqual(frappe.db.get_value("User", "Administrator", "reset_password_key"), key_before)
         self.assertFalse(frappe.db.get_value("User", disabled, "reset_password_key"))
@@ -128,7 +130,9 @@ class TestMailAccountRecovery(IntegrationTestCase):
             # what the site calls itself with no host_name configured: its own name, never the request's Host
             site_address = frappe.utils.get_url(allow_header_override=False)
             answer = account.send_reset_password_link(user=person)
-        self.assertEqual(answer, "b******@backup.example")
+        # //// Neoffice — upstream 0.1.0 never says where the link went (`-> None`), so the form cannot tell a known
+        # //// account from an unknown one; the masked backup address this test asserted before is no longer returned.
+        self.assertIsNone(answer)
         self.assertEqual(send.call_args.args[1], "back.up@backup.example")
         link = send.call_args.args[2]["link"]
         self.assertTrue(link.startswith(site_address + "/mail/reset-password/"), link)
@@ -147,7 +151,10 @@ class TestMailAccountRecovery(IntegrationTestCase):
         with (
             patch("suite.mail.events.is_suite_cloud_configured", return_value=True),
             patch("suite.mail.events.is_jmap_configured", return_value=True),
-            patch("suite.mail.events.update_mail_password") as mail_password,
+            # //// Neoffice — since the merge of upstream 0.1.0 the mailbox password follows the account's password
+            # //// through `account_lifecycle.complete_password_change` (it also unlocks the account), not through
+            # //// the `update_mail_password` call this test used to watch; that function is what a valid key reaches.
+            patch("suite.mail.account_lifecycle.complete_password_change") as mail_password,
         ):
             stale = self._reset_key_for(person, add_days(now_datetime(), -2))
             frappe.set_user("Guest")
@@ -161,7 +168,7 @@ class TestMailAccountRecovery(IntegrationTestCase):
             # the stale key's call above left that status on this process's response
             frappe.local.response.pop("http_status_code", None)
             events.update_password(new_password=STRONG, key=fresh)
-            mail_password.assert_called_once_with(person, new_password=STRONG)
+            mail_password.assert_called_once_with(person, STRONG, allow_expired=True)
 
     # --- finding 41 and the filters: what the guest signup endpoints answer ---------------------------------
 

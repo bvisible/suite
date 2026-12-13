@@ -495,6 +495,10 @@ class TestAnImportIsSavedAsANewFile(IntegrationTestCase):
         self.home = personal_dav_root(OWNER)
         self.folder = folder_node(OWNER, self.home, f"drive-import-{self.suffix}")
         self.original = file_node(OWNER, self.folder, f"Budget {self.suffix}.xls", ORIGINAL_BYTES).name
+        # //// Neoffice — upstream's fixtures (webdav/tests/utils.py, since the merge of 0.1.0) no longer commit what they
+        # //// build, and a test below rolls back after a refused save to see that the save left nothing: without this
+        # //// commit the rollback took the original with it. `remove_made` removes the committed rows by hand.
+        frappe.db.commit()
         self.before = self.state_of(self.original)
 
     def remove_made(self):

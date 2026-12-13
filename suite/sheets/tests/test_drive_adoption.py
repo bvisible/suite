@@ -1385,6 +1385,18 @@ class TestTheGateProbes(IntegrationTestCase):
         frappe.set_user(user)
         self.addCleanup(frappe.set_user, "Administrator")
 
+    def _staff(self, user: str) -> None:
+        """Give `user` a desk role, so that a share « with everyone » reaches it.
+
+        //// Neoffice — an account with no role is a portal account on Frappe 15 (`set_system_user`), and the fork keeps
+        //// a portal account out of an `everyone` share (`frappe.share.everyone_reaches`, maintenance#515), so the
+        //// share would reach nobody and the guard it is meant to meet would never be asked. The share is the staff's:
+        //// the account that tries it is one of them.
+        """
+        frappe.set_user("Administrator")
+        frappe.get_doc("User", user).add_roles("Desk User")
+        frappe.db.set_value("User", user, "user_type", "System User")
+
     def _drop_gate_rows(self) -> None:
         frappe.set_user("Administrator")
         for doctype in _GATE_ADDED:
@@ -1447,6 +1459,8 @@ class TestTheGateProbes(IntegrationTestCase):
         (`frappe/share.py:188-190`), so it widens exactly as a named row does."""
         _node, docname = self._linked_sheet()
         self._share(DOCTYPE, docname, None, read=1, everyone=1)
+        # //// Neoffice — `everyone` reaches staff only on Frappe 15 (see `_staff`)
+        self._staff(GATE_VICTIM)
 
         self._as(GATE_VICTIM)
         with self.assertRaises(DriveForbidden):
@@ -1455,6 +1469,8 @@ class TestTheGateProbes(IntegrationTestCase):
     def test_an_everyone_share_cannot_list_a_linked_sheet(self):
         _node, docname = self._linked_sheet()
         self._share(DOCTYPE, docname, None, read=1, everyone=1)
+        # //// Neoffice — `everyone` reaches staff only on Frappe 15 (see `_staff`)
+        self._staff(GATE_VICTIM)
 
         self._as(GATE_VICTIM)
         with self.assertRaises(DriveForbidden):

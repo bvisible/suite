@@ -13,9 +13,17 @@ from frappe.tests.roles import as_role
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import get_datetime
 
+from suite.drive._core.access import grant
+from suite.drive._core.roles import READ
 from suite.drive.presentation import api
 from suite.drive.presentation import questions as asking
-from suite.drive.webdav.tests.utils import drop_nodes, file_node, folder_node, personal_dav_root
+from suite.drive.webdav.tests.utils import (
+    drop_nodes,
+    file_node,
+    folder_node,
+    node_principals,
+    personal_dav_root,
+)
 from suite.tests.utils import ensure_user
 
 PREFIX = "np-test-q"
@@ -140,6 +148,12 @@ class TestQuestions(FrappeTestCase):
         # and a Neoffice instance takes Suite User from it (neoffice_theme users.keep_desk_roles_off_portal_accounts)
         _user(STAFF, "System User", ("Desk User", "Suite User"))
         _user(PORTAL, "Website User")
+        # //// Neoffice — upstream removed the legacy Drive layer, where a member of the staff read every presentation of
+        # //// the site; a presentation link now needs the READ right of the one who makes it (`drive.check(…, READ)` in
+        # //// Presentation Link). The deck belongs to OWNER, so the team member is given that right on it, as the owner
+        # //// shares it in real life. The grant goes with the nodes (`drop_nodes`).
+        grant(cls.folder.name, STAFF, READ, node_principals(OWNER), tell_target=False)
+        frappe.db.commit()
 
     @classmethod
     def tearDownClass(cls):

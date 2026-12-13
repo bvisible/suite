@@ -23,7 +23,13 @@ class TestAgentGuide(IntegrationTestCase):
         self.addCleanup(frappe.set_user, "Administrator")
         frappe.is_whitelisted(routes.agent_guide)
 
-        with patch.dict(frappe.local.conf, {"host_name": "https://agents.example.test"}):
+        # //// Neoffice — Frappe 15's `get_url` appends `:<webserver_port>` to a host that has no port unless the site
+        # //// is a production one (`restart_supervisor_on_update` / `restart_systemd_on_update`); the CI site is
+        # //// a dev site with a port. Declare the site as a production one, as a customer's is. Drop at Frappe 16.
+        with patch.dict(
+            frappe.local.conf,
+            {"host_name": "https://agents.example.test", "restart_supervisor_on_update": 1},
+        ):
             answer = routes.agent_guide()
 
         self.assertEqual(answer.status_code, 200)

@@ -33,6 +33,9 @@ import io
 import json
 from contextlib import contextmanager
 from pathlib import Path
+
+# //// Neoffice — reads the deferred annotations of the function under test (see the test that uses it)
+from typing import get_type_hints
 from unittest.mock import patch
 
 import frappe
@@ -245,7 +248,18 @@ class TestCompositeGroupRequest(UnitTestCase):
         for call in (api.composite_manifest, api.composite_group):
             with self.subTest(call=call.__name__):
                 self.assertIn(call, frappe.whitelisted)
-                transform_parameter_types(inspect.unwrap(call), (), {}, force_types=True)
+                function = inspect.unwrap(call)
+                # //// Neoffice — `force_types` (every argument must be annotated) is Frappe 16's `transform_parameter_types`;
+                # //// Frappe 15's takes no such argument, and with no arguments it checks nothing. Its rule is applied
+                # //// here as it states it: no argument of the call is left without an annotation. Drop at Frappe 16.
+                if "force_types" in inspect.signature(transform_parameter_types).parameters:
+                    transform_parameter_types(function, (), {}, force_types=True)
+                else:
+                    annotations = get_type_hints(function)
+                    for name, parameter in inspect.signature(function).parameters.items():
+                        if parameter.kind not in (parameter.VAR_KEYWORD, parameter.VAR_POSITIONAL):
+                            self.assertIn(name, annotations, f"{call.__name__}: '{name}' has no annotation")
+                    transform_parameter_types(function, (), {})
 
     def test_the_whitelisted_call_hands_the_reader_the_value_it_was_sent(self):
         """The annotation stands between no transport and `_requested_references`.

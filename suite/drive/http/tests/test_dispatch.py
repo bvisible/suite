@@ -175,7 +175,19 @@ def storage_v2_on():
     process wide for the length of the block and restored after, so the site
     config stays dormant. Activating it is ticket 29's work, not this one's.
     """
-    with patch("frappe.storage.enabled", return_value=True):
+    # //// Neoffice — Frappe 15 serves `/files/…` and `/private/files/…` through `frappe.storage` only when the site
+    # //// key `storage_v2` is set, and reads that key straight from `frappe.conf` (not from `enabled()`): the signed
+    # //// URL a route hands out was answered 403 by the stock handler. Frappe 16 always serves them that way.
+    # //// The key is added to what every request reads back from the config file, for the length of the block.
+    real_site_config = frappe.get_site_config
+
+    def with_storage_v2(*args, **kwargs):
+        return frappe._dict({**real_site_config(*args, **kwargs), "storage_v2": 1})
+
+    with (
+        patch("frappe.storage.enabled", return_value=True),
+        patch("frappe.get_site_config", with_storage_v2),
+    ):
         yield
 
 
@@ -1310,6 +1322,11 @@ class TestUploads(DriveHTTPCase):
 
 class TestByteEgress(DriveHTTPCase):
     """Every route that emits or mints bytes runs its READ check first."""
+
+    def setUp(self):
+        super().setUp()
+        # //// Neoffice — the signed URLs below are served by `frappe.storage`, which Frappe 15 mounts behind a site key.
+        self.enterContext(storage_v2_on())
 
     def test_a_readable_file_redirects_to_a_signed_url(self):
         response = self.as_owner("GET", f"{PREFIX}/nodes/{self.file}/content")

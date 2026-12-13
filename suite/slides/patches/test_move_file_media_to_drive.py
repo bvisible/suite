@@ -72,15 +72,21 @@ class TestMoveFileMediaToDrive(IntegrationTestCase):
 
     def reading_the_file_raises(self, error):
         file_class = type(self.file)
-        read = file_class._read_content
+        # //// Neoffice — Frappe 16's `File.get_content` reads through `_read_content`, which is the seam this test
+        # //// breaks. Frappe 15 has no such method: `get_content` reads the disk itself and is what the patch calls.
+        method = "_read_content" if hasattr(file_class, "_read_content") else "get_content"
+        read = getattr(file_class, method)
 
-        def read_or_raise(file):
+        # //// Neoffice — stands in for the method found above, with whatever arguments it is given
+        def read_or_raise(file, *args, **kwargs):
             if file.name == self.file.name:
                 raise error
 
-            return read(file)
+            # //// Neoffice — the real method, as found above
+            return read(file, *args, **kwargs)
 
-        return patch.object(file_class, "_read_content", read_or_raise)
+        # //// Neoffice — the method found above
+        return patch.object(file_class, method, read_or_raise)
 
     def test_every_legacy_url_in_the_body_becomes_one_media_node_below_the_deck(self):
         url = self.file.file_url

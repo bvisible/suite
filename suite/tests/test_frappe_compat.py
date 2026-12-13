@@ -31,7 +31,9 @@ class TestFrappeCompat(IntegrationTestCase):
 
         import frappe.utils
 
-        self.assertIs(frappe.utils.logging, logging)
+        # //// Neoffice — Frappe 15's `frappe.utils` does not import `logging` at all, so the attribute may be absent; what
+        # //// the graft must never do is leave its stand-in module there. Absent or the standard module, nothing else.
+        self.assertIs(getattr(frappe.utils, "logging", logging), logging)
 
     def test_the_catalogue_of_the_session_language_is_a_dict(self):
         from frappe.translate import get_boot_translations

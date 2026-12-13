@@ -400,7 +400,10 @@ class TestRouteTable(UnitTestCase):
 
         for name in GUEST_ROUTES | SESSION_ONLY_ROUTES:
             with self.subTest(handler=name):
-                signature = inspect.signature(inspect.unwrap(getattr(routes, name)))
+                # //// Neoffice — `routes.py` carries the Python 3.12 graft (`from __future__ import annotations`), so
+                # //// an annotation is the string "Given" until it is evaluated; upstream (3.14, lazy annotations)
+                # //// reads the object. `eval_str=True` gives both the same object. Drop it at 3.14.
+                signature = inspect.signature(inspect.unwrap(getattr(routes, name)), eval_str=True)
                 for parameter in signature.parameters.values():
                     self.assertEqual(parameter.annotation, routes.Given)
                     self.assertIsNone(parameter.default)
@@ -447,7 +450,9 @@ class TestRouteTable(UnitTestCase):
             {shapes.CreateFolder, shapes.CreateFile, shapes.CreateLink, shapes.CreateDocument},
         )
         for member in get_args(row.body):
-            self.assertEqual(get_args(member.__annotations__["kind"]), (member.__name__[6:].lower(),))
+            # //// Neoffice — `shapes.py` carries the Python 3.12 graft, so `__annotations__` holds the string
+            # //// `Literal[...]` and not the type; `get_type_hints` evaluates it. Drop it at 3.14.
+            self.assertEqual(get_args(get_type_hints(member)["kind"]), (member.__name__[6:].lower(),))
 
     def test_every_handler_parameter_is_declared_on_its_row_and_nothing_else(self):
         import inspect

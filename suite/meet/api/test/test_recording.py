@@ -1328,6 +1328,11 @@ class IntegrationTestRecordingApi(IntegrationTestCase):
         def attempt(room_name):
             frappe.init(site, force=True)
             frappe.connect()
+            # //// Neoffice — Frappe 16's `init` carries the process-wide `in_test` into the new thread's flags (its
+            # //// recording fixture mode, which `_fixture_enabled` allows only under `in_test` or `developer_mode`, then
+            # //// holds); Frappe 15's `init` resets the flag, so the thread said « Recording is not currently available ».
+            # //// Drop the line when the fleet moves to Frappe 16.
+            frappe.flags.in_test = True
             try:
                 frappe.conf.recorder_server_url = "http://recorder.test"
                 frappe.conf.recorder_secret = "test-recorder-secret"

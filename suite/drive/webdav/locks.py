@@ -208,12 +208,17 @@ def _locks_over_subtree(subtree_root: str) -> list[str]:
     if row is None:
         return []
     rows = frappe.db.sql(
-        """SELECT DISTINCT l.name
-        FROM `tabDrive DAV Lock` l
+        # //// Neoffice — `expires_at > %(now)s` below was `> NOW()`; the reason is with `now` in `values`
+        """SELECT DISTINCT l.name FROM `tabDrive DAV Lock` l
         JOIN `tabDrive Node` n ON n.name = l.entity
-        WHERE l.expires_at > NOW()
+        WHERE l.expires_at > %(now)s
           AND (n.name = %(node)s OR (n.root = %(root)s AND n.path LIKE %(prefix)s))""",
+        # //// Neoffice — was `NOW()`: the database clock, in the server's zone, while `expires_at` is written in the
+        # //// site's zone (`now_datetime()`, as everywhere else in this file). On Frappe 15 the two differ whenever the
+        # //// site's zone is not the database's, and a lock below a collection then looked expired for hours, so a
+        # //// delete, a move or a copy of the collection went through over it.
         values={
+            "now": frappe.utils.now_datetime(),
             "node": subtree_root,
             "root": row.name if row.kind == "root" else row.root,
             "prefix": child_path(row) + "%",

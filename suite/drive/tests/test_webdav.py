@@ -1361,7 +1361,9 @@ class TestLitmusHarness(DavCase):
         self.clear_meta = self.start(patch.object(litmus_setup, "clear_meta_cache"))
 
     def test_the_block_makes_the_user_controller_run_its_job_inline(self):
-        with patch("frappe.in_test", False):
+        # //// Neoffice — `frappe.in_test` is a Frappe 16 module attribute (Frappe 15 keeps it in `frappe.flags`);
+        # //// `create=True` stands it in, so the expression below reads as it does in Frappe 16's `User.on_update`.
+        with patch("frappe.in_test", False, create=True):
             self.assertFalse(frappe.in_test or frappe.flags.in_install)
             with self.harness.inline_user_jobs():
                 self.assertTrue(frappe.in_test or frappe.flags.in_install)

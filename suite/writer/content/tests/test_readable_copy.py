@@ -2,9 +2,21 @@
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import frappe.utils.html_utils as html_utils
+import nh3
 import pycrdt
+
+# //// Neoffice — what `sanitized_by_frappe` below builds the Frappe 16 sanitizer from
+from bleach_allowlist import bleach_allowlist
 from frappe.tests import UnitTestCase
-from frappe.utils.html_utils import sanitize_html
+from frappe.utils.html_utils import (
+    acceptable_attributes,
+    acceptable_elements,
+    mathml_elements,
+    sanitize_html,
+    svg_attributes,
+    svg_elements,
+)
 
 from suite.content import copies
 from suite.writer import content as writer_content
@@ -22,6 +34,27 @@ def linked_state() -> bytes:
 
 
 HTML = '<p>See <a href="https://example.com/plan">the plan</a></p><img src="/private/files/chart.png">'
+
+
+# //// Neoffice — Frappe 16 cleans with nh3 (`_HTML_SANITIZER`); Frappe 15's `sanitize_html` is bleach, which escapes what
+# //// it refuses, keeps no `gap` and rewrites `style`, so it cannot be the reference for a copy cleaned the way v16 does.
+# //// On Frappe 15 the reference is v16's own nh3 configuration, built from the same allow-lists. Drop the second branch
+# //// at Frappe 16.
+def sanitized_by_frappe(html: str) -> str:
+    """What Frappe's own `sanitize_html` makes of `html`."""
+    if hasattr(html_utils, "_HTML_SANITIZER"):
+        return sanitize_html(html)
+    return nh3.Cleaner(
+        tags=set(acceptable_elements)
+        | set(svg_elements)
+        | set(mathml_elements)
+        | {"html", "head", "meta", "link", "body", "o:p"},
+        attributes={"*": set(acceptable_attributes) - {"rel"}, "svg": set(svg_attributes) - {"rel"}},
+        generic_attribute_prefixes={"data-"},
+        strip_comments=False,
+        filter_style_properties=set(bleach_allowlist.all_styles) | {"gap", "row-gap"},
+        url_schemes=nh3.ALLOWED_URL_SCHEMES | {"cid"},
+    ).clean(html)
 
 
 class TestReadableCopy(UnitTestCase):
@@ -57,4 +90,5 @@ class TestReadableCopy(UnitTestCase):
 
         clean, _ = copies.cleaned(html)
 
-        self.assertEqual(clean, sanitize_html(html))
+        # //// Neoffice — Frappe 16's sanitizer, whichever Frappe runs (see `sanitized_by_frappe`)
+        self.assertEqual(clean, sanitized_by_frappe(html))

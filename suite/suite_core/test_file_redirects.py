@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from unittest import mock
 
+# //// Neoffice — the setUp below reads the site config through `frappe`
+import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
@@ -35,6 +37,19 @@ def get(path: str) -> TestResponse:
 
 
 class TestFileRedirectCaching(IntegrationTestCase):
+    def setUp(self):
+        super().setUp()
+        # //// Neoffice — Frappe 15 mounts `/files/…` and `/private/files/…` on `frappe.storage` only when the site
+        # //// key `storage_v2` is set (Frappe 16 always does); without it the routes below answer 404 or 403 from the
+        # //// stock handlers. The request runs on its own thread and rebuilds `frappe.conf` from the site config, so
+        # //// the key is added to what that read returns, for the length of each test. Drop at Frappe 16.
+        real_site_config = frappe.get_site_config
+
+        def with_storage_v2(*args, **kwargs):
+            return frappe._dict({**real_site_config(*args, **kwargs), "storage_v2": 1})
+
+        self.enterContext(mock.patch("frappe.get_site_config", with_storage_v2))
+
     def test_public_file_redirect_leaves_as_private_with_its_max_age(self):
         with mock.patch("frappe.storage.serve.serve_public_file", signed_redirect):
             response = get("/files/blob/logo.png")

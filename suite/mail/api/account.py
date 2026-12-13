@@ -500,13 +500,15 @@ def send_reset_password_link(user: str) -> None:
         log_admin_action("send reset password link", user)
 
     # //// Neoffice — like core's reset_password, Administrator, Guest and disabled accounts are never reset from
-    # //// here, and none of them, nor an unknown name, is told apart from an account with no backup address: the
-    # //// answer is the name that was typed and nothing is sent. Upstream answered « does not exist » and reset
-    # //// Administrator's key for any visitor (neoffice-maintenance#2296).
+    # //// here, and none of them, nor an unknown name, is told apart from an account with no backup address: nothing
+    # //// is sent and the answer is the same as for any other name, which is nothing (upstream: `-> None`, « never
+    # //// returns where the link went »). Upstream answered « does not exist » and reset Administrator's key for any
+    # //// visitor (neoffice-maintenance#2296). Until the merge of upstream 0.1.0 this answered the typed name, and a
+    # //// known account answered nothing: the two differed, which told a stranger which names have accounts.
     # //// The name is compared as stored: the database finds « administrator » as Administrator.
     account = frappe.db.get_value("User", user, ["name", "enabled"], as_dict=True)
     if not account or account.name in frappe.STANDARD_USERS or not cint(account.enabled):
-        return user
+        return
 
     email = get_backup_email(user)
     key = set_reset_password_key(user)

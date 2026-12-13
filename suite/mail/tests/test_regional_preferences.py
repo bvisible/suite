@@ -46,7 +46,10 @@ class TestRegionalPreferences(IntegrationTestCase):
                 )
                 with (
                     patch("frappe.get_last_doc", return_value=request),
-                    patch("frappe.db", new=Mock()),
+                    # //// Neoffice — Frappe 15's password strength check reads `minimum_password_score` from the
+                    # //// database (`int(frappe.db.get_single_value(...) or 2)`), and `int()` of a bare `Mock` raises;
+                    # //// answer "unset", which means 2, as an untouched site does. Frappe 16 reads it elsewhere.
+                    patch("frappe.db", new=Mock(**{"get_single_value.return_value": None})),
                     patch("suite.suite_core.storage.state"),
                     patch("suite.mail.api.account.user_context", return_value=nullcontext()),
                     patch("suite.mail.directory.get_account_metadata", return_value=OPTIONS),

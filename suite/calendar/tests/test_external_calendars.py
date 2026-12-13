@@ -354,7 +354,8 @@ class IntegrationTestExternalCalendars(IntegrationTestCase):
             socket=conf.db_socket,
             host=conf.db_host,
             port=conf.db_port,
-            user=conf.db_user,
+            # //// Neoffice — Frappe 15 connects as the user named `db_name`; `db_user` is Frappe 16's key.
+            user=conf.db_user or conf.db_name,
             password=conf.db_password,
             cur_db_name=conf.db_name,
         )

@@ -24,8 +24,14 @@ from suite.drive.webdav import auth, dispatch
 class TestWebDAVIPPolicy(unittest.TestCase):
     def setUp(self) -> None:
         self.user = "dav-policy@example.com"
-        self.user_doc = Mock(bypass_restrict_ip_check_if_2fa_enabled=0)
-        self.user_doc.get_restricted_ip_list.return_value = ["192.0.2."]
+        # //// Neoffice — a `Mock` only fits Frappe 16, which asks the document for `get_restricted_ip_list()`.
+        # //// Frappe 15 reads the fields (`get_cached_value` -> `restrict_ip` as text) and splits the text itself,
+        # //// which a `Mock` answers with another `Mock`. A dict carries both: the fields, and the method.
+        self.user_doc = frappe._dict(
+            restrict_ip="192.0.2.",
+            bypass_restrict_ip_check_if_2fa_enabled=0,
+            get_restricted_ip_list=lambda: ["192.0.2."],
+        )
         self.tracker = Mock()
         self.tracker.is_user_allowed.return_value = True
         self.db = Mock()
