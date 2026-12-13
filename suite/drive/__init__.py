@@ -194,7 +194,8 @@ def administration_usage() -> list[dict]:
     return read()
 
 
-def set_user_active(user: str, *, active: bool) -> str:
+# //// Neoffice — `vouched_by`: see the comment in the body.
+def set_user_active(user: str, *, active: bool, vouched_by: str | None = None) -> str:
     """Archive or restore the same personal root during Suite's authorized User lifecycle.
 
     Takes the User identity lock before root-node/root metadata locks. Explicit grants,
@@ -202,7 +203,11 @@ def set_user_active(user: str, *, active: bool) -> str:
     """
     from suite.suite_core.administration import require_admin
 
-    require_admin()
+    # //// Neoffice — the save of the User that asks this already went through `guard_user_change`, where the app
+    # //// that checked its own caller's right named itself (`vouched_by`): asking for a Suite Admin a second time
+    # //// would refuse it. Drop it with the `vouched_by` of `guard_user_change`.
+    if not vouched_by:
+        require_admin()
     from suite.drive._core.roots import set_user_active as transition
 
     return transition(user, active=active)

@@ -49,7 +49,10 @@ def before_save(doc, method: str | None = None) -> None:
         guard_user_change(doc.name, is_admin=is_admin)
     if not doc.has_value_changed("enabled"):
         return
-    guard_user_change(doc.name, enabled=bool(doc.enabled))
+    # //// Neoffice — `flags.account_change_vouched_by`: the app that checked its caller's right names itself (see
+    # //// `guard_user_change`). Set by server code only; a web request cannot set a flag of a document.
+    vouched_by = doc.flags.get("account_change_vouched_by")
+    guard_user_change(doc.name, enabled=bool(doc.enabled), vouched_by=vouched_by)
     if not doc.enabled:
         doc.api_key = None
         doc.api_secret = None
@@ -65,4 +68,5 @@ def before_save(doc, method: str | None = None) -> None:
 
             frappe.throw(_("Complete Mail account setup or deletion recovery before reactivation"))
         mail.require_account_ready(doc.name)
-    drive.set_user_active(doc.name, active=bool(doc.enabled))
+    # //// Neoffice — the Drive root follows the save the app vouched for (see `drive.set_user_active`).
+    drive.set_user_active(doc.name, active=bool(doc.enabled), vouched_by=vouched_by)

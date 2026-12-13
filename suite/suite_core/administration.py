@@ -47,9 +47,24 @@ def list_users() -> list[dict]:
     return rows
 
 
-def guard_user_change(user: str, *, is_admin: bool | None = None, enabled: bool | None = None) -> None:
+# //// Neoffice — `vouched_by`: the app that checked its own caller's right (see the comment in the body).
+def guard_user_change(
+    user: str, *, is_admin: bool | None = None, enabled: bool | None = None, vouched_by: str | None = None
+) -> None:
     """Serialize admin demotion/suspension; recovery identities are never targets."""
-    caller = require_admin()
+    # //// Neoffice — an app of ours that already checked the right of its own caller (the crews of the site, the
+    # //// account an employee is given) activates or suspends an account it manages: `vouched_by` names it. Only
+    # //// the "caller is a Suite Admin" test is skipped: the recovery accounts, the last active admin and the
+    # //// account of the caller itself stay protected. Giving or taking the Suite Admin role never skips it (the
+    # //// call in `composition/users.py` passes no `vouched_by`). Drop it when upstream lets a server-side caller
+    # //// that checked its own right change `enabled`, or when no app of ours does it any more.
+    if vouched_by:
+        from suite.suite_core.audit import record
+
+        caller = frappe.session.user
+        record("users.access_change_vouched", user, vouched_by)
+    else:
+        caller = require_admin()
     if user in ("Administrator", "Guest"):
         frappe.throw(_("Recovery accounts cannot be changed here"), frappe.PermissionError)
     rows = frappe.db.sql(
