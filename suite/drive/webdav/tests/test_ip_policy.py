@@ -35,7 +35,13 @@ class TestWebDAVIPPolicy(unittest.TestCase):
         self.tracker = Mock()
         self.tracker.is_user_allowed.return_value = True
         self.db = Mock()
-        self.db.get_value.return_value = 1
+        # //// Neoffice — upstream's `Mock` answers `1` to EVERY `get_value`. Our `_refuse_outside_policy` also reads
+        # //// the account's login hours (`login_before` / `login_after`) for a password sign-in, and `1` there means
+        # //// "no login from 01:00": the password paths answered 401 at any hour but midnight. Only `enabled` is 1.
+        # //// Drop this when `_refuse_outside_policy` no longer reads the login hours from the database.
+        self.db.get_value.side_effect = lambda doctype, name=None, fieldname=None, *args, **kwargs: (
+            1 if fieldname == "enabled" else None
+        )
         self.previous_local = dict(frappe.local)
         self.addCleanup(self.restore_local)
         frappe.local.db = self.db
