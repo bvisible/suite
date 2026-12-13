@@ -26,6 +26,10 @@ class BrowserError(TypedDict):
     route: str
 
 
+# //// Neoffice — the CI of our forks asks every web method for a right or a reason it needs none (neoffice-ci,
+# //// `check_whitelist_permissions.py`), and the body of this one changed above. It stays open on purpose: any
+# //// browser reports its own uncaught error, and the rate limit below bounds it.
+# permission-check: ok a browser reports its own uncaught error, and the rate limit bounds it
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=10 * 60, ip_based=False, user_based=True)
 def errors_post(source: Source, title: str, stack: str, route: str) -> None:

@@ -1,5 +1,7 @@
 """`move_file_media_to_drive`: a deck's File-backed pictures become media nodes below it."""
 
+# //// Neoffice — for the diagnostic of the over-quota test, to drop with it
+import traceback
 from contextlib import contextmanager, redirect_stdout
 from io import StringIO
 from unittest.mock import patch
@@ -7,6 +9,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+# //// Neoffice — the two modules the diagnostic of the over-quota test spies on, to drop with it
+from suite.drive._core import nodes
+from suite.slides import drive as slides_drive
 from suite.slides.content.tests.support import delete_log
 from suite.slides.patches import move_file_media_to_drive
 from suite.slides.patches.move_file_media_to_drive import convert_deck, execute
@@ -192,6 +197,8 @@ class TestMoveFileMediaToDrive(IntegrationTestCase):
         children = frappe.db.count("Drive Node", {"parent_node": node})
         reservations = frappe.db.count("Drive Storage Reservation", {"root": root})
 
+        # //// Neoffice — filled by the diagnostic below
+        trace = {"admissions": [], "holds_log": [], "rollbacks": []}
         with deck_transactions():
             execute()
 
@@ -211,7 +218,39 @@ class TestMoveFileMediaToDrive(IntegrationTestCase):
             )
 
             frappe.db.set_value("Drive Root", root, "quota_bytes", used + sum(sizes))
-            execute()
+            # //// Neoffice — diagnostic of the CI-only failure below, to drop with its fix: what the second run asked
+            # //// of the quota, which decks it found holding a log, and who rolled the transaction back.
+            real_admit, real_holds_log, current_rollback = (
+                nodes.admit,
+                slides_drive.holds_log,
+                frappe.db.rollback,
+            )
+            trace["root before the second run"] = frappe.db.get_value(
+                "Drive Root", root, ["used_bytes", "quota_bytes"]
+            )
+
+            def spy_admit(root_name, delta, *args, **kwargs):
+                trace["admissions"].append(
+                    [delta, frappe.db.get_value("Drive Root", root_name, ["used_bytes", "quota_bytes"])]
+                )
+                return real_admit(root_name, delta, *args, **kwargs)
+
+            def spy_holds_log(deck_node):
+                trace["holds_log"].append([deck_node, real_holds_log(deck_node)])
+                return trace["holds_log"][-1][1]
+
+            def spy_rollback(*args, **kwargs):
+                trace["rollbacks"].append(
+                    [kwargs, [frame.name for frame in traceback.extract_stack(limit=4)[:-1]]]
+                )
+                return current_rollback(*args, **kwargs)
+
+            with (
+                patch.object(nodes, "admit", spy_admit),
+                patch.object(slides_drive, "holds_log", spy_holds_log),
+                patch.object(frappe.db, "rollback", spy_rollback),
+            ):
+                execute()
 
         _, elements = self.body()
         # //// Neoffice — says what the run saw when an element stays on its legacy URL: it failed in CI alone (fresh
@@ -220,7 +259,9 @@ class TestMoveFileMediaToDrive(IntegrationTestCase):
             "root now": frappe.db.get_value("Drive Root", root, ["used_bytes", "quota_bytes"]),
             "root before": [used, used + sum(sizes)],
             "sizes": sizes,
-            "failures": failure_logs(self.deck.name),
+            # //// Neoffice — the entries of the diagnostic, to drop with it
+            "failures": [log[:160] for log in failure_logs(self.deck.name)],
+            "trace": trace,
         }
         for element in elements:
             # //// Neoffice — the same assertion as upstream's, with what the run saw as its message
