@@ -214,8 +214,19 @@ class TestMoveFileMediaToDrive(IntegrationTestCase):
             execute()
 
         _, elements = self.body()
+        # //// Neoffice — says what the run saw when an element stays on its legacy URL: it failed in CI alone (fresh
+        # //// site, erpnext installed) and passed on every bench we have, and its failure carried no reason.
+        seen = {
+            "root now": frappe.db.get_value("Drive Root", root, ["used_bytes", "quota_bytes"]),
+            "root before": [used, used + sum(sizes)],
+            "sizes": sizes,
+            "failures": failure_logs(self.deck.name),
+        }
         for element in elements:
-            self.assertEqual(frappe.db.get_value("Drive Node", element["src"], "parent_node"), node)
+            # //// Neoffice — the same assertion as upstream's, with what the run saw as its message
+            self.assertEqual(
+                frappe.db.get_value("Drive Node", element["src"], "parent_node"), node, msg=str(seen)
+            )
 
     def test_a_file_that_cannot_be_read_fails_its_deck_and_the_others_still_convert(self):
         suffix = frappe.generate_hash(6)
