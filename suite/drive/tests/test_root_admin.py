@@ -311,7 +311,9 @@ class TestUserOffboarding(IntegrationTestCase):
             self.assertFalse(frappe.db.exists("Drive Favourite", {"user": email}))
             self.assertFalse(frappe.db.exists("Drive Notification", {"to_user": email}))
             self.assertEqual(frappe.db.get_value("Drive Activity", activity, "actor"), email)
-            self.assertTrue(frappe.db.exists("Drive Grant", {"node": root, "principal": email}))
+            # //// Neoffice — upstream asserts the grant survives: it gave the next account made with the address the
+            # //// former holder's documents (maintenance#4091, see test_address_reuse.py).
+            self.assertFalse(frappe.db.exists("Drive Grant", {"node": root, "principal": email}))
             self.assertEqual(frappe.db.get_value("Drive Root", root, "state"), "Archived")
 
             replacement = frappe.get_doc(

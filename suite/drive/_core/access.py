@@ -1407,8 +1407,16 @@ def _refuse_borrowed_link_token(node: Mapping, principal: str, role: int) -> Non
 def _personal_root_owner(node: Mapping) -> str | None:
     """Answer the user whose Personal root holds `node`, or None in the Shared root."""
     root_id = node.get("name") if node.get("kind") == "root" else node.get("root")
-    root = frappe.db.get_value("Drive Root", root_id, ["kind", "user"], as_dict=True)
-    return root.user if root and root.kind == "Personal" else None
+    root = frappe.db.get_value("Drive Root", root_id, ["kind", "user", "state", "creation"], as_dict=True)
+    if not root or root.kind != "Personal":
+        return None
+    # //// Neoffice — a root whose address has no account, or an archived one older than the account that holds the
+    # //// address today, is a former holder's (maintenance#4091). It has no owner: otherwise a share with everyone
+    # //// writes a right back for the address (`_keep_owner_manage`), and fails when no account holds it.
+    born = frappe.db.get_value("User", root.user, "creation")
+    if not born or (root.state == "Archived" and root.creation < born):
+        return None
+    return root.user
 
 
 def _refuse_owner_loss(

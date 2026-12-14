@@ -5,6 +5,9 @@
 from __future__ import annotations
 
 import mimetypes
+
+# //// Neoffice — `datetime` types the `before` of `revoke_user_grants`.
+from datetime import datetime
 from uuid import uuid4
 
 import frappe
@@ -183,6 +186,19 @@ def provision_personal_root(user: str, *, title: str = "My Drive") -> str | None
     if current:
         return current
     return create_root(kind=PERSONAL, title=title, user=user).name
+
+
+# //// Neoffice — added (no upstream equivalent): maintenance#4091, see `on_user_trash` and `after_user_insert`.
+def revoke_user_grants(user: str, *, before: datetime | str | None = None) -> None:
+    """Delete the grants that name `user`: all of them, or those made before `before`.
+
+    The Drive gives its rights to an e-mail address. An address deleted and then used again is another
+    account: what named the former holder must not reach it. The documents stay where they are.
+    """
+    filters: dict = {"principal": user}
+    if before:
+        filters["creation"] = ("<", before)
+    frappe.db.delete("Drive Grant", filters)
 
 
 def archive_personal_root(user: str) -> str | None:

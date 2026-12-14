@@ -7,24 +7,34 @@ import frappe
 
 def after_user_insert(doc, method: str | None = None) -> None:
     """Give a new ordinary user a Personal Drive root."""
-    from suite.drive._core.roots import provision_personal_root
+    # //// Neoffice — `revoke_user_grants`: maintenance#4091, see its call below.
+    from suite.drive._core.roots import provision_personal_root, revoke_user_grants
 
+    # //// Neoffice — a grant can only name an account that exists, so one older than this account names a former
+    # //// holder of its address, deleted before `on_user_trash` revoked them (maintenance#4091).
+    if doc.name not in ("Guest", "Administrator"):
+        revoke_user_grants(doc.name, before=doc.creation)
     provision_personal_root(doc.name)
 
 
 def on_user_trash(doc, method: str | None = None) -> None:
     """Offboard a Drive user: archive the root, discard their private records.
 
-    The node tree, its grants, its byte charges, and every attributed record
-    stay exactly as they are. Only the rows keyed by the departing email that
-    carry no shared meaning go, so recreating the address cannot hand the next
-    person the previous one's recents, favourites, or notification inbox.
+    The node tree, its byte charges, and every attributed record stay exactly as
+    they are. The rows keyed by the departing email that carry no shared meaning
+    go, and so do the grants that name it, so recreating the address cannot hand
+    the next person the previous one's documents, recents, favourites or inbox.
     """
     from suite.drive._core.activity import discard_personal_records
-    from suite.drive._core.roots import archive_personal_root
+
+    # //// Neoffice — `revoke_user_grants`: maintenance#4091, see its call below.
+    from suite.drive._core.roots import archive_personal_root, revoke_user_grants
 
     archive_personal_root(doc.name)
     discard_personal_records(doc.name)
+    # //// Neoffice — upstream keeps the grants: the Drive gives its rights to an e-mail address, so the next
+    # //// account made with it read and changed the former holder's documents (maintenance#4091).
+    revoke_user_grants(doc.name)
     # //// Neoffice — the row of the user's own Drive settings goes with the user. It is named by the e-mail
     # //// (`field:user`), so the row a deleted user leaves behind is picked up by the NEXT account made with the same
     # //// address, from anywhere (the desk, a sign-up, a portal re-inviting someone removed), and carries the previous

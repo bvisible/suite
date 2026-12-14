@@ -565,6 +565,9 @@ the row and say why; never delete a row to get a green run.
 | `frontend/src/apps/drive/files/pages/FilesPage.vue` | present | `<NewOfficeFileDialog` | the Drive's New menu makes our Office files (Writer, Sheets and Slides of upstream are not offered) |
 | `frontend/src/apps/drive/files/internal/format.ts` | present | `pageLocale\(\)` | maintenance#1321: sizes and dates are written in the reader's language, not the browser's |
 | `suite/drive/_core/roots.py` | present | `for name in roots\[:1\] if active else roots` | maintenance#4088: switching an account off never depends on how many Personal Roots it has; upstream raises and the account stays enabled. |
+| `suite/drive/_core/access.py` | present | `root\.state == "Archived" and root\.creation < born` | maintenance#4091: a former holder's root has no owner, so sharing it writes no right back for the address. |
+| `suite/drive/install.py` | present | `revoke_user_grants\(doc\.name\)` | maintenance#4091: a deleted account's Drive grants go with it; upstream keeps them and the next account with that address gets its documents. |
+| `suite/drive/install.py` | present | `revoke_user_grants\(doc\.name, before=doc\.creation\)` | maintenance#4091: a new account drops the grants its address carried before it existed. |
 | `suite/drive/webdav/auth.py` | present | `login hours` | a password sign-in on WebDAV obeys the account's login hours and forced password change |
 | `suite/drive/wopi/token.py` | present | `Neoffice` | the editors' signed tokens are ours (added file): upstream has no such module |
 | `.gitignore` | absent | `(?m)^/suite/\*\*/content/dist/` | the Writer, Sheets and Slides server bundles are committed by the build bot: upstream ignores them, and without them 344 server tests fail on CI |
