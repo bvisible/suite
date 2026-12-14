@@ -564,6 +564,7 @@ the row and say why; never delete a row to get a green run.
 | `frontend/src/apps/drive/files/features/preview/FilePreviewSurface.vue` | present | `<CraftPreview` | Office files (docx, xlsx, pptx, pdf and their imports) open in our Craft editors from the Drive's file page |
 | `frontend/src/apps/drive/files/pages/FilesPage.vue` | present | `<NewOfficeFileDialog` | the Drive's New menu makes our Office files (Writer, Sheets and Slides of upstream are not offered) |
 | `frontend/src/apps/drive/files/internal/format.ts` | present | `pageLocale\(\)` | maintenance#1321: sizes and dates are written in the reader's language, not the browser's |
+| `suite/drive/_core/roots.py` | present | `for name in roots\[:1\] if active else roots` | maintenance#4088: switching an account off never depends on how many Personal Roots it has; upstream raises and the account stays enabled. |
 | `suite/drive/webdav/auth.py` | present | `login hours` | a password sign-in on WebDAV obeys the account's login hours and forced password change |
 | `suite/drive/wopi/token.py` | present | `Neoffice` | the editors' signed tokens are ours (added file): upstream has no such module |
 | `.gitignore` | absent | `(?m)^/suite/\*\*/content/dist/` | the Writer, Sheets and Slides server bundles are committed by the build bot: upstream ignores them, and without them 344 server tests fail on CI |

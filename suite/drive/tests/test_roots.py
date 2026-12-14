@@ -220,6 +220,31 @@ class TestRootLifecycle(IntegrationTestCase):
         with self.assertRaises(DriveConflict):
             self._personal_root()
 
+    # //// Neoffice — the two accounts upstream refused to switch off (see `set_user_active`), saved as the desk saves them.
+    def _switch(self, enabled: int) -> None:
+        user = frappe.get_doc("User", self.user)
+        user.enabled = enabled
+        user.save(ignore_permissions=True)
+        self.assertEqual(frappe.db.get_value("User", self.user, "enabled"), enabled)
+
+    def test_an_account_with_no_personal_root_is_switched_off_and_on(self):
+        self._switch(0)
+        self._switch(1)
+        self.assertFalse(frappe.db.exists("Drive Root", {"user": self.user, "kind": "Personal"}))
+
+    def test_an_address_used_again_is_switched_off_and_gets_back_its_newest_root_only(self):
+        former = self._personal_root()
+        frappe.db.set_value("Drive Root", former.name, "state", "Archived", update_modified=False)
+        current = self._personal_root()
+
+        def states():
+            return [frappe.db.get_value("Drive Root", root.name, "state") for root in (former, current)]
+
+        self._switch(0)
+        self.assertEqual(states(), ["Archived", "Archived"])
+        self._switch(1)
+        self.assertEqual(states(), ["Archived", "Active"])
+
     def test_an_archived_personal_root_does_not_block_a_new_active_root(self):
         first = self._personal_root()
         metadata = frappe.get_doc("Drive Root", first.name)

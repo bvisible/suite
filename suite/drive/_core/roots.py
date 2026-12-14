@@ -203,20 +203,34 @@ def archive_personal_root(user: str) -> str | None:
     return root
 
 
-def set_user_active(user: str, *, active: bool) -> str:
-    """Preserve root identity and grants across suspension/reactivation (admin spec §4.2)."""
-    _lock_identity(PERSONAL, user)
-    roots = frappe.get_all("Drive Root", filters={"kind": PERSONAL, "user": user}, pluck="name")
-    if len(roots) != 1:
-        raise DriveConflict(_("The user must have exactly one retained Personal Root before changing access"))
-    pair = validate_root_pair(roots[0], for_update=True)
-    state = ACTIVE if active else "Archived"
-    if pair.root.state != state:
-        frappe.db.set_value("Drive Root", pair.root.name, "state", state, update_modified=False)
-        from suite.drive._core.changes import emit_for_node
+# //// Neoffice — None is the answer for an account with no Personal Root (see the comment in the body).
+def set_user_active(user: str, *, active: bool) -> str | None:
+    """Preserve root identity and grants across suspension/reactivation (admin spec §4.2).
 
-        emit_for_node(pair.root.name)
-    return pair.root.name
+    Returns the account's newest Personal Root, or None when it has none.
+    """
+    _lock_identity(PERSONAL, user)
+    # //// Neoffice — how many Personal Roots an account has never decides whether it can be switched off. Upstream
+    # //// asks for exactly one and raises otherwise, from the User's `before_save`: the account stayed enabled.
+    # //// None: an account made before Suite gave one to every account, with no Drive document. Several: the address
+    # //// of a deleted user used again (the old root is kept archived, a new one is made). Suspending archives them
+    # //// all; reactivating restores the newest only, never the root of the address's former holder.
+    roots = frappe.get_all(
+        "Drive Root",
+        filters={"kind": PERSONAL, "user": user},
+        order_by="creation desc, name desc",
+        pluck="name",
+    )
+    state = ACTIVE if active else "Archived"
+    # //// Neoffice — every root when suspending, the newest one only when reactivating.
+    for name in roots[:1] if active else roots:
+        pair = validate_root_pair(name, for_update=True)
+        if pair.root.state != state:
+            frappe.db.set_value("Drive Root", pair.root.name, "state", state, update_modified=False)
+            from suite.drive._core.changes import emit_for_node
+
+            emit_for_node(pair.root.name)
+    return roots[0] if roots else None
 
 
 def update_root(

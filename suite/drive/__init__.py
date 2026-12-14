@@ -195,7 +195,7 @@ def administration_usage() -> list[dict]:
 
 
 # //// Neoffice — `vouched_by`: see the comment in the body.
-def set_user_active(user: str, *, active: bool, vouched_by: str | None = None) -> str:
+def set_user_active(user: str, *, active: bool, vouched_by: str | None = None) -> str | None:
     """Archive or restore the same personal root during Suite's authorized User lifecycle.
 
     Takes the User identity lock before root-node/root metadata locks. Explicit grants,
