@@ -1363,7 +1363,9 @@ async function openNode(row: DriveNode, newTab = false) {
     const allowed = await confirm({
       title: __('Open external link?'),
       message: __('This link opens {0} in a new tab.', [String(origin)]),
-      confirmLabel: __('Open'),
+      //// Neoffice — the verb, with its context: "Open" alone is the status « Ouvert » in the French catalogue (see
+      //// platform/reminders.ts), so the button of this question read « Ouvert » instead of « Ouvrir » (osiris, 15.12).
+      confirmLabel: __('Open', null, 'Action'),
     })
     if (!allowed) return
     if (linkAccess(row, signedIn.value).visit)
@@ -1455,7 +1457,14 @@ function rowMenuOptions(row: DriveNode): DropdownItem[] {
       group: 'Open',
       hideLabel: true,
       options: [
-        { key: 'open', label: 'Open', icon: 'lucide-arrow-up-right', onClick: () => openNode(row) },
+        //// Neoffice — the verb, with its context: the build reads a plain `label: 'Open'` as the status « Ouvert »; the
+        //// Action context is « Ouvrir » (platform/reminders.ts says the same for its toast button).
+        {
+          key: 'open',
+          label: __('Open', null, 'Action'),
+          icon: 'lucide-arrow-up-right',
+          onClick: () => openNode(row),
+        },
         ...(can.openInNewTab
           ? [
               {
@@ -1526,7 +1535,9 @@ function rowMenuOptions(row: DriveNode): DropdownItem[] {
         ...(can.star
           ? [
               {
-                label: row.favourite ? 'Unstar' : 'Star',
+                //// Neoffice — through the catalogue: the build puts a plain `label: '…'` through __(), but not the two
+                //// words of a ternary, so the row menu said « Star » in English on a French account (osiris, 15.12).
+                label: row.favourite ? __('Unstar') : __('Star'),
                 icon: 'lucide-star',
                 onClick: () => toggleStar(row),
               },

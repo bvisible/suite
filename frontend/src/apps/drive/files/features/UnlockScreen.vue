@@ -25,11 +25,12 @@
           autocomplete="current-password"
           :disabled="form.disabled.value"
         />
+        <!-- //// Neoffice — the verb, with its context: "Open" alone is the status « Ouvert » in the French catalogue. -->
         <Button
           type="submit"
           variant="solid"
           theme="gray"
-          :label="__('Open')"
+          :label="__('Open', null, 'Action')"
           :loading="form.pending.value"
           :disabled="form.disabled.value || !form.password.value"
         />
