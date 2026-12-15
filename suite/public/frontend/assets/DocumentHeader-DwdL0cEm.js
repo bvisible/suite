@@ -1,0 +1,1 @@
+import{t as e}from"./DocumentHeader-XZF7ftot.js";export{e as default};
