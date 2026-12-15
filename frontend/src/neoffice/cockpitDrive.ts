@@ -45,7 +45,10 @@ export function useDriveCockpit(active: () => boolean): () => CockpitContext {
     if (route.name === 'files-shared-with-me') return 'shared'
     if (!folderId.value || !folder.data) return null
     if (folder.data.state === 'Trashed') return 'trash'
-    return locationOf(folder.data, discovered.data)
+    //// Neoffice — read through `roots()` (the discovered roots, else the ones the page booted with): with only the query's
+    //// answer, a folder of « My files » was read as « Shared with me » for as long as that answer was missing, and the
+    //// wrong row stayed lit in the menu.
+    return locationOf(folder.data, roots())
   })
 
   return () => {
