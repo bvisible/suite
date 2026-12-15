@@ -516,10 +516,10 @@ must stay *before* `remove_desk_access_from_suite_roles`.
 * **Frappe 15 grafts:** `suite/frappe_compat.py` carries what v16 has and v15 lacks (`db_type_is.SQLITE`,
   `rate_limit(user_based=…)`, `clear_meta_cache`), beside `uuid7` and the `typing` grafts of `suite/__init__.py`. To
   remove when the fleet runs Frappe 16.
-* **Mounted again around Drive, Meet and Calendar:** the NeoCockpit chrome (`frontend/src/shell/NeoCockpitBridge.vue`,
+* **Mounted again around Drive, Meet, Calendar and the Suite's home:** the NeoCockpit chrome (`frontend/src/shell/NeoCockpitBridge.vue`,
   framed by `frontend/src/neoffice/CockpitFrame.vue`) takes the `#rail` slot of upstream's `ShellLayout.vue` on a
   desktop; on a phone its bar stands above `MobileShell` in a wrapper of the same file (upstream's bottom bar stays
-  under the page). Mail, People, Admin and Home keep upstream's rail and bottom bar.
+  under the page). Mail, People and Admin keep upstream's rail and bottom bar.
 * **Tailwind in the build:** `css: { postcss: __dirname }` in `vite.config.ts`. Vite 8.1 searches the PostCSS config from its
   `root` (`frontend/`) and not above it, so the root `postcss.config.js` was never read and the built SPA had no utility class
   (the build log counted 46 « Unknown at rule: @tailwind » warnings). To drop when a build of upstream's tag without the line

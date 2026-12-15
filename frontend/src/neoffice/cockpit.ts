@@ -1,4 +1,5 @@
-// //// Neoffice — added file (no upstream equivalent): the Neoffice menu (NeoCockpit) around Drive, Meet and Calendar.
+// //// Neoffice — added file (no upstream equivalent): the Neoffice menu (NeoCockpit) around Drive, Meet, Calendar and
+// //// the Suite's home.
 // ////
 // //// Upstream's unified shell (v0.1.0) draws a rail of icons and, beside it, the sidebar the area teleports in. Before
 // //// that merge each of these apps mounted the Neoffice menu itself (shell/NeoCockpitBridge.vue): the module switcher,
@@ -6,7 +7,10 @@
 // //// lost the menu and the Calendar was missing from the rail of whoever has no mailbox. This file keeps what the
 // //// shell needs to bring it back: which areas the menu frames, what each one puts in it, and whether it is up.
 // ////
-// //// The menu is served by neoffice_theme (neocockpit.global.js). Mail, People, Admin and Home keep upstream's rail.
+// //// The menu is served by neoffice_theme (neocockpit.global.js). Mail, People and Admin keep upstream's rail. The home
+// //// is the « Home » tab of the phone's bottom bar, reached from Drive and Meet: without the menu it was a page with no
+// //// way to the ERP or the other apps (15.12). It lights the Drive's icon in the row of the apps: it is where documents
+// //// are made and found, and an identity of its own would put one more icon, under a name nobody knows, in that row.
 // //// A phone has the menu's bar above the page (menu button, search, bell; its menu ends with the row of the apps,
 // //// as in every Neoffice app) and keeps upstream's bottom bar under it. When the menu cannot load, the rail and the
 // //// area's own sidebar are drawn instead, as before.
@@ -56,8 +60,11 @@ export interface CockpitApp {
   logo: string
 }
 
+const DRIVE: CockpitApp = { name: 'drive', title: 'Drive', logo: NEOFFICE_APP_ICONS.drive }
+
 const COCKPIT_APPS = new Map<string, CockpitApp>([
-  ['files', { name: 'drive', title: 'Drive', logo: NEOFFICE_APP_ICONS.drive }],
+  ['home', DRIVE],
+  ['files', DRIVE],
   ['meet', { name: 'meet', title: 'Meet', logo: NEOFFICE_APP_ICONS.meet }],
   ['calendar', { name: 'calendar', title: 'Calendar', logo: NEOFFICE_APP_ICONS.calendar }],
 ])

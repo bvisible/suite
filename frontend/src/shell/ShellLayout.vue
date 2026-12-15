@@ -25,9 +25,9 @@
       :scroll="scrollOwner === 'shell'"
       class="h-full suite-area-shell"
     >
-      <!-- //// Neoffice — on Drive, Meet and Calendar the Neoffice menu stands where the rail and the area's sidebar
+      <!-- //// Neoffice — on Drive, Meet, Calendar and the Suite's home the Neoffice menu stands where the rail and the area's sidebar
            stood: it carries the modules, the search, Nora and the area's own entries (neoffice/cockpit.ts). Mail,
-           People, Admin and Home keep upstream's rail; so does an area whose menu could not load. A phone has the
+           People and Admin keep upstream's rail; so does an area whose menu could not load. A phone has the
            menu's bar too (below). //// -->
       <template v-if="cockpitShown && cockpitAreaId" #rail>
         <CockpitFrame :area="cockpitAreaId" />
@@ -52,10 +52,10 @@
       </ContentPane>
     </DesktopShell>
 
-    <!-- //// Neoffice — on a phone too, Drive, Meet and Calendar carry the Neoffice menu: its bar (menu button, search,
+    <!-- //// Neoffice — on a phone too, Drive, Meet, Calendar and the Suite's home carry the Neoffice menu: its bar (menu button, search,
          bell) stands above the page, and its menu ends with the row of the apps (the ERP, NeoMail, Calendar, Drive,
          Meet…) as in every other Neoffice app. Upstream's phone shell had no way out of these areas but its own bottom
-         bar (osiris, 15.12). The bottom bar stays under the page. Without the menu (Mail, People, Admin, Home, an area
+         bar (osiris, 15.12). The bottom bar stays under the page. Without the menu (Mail, People, Admin, an area
          it could not load for) the wrapper is no box at all and the shell is upstream's. //// -->
     <div v-else :class="cockpitShown ? 'suite-phone-cockpit' : 'contents'">
       <CockpitFrame v-if="cockpitShown && cockpitAreaId" :area="cockpitAreaId" />
