@@ -186,10 +186,13 @@ class TestMailAccountRecovery(IntegrationTestCase):
             account.validate_email_assigned(email=person)
 
     def test_a_filter_is_refused_as_a_request_key(self):
-        # live traffic only reports a JSON object sent for a `str` of this module (it defers its annotations), where
-        # tests refuse it on their own: play the live request, where the endpoint's own check is the only refusal
+        # the type check refuses a JSON object sent for a `str` of this module first, at every site since 15.12.2026
+        # (no site key): hand the arguments over as the request sent them, where the endpoint's own check refuses
         self.enterContext(
-            patch("frappe.utils.typing_validations._enforce_deferred_annotations", return_value=False)
+            patch(
+                "frappe.utils.typing_validations.transform_parameter_types",
+                side_effect=lambda func, args, kwargs: (args, kwargs),
+            )
         )
         frappe.set_user("Guest")
         any_request = [
