@@ -1078,8 +1078,9 @@ const newOptions = computed<DropdownItem[]>(() => {
       group: 'Create',
       options: [
         {
+          //// Neoffice — through the catalog: « Folder » and « Link » of the New menu were English on the page of a French account.
           ...typedOption(
-            'Folder',
+            __('Folder'),
             { kind: 'folder', title: 'Folder', mime: null, content_doctype: null },
             () => create('folder'),
           ),
@@ -1108,8 +1109,9 @@ const newOptions = computed<DropdownItem[]>(() => {
             },
           ),
         ),
+        //// Neoffice — through the catalog: « Folder » and « Link » of the New menu were English on the page of a French account.
         typedOption(
-          'Link',
+          __('Link'),
           { kind: 'link', title: 'Link', mime: null, content_doctype: null },
           () => create('link'),
         ),
