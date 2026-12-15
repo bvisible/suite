@@ -1,0 +1,1 @@
+import{t as e}from"./copies-SCIcFdpu.js";export{e as copyEntries};
