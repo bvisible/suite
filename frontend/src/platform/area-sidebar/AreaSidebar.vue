@@ -1,5 +1,6 @@
 <template>
-  <Teleport v-if="!isPhone" defer :to="`#${AREA_SIDEBAR_TARGET_ID}`">
+  <!-- //// Neoffice — nothing is drawn on a desktop while the Neoffice menu frames the area (areaSidebarFramed). //// -->
+  <Teleport v-if="!isPhone && !areaSidebarFramed" defer :to="`#${AREA_SIDEBAR_TARGET_ID}`">
     <Sidebar
       :width="AREA_SIDEBAR_WIDTH"
       :collapsible="false"
@@ -32,7 +33,8 @@
     </Sidebar>
   </Teleport>
 
-  <BottomSheet v-else v-model:open="sheetOpen" :title="sheetTitle ? title : undefined">
+  <!-- //// Neoffice — `v-else-if`: on a desktop with the Neoffice menu there is neither the sidebar nor the sheet. //// -->
+  <BottomSheet v-else-if="isPhone" v-model:open="sheetOpen" :title="sheetTitle ? title : undefined">
     <div
       :data-area-sidebar="area"
       class="area-sidebar-sheet px-3"
@@ -69,6 +71,8 @@ import { showSettings } from '@/platform/settings'
 import {
   AREA_SIDEBAR_FOOTER_KEY,
   AREA_SIDEBAR_TARGET_ID,
+  //// Neoffice — `areaSidebarFramed`, read above.
+  areaSidebarFramed,
   isPhone,
   OPEN_AREA_SIDEBAR_EVENT,
   trackAreaSidebar,

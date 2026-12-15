@@ -24,7 +24,9 @@ const FULL_ACCOUNT = {
 const PLAIN_ACCOUNT = {
 	is_jmap_configured: false,
 	roles: { system_manager: false, suite_admin: false },
-	capabilities: { jmap: false, systemManager: false },
+	//// Neoffice — an account with no mailbox and no desk seat: the Calendar is not its own either (maintenance#1387).
+	can_use_calendar: false,
+	capabilities: { jmap: false, calendar: false, systemManager: false },
 };
 
 async function openSettingsFromRail(page: Page) {

@@ -201,4 +201,10 @@ def get_logged_in_user() -> dict | None:
         "roles": [role.role for role in user_doc.roles],
         "is_jmap_configured": can_use_mail(user),
         "is_mail_server_configured": mail.is_server_configured(),
+        # //// Neoffice — whether the person has a calendar one way or the other. Upstream opens the Calendar area to
+        # //// the people who have a mail account (`is_jmap_configured`) and shows « Calendar is unavailable » to the
+        # //// others. A desk user without a mailbox has the calendar kept in Neoffice (suite/calendar/local.py) or
+        # //// the mailbox the calendar page makes on first visit (suite/mail/events.py), so the shell must not hide
+        # //// the area from them. A portal (Website) user has neither (maintenance#1387).
+        "can_use_calendar": can_use_mail(user) or user_doc.user_type == "System User",
     }

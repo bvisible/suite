@@ -441,6 +441,9 @@ marker can reach (seen 2026-09-13 on the Drive i18n pushes, `a50ed547b4`).
 | `frontend/src/apps/meet/client/contract.json` | generated from the Python route contract (`suite/meet/http/routes.py`, `pnpm generate:contract`): the guest `sessionStatus` route we added shows here, and the marker lives in the Python route. |
 | `frontend/src/apps/meet/client/generated.ts` | generated from `contract.json` (header « Do not edit »): a comment would be erased by the next generation and fail `check:contract`. The marker lives in the route. |
 | `frontend/src/apps/meet/client/validators.ts` | generated from `contract.json`, same reason. |
+| `frontend/src/platform/transport/contract.json` | generated from the Python route contract (`suite/api/routes.py`, `pnpm generate:contract`): the `can_use_calendar` field of the account we added shows here, and the marker lives in the Python route. |
+| `frontend/src/platform/transport/generated.ts` | generated from `contract.json` (header « Do not edit »): a comment would be erased by the next generation and fail `check:contract`. The marker lives in the route. |
+| `frontend/src/platform/transport/validators.ts` | generated from `contract.json`, same reason. |
 
 ### Hunks no comment can reach
 

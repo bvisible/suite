@@ -5,6 +5,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   AreaSidebar,
   AreaSidebarFooter,
+  //// Neoffice — `areaSidebarFramed`, for the test of the Neoffice menu below.
+  areaSidebarFramed,
   AreaSidebarTarget,
   hasAreaSidebar,
 } from '@/platform/area-sidebar'
@@ -24,7 +26,11 @@ vi.mock('frappe-ui', async () => ({
 }))
 
 let cleanup: (() => void) | undefined
-afterEach(() => cleanup?.())
+afterEach(() => {
+  cleanup?.()
+  //// Neoffice — a test that framed the area leaves it as it found it.
+  areaSidebarFramed.value = false
+})
 
 async function mountShell() {
   const loading = ref(true)
@@ -112,5 +118,21 @@ describe('AreaSidebar on desktop', () => {
     expect(footer).not.toBeNull()
     expect(panel?.contains(footer!)).toBe(false)
     expect(sidebar()?.lastElementChild?.contains(footer!)).toBe(true)
+  })
+})
+
+//// Neoffice — the area's entries are in the Neoffice menu, not in this sidebar, while the menu frames the area.
+describe('AreaSidebar while the Neoffice menu frames the area', () => {
+  it('draws nothing on a desktop, and draws again when the menu goes away', async () => {
+    const { loading, sidebar } = await mountShell()
+    loading.value = false
+    areaSidebarFramed.value = true
+    await nextTick()
+    expect(sidebar()).toBeNull()
+    expect(document.querySelector('[data-area-sidebar]')).toBeNull()
+
+    areaSidebarFramed.value = false
+    await nextTick()
+    expect(sidebar()?.querySelector("[data-panel='files']")).not.toBeNull()
   })
 })

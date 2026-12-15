@@ -1,7 +1,8 @@
 import type { Component, InjectionKey } from 'vue'
 import type { RouteLocationRaw, RouteRecordRaw } from 'vue-router'
 
-export type PlatformCapability = 'jmap' | 'systemManager' | 'suiteAdmin'
+//// Neoffice — `calendar`: the person has a calendar, with or without a mailbox (platform/session/index.ts).
+export type PlatformCapability = 'jmap' | 'calendar' | 'systemManager' | 'suiteAdmin'
 
 export type ShellFrame = 'shell' | 'none'
 export type ScrollOwner = 'shell' | 'content'

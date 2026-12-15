@@ -34,7 +34,10 @@ export const calendarArea: AreaDefinition = {
   label: () => __('Calendar'),
   icon: CalendarIcon,
   to: '/calendar',
-  requires: ['jmap'],
+  //// Neoffice — `calendar`, not `jmap`: a desk user without a mailbox has the calendar kept in Neoffice
+  //// (suite/calendar/local.py), and the route guard (router.ts) gives it to them; gating on `jmap` hid the area from
+  //// them and showed « Calendar is unavailable » (maintenance#1387).
+  requires: ['calendar'],
   badgeNoun: () => __('upcoming'),
   phonePlacement: 'account',
   menuIcon: 'lucide-calendar',

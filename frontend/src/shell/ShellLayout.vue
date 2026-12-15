@@ -25,12 +25,19 @@
       :scroll="scrollOwner === 'shell'"
       class="h-full suite-area-shell"
     >
-      <template v-if="railShown" #rail>
+      <!-- //// Neoffice — on Drive, Meet and Calendar the Neoffice menu stands where the rail and the area's sidebar
+           stood: it carries the modules, the search, Nora and the area's own entries (neoffice/cockpit.ts). Mail,
+           People, Admin, Home and a phone keep upstream's rail; so does an area whose menu could not load. //// -->
+      <template v-if="cockpitShown && cockpitAreaId" #rail>
+        <CockpitFrame :area="cockpitAreaId" />
+      </template>
+      <template v-else-if="railShown" #rail>
         <Rail :areas="areas" :badges="badges">
           <template #bell><slot name="bell" /></template>
         </Rail>
       </template>
-      <template #sidebar>
+      <!-- //// Neoffice — no sidebar slot while the menu frames the area: the menu is the sidebar. //// -->
+      <template v-if="!cockpitShown" #sidebar>
         <AreaSidebarTarget />
       </template>
       <ContentPane :scroll="scrollOwner">
@@ -95,7 +102,10 @@ import { Button, DesktopShell, MobileShell } from 'frappe-ui'
 import { computed, defineAsyncComponent, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { AreaSidebarTarget } from '@/platform/area-sidebar'
+import { cockpitAppFor, cockpitFailed } from '@/neoffice/cockpit'
+//// Neoffice — the Neoffice menu around Drive, Meet and Calendar (neoffice/cockpit.ts).
+import CockpitFrame from '@/neoffice/CockpitFrame.vue'
+import { areaSidebarFramed, AreaSidebarTarget } from '@/platform/area-sidebar'
 import type { AreaBadge, AreaDefinition, ScrollOwner, ShellFrame } from '@/platform/contracts'
 import { shellPhoneChromeRequested } from '@/platform/phone-chrome'
 import { railHidden } from '@/platform/rail'
@@ -144,6 +154,21 @@ const unavailable = computed(() => {
     ? describeUnavailable(area.label(), missing, !!session.user.value?.is_mail_server_configured)
     : null
 })
+//// Neoffice — the menu frames the area on a desktop, when the rail would be there (a document opened full screen
+//// hides it), the area is available, and the menu has not failed to load.
+const cockpitAreaId = computed(() =>
+  cockpitAppFor(activeArea.value?.id) ? activeArea.value?.id : undefined,
+)
+const cockpitShown = computed(
+  () =>
+    !!cockpitAreaId.value &&
+    railShown.value &&
+    !unavailable.value &&
+    !cockpitFailed.value &&
+    session.status.value === 'authenticated',
+)
+watch(cockpitShown, (shown) => (areaSidebarFramed.value = shown), { immediate: true })
+onUnmounted(() => (areaSidebarFramed.value = false))
 const showGuestSurface = computed(
   () =>
     session.status.value === 'guest' &&

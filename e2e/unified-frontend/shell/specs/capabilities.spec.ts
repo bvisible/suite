@@ -2,8 +2,14 @@ import { expect, test } from "@playwright/test";
 
 import { patchAccount } from "../../helpers/shell";
 
-test("an account without jmap sees no Mail or Calendar rail item", async ({ page }) => {
-	await patchAccount(page, { is_jmap_configured: false, capabilities: { jmap: false } });
+//// Neoffice — the Calendar no longer needs a mailbox: a desk user without one has the local calendar (maintenance#1387).
+//// An account with neither a mailbox nor a desk seat (`can_use_calendar: false`) is the one that sees no Calendar item.
+test("an account without jmap or a desk seat sees no Mail or Calendar rail item", async ({ page }) => {
+	await patchAccount(page, {
+		is_jmap_configured: false,
+		can_use_calendar: false,
+		capabilities: { jmap: false, calendar: false },
+	});
 	await page.goto("/home");
 	const rail = page.getByRole("navigation", { name: "Areas" });
 	await expect(rail.getByRole("link", { name: "Home" })).toBeVisible();
@@ -30,7 +36,8 @@ test("a direct /mail URL answers with the unavailable surface and keeps the URL"
 	expect(productRequests).toEqual([]);
 });
 
-for (const area of ["mail", "calendar"]) {
+//// Neoffice — only Mail still needs a mailbox: the Calendar is the person's own, with or without one (tests below).
+for (const area of ["mail"]) {
 	test(`/${area} tells a person without a Mail account to ask their admin`, async ({ page }) => {
 		await patchAccount(page, {
 			is_jmap_configured: false,
@@ -43,10 +50,39 @@ for (const area of ["mail", "calendar"]) {
 	});
 }
 
-test("a direct /calendar URL answers with the unavailable surface", async ({ page }) => {
-	await patchAccount(page, { is_jmap_configured: false, capabilities: { jmap: false } });
+//// Neoffice — no « you don't have a Mail account » screen on /calendar for a desk user without a mailbox.
+test("a desk user without a mailbox keeps the Calendar in the rail and on /calendar", async ({ page }) => {
+	await patchAccount(page, {
+		is_jmap_configured: false,
+		is_mail_server_configured: true,
+		can_use_calendar: true,
+		capabilities: { jmap: false },
+	});
+	await page.goto("/home");
+	const rail = page.getByRole("navigation", { name: "Areas" });
+	await expect(rail.getByRole("link", { name: "Mail" })).toHaveCount(0);
+	await expect(rail.getByRole("link", { name: "Calendar" })).toBeVisible();
+
+	await page.goto("/calendar");
+	await expect(page.getByRole("heading", { name: /Calendar is unavailable/i })).toHaveCount(0);
+	await expect(page.getByText("You don't have a Mail account.")).toHaveCount(0);
+});
+
+//// Neoffice — an account with no calendar at all still gets the unavailable page, with the generic reason (not a mailbox one).
+test("a direct /calendar URL answers with the unavailable surface, without a word about mail, for an account that has no calendar", async ({
+	page,
+}) => {
+	await patchAccount(page, {
+		is_jmap_configured: false,
+		is_mail_server_configured: true,
+		can_use_calendar: false,
+		capabilities: { jmap: false, calendar: false },
+	});
 	await page.goto("/calendar");
 	await expect(page.getByRole("heading", { name: /Calendar is unavailable/i })).toBeVisible();
+	//// Neoffice — the reason is the generic one: nothing here is about a mailbox.
+	await expect(page.getByText("Your account does not have the capability required for this area.")).toBeVisible();
+	await expect(page.getByText("You don't have a Mail account.")).toHaveCount(0);
 	await expect(page).toHaveURL(/\/calendar$/);
 });
 

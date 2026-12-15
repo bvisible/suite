@@ -21,11 +21,17 @@ const products = new Set(
 const boundaryDebtGroups = [
   //// Neoffice — the clock and the date locale of the reader are helpers of the fork (src/neoffice/clock.ts, boot/dateLocale.ts):
   //// the products read them, as they read platform. The way out is a home for them in platform, which is upstream's folder.
+  //// Neoffice — the Neoffice menu around Drive, Meet and Calendar (src/neoffice/cockpit.ts) is read by the shell, which draws it,
+  //// and by the calendar sidebar, which says what goes in it. Same way out as the clock: a home for it in platform.
   {
     owner: 'Neoffice',
     removal:
       'Move src/neoffice/clock.ts and boot/dateLocale.ts into platform when upstream has a home for the reader locale.',
     entries: [
+      //// Neoffice — read by the shell, which draws the menu, and by the calendar sidebar, which says what goes in it.
+      'calendar/components/AppSidebar.vue|@/neoffice/cockpit',
+      'shell/ShellLayout.vue|@/neoffice/cockpit',
+      'shell/ShellLayout.vue|@/neoffice/CockpitFrame.vue',
       'calendar/components/EventDetail.vue|@/neoffice/clock',
       'calendar/components/Modals/EventModal.vue|@/neoffice/clock',
       'calendar/components/UpcomingEvents.vue|@/neoffice/clock',

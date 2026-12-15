@@ -15,6 +15,11 @@ export const AREA_SIDEBAR_FOOTER_KEY: InjectionKey<Readonly<Ref<HTMLElement | nu
 
 export const isPhone = isPhoneWidth
 
+//// Neoffice — set by the shell while the Neoffice menu (neoffice/cockpit.ts) is drawn beside the content in place of
+//// the rail and this sidebar: the area's entries are in the menu then, and the sidebar is not drawn (nor teleported
+//// to a target that is not there).
+export const areaSidebarFramed = ref(false)
+
 const mounted = ref<Readonly<Record<string, number>>>({})
 
 export function openAreaSidebar(area: string): void {

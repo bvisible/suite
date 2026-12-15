@@ -30,8 +30,10 @@ describe('session', () => {
     await session.refresh()
     expect(session.status.value).toBe('authenticated')
     expect(session.user.value).toMatchObject({ id: 'user@example.com', fullName: 'Server Name' })
+    //// Neoffice — `calendar` is part of the capabilities now (a mail account has one).
     expect(session.capabilities.value).toEqual({
       jmap: true,
+      calendar: true,
       systemManager: true,
       suiteAdmin: false,
     })
@@ -45,14 +47,36 @@ describe('session', () => {
     let answer: (account: Record<string, unknown>) => void = () => {}
     const request = vi.fn(() => new Promise((resolve) => (answer = resolve)))
     const session = createSession(fromPartial<Transport>({ request }))
-    expect(session.capabilities.value).toEqual({ jmap: false, systemManager: false })
+    //// Neoffice — `calendar` is part of the capabilities now, false until the account answers.
+    expect(session.capabilities.value).toEqual({
+      jmap: false,
+      calendar: false,
+      systemManager: false,
+    })
     answer({ name: 'user@example.com', roles: [] })
     await session.refresh()
     expect(session.capabilities.value).toEqual({
       jmap: false,
+      //// Neoffice — an account with no mailbox and no `can_use_calendar` has no calendar either.
+      calendar: false,
       systemManager: false,
       suiteAdmin: false,
     })
+  })
+
+  //// Neoffice — the Calendar area is open to whoever has a calendar, with or without a mailbox (maintenance#1387).
+  it.each([
+    ['a mail account', { is_jmap_configured: true }, true],
+    ['a desk user without a mailbox', { is_jmap_configured: false, can_use_calendar: true }, true],
+    ['a portal user', { is_jmap_configured: false, can_use_calendar: false }, false],
+    ['an answer that says nothing of it', { is_jmap_configured: false }, false],
+  ])('grants the calendar to %s: %j', async (_name, account, calendar) => {
+    document.cookie = 'user_id=user%40example.com; path=/'
+    const request = vi.fn(async () => ({ name: 'user@example.com', roles: [], ...account }))
+    const session = createSession(fromPartial<Transport>({ request }))
+    await session.refresh()
+    expect(hasCapabilities(['calendar'], session)).toBe(calendar)
+    expect(hasCapabilities(['jmap'], session)).toBe(account.is_jmap_configured)
   })
 
   it('grants business administration from Suite Admin independently of System Manager', async () => {
@@ -170,7 +194,12 @@ describe('session', () => {
     await loading
     expect(session.user.value).toBeNull()
     expect(session.status.value).toBe('guest')
-    expect(session.capabilities.value).toEqual({ jmap: false, systemManager: false })
+    //// Neoffice — `calendar` is part of the capabilities now.
+    expect(session.capabilities.value).toEqual({
+      jmap: false,
+      calendar: false,
+      systemManager: false,
+    })
   })
 
   it('keeps guests idle until login supplies an identity', async () => {
@@ -205,6 +234,11 @@ describe('session', () => {
     await session.refresh()
     expect(session.status.value).toBe('guest')
     expect(session.user.value).toBeNull()
-    expect(session.capabilities.value).toEqual({ jmap: false, systemManager: false })
+    //// Neoffice — `calendar` is part of the capabilities now.
+    expect(session.capabilities.value).toEqual({
+      jmap: false,
+      calendar: false,
+      systemManager: false,
+    })
   })
 })

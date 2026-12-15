@@ -68,6 +68,8 @@ class Account(TypedDict):
     setup_required: bool
     needs_welcome: bool
     get_started_hidden: bool
+    # //// Neoffice — the shell shows the Calendar area to a desk user without a mailbox (suite/api/account.py).
+    can_use_calendar: bool
 
 
 class AccountUpdate(TypedDict):

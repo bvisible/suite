@@ -28,10 +28,13 @@ import {
   viewLabel,
   type MobileView,
 } from '@/apps/calendar/utils/mobileView'
+//// Neoffice — the calendars in the Neoffice menu, when it frames the area (neoffice/cockpit.ts).
+import { cockpitSettingsSection, useCockpitContext } from '@/neoffice/cockpit'
 import { AccountSwitcher, AreaSidebar, AreaSidebarFooter } from '@/platform/area-sidebar'
 import AdaptiveDropdown from '@/platform/feedback/AdaptiveDropdown.vue'
 
-const { events, selectedEvent, isMobile } = defineProps<{
+//// Neoffice — `calendarColor`, `erpScope` and `erpScoped` are read by the Neoffice menu's list below too.
+const { events, selectedEvent, isMobile, calendarColor, erpScope, erpScoped } = defineProps<{
   isMobile: boolean
   month?: number
   year?: number
@@ -134,6 +137,65 @@ const {
 
 const switchAccount = (accountId: string) =>
   router.push({ name: route.name, params: { ...route.params, accountId } })
+
+//// Neoffice — the Neoffice menu draws these entries while it frames the area, and this sidebar is not drawn then:
+//// the calendars (a click shows or hides one, the gear opens its menu), the dates of the ERP, and the way to share the
+//// agenda, as in the menu before the unified shell. The modals above stay here, drawn whether or not the sidebar is.
+useCockpitContext('calendar', () => ({
+  nav: [
+    ...calendarGroups.value.map((group) => ({
+      label: group.label,
+      items: group.calendars.map((calendar) => ({
+        label: calendarLabel(calendar).label,
+        color: eventColor(calendarColor(calendar.name)),
+        dim: !calendar.visible,
+        shared: group.key === 'shared',
+        sharedTitle:
+          group.key === 'shared' ? ownerName(calendar) || __('Shared calendars') : undefined,
+        onGear: calendarActions.hasMenuOptions(calendar)
+          ? () => calendarActions.edit(calendar)
+          : undefined,
+        onClick: () => calendarActions.toggleVisible(calendar),
+      })),
+    })),
+    {
+      items: [
+        { label: __('New calendar'), icon: 'lucide-plus', onClick: () => calendarActions.create() },
+        {
+          label: __('Share your agenda'),
+          icon: 'lucide-share-2',
+          onClick: () => (showFeed.value = true),
+        },
+      ],
+    },
+    ...(erpDates.value.length
+      ? [
+          {
+            label: __('Dates of Neoffice'),
+            items: [
+              ...erpDates.value.map((calendar) => ({
+                label: calendar._name,
+                color: erpSwatch(calendar).background,
+                dim: !calendar.visible,
+                onClick: () => toggleErpDate(calendar),
+              })),
+              ...(erpScoped
+                ? [
+                    {
+                      label: erpScope === 'all' ? __('Everyone’s dates') : __('My dates'),
+                      icon: erpScope === 'all' ? 'lucide-users' : 'lucide-user-check',
+                      onClick: () => emit('toggleErpScope'),
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ]
+      : []),
+    cockpitSettingsSection(),
+  ],
+  footer: null,
+}))
 
 const onCalendar = computed(
   () => route.name !== 'calendar-search' && route.name !== 'calendar-profile',

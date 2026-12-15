@@ -2109,6 +2109,10 @@
               "get_started_hidden": {
                 "title": "Get Started Hidden",
                 "type": "boolean"
+              },
+              "can_use_calendar": {
+                "title": "Can Use Calendar",
+                "type": "boolean"
               }
             },
             "required": [
@@ -2123,7 +2127,8 @@
               "must_change_password",
               "setup_required",
               "needs_welcome",
-              "get_started_hidden"
+              "get_started_hidden",
+              "can_use_calendar"
             ],
             "title": "Account",
             "type": "object"
@@ -2269,6 +2274,10 @@
           "get_started_hidden": {
             "title": "Get Started Hidden",
             "type": "boolean"
+          },
+          "can_use_calendar": {
+            "title": "Can Use Calendar",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2283,7 +2292,8 @@
           "must_change_password",
           "setup_required",
           "needs_welcome",
-          "get_started_hidden"
+          "get_started_hidden",
+          "can_use_calendar"
         ],
         "title": "Account",
         "type": "object"

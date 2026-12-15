@@ -16,6 +16,10 @@ export interface SessionUser {
 
 export interface SessionCapabilities {
   jmap: boolean
+  //// Neoffice — the person has a calendar: the mail server's (jmap) or the one kept in Neoffice for a desk user without
+  //// a mailbox. Upstream gates the Calendar area on `jmap` alone and shows « Calendar is unavailable » to the others
+  //// (maintenance#1387).
+  calendar: boolean
   systemManager: boolean
   suiteAdmin?: boolean
 }
@@ -44,6 +48,8 @@ type AccountResponse = Record<string, unknown> & {
   time_zone?: string | null
   roles?: string[] | { system_manager?: boolean; suite_admin?: boolean }
   is_jmap_configured?: boolean
+  //// Neoffice — a desk user's calendar, with or without a mailbox (suite/api/account.py).
+  can_use_calendar?: boolean
   capabilities?: Partial<SessionCapabilities>
 }
 
@@ -58,7 +64,12 @@ export function createSession(client: Transport = defaultTransport): Session {
   const cookieId = sessionIdFromCookies(cookies)
   const status = ref<SessionStatus>(cookieId ? 'loading' : 'guest')
   const user = ref<SessionUser | null>(cookieId ? cookieUser(cookieId, cookies) : null)
-  const capabilities = ref<SessionCapabilities>({ jmap: false, systemManager: false })
+  //// Neoffice — `calendar` is a capability of its own, false until the account route answers (as `jmap` is).
+  const capabilities = ref<SessionCapabilities>({
+    jmap: false,
+    calendar: false,
+    systemManager: false,
+  })
   let refreshPromise: Promise<void> | null = null
   let generation = 0
   const logoutCleanups = new Set<() => Promise<void> | void>()
@@ -81,7 +92,8 @@ export function createSession(client: Transport = defaultTransport): Session {
         if (refreshGeneration !== generation) return
         if (!account) {
           user.value = null
-          capabilities.value = { jmap: false, systemManager: false }
+          //// Neoffice — `calendar` too: a guest has no calendar.
+          capabilities.value = { jmap: false, calendar: false, systemManager: false }
           status.value = 'guest'
           return
         }
@@ -89,7 +101,8 @@ export function createSession(client: Transport = defaultTransport): Session {
           string(account.id) ?? string(account.name) ?? string(account.email) ?? user.value?.id
         if (!id || id === 'Guest') {
           user.value = null
-          capabilities.value = { jmap: false, systemManager: false }
+          //// Neoffice — `calendar` too: a guest has no calendar.
+          capabilities.value = { jmap: false, calendar: false, systemManager: false }
           status.value = 'guest'
           return
         }
@@ -103,13 +116,18 @@ export function createSession(client: Transport = defaultTransport): Session {
             string(account.avatar) ?? string(account.user_image) ?? user.value?.avatar ?? null,
           timeZone: string(account.time_zone),
         }
+        //// Neoffice — `jmap` is read once: the calendar below builds on it.
+        const jmap = account.capabilities?.jmap ?? !!account.is_jmap_configured
         capabilities.value = {
           suiteAdmin:
             id === 'Administrator' ||
             (Array.isArray(account.roles)
               ? account.roles.includes('Suite Admin')
               : !!account.roles?.suite_admin),
-          jmap: account.capabilities?.jmap ?? !!account.is_jmap_configured,
+          jmap,
+          //// Neoffice — a mail account has the mail server's calendar; a desk user without one has the calendar kept in
+          //// Neoffice (the server says so in `can_use_calendar`); a portal user has none.
+          calendar: account.capabilities?.calendar ?? (jmap || !!account.can_use_calendar),
           systemManager:
             account.capabilities?.systemManager ??
             (Array.isArray(account.roles)
@@ -132,7 +150,8 @@ export function createSession(client: Transport = defaultTransport): Session {
     generation += 1
     refreshPromise = null
     user.value = null
-    capabilities.value = { jmap: false, systemManager: false }
+    //// Neoffice — `calendar` too: an expired session has no calendar.
+    capabilities.value = { jmap: false, calendar: false, systemManager: false }
     status.value = 'guest'
   }
 

@@ -21,7 +21,7 @@
  * Boot: fetched once from neoffice_theme.cockpit_boot.get_cockpit_boot —
  * no www controller change in the host app.
  */
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import GlobalSearchDialog from './GlobalSearchDialog.vue'
 
@@ -131,7 +131,9 @@ function render() {
 onMounted(async () => {
   try {
     await loadBoot()
-    if (window.frappe?.boot?.neoffice_cockpit_disable) return
+    //// Neoffice — switched off for this site: the unified shell draws its own rail and sidebar then, which it only
+    //// does once told the menu is not coming (neoffice/cockpit.ts), so it is told, not left with neither.
+    if (window.frappe?.boot?.neoffice_cockpit_disable) return emitFailed()
     await loadBundle()
     render()
     loadNoraOrb()
@@ -150,14 +152,18 @@ function emitFailed() {
 
 //// live updates: route changes (active flags) + badge/teams refreshes
 watch(
-  () => [props.contextNav, props.contextFooter],
+  //// Neoffice — the surface too: one menu now stays up from Drive to Meet to Calendar (neoffice/cockpit.ts).
+  () => [props.surfaceApp, props.contextNav, props.contextFooter],
   () => {
     if (mounted) render()
   },
   { deep: true },
 )
 
-onUnmounted(() => {
+//// Neoffice — before the unmount, while `host` still points at the element: Vue clears the ref before `onUnmounted`, so
+//// the frame class stayed on the shell's row and the React root stayed mounted when the unified shell swapped the menu
+//// for its rail (Drive to Mail). Pages used to leave by a full load, which hid it.
+onBeforeUnmount(() => {
   if (host.value && window.NeoCockpit?.unmount) {
     host.value.parentElement?.classList.remove('nc-frame-host')
     window.NeoCockpit.unmount(host.value)
