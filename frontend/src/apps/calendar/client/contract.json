@@ -1311,12 +1311,16 @@
           "account": {
             "title": "Account",
             "type": "string"
+          },
+          "erp_dates": {
+            "title": "Erp Dates",
+            "type": "integer"
           }
         },
         "required": [
           "account"
         ],
-        "title": "AccountInput",
+        "title": "CalendarListInput",
         "type": "object"
       },
       "output": {
@@ -1449,6 +1453,10 @@
           "time_zone": {
             "title": "Time Zone",
             "type": "string"
+          },
+          "erp_dates": {
+            "title": "Erp Dates",
+            "type": "integer"
           }
         },
         "required": [
@@ -1457,7 +1465,7 @@
           "to_date",
           "time_zone"
         ],
-        "title": "CalendarWindow",
+        "title": "CalendarWindowWithDates",
         "type": "object"
       },
       "output": {
@@ -1999,6 +2007,10 @@
           "time_zone": {
             "title": "Time Zone",
             "type": "string"
+          },
+          "erp_dates": {
+            "title": "Erp Dates",
+            "type": "integer"
           }
         },
         "required": [
@@ -2007,7 +2019,7 @@
           "to_date",
           "time_zone"
         ],
-        "title": "CalendarWindow",
+        "title": "CalendarWindowWithDates",
         "type": "object"
       },
       "output": {

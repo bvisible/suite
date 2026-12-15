@@ -67,9 +67,9 @@ export const userStore = defineStore('calendar-user', () => {
       : false
   //// Neoffice — `erp_dates`: the dates of the ERP (tasks, leaves, bookings...) follow the person's own calendars, as
   //// read-only calendars of their own (maintenance#1428, suite/calendar/sources.py). Only the calendar app asks: the
-  //// mail sidebar and Meet read other lists. Typed loosely: the generated API input lists no such field.
+  //// mail sidebar and Meet read other lists. The contract lists the field (suite/calendar/http/routes.py).
   const calendarListParams = () =>
-    accountId.value ? ({ account: accountId.value, erp_dates: 1 } as { account: string }) : false
+    accountId.value ? { account: accountId.value, erp_dates: 1 } : false
   const mailAccount = () =>
     accountId.value && !isLocal.value ? { account: accountId.value } : false
   const userQuery = useQuery(api.mail.account.get, () => (useSession().user.value ? {} : false))

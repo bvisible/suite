@@ -295,7 +295,7 @@ export type GetCalendarsWithSharedOutputCalendarRow = {
   include_in_availability: 'All' | 'Attending' | 'None'
 }
 
-export type GetCalendarsWithSharedInput = { account: string }
+export type GetCalendarsWithSharedInput = { account: string; erp_dates?: number }
 
 export type GetCalendarsWithSharedOutput = Array<GetCalendarsWithSharedOutputCalendarRow>
 
@@ -399,6 +399,7 @@ export type GetCalendarEventsWithSharedInput = {
   from_date: string
   to_date: string
   time_zone: string
+  erp_dates?: number
 }
 
 export type GetCalendarEventsWithSharedOutput =
@@ -440,6 +441,7 @@ export type GetCalendarEventDensityWithSharedInput = {
   from_date: string
   to_date: string
   time_zone: string
+  erp_dates?: number
 }
 
 export type GetCalendarEventDensityWithSharedOutput =

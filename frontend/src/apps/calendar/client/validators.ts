@@ -615,7 +615,10 @@ export const operationGetCalendarsWithShared: Validators<
       value,
       {
         type: 'object',
-        properties: { account: { title: 'Account', type: 'string' } },
+        properties: {
+          account: { title: 'Account', type: 'string' },
+          erp_dates: { title: 'Erp Dates', type: 'integer' },
+        },
         required: ['account'],
         additionalProperties: false,
         $defs: {},
@@ -683,6 +686,7 @@ export const operationGetCalendarEventsWithShared: Validators<
           from_date: { title: 'From Date', type: 'string' },
           to_date: { title: 'To Date', type: 'string' },
           time_zone: { title: 'Time Zone', type: 'string' },
+          erp_dates: { title: 'Erp Dates', type: 'integer' },
         },
         required: ['account', 'from_date', 'to_date', 'time_zone'],
         additionalProperties: false,
@@ -906,6 +910,7 @@ export const operationGetCalendarEventDensityWithShared: Validators<
           from_date: { title: 'From Date', type: 'string' },
           to_date: { title: 'To Date', type: 'string' },
           time_zone: { title: 'Time Zone', type: 'string' },
+          erp_dates: { title: 'Erp Dates', type: 'integer' },
         },
         required: ['account', 'from_date', 'to_date', 'time_zone'],
         additionalProperties: false,

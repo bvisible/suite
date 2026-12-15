@@ -168,6 +168,18 @@ class AccountInput(TypedDict):
     account: str
 
 
+# //// Neoffice — `erp_dates`: the dates of the ERP follow the person's own calendars, as read-only calendars of their
+# //// own (suite/calendar/api/__init__.py, maintenance#1428). The pages ask for them (`erp_dates: 1`); the contract
+# //// did not list the field, the client refused to send the request ("input.erp_dates is not allowed") and the
+# //// Calendar loaded neither its calendars nor its events.
+class CalendarListInput(AccountInput):
+    erp_dates: NotRequired[int]
+
+
+class CalendarWindowWithDates(CalendarWindow):
+    erp_dates: NotRequired[int]
+
+
 class CalendarRow(TypedDict):
     name: str
     account: str
@@ -278,7 +290,8 @@ CONTRACT_ROUTES: tuple[Route, ...] = (
         kind="query",
         public_name="calendars.list",
         envelope="message",
-        body=AccountInput,
+        # //// Neoffice — takes `erp_dates`.
+        body=CalendarListInput,
         output=list[CalendarRow],
         errors=(
             frappe.PermissionError,
@@ -293,7 +306,8 @@ CONTRACT_ROUTES: tuple[Route, ...] = (
         kind="query",
         public_name="events.sharedWindow",
         envelope="message",
-        body=CalendarWindow,
+        # //// Neoffice — takes `erp_dates`.
+        body=CalendarWindowWithDates,
         output=list[CalendarEvent],
         errors=(
             frappe.PermissionError,
@@ -308,7 +322,8 @@ CONTRACT_ROUTES: tuple[Route, ...] = (
         kind="query",
         public_name="events.density",
         envelope="message",
-        body=CalendarWindow,
+        # //// Neoffice — takes `erp_dates`.
+        body=CalendarWindowWithDates,
         output=list[DensityRow],
         errors=(
             frappe.PermissionError,
