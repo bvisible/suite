@@ -170,7 +170,10 @@ async function openSuite(): Promise<void> {
     opening.value = false
     return
   }
-  window.location.href = '/home'
+  //// Neoffice — never a full page load of /home: on a Neoffice site the webshop's redirect answers it with the shop's front
+  //// page, so « Open Suite » ended on the shop. This route is served by Suite; the router sends an account that is
+  //// through with the welcome to /home inside the page.
+  window.location.href = '/suite/welcome'
 }
 
 const people = useQuery(api.suite.people.list, () => (step.value === 'ready' ? {} : false))
