@@ -1,0 +1,1 @@
+import{t as e}from"./DocumentHeader-DkR8l8Wk.js";export{e as default};
