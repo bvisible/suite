@@ -98,7 +98,9 @@ class CalendarEvent(TypedDict):
     recurrence_rule: str | dict | None
     organizer: str
     calendars: list[EventCalendar]
-    created: str | None
+    # //// Neoffice — a date of the ERP (suite/calendar/sources.py, maintenance#1428) is not a JMAP object: it has a
+    # //// `creation` and no `created`. Required here, the output check refused every list that held one.
+    created: NotRequired[str | None]
     draft: Literal[0, 1]
     recurrence_id_time_zone: str
     privacy: str
@@ -190,7 +192,10 @@ class CalendarRow(TypedDict):
     visible: Literal[0, 1]
     may_write_all: Literal[0, 1]
     may_delete: Literal[0, 1]
-    include_in_availability: Literal["All", "Attending", "None"]
+    # //// Neoffice — the dates of the ERP come as read-only calendars of their own (suite/calendar/sources.py,
+    # //// maintenance#1428): they are not shared with anyone, so they carry no availability setting. Required here, the
+    # //// output check refused the whole list and the Calendar showed none of its calendars.
+    include_in_availability: NotRequired[Literal["All", "Attending", "None"]]
 
 
 class CalendarCreate(BaseModel):

@@ -17,7 +17,7 @@ export type EventsGetOutputCalendarEvent = {
   recurrence_rule: string | { [key: string]: unknown } | null
   organizer: string
   calendars: Array<EventsGetOutputEventCalendar>
-  created: string | null
+  created?: string | null
   draft: 0 | 1
   recurrence_id_time_zone: string
   privacy: string
@@ -194,7 +194,7 @@ export type CalendarGetCalendarEventsOutputCalendarEvent = {
   recurrence_rule: string | { [key: string]: unknown } | null
   organizer: string
   calendars: Array<CalendarGetCalendarEventsOutputEventCalendar>
-  created: string | null
+  created?: string | null
   draft: 0 | 1
   recurrence_id_time_zone: string
   privacy: string
@@ -292,7 +292,7 @@ export type GetCalendarsWithSharedOutputCalendarRow = {
   visible: 0 | 1
   may_write_all: 0 | 1
   may_delete: 0 | 1
-  include_in_availability: 'All' | 'Attending' | 'None'
+  include_in_availability?: 'All' | 'Attending' | 'None'
 }
 
 export type GetCalendarsWithSharedInput = { account: string; erp_dates?: number }
@@ -337,7 +337,7 @@ export type GetCalendarEventsWithSharedOutputCalendarEvent = {
   recurrence_rule: string | { [key: string]: unknown } | null
   organizer: string
   calendars: Array<GetCalendarEventsWithSharedOutputEventCalendar>
-  created: string | null
+  created?: string | null
   draft: 0 | 1
   recurrence_id_time_zone: string
   privacy: string
@@ -486,7 +486,7 @@ export type SearchCalendarEventsWithSharedOutputCalendarEvent = {
   recurrence_rule: string | { [key: string]: unknown } | null
   organizer: string
   calendars: Array<SearchCalendarEventsWithSharedOutputEventCalendar>
-  created: string | null
+  created?: string | null
   draft: 0 | 1
   recurrence_id_time_zone: string
   privacy: string
@@ -983,7 +983,7 @@ export type GetInviteDetailsOutputCalendarEvent = {
   recurrence_rule: string | { [key: string]: unknown } | null
   organizer: string
   calendars: Array<GetInviteDetailsOutputEventCalendar>
-  created: string | null
+  created?: string | null
   draft: 0 | 1
   recurrence_id_time_zone: string
   privacy: string
@@ -1126,7 +1126,7 @@ export type AddInviteToCalendarOutput = {
   recurrence_rule: string | { [key: string]: unknown } | null
   organizer: string
   calendars: Array<AddInviteToCalendarOutputEventCalendar>
-  created: string | null
+  created?: string | null
   draft: 0 | 1
   recurrence_id_time_zone: string
   privacy: string
@@ -1227,7 +1227,7 @@ export type RsvpToInviteOutput = {
   recurrence_rule: string | { [key: string]: unknown } | null
   organizer: string
   calendars: Array<RsvpToInviteOutputEventCalendar>
-  created: string | null
+  created?: string | null
   draft: 0 | 1
   recurrence_id_time_zone: string
   privacy: string
