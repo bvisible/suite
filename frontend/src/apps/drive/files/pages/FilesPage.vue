@@ -532,17 +532,22 @@ const placeLabel = computed(() => {
       personal: LOCATION_LABELS.personal,
       organization: locationLabel('organization'),
       shared: LOCATION_LABELS.shared,
-      recent: 'Recent',
-      starred: 'Starred',
-      trash: 'Trash',
-      folder: 'Folder',
+      //// Neoffice — through the catalog: this text was English on the page of a French account.
+      recent: __('Recent'),
+      starred: __('Starred'),
+      trash: __('Trash'),
+      folder: __('Folder'),
     } satisfies Record<Destination, string>
   )[props.destination]
 })
-const destinationLabel = computed(() => (isSearching.value ? 'Search results' : placeLabel.value))
+//// Neoffice — the places and the search read through the catalog (« Recent », « Trash », « Search results » were English).
+const destinationLabel = computed(() =>
+  isSearching.value ? __('Search results') : placeLabel.value,
+)
 const breadcrumbs = computed(() => {
   if (isSearching.value)
-    return [{ label: `Search results for “${searchTerm.value}”`, route: route.fullPath }]
+    //// Neoffice — through the catalog: this text was English on the page of a French account.
+    return [{ label: __('Search results for “{0}”', [searchTerm.value]), route: route.fullPath }]
   if (props.destination !== 'folder')
     return [{ label: placeLabel.value, route: route.path, node: parentId.value }]
   const whole = folderTitle.value === null ? null : trail.value

@@ -2,6 +2,8 @@ import { inject } from 'vue'
 
 import type { DriveNode } from '@/apps/drive/client/types'
 import { DOCUMENT_TYPES_KEY, type DocumentTypeDefinition } from '@/platform/contracts'
+//// Neoffice — the kind of a node is read through the catalog (« Folder » was English on every row).
+import { translate as __ } from '@/platform/translation'
 
 import { titleExtension } from './filename'
 import { previewKind, type TextLanguage } from './previewKind'
@@ -124,14 +126,16 @@ export function documentIcon(contentDoctype: string) {
 }
 
 function nodeTypeLabel(node: TypedNode, documentTypes: readonly DocumentTypeDefinition[]): string {
-  if (node.kind === 'folder') return 'Folder'
-  if (node.kind === 'link') return 'Link'
+  //// Neoffice — through the catalog: this text was English on the page of a French account.
+  if (node.kind === 'folder') return __('Folder')
+  if (node.kind === 'link') return __('Link')
   if (node.kind === 'document') {
     const type = fileType(node)
     const definition = documentTypes.find(
       (candidate) => CONTENT_TYPES.get(candidate.contentDoctype) === type,
     )
-    return definition?.newLabel() ?? node.content_doctype ?? 'Document'
+    //// Neoffice — through the catalog: this text was English on the page of a French account.
+    return definition?.newLabel() ?? node.content_doctype ?? __('Document')
   }
   return storedFile(node).label
 }

@@ -62,7 +62,8 @@ const sharing = computed(() => {
   const row = detail.data
   if (!row || !grants.data) return []
   const names = sharedWith(grantListOf(grants.data), row.kind, workspace.value)
-  return [{ label: 'Shared with', value: names.join(', ') || 'Not shared' }]
+  //// Neoffice — through the catalog (the dialog's labels were English).
+  return [{ label: __('Shared with'), value: names.join(', ') || __('Not shared') }]
 })
 
 const typeLabel = useNodeTypeLabel()
@@ -79,13 +80,15 @@ const fields = computed<Array<{ label: string; value: string }>>(() => {
   const row = detail.data
   if (!row) return []
   return [
+    //// Neoffice — through the catalog: this text was English on the page of a French account.
     {
-      label: 'Location',
+      label: __('Location'),
       value: row.breadcrumbs?.map((crumb) => locationTitle(crumb)).join(' / ') || '—',
     },
-    { label: 'Owner', value: row.owner.full_name },
-    { label: 'Created', value: formatDate(row.creation) },
-    { label: 'Modified', value: formatDate(row.content_modified ?? row.modified) },
+    //// Neoffice — through the catalog: this text was English on the page of a French account.
+    { label: __('Owner'), value: row.owner.full_name },
+    { label: __('Created'), value: formatDate(row.creation) },
+    { label: __('Modified'), value: formatDate(row.content_modified ?? row.modified) },
     ...sharing.value,
   ]
 })

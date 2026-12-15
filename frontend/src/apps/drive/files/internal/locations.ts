@@ -7,10 +7,18 @@ import { useWorkspace } from '@/platform/workspace'
 
 export type FilesLocation = 'personal' | 'organization' | 'shared'
 
+//// Neoffice — read through the catalog when asked for, not typed in English: « My files » and « Shared with me » were
+//// English on the page of a French account (the Drive's first screen), and the row of « Shared with me » stayed lit.
 export const LOCATION_LABELS: Record<FilesLocation, string> = {
-  personal: 'My files',
-  organization: 'Organization files',
-  shared: 'Shared with me',
+  get personal() {
+    return __('My files')
+  },
+  get organization() {
+    return __('Organization files')
+  },
+  get shared() {
+    return __('Shared with me')
+  },
 }
 
 export function locationLabel(location: FilesLocation): string {

@@ -224,7 +224,8 @@ export function sharedWith(
     ...new Set(named),
     ...(isOpen(sections.organization) ? [organizationLabel(workspace)] : []),
     ...(isOpen(sections.public) ? [principalLabel(PUBLIC)] : []),
-    ...(links ? [links === 1 ? '1 share link' : `${links} share links`] : []),
+    //// Neoffice — through the catalog: this text was English on the page of a French account.
+    ...(links ? [links === 1 ? __('1 share link') : __('{0} share links', [links])] : []),
   ]
 }
 
@@ -238,7 +239,8 @@ export function abilityLabel(role: number): string {
 }
 
 export function organizationLabel(workspace = ''): string {
-  return workspace ? `Everyone at ${workspace}` : 'Everyone in your organization'
+  //// Neoffice — through the catalog: « Everyone in your organization » was English in the sharing list.
+  return workspace ? __('Everyone at {0}', [workspace]) : __('Everyone in your organization')
 }
 
 export function principalLabel(
@@ -250,11 +252,13 @@ export function principalLabel(
     case 'general':
       return organizationLabel(workspace)
     case 'public':
-      return 'Public on the web'
+      //// Neoffice — through the catalog: this text was English on the page of a French account.
+      return __('Public on the web')
     case 'group':
       return groupName(principal)
     case 'link':
-      return 'Share link'
+      //// Neoffice — through the catalog: this text was English on the page of a French account.
+      return __('Share link')
     case 'user':
       return users.get(principal) ?? principal
   }

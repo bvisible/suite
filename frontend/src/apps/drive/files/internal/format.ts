@@ -1,3 +1,6 @@
+//// Neoffice — the age of a row is read through the catalog (« Just now », « 5 min ago », « Yesterday » were English).
+import { translate as __ } from '@/platform/translation'
+
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
 //// Neoffice — the account's language (the `lang` the page is served with), not the browser's: a French account read
@@ -33,11 +36,13 @@ export function formatModified(value: string | null, now = new Date()): string {
   const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000)
   const days = calendarDaysBetween(date, now)
   if (days === 0 && minutes >= 0) {
-    if (minutes < 1) return 'Just now'
-    if (minutes < 60) return `${minutes} min ago`
-    return `${Math.floor(minutes / 60)} hr ago`
+    //// Neoffice — through the catalog: this text was English on the page of a French account.
+    if (minutes < 1) return __('Just now')
+    if (minutes < 60) return __('{0} min ago', [minutes])
+    return __('{0} hr ago', [Math.floor(minutes / 60)])
   }
-  if (days === 1) return 'Yesterday'
+  //// Neoffice — through the catalog: this text was English on the page of a French account.
+  if (days === 1) return __('Yesterday')
   const sameYear = date.getFullYear() === now.getFullYear()
   return new Intl.DateTimeFormat(
     //// Neoffice — the account's language (see `pageLocale` above).
