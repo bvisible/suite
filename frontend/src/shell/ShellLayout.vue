@@ -237,7 +237,8 @@ watch([() => route.fullPath, isMobile], () => {
 
 <style scoped>
 /* //// Neoffice — a phone with the Neoffice menu: the menu's bar (52 px, in the flow) above, the phone shell below it.
-   //// The phone shell is `fixed inset-0`: placed in the body of the column it fills that box, not the screen. */
+   //// The phone shell is `fixed inset-0`: placed in the body of the column it fills that box, not the screen.
+   //// An installed app: the bar clears the notch, and the shell's own padding for it is not wanted twice. */
 .suite-phone-cockpit {
   position: fixed;
   inset: 0;
@@ -252,7 +253,6 @@ watch([() => route.fullPath, isMobile], () => {
 .suite-phone-cockpit-body :deep([data-slot='mobile-shell']) {
   position: absolute;
 }
-/* An installed app: the bar clears the notch, and the shell's own padding for it is not wanted twice */
 @media (display-mode: standalone) {
   .suite-phone-cockpit {
     padding-top: env(safe-area-inset-top);
