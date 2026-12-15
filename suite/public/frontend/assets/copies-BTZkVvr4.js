@@ -1,0 +1,1 @@
+import{t as e}from"./copies-Cfs4JBZV.js";export{e as copyEntries};
