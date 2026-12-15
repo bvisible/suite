@@ -1,1 +1,0 @@
-import{t as e}from"./copies-B1ZFot-h.js";export{e as copyEntries};
