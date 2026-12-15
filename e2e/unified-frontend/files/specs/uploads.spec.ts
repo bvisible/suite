@@ -196,7 +196,8 @@ test("a reload mid-upload leaves an interrupted entry that Resume finishes", asy
 	await expect(page.getByRole("heading", { name: "1 upload stopped" })).toBeVisible();
 	await expect(stopped).toContainText("Stopped at");
 
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	const drive = rail(page).getByRole("link", { name: /^Drive/ });
 	await expect(drive.getByRole("status")).toHaveText("Drive: Needs attention");
 	await expect(drive.locator("[data-slot='area-progress-dot']")).toHaveAttribute("data-attention", "true");
@@ -400,7 +401,8 @@ test("the upload ring shows on the Drive rail item in another area", async ({ pa
 	await expect(page.locator("[data-slot='upload-entry'][data-state='uploading']")).toBeVisible();
 
 	await rail(page).getByRole("link", { name: "Home" }).click();
-	await expect(page).toHaveURL(/\/home/);
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await expect(page).toHaveURL(/\/suite\/home/);
 	const drive = rail(page).getByRole("link", { name: /^Drive/ });
 	await expect(drive.getByRole("status")).toHaveText("Drive: In progress");
 	await expect(drive.locator("[data-slot='area-progress-dot']")).toHaveAttribute("data-tone", "running");

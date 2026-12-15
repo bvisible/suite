@@ -129,7 +129,8 @@ describe('suite route table', () => {
   )
 
   it.each(['suite-start', 'suite-root', 'suite-launcher'])('sends %s to Home', (name) => {
-    expect(redirectOf(router, name)).toBe('/home')
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    expect(redirectOf(router, name)).toBe('/suite/home')
   })
 
   it('lets a user without a Mail account into every area', async () => {
@@ -138,7 +139,8 @@ describe('suite route table', () => {
 
     expect((await settle('/drive'))?.meta.area).toBe('files')
     expect((await settle('/d/doc-1'))?.path).toBe('/d/doc-1')
-    expect((await settle('/home'))?.path).toBe('/home')
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    expect((await settle('/suite/home'))?.path).toBe('/suite/home')
     expect((await settle('/calendar'))?.meta.area).toBe('calendar')
   })
 
@@ -189,7 +191,8 @@ describe('share links and shared items', () => {
     window.suite_is_onboarded = false
     window.suite_can_onboard = true
     expect((await settle('/d/doc-2'))?.path).toBe('/d/doc-2')
-    expect((await settle('/home'))?.path).toBe('/suite/setup')
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    expect((await settle('/suite/home'))?.path).toBe('/suite/setup')
   })
 })
 

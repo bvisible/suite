@@ -20,7 +20,9 @@ import { installPwa, pageLoadNeededFor } from '@/platform/pwa'
 import { installScrollRestoration } from '@/platform/scroll-restoration'
 import { useSession } from '@/platform/session'
 
-const startPath = '/home'
+//// Neoffice — Suite's home is /suite/home, not /home: /home is the reader's own home (the desk's « Mon espace »), answered by
+//// the Neoffice theme (neoffice_theme/my_home.py); upstream made /home the launcher. A cold load of /home never reaches this app.
+const startPath = '/suite/home'
 const notFoundRoute = routes.at(-1)!
 const routerRoutes = [
   { path: '/', name: 'suite-root', redirect: startPath },
@@ -123,7 +125,8 @@ router.beforeEach(async (to, from) => {
     return false
   }
 
-  if (to.path.startsWith('/admin') && !session.capabilities.value.suiteAdmin) return '/home'
+  //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+  if (to.path.startsWith('/admin') && !session.capabilities.value.suiteAdmin) return startPath
   const joining = to.name === 'suite-join'
   if (session.user.value?.must_change_password === true) {
     return to.path === '/suite/welcome' || joining ? true : '/suite/welcome'
@@ -143,7 +146,8 @@ router.beforeEach(async (to, from) => {
   if (session.user.value?.needs_welcome === true) {
     if (to.path !== '/suite/welcome' && !joining && !to.meta.allowGuest) return '/suite/welcome'
   } else if (to.path === '/suite/welcome') {
-    return '/home'
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    return startPath
   }
 
   const areaId = areaPlaceholderId(to)

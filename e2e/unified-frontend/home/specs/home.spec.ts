@@ -102,7 +102,8 @@ test.afterAll(async () => {
 });
 
 test("Recent lists the documents the account opened", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByRole("heading", { name: "Recent" })).toBeVisible();
 	const tiles = page.getByTestId("recent-rows");
 	await expect(tiles.getByText("home-recent-doc")).toBeVisible();
@@ -112,14 +113,16 @@ test("Recent lists the documents the account opened", async ({ page }) => {
 });
 
 test("Recent's View all opens the Recent view", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await page.locator('section[aria-labelledby="home-recent-heading"]').getByText("View all").click();
 	await expect(page).toHaveURL(/\/drive\/recent$/);
 });
 
 test("Upcoming lists today's and tomorrow's events and offers Join for a conferencing one", async ({ page }) => {
 	await stubEvents(page);
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByRole("heading", { name: "Upcoming" })).toBeVisible();
 
 	const rows = page.getByTestId("upcoming-rows");
@@ -134,7 +137,8 @@ test("Upcoming lists today's and tomorrow's events and offers Join for a confere
 
 test("Upcoming reports an empty calendar when the account has no events", async ({ page }) => {
 	await stubEvents(page, []);
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByText("Nothing scheduled")).toBeVisible();
 	await expect(page.getByTestId("recent-rows")).toBeVisible();
 });
@@ -142,7 +146,8 @@ test("Upcoming reports an empty calendar when the account has no events", async 
 test("a failing Recent read leaves Upcoming intact", async ({ page }) => {
 	await stubEvents(page);
 	await failRequest(page, "**/api/suite/drive/views/recents*");
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 
 	await expect(page.getByTestId("recent-error")).toBeVisible();
 	await expect(page.getByTestId("recent-error").getByRole("button", { name: "Retry" })).toBeVisible();
@@ -151,7 +156,8 @@ test("a failing Recent read leaves Upcoming intact", async ({ page }) => {
 
 test("a failing Upcoming read leaves Recent intact", async ({ page }) => {
 	await failRequest(page, "**/api/suite/calendar/events*");
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 
 	await expect(page.getByTestId("upcoming-error")).toBeVisible();
 	await expect(page.getByTestId("upcoming-error").getByRole("button", { name: "Retry" })).toBeVisible();
@@ -159,7 +165,8 @@ test("a failing Upcoming read leaves Recent intact", async ({ page }) => {
 });
 
 test("New Document creates a Writer node in the Personal Root and opens it", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await page.getByRole("button", { name: "New", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Document" }).click();
 
@@ -172,7 +179,8 @@ test("New Document creates a Writer node in the Personal Root and opens it", asy
 });
 
 test("New Spreadsheet creates a Sheet node and opens it", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await page.getByRole("button", { name: "New", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Spreadsheet" }).click();
 
@@ -183,7 +191,8 @@ test("New Spreadsheet creates a Sheet node and opens it", async ({ page }) => {
 });
 
 test("New Presentation creates a Presentation node and opens it", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await page.getByRole("button", { name: "New", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Presentation" }).click();
 

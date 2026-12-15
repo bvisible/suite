@@ -176,7 +176,8 @@ test.describe("a visitor without a session", () => {
 	});
 
 	test("/home sends a guest to sign in", async ({ page }) => {
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		await expect(page).toHaveURL(/\/login\?redirect-to=%2Fhome$/);
 	});
 
@@ -274,7 +275,8 @@ test.describe("a signed-in user", () => {
 	test("Go to Home on a dead link opens Home", async ({ page }) => {
 		await page.goto(`/l/${"A".repeat(22)}`);
 		await page.getByRole("link", { name: "Go to Home" }).click();
-		await expect(page).toHaveURL(/\/home$/);
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await expect(page).toHaveURL(/\/suite\/home$/);
 		await expect(page.getByRole("heading", { name: "Recent" })).toBeVisible();
 	});
 });

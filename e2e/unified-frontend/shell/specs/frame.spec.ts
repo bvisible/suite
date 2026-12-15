@@ -15,7 +15,8 @@ const sidebar = (page: Page) => page.locator("[data-area-sidebar]");
 const contentPane = (page: Page) => page.locator("[data-shell-content-pane]");
 
 test("Home draws no sidebar, and an area switch keeps the rail in place", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByRole("heading", { name: "Recent" })).toBeVisible();
 	await expect(sidebar(page)).toHaveCount(0);
 	const homeRail = await box(railFrame(page));
@@ -47,11 +48,13 @@ test("a root id in /drive/f/ replaces itself with the root's own route", async (
 	const discovered = await roots(api);
 	await api.dispose();
 
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await page.goto(`/drive/f/${discovered.personal.node}`);
 	await expect(page).toHaveURL(/\/drive$/);
 	await page.goBack();
-	await expect(page).toHaveURL(/\/home$/);
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await expect(page).toHaveURL(/\/suite\/home$/);
 
 	if (discovered.organization?.node) {
 		await page.goto(`/drive/f/${discovered.organization.node}`);

@@ -71,7 +71,8 @@ test.describe("Meet in the shell", () => {
 		test.use({ viewport: MOBILE_VIEWPORT, hasTouch: true, isMobile: true });
 
 		test("the bottom nav lists Meet and leads to it", async ({ page }) => {
-			await page.goto("/home");
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await page.goto("/suite/home");
 			const meet = page.locator("[data-slot='mobile-nav-item']").filter({ hasText: "Meet" });
 			await expect(meet).toBeVisible();
 			await meet.click();

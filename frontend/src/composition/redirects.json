@@ -137,27 +137,32 @@
     },
     {
       "old": "/sheets/new",
-      "new": "/home",
+      "new": "/suite/home",
       "lookup": null
     },
     {
       "old": "/slides/presentation/new",
-      "new": "/home",
+      "new": "/suite/home",
       "lookup": null
     },
     {
       "old": "/slides/not-permitted",
-      "new": "/home",
+      "new": "/suite/home",
       "lookup": null
     },
     {
       "old": "/suite",
-      "new": "/home",
+      "new": "/suite/home",
       "lookup": null
     },
     {
       "old": "/suite/start",
-      "new": "/home",
+      "new": "/suite/home",
+      "lookup": null
+    },
+    {
+      "old": "/suite/home",
+      "new": null,
       "lookup": null
     },
     {

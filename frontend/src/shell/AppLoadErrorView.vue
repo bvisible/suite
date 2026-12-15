@@ -22,11 +22,13 @@ const props = defineProps<{ phoneHome?: string }>()
 
 const route = useRoute()
 
-const home = computed(() => (isMobile.value && props.phoneHome) || '/home')
+//// Neoffice — Suite's home is /suite/home (see router/index.ts): /home is the reader's own home, the desk.
+const home = computed(() => (isMobile.value && props.phoneHome) || '/suite/home')
 
 function reload() {
   const target = route.query.redirect
-  const path = typeof target === 'string' && /^\/(?!\/)/.test(target) ? target : '/home'
+  //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+  const path = typeof target === 'string' && /^\/(?!\/)/.test(target) ? target : '/suite/home'
   window.location.assign(path)
 }
 

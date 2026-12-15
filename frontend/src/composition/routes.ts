@@ -55,7 +55,8 @@ export const canonicalRoutes: RouteRecordRaw[] = [
     'area-placeholder-admin',
     areaMeta('admin', 'Admin', { scroll: 'content' }),
   ),
-  placeholder('/home', 'area-placeholder-home', areaMeta('home', 'Home')),
+  //// Neoffice — Suite's home is /suite/home (see router/index.ts): /home is the reader's own home, the desk.
+  placeholder('/suite/home', 'area-placeholder-home', areaMeta('home', 'Home')),
   placeholder('/drive', 'area-placeholder-files-root', areaMeta('files', 'My files')),
   placeholder(
     '/drive/organization',
@@ -148,15 +149,17 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: '/draw',
-    redirect: '/home',
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    redirect: '/suite/home',
     meta: areaMeta('home', 'Home'),
   },
   {
     path: '/draw/editor',
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
     redirect: (to) =>
       typeof to.query.drawing === 'string' && to.query.drawing
         ? { name: 'document-host', params: { node: to.query.drawing } }
-        : '/home',
+        : '/suite/home', //// Neoffice — Suite's home, not /home (see the marker above).
     meta: areaMeta('files', 'Opening…', { scroll: 'content' }),
   },
   {

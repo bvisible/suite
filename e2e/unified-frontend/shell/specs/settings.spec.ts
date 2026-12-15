@@ -50,7 +50,8 @@ function trackModules(page: Page): Set<string> {
 test.describe("desktop", () => {
 	test("each heading opens its first tab", async ({ page }) => {
 		await patchAccount(page, FULL_ACCOUNT);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		const settings = await openSettingsFromRail(page);
 
 		const headings = settings
@@ -68,7 +69,8 @@ test.describe("desktop", () => {
 	test("a tab body loads only when its tab opens", async ({ page }) => {
 		await patchAccount(page, FULL_ACCOUNT);
 		const served = trackModules(page);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		const settings = await openSettingsFromRail(page);
 		await expect(settings.getByRole("tabpanel").getByRole("heading", { name: "Profile" })).toBeVisible();
 
@@ -89,7 +91,8 @@ test.describe("desktop", () => {
 
 	test("a system manager's account menu offers no Open Desk, Settings or Upgrade plan", async ({ page }) => {
 		await patchAccount(page, FULL_ACCOUNT);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		await page.getByRole("button", { name: "Account", exact: true }).click();
 
 		const menu = page.getByRole("menu");
@@ -102,7 +105,8 @@ test.describe("desktop", () => {
 
 	test("a plain user sees no Workspace group and no Open Desk", async ({ page }) => {
 		await patchAccount(page, PLAIN_ACCOUNT);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		await page.getByRole("button", { name: "Account", exact: true }).click();
 
 		const menu = page.getByRole("menu");
@@ -158,7 +162,8 @@ for (const phone of [false, true]) {
 		if (phone) test.use({ viewport: MOBILE_VIEWPORT, hasTouch: true, isMobile: true });
 
 		async function openStatistics(page: Page) {
-			await page.goto("/home");
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await page.goto("/suite/home");
 			if (!phone) {
 				const settings = await openSettingsFromRail(page);
 				await settings.getByRole("tab", { name: "Storage" }).click();
@@ -233,7 +238,8 @@ test.describe("phone", () => {
 
 	test("each heading opens its first tab", async ({ page }) => {
 		await patchAccount(page, FULL_ACCOUNT);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		const settings = await openDrillIn(page);
 
 		for (const { heading, tab } of PHONE_FIRST_TABS) {
@@ -248,7 +254,8 @@ test.describe("phone", () => {
 
 	test("back goes tab, then list, then closed", async ({ page }) => {
 		await patchAccount(page, FULL_ACCOUNT);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		const settings = await openDrillIn(page);
 
 		await settings.getByRole("button", { name: "Preferences", exact: true }).click();
@@ -261,12 +268,14 @@ test.describe("phone", () => {
 
 		await page.goBack();
 		await expect(settings).toBeHidden();
-		await expect(page).toHaveURL(/\/home$/);
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await expect(page).toHaveURL(/\/suite\/home$/);
 	});
 
 	test("focus stays in Settings and the page behind is hidden", async ({ page }) => {
 		await patchAccount(page, PLAIN_ACCOUNT);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		const settings = await openDrillIn(page);
 		await expect(settings.getByRole("button", { name: "Profile", exact: true })).toBeVisible();
 
@@ -279,7 +288,8 @@ test.describe("phone", () => {
 
 	test("an entry from an earlier open does not keep Settings open", async ({ page }) => {
 		await patchAccount(page, FULL_ACCOUNT);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		const settings = await openDrillIn(page);
 
 		await page.goBack();

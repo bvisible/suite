@@ -9,7 +9,8 @@ function favicon(page: import("@playwright/test").Page) {
 }
 
 test("each area route sets its title and keeps the Suite favicon", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page).toHaveTitle("Home");
 	await expect(favicon(page)).toHaveAttribute("href", SUITE_FAVICON);
 

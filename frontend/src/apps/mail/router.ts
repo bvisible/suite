@@ -68,7 +68,8 @@ export const mailGuard = async (to: RouteLocationNormalized) => {
   if (to.meta.isDashboard) {
     const { useSession } = await import('@/platform/session')
     const session = useSession()
-    if (!session.capabilities.value.suiteAdmin) return '/home'
+    //// Neoffice — Suite's home is /suite/home (see router/index.ts): /home is the reader's own home, the desk.
+    if (!session.capabilities.value.suiteAdmin) return '/suite/home'
     const { userResource, loadUser } = userStore()
     await loadUser()
     return userResource.data?.is_suite_cloud_configured ? undefined : '/admin'

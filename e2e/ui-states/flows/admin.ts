@@ -439,7 +439,8 @@ export const admin = defineFlow<Event, BaseScene>({
 			const page = await scene.pageAs(demoUser("leo"));
 			memberPage.set(scene, page);
 			await page.goto("/admin");
-			await expect(page).toHaveURL(/\/home/);
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await expect(page).toHaveURL(/\/suite\/home/);
 			await page.waitForLoadState("networkidle");
 		},
 		async PHONE(scene) {

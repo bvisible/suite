@@ -241,7 +241,8 @@ function dialog(page: Page): Locator {
 }
 
 async function openHome(page: Page): Promise<void> {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByText("Recent", { exact: true })).toBeVisible();
 }
 

@@ -501,7 +501,8 @@ def _update_password(
             complete_password_change(user, new_password, allow_expired=bool(key))
             if frappe.session.user == "Guest":
                 frappe.local.login_manager.login_as(user)
-            return "/home"
+            # //// Neoffice — Suite's home is /suite/home; /home is the reader's own home (the desk).
+            return "/suite/home"
 
     result = update_frappe_password(
         new_password=new_password, logout_all_sessions=logout_all_sessions, key=key, old_password=old_password

@@ -212,7 +212,8 @@ export const setup = defineFlow<Event, BaseScene>({
 		},
 		async OPEN_SUITE(scene) {
 			await scene.page.getByRole("button", { name: "Open Suite" }).click();
-			await scene.page.waitForURL("**/home");
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await scene.page.waitForURL("**/suite/home");
 			await expect(scene.page.getByRole("heading", { name: "Recent" })).toBeVisible();
 			await expect(scene.page.getByTestId("recent-rows")).toBeVisible();
 		},

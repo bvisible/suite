@@ -27,7 +27,8 @@ test("the appearance choice persists to desk_theme and survives a reload", async
 	const original = (await readDeskTheme(api)) || "Light";
 
 	try {
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		await page.getByRole("button", { name: "Settings", exact: true }).first().click();
 		await page.getByRole("dialog").getByText("Preferences", { exact: true }).click();
 

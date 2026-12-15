@@ -167,6 +167,7 @@ describe('a page whose code fails to load', () => {
     const other = mountRouter(new TypeError('Failed to fetch'))
     await open(other.router, '/broken')
     button(other.root, 'Go to Home')?.click()
-    expect(assign).toHaveBeenLastCalledWith('/home')
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    expect(assign).toHaveBeenLastCalledWith('/suite/home')
   })
 })

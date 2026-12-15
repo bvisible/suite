@@ -111,7 +111,8 @@ function startSignedIn(): void {
   } else if (user?.needs_welcome === true) {
     step.value = 'shortcut'
   } else {
-    window.location.replace('/home')
+    //// Neoffice — Suite's home is /suite/home; a full load of /home would open the desk (neoffice_theme/my_home.py).
+    window.location.replace('/suite/home')
   }
 }
 

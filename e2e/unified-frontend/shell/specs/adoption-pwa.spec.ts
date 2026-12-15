@@ -37,7 +37,8 @@ test.describe("one Suite PWA", () => {
 		const manifestOf = (app: string) =>
 			new RegExp(`^(/assets/suite/frontend)?/pwa/${app}/manifest\\.webmanifest$`);
 		const expected = {
-			"/home": "suite",
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			"/suite/home": "suite",
 			"/drive": "suite",
 			"/meet": "suite",
 			"/mail": "mail",
@@ -56,7 +57,8 @@ test.describe("one Suite PWA", () => {
 			// SAFETY: the fetched link is the manifest selected by this journey; its open JSON fields are compared against the required PWA metadata below.
 			return (await (await page.request.get(href)).json()) as Record<string, unknown>;
 		};
-		const suite = await manifestAt("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		const suite = await manifestAt("/suite/home");
 		expect(suite.id).toBe("/suite");
 		expect(suite.start_url).toBe("/suite/start");
 		const mail = await manifestAt("/mail");
@@ -67,7 +69,8 @@ test.describe("one Suite PWA", () => {
 	test("a signed-in user registers the push worker once per page, in Home and in Mail", async ({ page }) => {
 		test.skip(!process.env.E2E_MAIL, "needs a mail server");
 		await recordWorkerRegistrations(page);
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		await expect.poll(() => workerRegistrations(page)).toHaveLength(1);
 		const [call] = await workerRegistrations(page);
 		expect(call.url).toMatch(/^\/assets\/suite\/frontend\/sw\.js(\?config=.*)?$/);
@@ -102,7 +105,8 @@ test.describe("phone bottom nav in the shell", () => {
 		test.skip(!process.env.E2E_MAIL, "needs a mail server");
 		await patchAccount(page, MAIL_ACCOUNT);
 
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		await expect(bottomNavItems(page).filter({ hasText: "Home" })).toBeVisible();
 
 		await page.goto("/mail");
@@ -134,7 +138,8 @@ test.describe("phone bottom nav in the shell", () => {
 		const home = bottomNavItems(page).filter({ hasText: "Home" });
 		await expect(home).toBeVisible();
 		await home.click();
-		await expect(page).toHaveURL(/\/home$/);
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await expect(page).toHaveURL(/\/suite\/home$/);
 	});
 
 	test("an installed app applies the top safe area once in Mail and Calendar, as in Home", async ({ page }) => {
@@ -159,7 +164,8 @@ test.describe("phone bottom nav in the shell", () => {
 				return { shellInset, pageInset };
 			}, pageRoot);
 
-		await page.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home");
 		await expect(bottomNavItems(page).filter({ hasText: "Home" })).toBeVisible();
 		expect(await contentTop(page, "body")).toEqual({ shellInset: INSET, pageInset: 0 });
 

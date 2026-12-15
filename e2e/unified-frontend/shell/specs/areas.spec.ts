@@ -70,7 +70,8 @@ test.beforeEach(async ({ page }) => {
 test("/ and the PWA start land on Home", async ({ page }) => {
 	for (const path of ["/", "/suite/start"]) {
 		await page.goto(path);
-		await expect(page).toHaveURL(/\/home$/);
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await expect(page).toHaveURL(/\/suite\/home$/);
 	}
 });
 
@@ -106,7 +107,8 @@ test("an old Drive path with a redirect row lands on its new page, and one witho
 });
 
 test("the account menu has no Apps submenu and Settings shows the Drive group", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await openAccountMenu(page);
 	await expect(page.getByRole("menuitem", { name: "Apps" })).toHaveCount(0);
 	await page.keyboard.press("Escape");

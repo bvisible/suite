@@ -195,7 +195,8 @@ export const welcome = defineFlow<Event, BaseScene>({
 		const nora = addPerson(scene, { firstName: "Nora", lastName: "Lindqvist", temporary: true, welcome: true });
 		person.set(scene, nora);
 		await signInAs(scene, nora);
-		await scene.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await scene.goto("/suite/home");
 		await scene.page.waitForURL("**/suite/welcome");
 		await onStep(scene.page, "Choose your own password");
 	},
@@ -268,14 +269,16 @@ export const welcome = defineFlow<Event, BaseScene>({
 		},
 		async OPEN_SUITE(scene) {
 			await scene.page.getByRole("button", { name: "Open Suite" }).click();
-			await scene.page.waitForURL("**/home");
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await scene.page.waitForURL("**/suite/home");
 			await scene.page.waitForURL("**/suite/welcome");
 			await onStep(scene.page, "Choose your own password");
 		},
 		async SIGN_IN_AS_ANOTHER_NEWCOMER(scene) {
 			const ines = addPerson(scene, { firstName: "Ines", lastName: "Moreau", welcome: true });
 			await signInAs(scene, ines);
-			await scene.goto("/home");
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await scene.goto("/suite/home");
 			await scene.page.waitForURL("**/suite/welcome");
 			await onStep(scene.page, /^Get anywhere with/);
 		},
@@ -289,7 +292,8 @@ export const welcome = defineFlow<Event, BaseScene>({
 		},
 		async OPEN_HOME(scene) {
 			await scene.page.getByRole("button", { name: "Open Suite" }).click();
-			await scene.page.waitForURL("**/home");
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await scene.page.waitForURL("**/suite/home");
 			await expect(scene.page.getByRole("link", { name: /^Welcome to Frappe Suite/ })).toBeVisible();
 		},
 		async OPEN_DEAD_LINK(scene) {

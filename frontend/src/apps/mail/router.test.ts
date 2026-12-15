@@ -85,7 +85,8 @@ describe('who reaches the Admin Dashboard', () => {
       is_suite_admin: false,
       is_suite_cloud_configured: true,
     }
-    expect(await mailGuard(dashboard)).toEqual('/home')
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    expect(await mailGuard(dashboard)).toEqual('/suite/home')
   })
 
   it('an admin without a mailbox lands on it when the site is connected', async () => {

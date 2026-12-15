@@ -127,7 +127,8 @@ async function signInAsNewcomer(scene: BaseScene): Promise<void> {
 	const person = addPerson(scene, { firstName: "Ines", lastName: "Moreau", welcome: false });
 	newcomer.set(scene, person);
 	await signInAs(scene, person);
-	await scene.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await scene.goto("/suite/home");
 	await homeLoaded(scene);
 }
 
@@ -138,7 +139,8 @@ export const home = defineFlow<Event, BaseScene>({
 	open: (browser) => openDemoScene(browser),
 	machine,
 	async enter(scene) {
-		await scene.goto("/home");
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await scene.goto("/suite/home");
 		await homeLoaded(scene);
 	},
 	events: {
@@ -164,7 +166,8 @@ export const home = defineFlow<Event, BaseScene>({
 			await scene.page.getByRole("link", { name: "View all" }).first().click();
 			await scene.page.waitForURL("**/drive/recent");
 			await scene.page.goBack();
-			await scene.page.waitForURL("**/home");
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await scene.page.waitForURL("**/suite/home");
 			await expect(scene.page.getByText("Could not load recent files")).toBeVisible({ timeout: 20_000 });
 			await expect(scene.page.getByText("Could not load upcoming events")).toBeVisible({ timeout: 20_000 });
 		},
@@ -196,7 +199,8 @@ export const home = defineFlow<Event, BaseScene>({
 		},
 		async SIGN_IN_AS_MEMBER(scene) {
 			await signInAs(scene, demoUser("leo"));
-			await scene.goto("/home");
+			//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+			await scene.goto("/suite/home");
 			await homeLoaded(scene);
 			await expect(scene.page.getByRole("button", { name: /^Add a profile photo/ })).toBeVisible();
 		},

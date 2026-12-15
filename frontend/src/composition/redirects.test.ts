@@ -13,7 +13,8 @@ async function openPath(path: string, { firstLoad = false } = {}) {
     routes: [{ path: '/:pathMatch(.*)*', component: Page }],
   })
   router.beforeEach((to, from) => redirectOldPath(to, from, (url) => loads.push(url)) ?? true)
-  if (!firstLoad) await router.push('/home')
+  //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+  if (!firstLoad) await router.push('/suite/home')
   await router.push(path)
   return { at: router.currentRoute.value.fullPath, loads }
 }
@@ -31,8 +32,9 @@ describe('old links clicked inside the app', () => {
     ['/drive/d/folder-1', '/drive/f/folder-1'],
     ['/drive/w/doc-1', '/d/doc-1'],
     ['/writer/w/doc-1', '/d/doc-1'],
-    ['/suite', '/home'],
-    ['/suite/start', '/home'],
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    ['/suite', '/suite/home'],
+    ['/suite/start', '/suite/home'],
   ])('%s goes to %s in the app', async (old, expected) => {
     expect(await openPath(old)).toEqual({ at: expected, loads: [] })
   })
@@ -95,7 +97,11 @@ describe('old links clicked inside the app', () => {
   })
 
   it('on the first load, a Sheets or Slides page with a fixed target goes there in the app', async () => {
-    expect(await openPath('/sheets/new', { firstLoad: true })).toEqual({ at: '/home', loads: [] })
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    expect(await openPath('/sheets/new', { firstLoad: true })).toEqual({
+      at: '/suite/home',
+      loads: [],
+    })
     expect(await openPath('/slides?x=1', { firstLoad: true })).toEqual({
       at: '/drive/recent?type=presentation&x=1',
       loads: [],
@@ -110,7 +116,8 @@ describe('old links clicked inside the app', () => {
     '/drive/trash',
     '/drive/f/node-1',
     '/mail/inbox',
-    '/home',
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    '/suite/home',
   ])('%s stays', async (path) => {
     expect(await openPath(path)).toEqual({ at: path, loads: [] })
   })

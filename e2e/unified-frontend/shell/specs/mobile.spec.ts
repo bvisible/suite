@@ -8,7 +8,8 @@ const navItems = (page: import("@playwright/test").Page) =>
 	page.locator("[data-slot='mobile-nav-item']");
 
 test("the bottom nav replaces the rail and moves between areas", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByRole("navigation", { name: "Areas" })).toHaveCount(0);
 
 	const nav = navItems(page);
@@ -24,11 +25,13 @@ test("the bottom nav replaces the rail and moves between areas", async ({ page }
 	await expect(page).toHaveURL(/\/drive$/);
 
 	await nav.filter({ hasText: "Home" }).click();
-	await expect(page).toHaveURL(/\/home$/);
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await expect(page).toHaveURL(/\/suite\/home$/);
 });
 
 test("the Notifications tab opens the notifications page", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await navItems(page).filter({ hasText: "Notifications" }).click();
 
 	await expect(page).toHaveURL(/\/notifications$/);
@@ -57,7 +60,8 @@ test("the Files header opens the same sheet through the shell event", async ({ p
 });
 
 test("the avatar opens the account sheet with Settings, Theme and Log out", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await navItems(page).filter({ hasText: "Account" }).click();
 
 	await expect(page.getByRole("dialog", { name: "Account" })).toBeVisible();
@@ -66,7 +70,8 @@ test("the avatar opens the account sheet with Settings, Theme and Log out", asyn
 	await expect(account.getByRole("button", { name: "Settings" })).toBeVisible();
 	await expect(account.getByText("Theme")).toBeVisible();
 	await expect(account.getByRole("button", { name: "Log out" })).toBeVisible();
-	await expect(page).toHaveURL(/\/home$/);
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await expect(page).toHaveURL(/\/suite\/home$/);
 
 	await account.getByRole("button", { name: "Settings" }).click();
 	await expect(account).toBeHidden();
@@ -74,11 +79,13 @@ test("the avatar opens the account sheet with Settings, Theme and Log out", asyn
 });
 
 test("Home has no sidebar, so a tap on the active Home item opens no sheet", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByRole("heading", { name: "Recent" })).toBeVisible();
 	await navItems(page).filter({ hasText: "Home" }).click();
 
-	await expect(page).toHaveURL(/\/home$/);
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await expect(page).toHaveURL(/\/suite\/home$/);
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 

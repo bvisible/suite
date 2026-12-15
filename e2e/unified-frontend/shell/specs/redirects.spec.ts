@@ -55,7 +55,8 @@ async function landing(page: Page, path: string): Promise<string> {
 }
 
 test("an old link clicked in the app lands on the new page", async ({ page }) => {
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByRole("heading", { name: "Recent" })).toBeVisible();
 
 	await openInApp(page, "/drive/recents");
@@ -71,12 +72,14 @@ test("an old link clicked in the app lands on the new page", async ({ page }) =>
 	await expect(page).toHaveURL(/\/drive\/recent\?type=document&sort=title$/);
 
 	await openInApp(page, "/suite");
-	await expect(page).toHaveURL(/\/home$/);
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await expect(page).toHaveURL(/\/suite\/home$/);
 });
 
 test("an old link the server must read loads the page from the server", async ({ page }) => {
 	for (const old of [`/drive/g/${doc.name}`, "/sheets/new"]) {
-		await page.goto("/home", { waitUntil: "domcontentloaded" });
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		await page.goto("/suite/home", { waitUntil: "domcontentloaded" });
 		await expect(page.getByRole("heading", { name: "Recent" })).toBeVisible();
 		const load = page.waitForRequest(
 			(request) => request.isNavigationRequest() && new URL(request.url()).pathname === old,
@@ -91,8 +94,9 @@ test("a full page load of an old address lands on the new page", async ({ browse
 	for (const [old, expected] of [
 		["/drive/recents", "/drive/recent"],
 		["/sheets?x=1", "/drive/recent?type=spreadsheet&x=1"],
-		["/sheets/new", "/home"],
-		["/slides/presentation/new", "/home"],
+		//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+		["/sheets/new", "/suite/home"],
+		["/slides/presentation/new", "/suite/home"],
 		[`/drive/w/${doc.name}/old-slug`, `/d/${doc.name}`],
 		[`/drive/g/${doc.name}`, `/d/${doc.name}`],
 		[`/drive/g/${folder.name}`, `/drive/f/${folder.name}`],

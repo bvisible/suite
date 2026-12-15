@@ -96,11 +96,15 @@ ROWS: tuple[Row, ...] = (
     Row("/slides/presentation/:docname", lookup="presentation"),
     Row("/slides/presentation/view/:docname", lookup="presentation"),
     Row("/slides/slideshow/:docname", lookup="slideshow"),
-    Row("/sheets/new", "/home"),
-    Row("/slides/presentation/new", "/home"),
-    Row("/slides/not-permitted", "/home"),
-    Row("/suite", "/home"),
-    Row("/suite/start", "/home"),
+    # //// Neoffice — the old product pages and the launcher lead to Suite's home, /suite/home (upstream: /home, which is
+    # //// the reader's own home here, the desk's « Mon espace »; neoffice_theme/my_home.py). Its stop row below keeps
+    # //// the "/suite" row from reading "home" as a slug and sending /suite/home back to itself.
+    Row("/sheets/new", "/suite/home"),
+    Row("/slides/presentation/new", "/suite/home"),
+    Row("/slides/not-permitted", "/suite/home"),
+    Row("/suite", "/suite/home"),
+    Row("/suite/start", "/suite/home"),
+    Row("/suite/home"),
     Row("/suite/setup"),
     Row("/suite/welcome"),
     Row("/suite/load-error"),

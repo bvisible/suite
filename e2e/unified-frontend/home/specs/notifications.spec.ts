@@ -42,7 +42,8 @@ test.afterEach(async () => {
 
 test("the badge counts unread notifications and Mark all read clears them", async ({ page }) => {
 	const expected = String(baseline + seeded.length);
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await expect(page.getByTestId("notification-count")).toHaveText(expected);
 
 	await page.getByRole("button", { name: "Notifications" }).click();
@@ -64,7 +65,8 @@ test("the badge counts unread notifications and Mark all read clears them", asyn
 
 test("a failing feed keeps the bell usable and offers Retry", async ({ page }) => {
 	await failRequest(page, "**/api/suite/drive/notifications?*");
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	await page.getByRole("button", { name: "Notifications" }).click();
 
 	const popover = page.getByTestId("notifications-popover");

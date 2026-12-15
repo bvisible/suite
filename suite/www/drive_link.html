@@ -66,7 +66,8 @@
 		<p class="sub">{{ _("This link doesn't work. It may be mistyped, or its owner turned it off.") }}</p>
 		{% endif %}
 		{% if frappe.session.user != "Guest" %}
-		<a class="home" href="/home">{{ _("Go to Home") }}</a>
+		<!-- //// Neoffice — Suite's home is /suite/home; /home is the reader's own home (the desk). -->
+		<a class="home" href="/suite/home">{{ _("Go to Home") }}</a>
 		{% endif %}
 	</main>
 </body>

@@ -26,7 +26,9 @@ email_css = ["/assets/suite/mail/css/email.css"]
 
 website_route_rules = [
     {"from_route": "/suite/<path:app_path>", "to_route": "suite"},
-    {"from_route": "/home", "to_route": "suite"},
+    # //// Neoffice — no rule for "/home" (upstream: the launcher). The address is the reader's own home, a colleague's
+    # //// desk, answered by the Neoffice theme (neoffice_theme/my_home.py, Jérémy 15.12.2026); Suite's home is /suite/home,
+    # //// served by the "/suite/<path:app_path>" rule above. If a merge brings the rule back, drop it again.
     {"from_route": "/d/<path:app_path>", "to_route": "suite"},
     {"from_route": "/drive", "to_route": "suite"},
     {"from_route": "/l/<token>", "to_route": "drive_link"},

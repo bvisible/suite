@@ -141,6 +141,12 @@ Not found by a text search in either branch (so unverified): `db_type_is.SQLITE`
 `fork_markers.py check` accepts these only because their **full path** is named
 here.
 
+#### `frontend/src/composition/redirects.json`
+**Generated, then committed: the client copy of the redirect table of `suite/composition/redirects.py`** (written by
+`write_client_table`). Our change (15.12.2026): the five rows that led to `/home` lead to `/suite/home` (Suite's home; `/home`
+is the reader's own home, the desk, answered by the Neoffice theme), and a stop row `/suite/home` (no target, no lookup)
+keeps the row of `/suite` from sending that page to itself. Regenerate it from the Python table; never edit it alone.
+
 #### `suite/drive/doctype/wopi_settings/wopi_settings.json`
 **Entirely ours — a new Single DocType, no upstream equivalent.** The signing secret and the token life of the
 Drive's Office editors (the Craft editors), which read and write a document through `suite/drive/wopi/endpoints.py`
@@ -579,6 +585,9 @@ the row and say why; never delete a row to get a green run.
 | `.gitignore` | absent | `(?m)^/suite/\*\*/content/dist/` | the Writer, Sheets and Slides server bundles are committed by the build bot: upstream ignores them, and without them 344 server tests fail on CI |
 | `.github/workflows/build-frontend.yml` | present | `'suite/\*/content/dist/\*'` | the bot commits the server bundles with the SPA |
 | `.github/workflows/tests.yml` | present | `node_version: "24"` | the server tests of Writer, Sheets and Slides run their bundles under Node 24 (18 refuse 22) |
+| `suite/hooks.py` | absent | `"from_route": "/home"` | 15.12.2026: `/home` is the reader's own home (the desk's « Mon espace », answered by the Neoffice theme), never Suite's: Suite's home is `/suite/home`. Upstream's route rule for `/home` must not come back. |
+| `suite/composition/redirects.py` | absent | `"/home"\)` | 15.12.2026: no redirect row leads to `/home` (it sent « Ouvrir Suite » to the shop); the launcher and the old product pages lead to `/suite/home`, whose stop row keeps `/suite` from looping on it. |
+| `frontend/src/router/index.ts` | absent | `startPath = '/home'` | 15.12.2026: Suite's start page is `/suite/home`; a full load of `/home` opens the desk, not this app. |
 
 ## Auto-marked (fork-markers workflow)
 

@@ -87,11 +87,12 @@ class TestRedirectTable(DriveHTTPCase):
                 f"/slides/slideshow/{PRESENTATION}",
                 f"/d/{document}/present",
             ),
-            ("/sheets/new", "/sheets/new", "/home"),
-            ("/slides/presentation/new", "/slides/presentation/new", "/home"),
-            ("/slides/not-permitted", "/slides/not-permitted", "/home"),
-            ("/suite", "/suite", "/home"),
-            ("/suite/start", "/suite/start", "/home"),
+            # //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+            ("/sheets/new", "/sheets/new", "/suite/home"),
+            ("/slides/presentation/new", "/slides/presentation/new", "/suite/home"),
+            ("/slides/not-permitted", "/slides/not-permitted", "/suite/home"),
+            ("/suite", "/suite", "/suite/home"),
+            ("/suite/start", "/suite/start", "/suite/home"),
         ]
 
     GUEST = "guest"
@@ -126,7 +127,15 @@ class TestRedirectTable(DriveHTTPCase):
             f"/d/{self.document}/present?slide=3",
         )
         self.assertRedirect(self.open(f"/drive/d/{self.folder}/reports/"), f"/drive/f/{self.folder}")
-        self.assertRedirect(self.open("/sheets/new/"), "/home")
+        # //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+        self.assertRedirect(self.open("/sheets/new/"), "/suite/home")
+
+    def test_the_home_of_suite_stays_where_it_is(self):
+        """`/suite` takes one trailing slug: without a stop row of its own, `home` would be read as one and the page of
+        the launcher sent to itself, for ever. And `/home` is no row at all: it is the reader's own home, not Suite's
+        (the Neoffice theme answers it); what a site does with the address is not this table's to test."""
+        self.assertFallsThrough(self.open("/suite/home"))
+        self.assertNotIn("/home", {row.old for row in redirects.ROWS})
 
     def test_a_row_with_its_own_query_keeps_it_and_carries_the_other_keys(self):
         self.assertRedirect(
@@ -142,7 +151,8 @@ class TestRedirectTable(DriveHTTPCase):
             for _row, old in cases:
                 with self.subTest(caller=caller, old=old):
                     self.assertFallsThrough(self.open(old, sid=sid))
-        self.assertRedirect(self.open("/sheets/new", sid=self.GUEST), "/home")
+        # //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+        self.assertRedirect(self.open("/sheets/new", sid=self.GUEST), "/suite/home")
 
     def test_an_encoded_separator_falls_through(self):
         for old in (

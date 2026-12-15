@@ -10,7 +10,8 @@ test("an account without jmap or a desk seat sees no Mail or Calendar rail item"
 		can_use_calendar: false,
 		capabilities: { jmap: false, calendar: false },
 	});
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	const rail = page.getByRole("navigation", { name: "Areas" });
 	await expect(rail.getByRole("link", { name: "Home" })).toBeVisible();
 	await expect(rail.getByRole("link", { name: "Drive" })).toBeVisible();
@@ -58,7 +59,8 @@ test("a desk user without a mailbox keeps the Calendar in the rail and on /calen
 		can_use_calendar: true,
 		capabilities: { jmap: false },
 	});
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	const rail = page.getByRole("navigation", { name: "Areas" });
 	await expect(rail.getByRole("link", { name: "Mail" })).toHaveCount(0);
 	await expect(rail.getByRole("link", { name: "Calendar" })).toBeVisible();
@@ -88,7 +90,8 @@ test("a direct /calendar URL answers with the unavailable surface, without a wor
 
 test("an account with jmap sees Mail and Calendar in the rail", async ({ page }) => {
 	await patchAccount(page, { is_jmap_configured: true });
-	await page.goto("/home");
+	//// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+	await page.goto("/suite/home");
 	const rail = page.getByRole("navigation", { name: "Areas" });
 	await expect(rail.getByRole("link", { name: "Mail" })).toBeVisible();
 	await expect(rail.getByRole("link", { name: "Calendar" })).toBeVisible();

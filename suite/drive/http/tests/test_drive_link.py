@@ -132,4 +132,5 @@ class TestDeadLinkPage(DriveHTTPCase):
         for path, status in ((self.UNKNOWN, 404), (expired, 410)):
             with self.subTest(status=status):
                 body = self.page(path, status, sid=sid)
-                self.assertIn('<a class="home" href="/home">Go to Home</a>', body)
+                # //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+                self.assertIn('<a class="home" href="/suite/home">Go to Home</a>', body)
