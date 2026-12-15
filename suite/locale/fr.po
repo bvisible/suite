@@ -47630,3 +47630,13 @@ msgstr "« {0} » sera supprimé. Il ne pourra pas être récupéré."
 #: frontend/src/apps/meet/components/PollMessageCard.vue:65
 msgid "• Guests can't vote in polls"
 msgstr "• Les invités ne peuvent pas voter aux sondages"
+
+#. Name of a DocType
+#: frontend/src/apps/draw/index.ts:37
+#: suite/draw/doctype/drawing/drawing.json:21
+msgid "Drawing"
+msgstr "Dessin"
+
+#: frontend/src/apps/drive/files/features/office/officeFiles.ts:39
+msgid "Presentation (.pptx)"
+msgstr "Présentation (.pptx)"
