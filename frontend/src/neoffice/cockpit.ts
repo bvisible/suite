@@ -6,9 +6,10 @@
 // //// lost the menu and the Calendar was missing from the rail of whoever has no mailbox. This file keeps what the
 // //// shell needs to bring it back: which areas the menu frames, what each one puts in it, and whether it is up.
 // ////
-// //// The menu is served by neoffice_theme (neocockpit.global.js). Mail, People, Admin and Home keep upstream's rail,
-// //// and so does a phone (upstream's bottom bar). When the menu cannot load, the rail and the area's own sidebar are
-// //// drawn instead, as before.
+// //// The menu is served by neoffice_theme (neocockpit.global.js). Mail, People, Admin and Home keep upstream's rail.
+// //// A phone has the menu's bar above the page (menu button, search, bell; its menu ends with the row of the apps,
+// //// as in every Neoffice app) and keeps upstream's bottom bar under it. When the menu cannot load, the rail and the
+// //// area's own sidebar are drawn instead, as before.
 import { getCurrentScope, onScopeDispose, ref, shallowReactive } from 'vue'
 
 import { NEOFFICE_APP_ICONS } from '@/neoffice/appIcons'

@@ -27,7 +27,8 @@
     >
       <!-- //// Neoffice — on Drive, Meet and Calendar the Neoffice menu stands where the rail and the area's sidebar
            stood: it carries the modules, the search, Nora and the area's own entries (neoffice/cockpit.ts). Mail,
-           People, Admin, Home and a phone keep upstream's rail; so does an area whose menu could not load. //// -->
+           People, Admin and Home keep upstream's rail; so does an area whose menu could not load. A phone has the
+           menu's bar too (below). //// -->
       <template v-if="cockpitShown && cockpitAreaId" #rail>
         <CockpitFrame :area="cockpitAreaId" />
       </template>
@@ -51,35 +52,45 @@
       </ContentPane>
     </DesktopShell>
 
-    <MobileShell v-else class="h-full" :class="{ 'suite-page-phone-chrome': pageOwnsPhoneChrome }">
-      <ContentPane :scroll="scrollOwner">
-        <UnavailableSurface
-          v-if="unavailable"
-          :title="unavailable.title"
-          :reason="unavailable.reason"
-          :next-step="unavailable.nextStep"
-        />
-        <slot v-else />
-      </ContentPane>
-      <AccountSheet
-        v-model:open="accountSheetOpen"
-        :areas="accountSheetAreas(areas)"
-        :badges="badges"
-      />
-      <template v-if="!pageOwnsPhoneChrome" #nav>
-        <div ref="phoneNav">
-          <component :is="activeArea.phoneNav" v-if="activeArea?.phoneNav && !unavailable" />
-          <MobileNav
-            v-else
-            :areas="areas"
-            :active-area="activeArea?.id"
-            @open-account="accountSheetOpen = true"
-          >
-            <template #bell-tab><slot name="bell-tab" /></template>
-          </MobileNav>
-        </div>
-      </template>
-    </MobileShell>
+    <!-- //// Neoffice — on a phone too, Drive, Meet and Calendar carry the Neoffice menu: its bar (menu button, search,
+         bell) stands above the page, and its menu ends with the row of the apps (the ERP, NeoMail, Calendar, Drive,
+         Meet…) as in every other Neoffice app. Upstream's phone shell had no way out of these areas but its own bottom
+         bar (osiris, 15.12). The bottom bar stays under the page. Without the menu (Mail, People, Admin, Home, an area
+         it could not load for) the wrapper is no box at all and the shell is upstream's. //// -->
+    <div v-else :class="cockpitShown ? 'suite-phone-cockpit' : 'contents'">
+      <CockpitFrame v-if="cockpitShown && cockpitAreaId" :area="cockpitAreaId" />
+      <div :class="cockpitShown ? 'suite-phone-cockpit-body' : 'contents'">
+        <MobileShell class="h-full" :class="{ 'suite-page-phone-chrome': pageOwnsPhoneChrome }">
+          <ContentPane :scroll="scrollOwner">
+            <UnavailableSurface
+              v-if="unavailable"
+              :title="unavailable.title"
+              :reason="unavailable.reason"
+              :next-step="unavailable.nextStep"
+            />
+            <slot v-else />
+          </ContentPane>
+          <AccountSheet
+            v-model:open="accountSheetOpen"
+            :areas="accountSheetAreas(areas)"
+            :badges="badges"
+          />
+          <template v-if="!pageOwnsPhoneChrome" #nav>
+            <div ref="phoneNav">
+              <component :is="activeArea.phoneNav" v-if="activeArea?.phoneNav && !unavailable" />
+              <MobileNav
+                v-else
+                :areas="areas"
+                :active-area="activeArea?.id"
+                @open-account="accountSheetOpen = true"
+              >
+                <template #bell-tab><slot name="bell-tab" /></template>
+              </MobileNav>
+            </div>
+          </template>
+        </MobileShell>
+      </div>
+    </div>
   </template>
 
   <slot v-else-if="resolvedFrame === 'none'" />
@@ -154,8 +165,8 @@ const unavailable = computed(() => {
     ? describeUnavailable(area.label(), missing, !!session.user.value?.is_mail_server_configured)
     : null
 })
-//// Neoffice — the menu frames the area on a desktop, when the rail would be there (a document opened full screen
-//// hides it), the area is available, and the menu has not failed to load.
+//// Neoffice — the menu frames the area, on a desktop and on a phone, when the rail would be there (a document opened
+//// full screen hides it), the area is available, and the menu has not failed to load.
 const cockpitAreaId = computed(() =>
   cockpitAppFor(activeArea.value?.id) ? activeArea.value?.id : undefined,
 )
@@ -225,6 +236,32 @@ watch([() => route.fullPath, isMobile], () => {
 </script>
 
 <style scoped>
+/* //// Neoffice — a phone with the Neoffice menu: the menu's bar (52 px, in the flow) above, the phone shell below it.
+   //// The phone shell is `fixed inset-0`: placed in the body of the column it fills that box, not the screen. */
+.suite-phone-cockpit {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.suite-phone-cockpit-body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.suite-phone-cockpit-body :deep([data-slot='mobile-shell']) {
+  position: absolute;
+}
+/* An installed app: the bar clears the notch, and the shell's own padding for it is not wanted twice */
+@media (display-mode: standalone) {
+  .suite-phone-cockpit {
+    padding-top: env(safe-area-inset-top);
+  }
+  .suite-phone-cockpit-body :deep([data-slot='mobile-shell'] > :first-child) {
+    padding-top: 0;
+  }
+}
+
 .suite-page-phone-chrome > :deep(div:first-child) {
   padding-top: 0;
 }
