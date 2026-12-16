@@ -1,1 +1,0 @@
-import{n as e,r as t}from"./phone-search-Blvf2Tza.js";var n=`mail-recent-searches`,r=()=>{let r=t(n),i=e=>r.rememberSearch({...e,resultType:`mail-recent-search`});return{...r,rememberSearch:i,searchKey:e}};export{r as t};
