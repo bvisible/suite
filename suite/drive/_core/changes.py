@@ -7,11 +7,27 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 import frappe
+from frappe.utils import now_datetime  # //// Neoffice — for date_folders_above
 
 from suite.drive._core.access import chain_ids
 
 EVENT = "drive:changed"
 RECENT_EVENT = "drive:recent"
+
+
+# //// Neoffice — added: a client that mirrors a folder asks it one thing, « did you move? » (a WebDAV
+# //// PROPFIND of depth 0), and the old Drive answered: it re-dated every folder above a change. Upstream
+# //// 0.1.0 leaves a folder's `content_modified` empty, so a file added, replaced or removed inside never
+# //// showed until the client's next full pass (#4081).
+def date_folders_above(node: str) -> None:
+    """Stamp the content date of the root and of every folder that holds `node`."""
+    row = frappe.db.get_value("Drive Node", node, ["name", "root", "path", "kind"], as_dict=True)
+    if not row or row.kind == "root":
+        return
+    now = now_datetime()
+    # root first, then downwards: two writers in sibling folders take these row locks in the same order
+    for folder in chain_ids(row)[:-1]:
+        frappe.db.set_value("Drive Node", folder, "content_modified", now, update_modified=False)
 
 
 def emit_for_node(node: str) -> None:

@@ -1421,8 +1421,9 @@ def _stamp_content_time(
         _content_time(content_modified),
         update_modified=False,
     )
-    from suite.drive._core.changes import emit_for_node
+    from suite.drive._core.changes import date_folders_above, emit_for_node
 
+    date_folders_above(current.name)  # //// Neoffice — see date_folders_above
     emit_for_node(current.name)
     return _node(current.name)
 
@@ -1587,8 +1588,10 @@ def _move(
         delta = _subtree_charge(current)
         if source_root != destination_root:
             admit(destination_root, delta, source_root=source_root)
-        from suite.drive._core.changes import emit_for_node
+        from suite.drive._core.changes import date_folders_above, emit_for_node
 
+        # //// Neoffice — the folders it leaves; `_record_activity` below dates the ones it reaches
+        date_folders_above(current.name)
         emit_for_node(current.name)
         role_before = effective_role(current, principals)
         _rewrite_subtree(current, destination, destination_root, actor=principals.user)
@@ -2861,8 +2864,9 @@ def _record_activity(
             "detail": detail,
         }
     ).insert(ignore_permissions=True)
-    from suite.drive._core.changes import emit_for_node
+    from suite.drive._core.changes import date_folders_above, emit_for_node
 
+    date_folders_above(node)  # //// Neoffice — see date_folders_above
     emit_for_node(node)
 
 
