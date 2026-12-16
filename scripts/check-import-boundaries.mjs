@@ -168,6 +168,8 @@ const moduleGraphDebtGroups = [
       'meet/data/mediaPreferences.ts|@/utils/localStorage',
       'meet/data/notificationPreferences.ts|@/utils/localStorage',
       'meet/data/statsPreferences.ts|@/utils/localStorage',
+      //// Neoffice — the test of Meet's home stands in for the store its page registers its commands in.
+      'meet/pages/Home.test.ts|@/stores/root',
       'meet/pages/Home.vue|@/stores/root',
       'meet/pages/Meeting.vue|@/boot/session',
       'meet/pages/Meeting.vue|@/stores/root',

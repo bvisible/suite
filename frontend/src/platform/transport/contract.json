@@ -2113,6 +2113,10 @@
               "can_use_calendar": {
                 "title": "Can Use Calendar",
                 "type": "boolean"
+              },
+              "can_create_meetings": {
+                "title": "Can Create Meetings",
+                "type": "boolean"
               }
             },
             "required": [
@@ -2128,7 +2132,8 @@
               "setup_required",
               "needs_welcome",
               "get_started_hidden",
-              "can_use_calendar"
+              "can_use_calendar",
+              "can_create_meetings"
             ],
             "title": "Account",
             "type": "object"
@@ -2278,6 +2283,10 @@
           "can_use_calendar": {
             "title": "Can Use Calendar",
             "type": "boolean"
+          },
+          "can_create_meetings": {
+            "title": "Can Create Meetings",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2293,7 +2302,8 @@
           "setup_required",
           "needs_welcome",
           "get_started_hidden",
-          "can_use_calendar"
+          "can_use_calendar",
+          "can_create_meetings"
         ],
         "title": "Account",
         "type": "object"

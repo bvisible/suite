@@ -7,8 +7,9 @@
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 py-6">
         <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" :aria-label="__('Meeting actions')">
+          <!-- //// Neoffice — `offeredActions`, not `meetingActions`: see the script. //// -->
           <Button
-            v-for="action in meetingActions"
+            v-for="action in offeredActions"
             :key="action.icon"
             class="meeting-action"
             variant="outline"
@@ -77,6 +78,8 @@ import { Button, Dialog, PageHeader, PageHeaderTitle, TextInput } from 'frappe-u
 import { computed, onScopeDispose, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+//// Neoffice — who may create a meeting (see `offeredActions` below).
+import { useSession } from '@/platform/session'
 import { translate as __ } from '@/platform/translation'
 import { useRootStore } from '@/stores/root'
 
@@ -123,6 +126,13 @@ const meetingActions = computed(() => [
   },
 ])
 const openScheduleDialog = () => scheduleDialog.value?.show()
+//// Neoffice — a portal account joins by code or link and is refused at creation: it is offered no meeting to
+//// create, neither as a card (the template reads `offeredActions`) nor in the command palette.
+const session = useSession()
+const mayCreate = computed(() => session.capabilities.value.meetings)
+const offeredActions = computed(() =>
+  meetingActions.value.filter((action) => mayCreate.value || action.icon === 'lucide-link'),
+)
 const joinWithCode = () => {
   meetingCodeError.value = ''
   if (!parsedMeetingCode.value) {
@@ -171,7 +181,8 @@ const unregisterPaletteGroups = root.registerPaletteGroups('meet-home', () => [
         keywords: ['calendar', 'new'],
         run: openScheduleDialog,
       },
-    ],
+      //// Neoffice — only the join command for who may not create a meeting.
+    ].filter((command) => mayCreate.value || command.id === 'meet-join-code'),
   },
 ])
 onScopeDispose(unregisterPaletteGroups)

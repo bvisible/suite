@@ -170,7 +170,14 @@ def discover(principals: Principals) -> dict:
     require(validate_root_pair(personal.node).node, READ, principals)
     organization = next((row for row in rows if row.kind == SHARED), None)
     if organization is not None:
-        require(validate_root_pair(organization.node).node, READ, principals)
+        pair = validate_root_pair(organization.node)
+        # //// Neoffice — an account that may not read the common folder (a portal account) keeps its own files.
+        # //// Upstream lets the refusal end the whole answer, and /drive then shows grey bars for ever.
+        # //// Drop this once upstream answers `organization: null` to such an account.
+        try:
+            require(pair.node, READ, principals)
+        except DriveNotFound:
+            organization = None
 
     def item(row):
         return {"node": row.node, "title": row.title} if row is not None else None

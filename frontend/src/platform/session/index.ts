@@ -20,6 +20,9 @@ export interface SessionCapabilities {
   //// a mailbox. Upstream gates the Calendar area on `jmap` alone and shows « Calendar is unavailable » to the others
   //// (maintenance#1387).
   calendar: boolean
+  //// Neoffice — the person may create a meeting (`can_create_meetings`, suite/api/account.py): a portal account
+  //// joins by code or link and is refused at creation, so it is offered no meeting to create.
+  meetings: boolean
   systemManager: boolean
   suiteAdmin?: boolean
 }
@@ -50,6 +53,8 @@ type AccountResponse = Record<string, unknown> & {
   is_jmap_configured?: boolean
   //// Neoffice — a desk user's calendar, with or without a mailbox (suite/api/account.py).
   can_use_calendar?: boolean
+  //// Neoffice — see `meetings` above.
+  can_create_meetings?: boolean
   capabilities?: Partial<SessionCapabilities>
 }
 
@@ -68,6 +73,8 @@ export function createSession(client: Transport = defaultTransport): Session {
   const capabilities = ref<SessionCapabilities>({
     jmap: false,
     calendar: false,
+    //// Neoffice — `meetings`: may this account create a meeting (a portal account may not), false until answered.
+    meetings: false,
     systemManager: false,
   })
   let refreshPromise: Promise<void> | null = null
@@ -93,7 +100,12 @@ export function createSession(client: Transport = defaultTransport): Session {
         if (!account) {
           user.value = null
           //// Neoffice — `calendar` too: a guest has no calendar.
-          capabilities.value = { jmap: false, calendar: false, systemManager: false }
+          capabilities.value = {
+            jmap: false,
+            calendar: false,
+            meetings: false,
+            systemManager: false,
+          }
           status.value = 'guest'
           return
         }
@@ -102,7 +114,12 @@ export function createSession(client: Transport = defaultTransport): Session {
         if (!id || id === 'Guest') {
           user.value = null
           //// Neoffice — `calendar` too: a guest has no calendar.
-          capabilities.value = { jmap: false, calendar: false, systemManager: false }
+          capabilities.value = {
+            jmap: false,
+            calendar: false,
+            meetings: false,
+            systemManager: false,
+          }
           status.value = 'guest'
           return
         }
@@ -128,6 +145,8 @@ export function createSession(client: Transport = defaultTransport): Session {
           //// Neoffice — a mail account has the mail server's calendar; a desk user without one has the calendar kept in
           //// Neoffice (the server says so in `can_use_calendar`); a portal user has none.
           calendar: account.capabilities?.calendar ?? (jmap || !!account.can_use_calendar),
+          //// Neoffice — the server says who may create a meeting.
+          meetings: account.capabilities?.meetings ?? !!account.can_create_meetings,
           systemManager:
             account.capabilities?.systemManager ??
             (Array.isArray(account.roles)
@@ -151,7 +170,7 @@ export function createSession(client: Transport = defaultTransport): Session {
     refreshPromise = null
     user.value = null
     //// Neoffice — `calendar` too: an expired session has no calendar.
-    capabilities.value = { jmap: false, calendar: false, systemManager: false }
+    capabilities.value = { jmap: false, calendar: false, meetings: false, systemManager: false }
     status.value = 'guest'
   }
 

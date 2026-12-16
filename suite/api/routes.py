@@ -70,6 +70,8 @@ class Account(TypedDict):
     get_started_hidden: bool
     # //// Neoffice — the shell shows the Calendar area to a desk user without a mailbox (suite/api/account.py).
     can_use_calendar: bool
+    # //// Neoffice — Meet offers to create a meeting only to who may (suite/api/account.py).
+    can_create_meetings: bool
 
 
 class AccountUpdate(TypedDict):

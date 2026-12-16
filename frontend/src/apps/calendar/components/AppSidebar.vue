@@ -90,6 +90,13 @@ const ownerName = (calendar: CalendarRow) =>
     ? ''
     : (user.data.all_accounts.find((a) => a.id === calendar.account)?._name ?? '')
 
+//// Neoffice — one's own calendar says how many people it is shared with, as it did before the v0.1.0 merge.
+const sharedWith = (calendar: CalendarRow) => {
+  const people = calendar.share_with?.length ?? 0
+  if (!people) return undefined
+  return people === 1 ? __('Shared with 1 person') : __('Shared with {0} people', [people])
+}
+
 const calendarLabel = (calendar: any) => {
   const match = /^(.*?)\s*\(([^()]*@[^()]*)\)$/.exec(calendar._name || '')
   return match ? { label: match[1], email: match[2] } : { label: calendar._name, email: '' }
@@ -149,9 +156,12 @@ useCockpitContext('calendar', () => ({
         label: calendarLabel(calendar).label,
         color: eventColor(calendarColor(calendar.name)),
         dim: !calendar.visible,
-        shared: group.key === 'shared',
+        //// Neoffice — the mark is also on one's own calendar once it is shared (`sharedWith`).
+        shared: group.key === 'shared' || !!sharedWith(calendar),
         sharedTitle:
-          group.key === 'shared' ? ownerName(calendar) || __('Shared calendars') : undefined,
+          group.key === 'shared'
+            ? ownerName(calendar) || __('Shared calendars')
+            : sharedWith(calendar),
         onGear: calendarActions.hasMenuOptions(calendar)
           ? () => calendarActions.edit(calendar)
           : undefined,

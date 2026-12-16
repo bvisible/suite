@@ -172,6 +172,9 @@ suite.drive.patches.adopt_drawings
 suite.drive.patches.cleanup
 # ADR 0001: a Suite Admin edits only with a grant; gives them the creator grants the override skipped.
 suite.drive.patches.grant_admin_creators_edit
+# //// Neoffice — added patch: an account older than Suite Drive has no folder of its own, and /drive then shows
+# //// grey bars for ever. After Build, so it only meets the accounts Build gave none. Idempotent.
+suite.drive.patches.neoffice_provision_missing_personal_roots
 # A notification may point at a download instead of an activity.
 suite.drive.patches.optional_notification_activity
 # Screening is always on for a personal account: switch it back on where it was turned off.

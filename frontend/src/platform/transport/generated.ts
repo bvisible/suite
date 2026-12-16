@@ -621,6 +621,7 @@ export type AccountGetOutputAccount = {
   needs_welcome: boolean
   get_started_hidden: boolean
   can_use_calendar: boolean
+  can_create_meetings: boolean
 }
 
 export type AccountGetOutputAccountRoles = { system_manager: boolean; suite_admin: boolean }
@@ -664,6 +665,7 @@ export type AccountPatchOutput = {
   needs_welcome: boolean
   get_started_hidden: boolean
   can_use_calendar: boolean
+  can_create_meetings: boolean
 }
 
 export type AccountPatchError = 'BadRequest'

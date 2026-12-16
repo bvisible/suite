@@ -207,4 +207,7 @@ def get_logged_in_user() -> dict | None:
         # //// the mailbox the calendar page makes on first visit (suite/mail/events.py), so the shell must not hide
         # //// the area from them. A portal (Website) user has neither (maintenance#1387).
         "can_use_calendar": can_use_mail(user) or user_doc.user_type == "System User",
+        # //// Neoffice — whether the person may create a meeting. Upstream offers « New meeting » to everyone who
+        # //// reaches Meet; a portal account joins by link and is refused at creation, so Meet hides those actions.
+        "can_create_meetings": bool(frappe.has_permission("Meet Room", "create")),
     }

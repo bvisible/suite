@@ -589,6 +589,12 @@ the row and say why; never delete a row to get a green run.
 | `suite/hooks.py` | absent | `"from_route": "/home"` | 15.12.2026: `/home` is the reader's own home (the desk's « Mon espace », answered by the Neoffice theme), never Suite's: Suite's home is `/suite/home`. Upstream's route rule for `/home` must not come back. |
 | `suite/composition/redirects.py` | absent | `"/home"\)` | 15.12.2026: no redirect row leads to `/home` (it sent « Ouvrir Suite » to the shop); the launcher and the old product pages lead to `/suite/home`, whose stop row keeps `/suite` from looping on it. |
 | `frontend/src/router/index.ts` | absent | `startPath = '/home'` | 15.12.2026: Suite's start page is `/suite/home`; a full load of `/home` opens the desk, not this app. |
+| `frontend/src/apps/calendar/components/Modals/CalendarModal.vue` | present | `<CalendarSharing` | 16.12.2026: sharing a calendar with a colleague is ours (upstream has no screen for it); the v0.1.0 merge replaced the dialog that held it and the screen went away while the server methods stayed. |
+| `frontend/src/apps/calendar/components/AppSidebar.vue` | present | `sharedWith\(calendar\)` | 16.12.2026: one's own shared calendar says so in the sidebar; the v0.1.0 merge dropped the mark with the sharing dialog. |
+| `suite/drive/_core/roots.py` | present | `organization = None` | 16.12.2026: an account that may not read the common folder (a portal account) keeps its own files; upstream refuses the whole answer and /drive shows grey bars. |
+| `suite/patches.txt` | present | `neoffice_provision_missing_personal_roots` | 16.12.2026: an account older than Suite Drive has no folder of its own, and /drive answers nothing to it. |
+| `frontend/src/apps/meet/pages/Home.vue` | present | `offeredActions` | 16.12.2026: Meet offers no meeting to create to an account the server would refuse (portal). |
+| `suite/api/account.py` | present | `can_create_meetings` | 16.12.2026: what Meet and the Suite home read to offer creation. |
 
 ## Auto-marked (fork-markers workflow)
 

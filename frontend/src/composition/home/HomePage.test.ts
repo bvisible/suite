@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   createDocument: vi.fn(),
   canCreate: true,
+  //// Neoffice — whether the account may create a meeting.
+  mayMeet: true,
   showSchedule: vi.fn(),
   events: fromPartial<
     | (Partial<Omit<CalendarEvent, 'participants'>> & {
@@ -134,7 +136,12 @@ vi.mock('@/platform/session', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/platform/session')>()
   return {
     ...original,
-    useSession: () => ({ ...original.useSession(), user: { value: { id: 'me@example.com' } } }),
+    //// Neoffice — the home offers to create a meeting only to who may (`capabilities.meetings`).
+    useSession: () => ({
+      ...original.useSession(),
+      user: { value: { id: 'me@example.com' } },
+      capabilities: { value: { meetings: state.mayMeet, calendar: true } },
+    }),
   }
 })
 
@@ -284,6 +291,18 @@ describe('Home page', () => {
     )
     meeting!.click()
     expect(state.showSchedule).toHaveBeenCalledOnce()
+  })
+
+  //// Neoffice — a portal account joins by link and is refused at creation: the home offers none.
+  it('offers no meeting to create to an account that may not', () => {
+    state.mayMeet = false
+    const root = mount()
+    const labels = [...root.querySelectorAll('button')].map((button) => button.textContent?.trim())
+    state.mayMeet = true
+    expect(labels).not.toContain('Meet')
+    expect(labels).not.toContain('Meeting')
+    expect(labels).not.toContain('Start meeting')
+    expect(labels).toContain('Event')
   })
   it('shows only the three earliest upcoming events', () => {
     vi.useFakeTimers({ toFake: ['Date'] })

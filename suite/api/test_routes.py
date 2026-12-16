@@ -30,12 +30,16 @@ class TestHandlers(UnitTestCase):
             "is_mail_server_configured": True,
             # //// Neoffice — the shell shows the Calendar to a desk user without a mailbox (suite/api/account.py).
             "can_use_calendar": True,
+            # //// Neoffice — Meet hides its creation actions from who may not create.
+            "can_create_meetings": False,
         }
         result = routes.account_get()
         self.assertEqual(result["roles"], {"system_manager": True, "suite_admin": False})
         self.assertTrue(result["is_jmap_configured"])
         # //// Neoffice — the answer carries it.
         self.assertTrue(result["can_use_calendar"])
+        # //// Neoffice — carried as the server said it.
+        self.assertFalse(result["can_create_meetings"])
 
     @patch.object(
         routes.account,

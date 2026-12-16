@@ -21,10 +21,11 @@ const protocols = new Set([
   'apps/slides/utils/bundledFonts.ts',
 ])
 //// Neoffice — the files of ours that call a method of the app, or the desk, directly: the Craft editors (Drive), the dates of
-//// the ERP and the mailbox guard (Calendar), the Séance notes (Meet), the cockpit bridge. The contract layer has no route
+//// the ERP, sharing a calendar and the mailbox guard (Calendar), the Séance notes (Meet), the cockpit bridge. The contract layer has no route
 //// for them yet; a route is the way out, one owner at a time, and this list the map of what is left.
 const forkDirectCalls = new Set([
   'apps/calendar/components/Modals/CalendarFeedModal.vue',
+  'apps/calendar/components/Modals/CalendarSharing.vue',
   'apps/calendar/pages/CalendarView.vue',
   'apps/calendar/router.ts',
   'apps/drive/files/features/office/CraftEditor.vue',

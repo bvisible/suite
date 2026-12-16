@@ -34,6 +34,8 @@ describe('session', () => {
     expect(session.capabilities.value).toEqual({
       jmap: true,
       calendar: true,
+      //// Neoffice — see `can_create_meetings`, absent here.
+      meetings: false,
       systemManager: true,
       suiteAdmin: false,
     })
@@ -51,6 +53,8 @@ describe('session', () => {
     expect(session.capabilities.value).toEqual({
       jmap: false,
       calendar: false,
+      //// Neoffice — nor any meeting to create.
+      meetings: false,
       systemManager: false,
     })
     answer({ name: 'user@example.com', roles: [] })
@@ -59,9 +63,24 @@ describe('session', () => {
       jmap: false,
       //// Neoffice — an account with no mailbox and no `can_use_calendar` has no calendar either.
       calendar: false,
+      //// Neoffice — `can_create_meetings` absent: no meeting to create.
+      meetings: false,
       systemManager: false,
       suiteAdmin: false,
     })
+  })
+
+  //// Neoffice — Meet offers to create a meeting to who the server says may (`can_create_meetings`).
+  it.each([true, false])('says whether the person may create a meeting: %s', async (may) => {
+    document.cookie = 'user_id=user%40example.com; path=/'
+    const request = vi.fn(async () => ({
+      name: 'user@example.com',
+      roles: [],
+      can_create_meetings: may,
+    }))
+    const session = createSession(fromPartial<Transport>({ request }))
+    await session.refresh()
+    expect(session.capabilities.value.meetings).toBe(may)
   })
 
   //// Neoffice — the Calendar area is open to whoever has a calendar, with or without a mailbox (maintenance#1387).
@@ -198,6 +217,8 @@ describe('session', () => {
     expect(session.capabilities.value).toEqual({
       jmap: false,
       calendar: false,
+      //// Neoffice — nor any meeting to create.
+      meetings: false,
       systemManager: false,
     })
   })
@@ -238,6 +259,8 @@ describe('session', () => {
     expect(session.capabilities.value).toEqual({
       jmap: false,
       calendar: false,
+      //// Neoffice — nor any meeting to create.
+      meetings: false,
       systemManager: false,
     })
   })

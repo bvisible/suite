@@ -36,6 +36,8 @@
           type="checkbox"
           :label="__('Set as default calendar')"
         />
+        <!-- //// Neoffice — share with colleagues: upstream has no sharing screen (CalendarSharing.vue). //// -->
+        <CalendarSharing v-if="canShare && calendar" :key="calendar.name" :calendar />
       </div>
     </template>
   </AdaptiveDialog>
@@ -46,6 +48,8 @@ import { FormControl, type DialogAction } from 'frappe-ui'
 import { computed, reactive, watch } from 'vue'
 
 import { api, useMutation } from '@/api'
+//// Neoffice — see the template.
+import CalendarSharing from '@/apps/calendar/components/Modals/CalendarSharing.vue'
 import { userStore } from '@/apps/calendar/stores/user'
 import { raiseToast } from '@/apps/calendar/utils'
 import {
@@ -72,6 +76,10 @@ const isNew = computed(() => !calendar)
 const form = reactive({ name: '', color: '', default: false })
 
 const canBeDefault = computed(() => !!calendar && !calendar.default)
+//// Neoffice — one's own calendar of a mail account: the calendar kept in Neoffice (no mailbox) is not shared.
+const canShare = computed(
+  () => !!calendar?.may_write_all && calendar.account === store.accountId && !store.isLocal,
+)
 
 const COLOR_LABELS = () =>
   new Map<string, string>(

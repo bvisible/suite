@@ -1010,6 +1010,7 @@ export const operationAccountGet: Validators<AccountGetInput, AccountGetOutput> 
               needs_welcome: { title: 'Needs Welcome', type: 'boolean' },
               get_started_hidden: { title: 'Get Started Hidden', type: 'boolean' },
               can_use_calendar: { title: 'Can Use Calendar', type: 'boolean' },
+              can_create_meetings: { title: 'Can Create Meetings', type: 'boolean' },
             },
             required: [
               'name',
@@ -1025,6 +1026,7 @@ export const operationAccountGet: Validators<AccountGetInput, AccountGetOutput> 
               'needs_welcome',
               'get_started_hidden',
               'can_use_calendar',
+              'can_create_meetings',
             ],
             title: 'Account',
             type: 'object',
@@ -1092,6 +1094,7 @@ export const operationAccountPatch: Validators<AccountPatchInput, AccountPatchOu
           needs_welcome: { title: 'Needs Welcome', type: 'boolean' },
           get_started_hidden: { title: 'Get Started Hidden', type: 'boolean' },
           can_use_calendar: { title: 'Can Use Calendar', type: 'boolean' },
+          can_create_meetings: { title: 'Can Create Meetings', type: 'boolean' },
         },
         required: [
           'name',
@@ -1107,6 +1110,7 @@ export const operationAccountPatch: Validators<AccountPatchInput, AccountPatchOu
           'needs_welcome',
           'get_started_hidden',
           'can_use_calendar',
+          'can_create_meetings',
         ],
         title: 'Account',
         type: 'object',

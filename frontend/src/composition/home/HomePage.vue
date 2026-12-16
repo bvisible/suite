@@ -115,7 +115,8 @@
               {{ __('Upcoming') }}
             </h2>
             <div class="flex items-center gap-1">
-              <Dropdown :options="meetMenuItems" align="end">
+              <!-- //// Neoffice — only for who may create a meeting; a portal account joins by link. //// -->
+              <Dropdown v-if="mayCreateMeetings" :options="meetMenuItems" align="end">
                 <Button
                   :loading="createRoomMutation.isPending"
                   :label="__('Meet')"
@@ -123,7 +124,8 @@
                   variant="ghost"
                 />
               </Dropdown>
-              <Dropdown :options="scheduleMenuItems" align="end">
+              <!-- //// Neoffice — `offeredScheduleItems`: see the script. //// -->
+              <Dropdown :options="offeredScheduleItems" align="end">
                 <Button :label="__('Schedule')" icon-right="lucide-chevron-down" variant="ghost" />
               </Dropdown>
               <Button :label="__('View all')" route="/calendar" variant="ghost" />
@@ -220,6 +222,8 @@ import { translate as __ } from '@/platform/translation'
 
 const router = useRouter()
 const session = useSession()
+//// Neoffice — a portal account is refused at creation: the home offers it no meeting to create or schedule.
+const mayCreateMeetings = computed(() => session.capabilities.value.meetings)
 const scrollArea = useTemplateRef<InstanceType<typeof ScrollArea>>('home-scroll')
 useRestoredScroll(() => scrollArea.value?.viewportElement)
 const homeNow = new Date()
@@ -298,6 +302,10 @@ const scheduleMenuItems = [
     onClick: () => scheduleDialog.value?.show(),
   },
 ]
+//// Neoffice — « Meeting » creates a room: see `mayCreateMeetings`.
+const offeredScheduleItems = computed(() =>
+  scheduleMenuItems.filter((item) => mayCreateMeetings.value || item.icon !== 'lucide-video'),
+)
 async function createDocument(contentDoctype: string) {
   void documentTypes.find((type) => type.contentDoctype === contentDoctype)?.loadOpeningEditor?.()
   const node = await createDocumentMutation.run({
