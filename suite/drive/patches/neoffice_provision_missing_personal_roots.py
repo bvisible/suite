@@ -1,4 +1,4 @@
-# //// Neoffice — added patch (no upstream equivalent): give the accounts that predate Suite Drive their folder.
+# //// Neoffice — added file (no upstream equivalent): a patch, the accounts that predate Suite Drive get a folder.
 # //// Upstream creates a personal folder when a user is created, and the migration gives one to whom owned a file;
 # //// /drive answers nothing to an account without one, so it shows grey bars for ever (work instance, 16.12.2026:
 # //// 8 desk and 89 portal accounts).
