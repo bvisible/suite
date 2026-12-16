@@ -9,7 +9,9 @@ from werkzeug.wrappers import Request
 class SuiteRoutes(IntegrationTestCase):
     def test_every_area_loads_the_suite_page_on_a_cold_load(self):
         for path in (
-            "home",
+            # //// Neoffice — upstream asks "home"; here /home is the reader's own home (hooks.py),
+            # //// Suite's is /suite/home.
+            "suite/home",
             "drive",
             "drive/recent",
             "mail",
