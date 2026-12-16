@@ -1,0 +1,1 @@
+import{t as e}from"./copies-BreEGQC6.js";export{e as copyEntries};
