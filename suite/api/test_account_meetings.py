@@ -36,6 +36,9 @@ class TestWhoMayCreateAMeeting(IntegrationTestCase):
 
     def test_a_portal_account_may_not_create_a_meeting(self):
         portal = self.person("Website User")
+        # Upstream gives "Suite User" to every new account; on Neoffice the theme takes it off a portal account
+        # (users.keep_desk_roles_off_portal_accounts). This app's CI has no theme, so the test takes it off itself.
+        frappe.get_doc("User", portal).remove_roles("Suite User")
 
         self.assertIs(self.account_of(portal)["can_create_meetings"], False)
 
