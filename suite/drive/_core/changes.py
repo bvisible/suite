@@ -20,12 +20,14 @@ RECENT_EVENT = "drive:recent"
 # //// 0.1.0 leaves a folder's `content_modified` empty, so a file added, replaced or removed inside never
 # //// showed until the client's next full pass (#4081).
 def date_folders_above(node: str) -> None:
-    """Stamp the content date of the root and of every folder that holds `node`."""
+    """Stamp the content date of the root and of every folder that holds `node`.
+
+    Root first, then downwards: two writers in sibling folders take these row locks in the same order.
+    """
     row = frappe.db.get_value("Drive Node", node, ["name", "root", "path", "kind"], as_dict=True)
     if not row or row.kind == "root":
         return
     now = now_datetime()
-    # root first, then downwards: two writers in sibling folders take these row locks in the same order
     for folder in chain_ids(row)[:-1]:
         frappe.db.set_value("Drive Node", folder, "content_modified", now, update_modified=False)
 
