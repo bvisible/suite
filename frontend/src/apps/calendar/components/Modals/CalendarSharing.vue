@@ -17,14 +17,16 @@
           <p class="truncate text-base text-ink-gray-8">{{ person.name }}</p>
           <p class="truncate text-sm text-ink-gray-5">{{ person.email }}</p>
         </div>
-        <FormControl
-          type="select"
-          class="w-44 shrink-0"
-          :options="levels"
-          :model-value="levelOf(person.id)"
-          :disabled="save.loading"
-          @update:model-value="(level: Level) => setLevel(person.id, level)"
-        />
+        <!-- The width is on a wrapper: on the control itself it is lost, and the list takes the whole row. -->
+        <div class="w-48 shrink-0">
+          <FormControl
+            type="select"
+            :options="levels"
+            :model-value="levelOf(person.id)"
+            :disabled="save.loading"
+            @update:model-value="(level: Level) => setLevel(person.id, level)"
+          />
+        </div>
       </li>
     </ul>
   </section>
