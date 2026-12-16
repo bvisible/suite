@@ -20,8 +20,8 @@
     "sha256": "a7358ef6e8477bbdd6509aff5b1d5504ea504b88555f759948bdffd61b09fdeb"
   },
   "mailcraft": {
-    "version": "0.18.0+31caa95",
-    "url": "https://github.com/bvisible/mailcraft/releases/download/web-0.18.0-31caa95/mailcraft-web-0.18.0.zip",
-    "sha256": "e1dcb9c84fa218ef531a806a060cbe7ccfc0b36f2c5ed65408c1f4fcde4ff184"
+    "version": "0.18.0+c3f3017",
+    "url": "https://github.com/bvisible/mailcraft/releases/download/web-0.18.0-c3f3017/mailcraft-web-0.18.0.zip",
+    "sha256": "834b4d8da973b5038aa3d287d544c5a39c2feed29e8ed6908e698a2fc101e7d6"
   }
 }
