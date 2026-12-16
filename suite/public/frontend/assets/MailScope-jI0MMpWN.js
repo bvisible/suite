@@ -1,0 +1,1 @@
+import{t as e}from"./MailScope-C1SyEory.js";export{e as default};
