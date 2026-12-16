@@ -28,6 +28,8 @@ const forkDirectCalls = new Set([
   'apps/calendar/components/Modals/CalendarSharing.vue',
   'apps/calendar/pages/CalendarView.vue',
   'apps/calendar/router.ts',
+  //// Neoffice — the boot, which wires where those calls go.
+  'boot/config.ts',
   'apps/drive/files/features/office/CraftEditor.vue',
   'apps/drive/files/features/office/callMethod.ts',
   'apps/drive/files/features/office/craftNora.js',

@@ -591,6 +591,7 @@ the row and say why; never delete a row to get a green run.
 | `frontend/src/router/index.ts` | absent | `startPath = '/home'` | 15.12.2026: Suite's start page is `/suite/home`; a full load of `/home` opens the desk, not this app. |
 | `frontend/src/apps/calendar/components/Modals/CalendarModal.vue` | present | `<CalendarSharing` | 16.12.2026: sharing a calendar with a colleague is ours (upstream has no screen for it); the v0.1.0 merge replaced the dialog that held it and the screen went away while the server methods stayed. |
 | `frontend/src/apps/calendar/components/AppSidebar.vue` | present | `sharedWith\(calendar\)` | 16.12.2026: one's own shared calendar says so in the sidebar; the v0.1.0 merge dropped the mark with the sharing dialog. |
+| `frontend/src/boot/config.ts` | present | `setConfig\('resourceFetcher'` | 16.12.2026: our `createResource` calls (calendar sharing and feed, ERP dates, menu search) answered the app's page once upstream dropped the line. |
 | `suite/drive/_core/roots.py` | present | `organization = None` | 16.12.2026: an account that may not read the common folder (a portal account) keeps its own files; upstream refuses the whole answer and /drive shows grey bars. |
 | `suite/patches.txt` | present | `neoffice_provision_missing_personal_roots` | 16.12.2026: an account older than Suite Drive has no folder of its own, and /drive answers nothing to it. |
 | `frontend/src/apps/meet/pages/Home.vue` | present | `offeredActions` | 16.12.2026: Meet offers no meeting to create to an account the server would refuse (portal). |
