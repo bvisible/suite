@@ -5,6 +5,9 @@
 from __future__ import annotations
 
 import json
+
+# //// Neoffice — unittest: the plain test of the removed welcome screen, at the end of the file.
+import unittest
 from contextlib import contextmanager
 from unittest.mock import patch
 from uuid import uuid4
@@ -14,7 +17,9 @@ from frappe.tests import IntegrationTestCase
 
 from suite import drive
 from suite.api import routes
-from suite.composition.welcome import finish_site_setup, give_starter_files
+
+# //// Neoffice — needs_welcome: see the last class.
+from suite.composition.welcome import finish_site_setup, give_starter_files, needs_welcome
 from suite.draw import get_drawing
 
 
@@ -69,7 +74,8 @@ class TestWelcome(IntegrationTestCase):
         frappe.db.set_single_value("Suite Settings", "is_onboarded", 1)
         person = new_person()
         frappe.set_user(person)
-        self.assertTrue(routes.account_get()["needs_welcome"])
+        # //// Neoffice — no welcome screen: nobody needs it (suite/composition/welcome.py).
+        self.assertFalse(routes.account_get()["needs_welcome"])
 
         account = routes.account_patch(welcomed=True)
 
@@ -106,7 +112,8 @@ class TestWelcome(IntegrationTestCase):
         admin = new_person()
         frappe.db.set_single_value("Suite Settings", "is_onboarded", 0)
         frappe.set_user(admin)
-        self.assertTrue(routes.account_get()["needs_welcome"])
+        # //// Neoffice — no welcome screen: nobody needs it (suite/composition/welcome.py).
+        self.assertFalse(routes.account_get()["needs_welcome"])
 
         finish_site_setup(admin)
 
@@ -134,3 +141,10 @@ class TestWelcome(IntegrationTestCase):
         for body in ({}, {"welcomed": False}, {"get_started_hidden": "yes"}):
             with self.subTest(body=body), self.assertRaises(frappe.ValidationError):
                 routes.account_patch(**body)
+
+
+# //// Neoffice — added: nobody is sent to Suite's welcome screen, an account already marked for it included.
+class TestNoWelcomeScreen(unittest.TestCase):
+    def test_an_account_marked_for_the_welcome_is_not_asked(self):
+        with patch.object(frappe.defaults, "get_user_default", return_value="1"):
+            self.assertFalse(needs_welcome("marked@example.com"))

@@ -49,7 +49,10 @@ def mark_new_person(user: str) -> None:
 
 
 def needs_welcome(user: str) -> bool:
-    return bool(frappe.defaults.get_user_default(NEEDS_WELCOME, user))
+    # //// Neoffice — no welcome screen (16.12): upstream sends every account added after onboarding to
+    # //// /suite/welcome once, then gives it a welcome document and a place in a daily stand-up. Our people arrive
+    # //// on their own space and nothing sends them into a Suite screen, marked accounts included. Drop to restore it.
+    return False
 
 
 def complete_welcome(user: str) -> None:
