@@ -10,7 +10,6 @@
     :context-footer="context.footer ?? undefined"
     :navigate="navigate"
     :on-search="openPalette"
-    :search-kbd="searchShortcut"
     @failed="cockpitFailed = true"
   />
 </template>
@@ -28,6 +27,7 @@ import {
 import { useDriveCockpit } from '@/neoffice/cockpitDrive'
 import { useHomeCockpit } from '@/neoffice/cockpitHome'
 import { useMeetCockpit } from '@/neoffice/cockpitMeet'
+import { openSearchBarFirst } from '@/neoffice/searchBar'
 import NeoCockpitBridge from '@/shell/NeoCockpitBridge.vue'
 import { useRootStore } from '@/stores/root'
 
@@ -48,8 +48,11 @@ const context = computed(() => cockpitContextFor(props.area))
 
 const navigate = (to: string) => void router.push(to)
 // The search box opens the suite's command palette, as the rail's does
+//// Neoffice — 20.12.2026, « one bar »: the field opens the desk's answering bar first, and the palette when the bar does not open
+//// (a guest, a failed load). It no longer says the palette's key: ⌘K is still the palette, the field's own key (⌘G) opens the bar.
 const openPalette = () => {
-  root.paletteOpen = true
+  openSearchBarFirst(() => {
+    root.paletteOpen = true
+  })
 }
-const searchShortcut = /Mac|iPod|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
 </script>

@@ -23,6 +23,8 @@
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { openSearchBarFirst } from '@/neoffice/searchBar' //// Neoffice — see openGlobalSearch
+
 import GlobalSearchDialog from './GlobalSearchDialog.vue'
 
 const props = defineProps({
@@ -51,8 +53,11 @@ let mounted = false
 //// cockpit search bar falls back to Frappe's global search (same endpoint as
 //// the desk awesome bar). Drive still passes its own onSearch. ////
 const showGlobalSearch = ref(false)
+//// Neoffice — the answering bar answers first (20.12.2026, « one bar »), this dialog when it does not open
 function openGlobalSearch() {
-  showGlobalSearch.value = true
+  openSearchBarFirst(() => {
+    showGlobalSearch.value = true
+  })
 }
 
 function bundleUrl() {
