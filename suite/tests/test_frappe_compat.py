@@ -18,7 +18,10 @@ class TestFrappeCompat(IntegrationTestCase):
         from frappe.utils.logging import connection_for
         from frappe.utils.response import respond_as_web_page
 
-        self.assertEqual(get_doctype_ptype_map(), {})
+        # Frappe 15 has no permission types of a site's own, and the stand-in says none; Frappe 16 has them, in a map
+        self.assertIsInstance(get_doctype_ptype_map(), dict)
+        if int(str(frappe.__version__).split(".")[0]) < 16:
+            self.assertEqual(get_doctype_ptype_map(), {})
         self.assertIs(connection_for("Error Log"), frappe.db)
         self.assertTrue(callable(clear_system_settings_cache))
         self.assertTrue(callable(Interval))
@@ -47,7 +50,8 @@ class TestFrappeCompat(IntegrationTestCase):
 
         self.assertIn(get_boot_translations, frappe.whitelisted)
         self.assertIn(get_boot_translations, frappe.guest_methods)
-        self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[get_boot_translations], ("GET",))
+        methods = set(frappe.allowed_http_methods_for_whitelisted_func[get_boot_translations])
+        self.assertEqual(methods - {"QUERY"}, {"GET"})  # Frappe 16 adds QUERY, a read too
 
     def test_a_commit_and_a_full_rollback_wait_while_transaction_control_is_disabled(self):
         todo = frappe.get_doc({"doctype": "ToDo", "description": "compat: kept"}).insert(

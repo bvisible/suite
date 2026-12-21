@@ -44,7 +44,10 @@ def errors_post(source: Source, title: str, stack: str, route: str) -> None:
     # //// with a 200. Upstream's test expects the refusal Frappe 16 gives, so give it here, with the same error
     # //// (417). Drop this when the Frappe 15 check validates a `Literal` of strings (found in CI on 13.12.2026).
     if source not in get_args(Source):
-        raise_type_error("source", Source, source)
+        # //// Neoffice — Frappe 16 asks for the function first (it refuses such a value before this line; kept for a call made
+        # //// from the code, which no argument check reads)
+        of_the_function = (errors_post,) if int(str(frappe.__version__).split(".")[0]) >= 16 else ()
+        raise_type_error(*of_the_function, "source", Source, source)
 
     user_agent = frappe.get_request_header("User-Agent") or ""
     one_line_title = " ".join(title.split())

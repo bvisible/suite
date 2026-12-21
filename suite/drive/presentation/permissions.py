@@ -15,8 +15,12 @@ def _is_staff(user: str | None) -> bool:
 
 
 def has_permission(doc=None, ptype=None, user=None, debug=False):
-    """No for anyone but the staff; for the staff, the roles decide."""
-    return None if _is_staff(user) else False
+    """No for anyone but the staff; for the staff, the roles decide.
+
+    « The roles decide » is None on Frappe 15 and True on Frappe 16, which takes every falsy answer for a refusal."""
+    if not _is_staff(user):
+        return False
+    return True if int(str(frappe.__version__).split(".")[0]) >= 16 else None
 
 
 def query_conditions(user=None, doctype=None):
