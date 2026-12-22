@@ -380,6 +380,12 @@ before_request = [
     "suite.composition.redirects.handle_before_request",
 ]
 
+# //// Neoffice — a file of the Drive on a task between colleagues (neoffice_theme `tasks`): how it is named, who reads it,
+# //// and how whoever is given the task gets to. See suite/drive/neo_tasks.py; nothing reads this without the theme.
+neo_task_places = {"Drive Node": "suite.drive.neo_tasks.places"}
+neo_task_open = {"Drive Node": "suite.drive.neo_tasks.open_to"}
+neo_task_share = {"Drive Node": "suite.drive.neo_tasks.share_with"}
+
 streaming_request_paths = ["/dav/", "/api/suite/drive/uploads/"]
 
 fixtures = [

@@ -810,6 +810,27 @@ describe('Listing expansions', () => {
   })
 })
 
+//// Neoffice — a file goes on a task between colleagues (neoffice_theme `tasks`) from its row menu, where the shared menu
+//// loaded the drawer of the tasks; nobody else sees the row.
+describe('Give a task', () => {
+  afterEach(() => delete window.neoTasks)
+
+  it('hands the file to the drawer of the tasks', async () => {
+    const hand = vi.fn()
+    window.neoTasks = { hand }
+    await mount('/drive/f/folder-1/talks')
+    await vi.waitFor(() => expect(titles()).toHaveLength(3))
+    await menuItem('b', 'Give a task')?.onClick()
+    expect(hand).toHaveBeenCalledWith({ doctype: 'Drive Node', name: 'b' })
+  })
+
+  it('is not offered without the drawer, as for a portal account', async () => {
+    await mount('/drive/f/folder-1/talks')
+    await vi.waitFor(() => expect(titles()).toHaveLength(3))
+    expect(menuItem('b', 'Give a task')).toBeUndefined()
+  })
+})
+
 describe('Details', () => {
   it('opens from a row menu', async () => {
     await mount('/drive/f/folder-1/talks')

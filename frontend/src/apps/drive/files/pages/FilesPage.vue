@@ -393,6 +393,8 @@ import {
   trashLocation,
 } from '../internal/locations'
 import { slugify } from '../internal/slugify'
+//// Neoffice — « Give a task » in a row's menu
+import { tasksDoor } from '../internal/tasksDoor'
 import FilesPanel from './FilesPanel.vue'
 
 type Destination = FilesDestination
@@ -1496,6 +1498,18 @@ function rowMenuOptions(row: DriveNode): DropdownItem[] {
           : []),
         ...(can.share
           ? [{ key: 'share', label: 'Share', icon: 'lucide-share-2', onClick: () => shareRow(row) }]
+          : []),
+        //// Neoffice — « Give a task » about this file: the drawer of the tasks between colleagues (neoffice_theme `tasks`,
+        //// 22.12.2026), which the shared menu loads for a desk account only. Without it the row is not there.
+        ...(row.state === 'Active' && tasksDoor()
+          ? [
+              {
+                key: 'give-a-task',
+                label: __('Give a task'),
+                icon: 'lucide-list-checks',
+                onClick: () => tasksDoor()?.hand({ doctype: 'Drive Node', name: row.name }),
+              },
+            ]
           : []),
         ...(can.copyLink
           ? [{ label: 'Copy link', icon: 'lucide-link', onClick: () => copyNodeLink(row) }]
