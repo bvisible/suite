@@ -837,7 +837,16 @@ def get_cached_participant_identities(account: str) -> list[dict]:
     with client.batch() as b:
         h = b.calendars.participant_identity.get()
 
-    return [p.to_wire() for p in h.result.items]
+    # //// Neoffice — an account that is only shared with the person: Stalwart before 1.0 (osiris has 0.16) refuses
+    # //// them its identities, « You are not an owner of account … ». Upstream let that through, and one calendar
+    # //// shared by a colleague emptied the whole Calendar page. None of those identities is theirs, so there is none
+    # //// to give; any other failure is still one. From 1.0 the server gives the person's own: drop this then.
+    try:
+        return [p.to_wire() for p in h.result.items]
+    except MethodError as e:
+        if e.type != "forbidden":
+            raise
+        return []
 
 
 def get_default_participant_identity(account: str, raise_exception: bool = False) -> str | None:

@@ -682,6 +682,8 @@ def rename_own_identities(user: str, old_name: str | None, new_name: str) -> Non
 
 
 def _rename_identities(user: str, old_name: str | None, new_name: str) -> None:
+    from jmap import MethodError  # //// Neoffice — for the refusal below
+
     from suite.mail.doctype.identity.identity import update_identity
     from suite.mail.doctype.participant_identity.participant_identity import update_participant_identity
     from suite.mail.doctype.user_account.user_account import get_user_jmap_accounts
@@ -696,7 +698,15 @@ def _rename_identities(user: str, old_name: str | None, new_name: str) -> None:
 
     for account in get_user_jmap_accounts(user):
         invalidate_jmap_identities_cache(account)
-        for identity in get_cached_identities(account):
+        # //// Neoffice — an account only shared with them: the server refuses its identities, not theirs to rename.
+        # //// Upstream's loop died there, and their own account kept the old name when it came after.
+        try:
+            identities = get_cached_identities(account)
+        except MethodError as e:
+            if e.type != "forbidden":
+                raise
+            continue
+        for identity in identities:
             if identity["email"].lower() == email and (identity.get("name") or "") == old_name:
                 update_identity(
                     account,

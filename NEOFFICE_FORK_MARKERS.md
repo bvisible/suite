@@ -315,6 +315,16 @@ jmaplib client (`get_local_client`) whose transport (`LocalTransport`) answers t
 line in upstream's code is the hook at the top of `get_account_client`. At a merge: keep the hook; if jmaplib's
 `SuiteJMAPClient` constructor or `Session.from_wire` change, `get_local_client` is the one place to follow.
 
+#### `suite/mail/jmap.py` (`get_cached_participant_identities`), `suite/mail/events.py` (`_rename_identities`)
+Ours. The mail server refuses the identities of an account to anyone who is not its owner, and upstream lets that
+refusal through. One calendar shared by a colleague emptied the whole Calendar page of the person it was shared with,
+their own events included (23.12.2026), and a new name never reached their own identities when the shared account came
+first. A refusal (`forbidden`) now means an account without an identity of theirs; any other failure is still one.
+Tests: `suite/calendar/tests/test_shared_account_identities.py`, the last class of
+`suite/mail/tests/test_identity_name_sync.py`. At a merge: keep both. Stalwart 1.0 answers the calendar's read with the
+person's own identities: drop the first when every mail server of ours is there (osiris has 0.16.8). The second stays,
+1.3 still refuses the mail identities.
+
 #### `suite/mail/neoffice_stalwart.py`, `suite/mail/events.py`
 Ours (added file). Upstream's mail directory is Suite Cloud only (`suite/mail/directory.py`): a site holds no
 administrator credentials of its mail server and `suite/mail/stalwart/` is gone. Neoffice runs its own Stalwart and

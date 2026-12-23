@@ -8,7 +8,10 @@ from __future__ import annotations
 from unittest.mock import call, patch
 
 import frappe
-from frappe.tests import IntegrationTestCase
+
+# //// Neoffice — UnitTestCase and MethodError are for the class at the end of the file.
+from frappe.tests import IntegrationTestCase, UnitTestCase
+from jmap import MethodError
 
 from suite.mail.events import rename_own_identities
 
@@ -84,3 +87,35 @@ class TestIdentityNamesFollowTheUsersName(IntegrationTestCase):
         self.assertEqual(
             update_participant_identity.call_args_list, [call("acc", "p", "Maya Chen-Li", EMAIL)]
         )
+
+
+# //// Neoffice — added: an account only shared with them comes first, and the server refuses its identities to anyone
+# //// who is not its owner. Upstream's loop died there, before their own account (suite/mail/events.py).
+class TestAnAccountSharedWithThem(UnitTestCase):
+    def rename(self, refusal: MethodError) -> list:
+        def identities(account: str) -> list[dict]:
+            if account == "shared":
+                raise refusal
+            return [{"id": "a", "email": EMAIL, "name": "Maya Chen"}]
+
+        with (
+            patch(
+                "suite.mail.doctype.user_account.user_account.get_user_jmap_accounts",
+                return_value=["shared", "own"],
+            ),
+            patch("suite.mail.jmap.get_cached_identities", side_effect=identities),
+            patch("suite.mail.jmap.get_cached_participant_identities", return_value=[]),
+            patch("suite.mail.jmap.invalidate_jmap_identities_cache"),
+            patch("suite.mail.doctype.identity.identity.update_identity") as update_identity,
+        ):
+            rename_own_identities(EMAIL, "Maya Chen", "Maya Chen-Li")
+        return [c.args[:3] for c in update_identity.call_args_list]
+
+    def test_does_not_keep_the_new_name_from_their_own_identity(self) -> None:
+        renamed = self.rename(MethodError("forbidden", "c1", {"type": "forbidden"}))
+
+        self.assertEqual(renamed, [("own", "a", "Maya Chen-Li")])
+
+    def test_a_server_that_fails_is_still_an_error(self) -> None:
+        with self.assertRaises(MethodError):
+            self.rename(MethodError("serverFail", "c1", {"type": "serverFail"}))
