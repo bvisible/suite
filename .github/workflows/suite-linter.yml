@@ -120,7 +120,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           pip install pip-audit
-          pip-audit --desc on .
+          # //// Neoffice — GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, Pillow 13.0.0, no fixed version on 23.12.2026): ImageMath crashes on
+          # //// a division by -1. Neither Suite nor a package of our bench calls ImageMath, so the crash cannot be reached. Every
+          # //// other finding stays blocking. To drop with the first Pillow after 13.0.0: this job installs the latest one by itself.
+          pip-audit --desc on --ignore-vuln GHSA-rr9w-vmjp-9cg9 .
 
   javascript-health:
     name: JavaScript Health Baseline
