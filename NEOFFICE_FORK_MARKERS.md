@@ -226,6 +226,12 @@ Mail app would take it for a mailbox. What maintenance#1579 added here (the pers
 session) is gone: upstream's `pick_personal_account` and `_account_owner` solve the same thing.
 At a merge: keep the two branches in `user_account.py` and the line in `account.py`.
 
+Since 23.12.2026 `get_user_info` also takes a GET, where upstream (`58da3aa02`) takes a POST alone: Neodesk, installed on
+people's computers, asks with a GET, was answered 403 and took its Calendar part away without a word. The GET makes no
+calendar: Frappe rolls back what a GET writes, and the answer would name a calendar that does not exist.
+`suite/tests/test_neodesk_requests.py` holds every request Neodesk makes to this app, with its verb: a merge that closes one
+turns it red.
+
 #### `suite/fixtures/role.json`
 No longer diverges. Upstream's `81975f23f` (07.10.2026, « Suite User and Suite Admin no longer open Desk ») puts both
 roles at `desk_access: 0` and demotes whoever held the desk only through them (`remove_desk_access_from_suite_roles`).
@@ -556,6 +562,7 @@ the row and say why; never delete a row to get a green run.
 | `suite/patches.txt` | present | `(?m)^suite\.drive\.patches\.unlink_content_files_outside_the_tree$` | a Writer, Sheets or Slides document whose legacy File sits outside Drive's tree stops Build (`BuildHistoryError`) although the dry run says GO; the patch cuts that link just before Build so the document is adopted as an orphan (one such trial document on the work instance, 12.12.2026). |
 | `suite/mail/api/mail.py` | present | `methods=\["POST"\]\)  # //// Neoffice[^\n]*\(screen_email_address\)` | a write must answer POST only: Frappe checks the CSRF token on every method but GET, and a cross-site link or image is a GET; upstream v0.1.0 declares `screen_email_address` for any method (neoffice-maintenance#2296, 12.12.2026). Drop the row when upstream restricts it itself. |
 | `suite/mail/api/mail.py` | present | `methods=\["POST"\]\)  # //// Neoffice[^\n]*\(undo_screening_verdict\)` | same as `screen_email_address` above: it changes state and answered a GET too (12.12.2026). |
+| `suite/mail/api/account.py` | present | `methods=\["GET", "POST"\]` | `get_user_info` takes a GET: the Neodesk installed on people's computers asks with one, and upstream's POST alone took its Calendar part away without a word (23.12.2026). Drop the row when no installed Neodesk asks with a GET. |
 | `suite/drive/patches/cleanup/ports.py` | present | `frappe\.cache\.hdel\("table_columns", table\)` | Cleanup refuses to finish on Frappe 15 without it (stale column list after the drop, 12.12.2026). |
 | `.github/scripts/comment-policy.mjs` | present | `permission-check:` | the audit annotation `# permission-check: ok <why>` (frappe-app-audit) passes the policy; ~60 methods carry it |
 | `.github/scripts/comment-policy.mjs` | present | `content\\/dist\\/` | the server bundles of Writer, Sheets and Slides (`suite/<app>/content/dist/*.cjs`) are committed by the build bot and are output, not source: without this the policy refuses about 13 000 comments that belong to the libraries bundled in them (12.12.2026). |

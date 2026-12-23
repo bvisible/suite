@@ -246,7 +246,10 @@ def _require_strong_password(password: str, user_data: tuple) -> None:
         frappe.throw(" ".join(sentences) or _("Choose a stronger password."), WeakPassword)
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+# //// Neoffice — GET as well as POST (upstream's 58da3aa02 left POST alone): Neodesk, installed on people's computers,
+# //// asks with a GET, was answered 403 and took its Calendar part away without a word. Back to upstream's line once no
+# //// installed Neodesk asks with a GET (suite/tests/test_neodesk_requests.py).
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_user_info() -> dict | None:
     """Returns user information."""
 
@@ -347,8 +350,11 @@ def get_user_info() -> dict | None:
     # //// Made here only when no mailbox can be made: otherwise the calendar guard tries the mailbox first.
     from suite.calendar.local import get_local_account, mailbox_possible
 
+    # //// Never made on a GET: Frappe rolls back what a GET writes, so the answer would name a calendar that is gone
+    # //// (every read of it is refused). Neodesk, told there is none, asks for one with a POST.
+    keeps_writes = not (frappe.request and frappe.request.method == "GET")
     data.local_calendar_account = (
-        None if data.accounts else get_local_account(user, create=not mailbox_possible(user))
+        None if data.accounts else get_local_account(user, create=keeps_writes and not mailbox_possible(user))
     )
 
     data.user_image = data.user_image or get_avatar_url(user)

@@ -4,17 +4,25 @@
 # //// provisioning switched off, so a clone of a site with Stalwart does not create real mailboxes).
 from __future__ import annotations
 
+from contextlib import contextmanager
 from unittest import mock
 
 import frappe
+from frappe.handler import execute_cmd
 from frappe.tests import IntegrationTestCase
+from frappe.utils import set_request
+
+from suite.tests.utils import ABSENT, restore_local
 
 DESK = "local-calendar-desk@example.com"
 OTHER = "local-calendar-other@example.com"
 PORTAL = "local-calendar-portal@example.com"
 FIRST_VISIT = "local-calendar-first-visit@example.com"  # no calendar until a test asks
 TWICE = "local-calendar-twice@example.com"  # no account until a test asks
+NEODESK = "local-calendar-neodesk@example.com"  # no account until a test asks
 ZURICH = "Europe/Zurich"
+USER_INFO = "/api/method/suite.mail.api.account.get_user_info"
+MAKE_THE_CALENDAR = "/api/method/suite.calendar.local.ensure_local_calendar_account"
 
 
 def _user(email: str, user_type: str) -> str:
@@ -43,6 +51,29 @@ def _events(
     return get_calendar_events(account, start, end, ZURICH)
 
 
+@contextmanager
+def _request(verb: str):
+    previous = getattr(frappe.local, "request", ABSENT)
+    set_request(method=verb, path="/")
+    try:
+        yield
+    finally:
+        restore_local("request", previous)
+
+
+def _ask(verb: str, path: str):
+    """What the server answers to `verb` on `path`, and the database as that request leaves it: Frappe keeps what a
+    POST wrote and rolls back what a GET wrote (frappe.app.sync_database)."""
+
+    with _request(verb):
+        frappe.db.savepoint("asked")
+        try:
+            return execute_cmd(path.removeprefix("/api/method/"))
+        finally:
+            if verb == "GET":
+                frappe.db.rollback(save_point="asked")
+
+
 class TestLocalCalendar(IntegrationTestCase):
     @classmethod
     def setUpClass(cls):
@@ -54,6 +85,7 @@ class TestLocalCalendar(IntegrationTestCase):
         _user(PORTAL, "Website User")
         _user(FIRST_VISIT, "System User")
         _user(TWICE, "System User")
+        _user(NEODESK, "System User")
 
     def setUp(self):
         # The guard's way: where a mailbox could be made but was not, it asks for the local account.
@@ -83,8 +115,34 @@ class TestLocalCalendar(IntegrationTestCase):
         from suite.mail.api.account import get_user_info
 
         frappe.set_user("Administrator")
-        account = get_user_info().local_calendar_account
+        with _request("POST"):  # as the calendar's page asks
+            account = get_user_info().local_calendar_account
         self.assertTrue(account and account.startswith("local-"))
+
+    def test_neodesk_finds_the_calendar_with_a_get(self):
+        # Neodesk asks with a GET. Closed to it by a merge (upstream's 58da3aa02), the method answered 403 and the
+        # application took its Calendar part away without a word, on every computer (13 to 23.12.2026).
+        info = _ask("GET", USER_INFO)
+        self.assertEqual((info.name, info.accounts), (DESK, []))
+        self.assertEqual(info.local_calendar_account, self.account)
+
+    def test_a_get_answers_a_person_whose_settings_are_not_made_yet(self):
+        # The method makes the missing row and reads the person through it: a GET answers from a row it does not keep.
+        frappe.set_user(NEODESK)
+        frappe.db.delete("User Settings", {"user": NEODESK})
+        self.assertEqual(_ask("GET", USER_INFO).name, NEODESK)
+        self.assertFalse(frappe.db.exists("User Settings", {"user": NEODESK}))
+
+    def test_a_get_never_names_a_calendar_it_does_not_keep(self):
+        # Made on a GET, the calendar was gone with the answer that named it: another one at every opening of Neodesk,
+        # and every read of it refused (eleven in one week for one person). None is said instead, and Neodesk then
+        # asks for one with a POST.
+        frappe.set_user(NEODESK)
+        with mock.patch("suite.calendar.local.mailbox_possible", return_value=False):
+            self.assertIsNone(_ask("GET", USER_INFO).local_calendar_account)
+            made = _ask("POST", MAKE_THE_CALENDAR)
+            self.assertTrue(made.startswith("local-"))
+            self.assertEqual(_ask("GET", USER_INFO).local_calendar_account, made)
 
     def test_where_a_mailbox_can_be_made_the_guard_tries_it_first(self):
         from suite.calendar.local import ensure_local_calendar_account
