@@ -23,6 +23,8 @@ REQUESTS = {
         "/api/method/suite.drive.wopi.craft.get_craft_editor_config",
     ),
     "POST": (
+        # From 1.5.4 on, for the window; the popover of the menu bar still asks with a GET, which makes nothing.
+        "/api/method/suite.mail.api.account.get_user_info",
         "/api/method/suite.mail.events.ensure_personal_mail_account",
         "/api/method/suite.calendar.local.ensure_local_calendar_account",
         "/api/method/suite.calendar.doctype.calendar.calendar.set_calendar_visibility",
