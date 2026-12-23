@@ -458,6 +458,17 @@ BASELINE_DEBT = {
             "suite/www/wopi_handler.py|import|suite.drive.wopi.endpoints",
         ),
     ),
+    # //// Neoffice — the three hooks the theme's tasks read (suite/drive/neo_tasks.py, 22.12.2026), named in hooks.py like the
+    # //// presentation links above. To drop when the package root of the Drive names them.
+    **_debt(
+        "Neoffice fork, a file on a task",
+        "Expose what the tasks between colleagues ask of the Drive at the Drive package root, so that hooks.py names it there.",
+        (
+            "suite/hooks.py|dotted-string|suite.drive.neo_tasks.places",
+            "suite/hooks.py|dotted-string|suite.drive.neo_tasks.open_to",
+            "suite/hooks.py|dotted-string|suite.drive.neo_tasks.share_with",
+        ),
+    ),
     **_debt(
         "Neoffice fork, suite_core",
         "Give the fork's setup test a public interface of the mail product to call instead of its implementation.",
