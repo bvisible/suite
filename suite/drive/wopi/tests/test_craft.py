@@ -29,11 +29,15 @@ SAVE_COPY = getattr(craft.save_copy, "__wrapped__", craft.save_copy)
 # Accounts of these tests only: a desk one and a portal one, made here and removed after.
 STAFF = "drive-nora-staff@example.com"
 PORTAL = "drive-nora-portal@example.com"
-WITH_NORA = ["frappe", "suite", "nora"]
-WITHOUT_NORA = ["frappe", "suite"]
 # What a caller with no link in the request carries into a token (craft.link_proofs), and its principals.
 NO_PROOFS = {"links": (), "tickets": ()}
 OPEN_PRINCIPALS = SimpleNamespace(open=("$PUBLIC",), link_tickets=())
+
+
+def site_apps(nora: bool) -> list[str]:
+    """The apps this site really has, with Nora or without: Frappe 16 reads the list again on every filtered read, and
+    refuses a hook whose app (ERPNext's `filters_config`) is not in it."""
+    return [app for app in frappe.get_installed_apps() if app != "nora"] + (["nora"] if nora else [])
 
 
 def _user(email: str, user_type: str) -> str:
@@ -321,9 +325,9 @@ class TestNoraIsForStaff(IntegrationTestCase):
     def setUp(self):
         self.addCleanup(frappe.set_user, "Administrator")
 
-    def offered(self, user, apps=WITH_NORA):
+    def offered(self, user, nora=True):
         frappe.set_user(user)
-        with patch.object(craft.frappe, "get_installed_apps", return_value=list(apps)):
+        with patch.object(craft.frappe, "get_installed_apps", return_value=site_apps(nora)):
             return craft.nora_for_the_person()
 
     def test_staff_get_the_pane_where_the_site_has_nora(self):
@@ -339,7 +343,7 @@ class TestNoraIsForStaff(IntegrationTestCase):
 
     def test_nobody_gets_it_on_a_site_without_nora(self):
         for user in (STAFF, "Administrator", PORTAL, "Guest"):
-            self.assertFalse(self.offered(user, apps=WITHOUT_NORA), user)
+            self.assertFalse(self.offered(user, nora=False), user)
 
     def test_staff_who_become_portal_accounts_lose_it(self):
         frappe.db.set_value("User", STAFF, "user_type", "Website User")
@@ -359,7 +363,7 @@ class TestNoraIsForStaff(IntegrationTestCase):
             patch.object(
                 craft, "generate_wopi_token", return_value={"access_token": "t", "access_token_ttl": 1}
             ),
-            patch.object(craft.frappe, "get_installed_apps", return_value=WITH_NORA),
+            patch.object(craft.frappe, "get_installed_apps", return_value=site_apps(nora=True)),
         ):
             return CONFIG("a-file-id")
 

@@ -51,6 +51,15 @@ def _graft_deprecation_dumpster() -> None:
     all we owe the caller is a warning that does not raise."""
     if "frappe.deprecation_dumpster" in _sys.modules:
         return
+    # //// Neoffice — on Frappe 16 the module is there and may not be loaded yet: a process that imports `suite` before
+    # //// `frappe` got this empty one in its place, and `frappe` itself then failed to import (`get_gravatar`).
+    from importlib.util import find_spec as _find_spec
+
+    try:
+        if _find_spec("frappe.deprecation_dumpster") is not None:
+            return
+    except (ImportError, ValueError):
+        pass
     import warnings as _warnings
 
     # //// Neoffice — see the block marker above: v16 deprecation_dumpster shim (470740fd7 "style(fork): ruff format")

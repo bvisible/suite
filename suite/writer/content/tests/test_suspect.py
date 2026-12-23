@@ -45,10 +45,11 @@ from suite.writer.content.tests.test_checker import BUNDLE, paragraph
 JUDGE = "suite.content.jobs.judge"
 
 
-# //// Neoffice — the column `fallback_judged_clean_at` is stamped with the database's own `NOW(6)` and compared with it
-# //// (`db.precise_now`), so a test that writes it by hand writes it on that clock. `now_datetime()` is the site's: on a
-# //// site whose zone is not the database's (the CI site is in New York, its database in UTC) the two differ by hours,
-# //// and « 23 hours ago » was already a day old.
+# //// Neoffice — the columns `fallback_judged_clean_at` and `suspect_reported_at` are stamped with the database's own
+# //// `NOW(6)` and compared with it (`db.precise_now`), so a test that writes one by hand writes it on that clock.
+# //// `now_datetime()` is the site's: on a site whose zone is not the database's (the CI site is in New York on Frappe 15
+# //// and in India on Frappe 16, its database in UTC) the two differ by hours: « 23 hours ago » was already a day old, and
+# //// « 61 seconds ago » was still five hours ahead.
 def database_now():
     """The database's own clock, as `db.precise_now` reads it."""
     if frappe.db.db_type == "sqlite":
@@ -268,7 +269,8 @@ class TestSuspect(compaction_case.CompactionCase):
         self.assertEqual(self.row_states(node), ["ok", "quarantined"])
 
         fine = Pen(self, node).append_block(paragraph("def"))
-        self.set_doc(node, suspect_reported_at=now_datetime() - timedelta(seconds=61))
+        # //// Neoffice — the database clock, as the column is stamped (see `database_now`)
+        self.set_doc(node, suspect_reported_at=database_now() - timedelta(seconds=61))
         self.assertEqual(self.report(node, fine), (202, {"collab": "judging", "judged": 1}))
         jobs.judge(writer_content.APP, doc_id)
         self.assertEqual(
@@ -289,7 +291,8 @@ class TestSuspect(compaction_case.CompactionCase):
         self.assertEqual(first_status, 202)
         self.assertEqual(self.report(node, later), (423, {"collab": "busy", "retry_ms": 60_000}))
         self.assertEqual(len(self.requested), 1)
-        self.set_doc(node, suspect_reported_at=now_datetime() - timedelta(seconds=61))
+        # //// Neoffice — the database clock, as the column is stamped (see `database_now`)
+        self.set_doc(node, suspect_reported_at=database_now() - timedelta(seconds=61))
         later_status, _ = self.report(node, later)
         self.assertEqual(later_status, 202)
 
@@ -491,7 +494,8 @@ class TestSuspect(compaction_case.CompactionCase):
         self.set_doc(node, compaction_failures=5)
 
         for judged in range(1, 5):
-            self.set_doc(node, suspect_reported_at=now_datetime() - timedelta(seconds=61))
+            # //// Neoffice — the database clock, as the column is stamped (see `database_now`)
+            self.set_doc(node, suspect_reported_at=database_now() - timedelta(seconds=61))
             status, _ = self.report(node, rev)
             self.assertEqual(status, 202)
             jobs.judge(writer_content.APP, doc_id)
