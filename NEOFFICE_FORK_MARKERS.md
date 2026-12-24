@@ -221,6 +221,11 @@ a calendar is given to, to see or to modify: `suite/calendar/shares.py` keeps th
 `suite/calendar/guest.py` is what somebody invited reads and writes. Each JSON's
 `description` carries the marker. A merge leaves them alone: nothing upstream has these paths.
 
+#### `suite/calendar/doctype/external_calendar_event/external_calendar_event.json`
+Upstream's, with one field of ours: `location` (24.12.2026). Its calendars from outside were lists of holidays and
+birthdays, which are nowhere; a person's calendar at Google, Outlook or Apple says where a meeting is. Written by
+`external_store.py`, read by `external.py` (`EVENT_FIELDS`) and `external_search.py`. At a merge: keep the field.
+
 #### `suite/mail/doctype/user_account/user_account.py`, `suite/mail/api/account.py`
 Ours (maintenance#1387): the account of a desk user without a mailbox is a *Local Calendar Account*, not a JMAP
 account. `get_user_for_jmap_account` and `is_jmap_account_belongs_to_user` answer for it (the owner's rules are the
@@ -348,8 +353,8 @@ there before passing it (an older Suite keeps working). At a merge: keep the `ui
 
 #### `suite/calendar/neoffice_compat.py`, `suite/mail/jmap.py` (`get_calendar_event_service`), `suite/mail/utils/__init__.py` (`is_stalwart_configured`)
 Ours. Upstream's jmaplib layer has no calendar event service and its Stalwart client is gone, and neoffice_theme's
-calendar bridge (`calendar_bridge.py`: Event <-> Suite) and ICS subscriptions (`calendar_connectors.py`) still ask for
-both, by name. `CalendarEventServiceCompat` keeps the old shape (`get`, `get_master_ids`, `max_objects_in_set`, raw
+calendar bridge (`calendar_bridge.py`: Event <-> Suite) still asks for
+both, by name (its iCal subscriptions did too until 24.12.2026: they now write through `external_store.py`). `CalendarEventServiceCompat` keeps the old shape (`get`, `get_master_ids`, `max_objects_in_set`, raw
 `_create` / `_get` / `changes`) on top of the new client, so the theme needs no change and deploys in any order.
 Check after each merge: `suite/claude_consumers_check`-style scan of the other apps' `from suite…` imports (the 14.10
 one found exactly these two names). Retire when the theme calls `suite.calendar.jmap_events` itself.

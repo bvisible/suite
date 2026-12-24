@@ -2,6 +2,7 @@
 //// the same words in the menu and in the settings.
 import { userStore } from '@/apps/calendar/stores/user'
 import type { CalendarRow } from '@/apps/calendar/utils/calendars'
+import { outsideStanding } from '@/apps/calendar/utils/outsideCalendars'
 import { translate as __ } from '@/platform/translation'
 
 export const useStanding = () => {
@@ -17,6 +18,7 @@ export const useStanding = () => {
   }
 
   const standing = (calendar: CalendarRow): string => {
+    if (calendar.outside) return outsideStanding(calendar.outside)
     const owner = ownerName(calendar)
     if (!calendar.may_write_all) return owner ? __('From {0}, to read', [owner]) : __('To read')
     if (owner) return __('From {0}', [owner])

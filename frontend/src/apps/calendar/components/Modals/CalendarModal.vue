@@ -70,7 +70,8 @@ const isNew = computed(() => !calendar)
 
 const form = reactive({ name: '', color: '', default: false })
 
-const canBeDefault = computed(() => !!calendar && !calendar.default)
+//// Neoffice — nothing is written in one from outside: no event starts there.
+const canBeDefault = computed(() => !!calendar && !calendar.default && !calendar.outside)
 
 //// Neoffice — see utils/colorChoices.ts: upstream gave a calendar without a colour one by its rank in the list.
 const startingColor = () => choices.startingColor(calendar, store.calendars.data)
@@ -130,7 +131,8 @@ const actions = computed(() => {
   }
 
   const deleteAction: DialogAction & { class: string } = {
-    label: __('Delete'),
+    //// Neoffice — one from outside only stops being shown here.
+    label: calendar.outside ? __('Remove', null, 'Calendars') : __('Delete'),
     theme: 'red',
     class: 'me-auto',
     onClick: () => emit('delete'),

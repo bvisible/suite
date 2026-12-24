@@ -23,3 +23,8 @@
   background-color: #d68a59;
   color: #fffdf8;
 }
+
+/* A private address, hidden as it is typed (AddOutsideCalendarModal.vue) */
+.neo-cal-secret input {
+  -webkit-text-security: disc;
+}

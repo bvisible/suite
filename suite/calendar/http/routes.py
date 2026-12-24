@@ -182,6 +182,13 @@ class CalendarWindowWithDates(CalendarWindow):
     erp_dates: NotRequired[int]
 
 
+# //// Neoffice — where a calendar from outside comes from, when it was last read and what went wrong since.
+class OutsideState(TypedDict):
+    service: str
+    read_at: str | None
+    trouble: str
+
+
 class CalendarRow(TypedDict):
     name: str
     account: str
@@ -205,6 +212,8 @@ class CalendarRow(TypedDict):
     empty: NotRequired[int]
     # //// Neoffice — whose it is, when a colleague shares it (suite/calendar/api, _calendar_rows).
     owner_name: NotRequired[str]
+    # //// Neoffice — a calendar of Google, Outlook or Apple the person follows (suite/calendar/outside.py).
+    outside: NotRequired[OutsideState]
 
 
 class CalendarCreate(BaseModel):

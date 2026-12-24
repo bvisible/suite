@@ -225,6 +225,14 @@ it('has no default to tick on the calendar that is the default, or on a new one'
   expect(root.querySelector('input[type="checkbox"]')).toBeNull()
 })
 
+//// Neoffice — one the person follows at Google, Outlook or Apple (suite/calendar/outside.py).
+it('gives a calendar from outside a name and a colour, no default, and removes it rather than deletes it', async () => {
+  const outside = { service: 'Google', read_at: null, trouble: '' }
+  await reopen({ ...HOLIDAYS, account: 'external', may_write_all: 0, outside })
+  expect(root.querySelector('input[type="checkbox"]')).toBeNull()
+  expect(buttons().map((button) => button.textContent)).toEqual(['Remove', 'Save'])
+})
+
 //// Neoffice — the twelve colours of the calendars (utils/palette.ts).
 const chosenColor = () =>
   requireTestElement(root.querySelector('input[aria-label="Color"]'), HTMLInputElement).value

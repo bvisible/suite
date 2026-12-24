@@ -138,5 +138,8 @@ def _rows_carrying(
         carries = event.title.like(f"%{word}%")
         if not title_only:
             carries = carries | event.description.like(f"%{word}%")
+            carries = carries | event.location.like(
+                f"%{word}%"
+            )  # //// Neoffice — see EVENT_FIELDS (external.py).
         query = query.where(carries)
     return query.run(as_dict=True)

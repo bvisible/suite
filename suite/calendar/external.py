@@ -25,7 +25,8 @@ from suite.utils.dt import utcnow
 
 EXTERNAL_ACCOUNT = "external"
 
-EVENT_FIELDS = ("title", "description", "starts_on", "ends_on", "all_day", "repeats", "month_day")
+# //// Neoffice — `location`: a calendar of Google, Outlook or Apple says where an event is, a list of holidays does not.
+EVENT_FIELDS = ("title", "description", "location", "starts_on", "ends_on", "all_day", "repeats", "month_day")
 
 WINDOW_MARGIN = timedelta(days=1)
 
@@ -203,7 +204,8 @@ def event_row(calendar: frappe._dict, row: frappe._dict, day: date, stamp: str) 
         "privacy": "",
         "free_busy_status": "Free",
         "description": row.description or "",
-        "locations": [],
+        # //// Neoffice — see EVENT_FIELDS.
+        "locations": [{"_name": row.location}] if row.location else [],
         "links": [],
         "participants": [],
         "alerts": [],

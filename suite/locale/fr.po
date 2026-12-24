@@ -47785,3 +47785,127 @@ msgstr "{0} modifie"
 #, python-brace-format
 msgid "{0} sees it"
 msgstr "{0} voit"
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:80
+msgid "Add another calendar"
+msgstr "Ajouter un autre calendrier"
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:71
+msgid "Add your Apple calendar"
+msgstr "Ajouter votre calendrier Apple"
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:53
+msgid "Add your Google calendar"
+msgstr "Ajouter votre calendrier Google"
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:62
+msgid "Add your Outlook calendar"
+msgstr "Ajouter votre calendrier Outlook"
+
+#: frontend/src/apps/calendar/components/Modals/AddOutsideCalendarModal.vue:95
+msgid "Calendar added"
+msgstr "Calendrier ajouté"
+
+#: frontend/src/apps/calendar/components/Modals/DeleteCalendarModal.vue:44
+msgid "Calendar removed"
+msgstr "Calendrier retiré"
+
+#: frontend/src/apps/calendar/composables/useCalendarActions.ts:80
+msgid "Calendar up to date"
+msgstr "Calendrier à jour"
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:56
+msgid "Copy its “Secret address in iCal format”, at the bottom of the page."
+msgstr "Copiez son « adresse secrète au format iCal », en bas de la page."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:81
+msgid "Copy the iCal address of the calendar. It often ends in .ics."
+msgstr "Copiez l'adresse iCal du calendrier. Elle se termine souvent par .ics."
+
+#: frontend/src/apps/calendar/components/Settings/OutsideCalendarsSettings.vue:87
+msgid "Could not read what can be added here."
+msgstr "Impossible de lire ce qui peut être ajouté ici."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:64
+msgid "In Outlook on the web, open the settings, Calendar, then “Shared calendars”."
+msgstr "Dans Outlook sur le web, ouvrez les paramètres, la rubrique Calendrier, puis « Calendriers partagés »."
+
+#: frontend/src/apps/calendar/components/Modals/DeleteCalendarModal.vue:42
+msgid "It no longer shows in Neoffice. Nothing changes where it comes from."
+msgstr "Il n'apparaît plus dans Neoffice. Rien ne change à l'endroit d'où il vient."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:32
+#, python-brace-format
+msgid "Last read {0}"
+msgstr "Dernière lecture {0}"
+
+#: frontend/src/apps/calendar/components/Settings/OutsideCalendarsSettings.vue:35
+msgid "No calendar yet."
+msgstr "Aucun calendrier pour l'instant."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:32
+msgid "Not read yet"
+msgstr "Pas encore lu"
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:55
+msgid "On a computer, in Google Calendar, open “Settings and sharing” for your calendar."
+msgstr "Sur un ordinateur, dans Google Agenda, ouvrez « Paramètres et partage » de votre calendrier."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:73
+msgid "On your iPhone or your Mac, open the sharing of your iCloud calendar."
+msgstr "Sur votre iPhone ou votre Mac, ouvrez le partage de votre calendrier iCloud."
+
+#: frontend/src/apps/calendar/components/Modals/AddOutsideCalendarModal.vue:22
+msgid "Paste the address here."
+msgstr "Collez l'adresse ici."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:65
+msgid "Publish your calendar with all its details, then copy the ICS link."
+msgstr "Publiez votre calendrier avec tous ses détails, puis copiez le lien ICS."
+
+#: frontend/src/apps/calendar/composables/useCalendarActions.ts:95
+msgid "Read again now"
+msgstr "Relire maintenant"
+
+#: frontend/src/apps/calendar/components/Modals/CalendarModal.vue:135
+#: frontend/src/apps/calendar/components/Modals/DeleteCalendarModal.vue:43
+#: frontend/src/apps/calendar/composables/useCalendarActions.ts:126
+msgctxt "Calendars"
+msgid "Remove"
+msgstr "Retirer"
+
+#: frontend/src/apps/calendar/components/Settings/OutsideCalendarsSettings.vue:16
+msgid "Shown here"
+msgstr "Affichés ici"
+
+#: frontend/src/apps/calendar/components/Modals/AddOutsideCalendarModal.vue:89
+msgid "This calendar could not be added."
+msgstr "Ce calendrier n'a pas pu être ajouté."
+
+#: frontend/src/apps/calendar/composables/useCalendarActions.ts:76
+msgid "This calendar could not be read."
+msgstr "Ce calendrier n'a pas pu être lu."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:33
+#, python-brace-format
+msgid "To read, read again {0}"
+msgstr "À lire, relu {0}"
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:74
+msgid "Turn on “Public Calendar”, then copy its link."
+msgstr "Activez « Calendrier public », puis copiez son lien."
+
+#: frontend/src/apps/calendar/components/Settings/OutsideCalendarsSettings.vue:73
+msgid "You see them here and in Neodesk, and you change them where they are. Neoffice reads them again every quarter of an hour. Nobody else sees them."
+msgstr "Vous les voyez ici et dans Neodesk, et vous les modifiez là où ils se trouvent. Neoffice les relit toutes les quinze minutes. Personne d'autre ne les voit."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:79
+msgctxt "Calendars"
+msgid "Another address"
+msgstr "Autre adresse"
+
+#: frontend/src/apps/calendar/components/Modals/DeleteCalendarModal.vue:41
+#, python-brace-format
+msgctxt "Calendars"
+msgid "Remove {0}?"
+msgstr "Retirer {0} ?"

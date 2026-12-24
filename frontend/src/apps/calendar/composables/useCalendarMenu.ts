@@ -13,6 +13,7 @@ import { useStanding } from '@/apps/calendar/composables/useStanding'
 import { userStore } from '@/apps/calendar/stores/user'
 import { calendarsByOwner, type CalendarRow } from '@/apps/calendar/utils/calendars'
 import { isErpCalendar } from '@/apps/calendar/utils/erpDates'
+import { isLate } from '@/apps/calendar/utils/outsideCalendars'
 import type { CockpitNavItem, CockpitNavSection } from '@/neoffice/cockpit'
 import { openSettings } from '@/platform/settings'
 import { translate as __ } from '@/platform/translation'
@@ -81,7 +82,14 @@ export const useCalendarMenu = (look: CalendarLook, folded: Ref<string[]>) => {
 
   const mark = (calendar: CalendarRow): Partial<CockpitNavItem> => {
     if (isErpCalendar(calendar)) return {}
-    if (!calendar.may_write_all) return { readOnly: true, readOnlyTitle: standing(calendar) }
+    if (!calendar.may_write_all) {
+      const { outside } = calendar
+      if (!outside) return { readOnly: true, readOnlyTitle: standing(calendar) }
+      //// The list says no hour, it may be open since this morning: the settings do. One that is not read any more warns
+      //// here, for what it shows may be old.
+      const told = { readOnly: true, readOnlyTitle: outside.trouble || __('To read') }
+      return isLate(outside) ? { ...told, badge: '!' } : told
+    }
     const shared = !!ownerName(calendar) || !!calendar.share_with?.length
     return shared ? { shared, sharedTitle: standing(calendar) } : {}
   }

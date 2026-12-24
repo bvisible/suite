@@ -299,6 +299,13 @@ export type GetCalendarsWithSharedOutputCalendarRow = {
   virtual?: number
   empty?: number
   owner_name?: string
+  outside?: GetCalendarsWithSharedOutputOutsideState
+}
+
+export type GetCalendarsWithSharedOutputOutsideState = {
+  service: string
+  read_at: string | null
+  trouble: string
 }
 
 export type GetCalendarsWithSharedInput = { account: string; erp_dates?: number }

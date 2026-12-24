@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 # //// Neoffice — the switch of a calendar that is not one's own (shown.py), and the calendars kept in Neoffice that a
 # //// colleague shares (shares.py).
-from suite.calendar import external_search, jmap_events, shares, shown
+from suite.calendar import external_search, jmap_events, outside, shares, shown
 
 # //// Neoffice — the dates of the ERP, shown as read-only calendars (maintenance#1428, suite/calendar/sources.py).
 from suite.calendar import sources as erp_sources
@@ -203,9 +203,11 @@ def get_calendars_with_shared(account: str, erp_dates: int = 0) -> list[dict]:
             row for row in _calendar_rows(each) if calendar_ids is None or row["id"] in calendar_ids
         ],
     )
-    # //// Neoffice — each that is not the person's own as they left it (suite/calendar/shown.py), then the dates of the
-    # //// ERP, and the colour of each, see get_calendars.
-    rows = shown.with_choices(rows + external_calendar_rows(frappe.session.user))
+    # //// Neoffice — the calendars of Google, Outlook and Apple the person follows, with when they were last read
+    # //// (suite/calendar/outside.py); each that is not the person's own as they left it (suite/calendar/shown.py); then
+    # //// the dates of the ERP, and the colour of each, see get_calendars.
+    from_outside = outside.with_state(external_calendar_rows(frappe.session.user))
+    rows = shown.with_choices(rows + from_outside)
     return painted(rows + _erp_calendars(account, erp_dates))
 
 
@@ -251,6 +253,9 @@ def edit_calendar(
         visible = None
         if name is None and color is None and not default:
             return
+    # //// Neoffice — a calendar from outside is named and coloured here, never at its source (suite/calendar/outside.py).
+    if account == EXTERNAL_ACCOUNT:
+        return outside.change(id, _calendar_name(name) if name is not None else None, color)
 
     patch = {}
     if name is not None:
@@ -280,6 +285,10 @@ def edit_calendar(
 def delete_calendar(account: str, id: str) -> None:
     """Deletes a calendar and the events on it. The default calendar stays: it is
     where new events go, invitations included."""
+
+    # //// Neoffice — a calendar from outside is no longer followed; its source keeps it (suite/calendar/outside.py).
+    if account == EXTERNAL_ACCOUNT:
+        return outside.remove(id)
 
     try:
         calendars = jmap_events.get_calendars(get_account_client(account), [id])

@@ -13,9 +13,10 @@ interface MenuOption {
 
 interface Fakes {
   calendars: Record<string, unknown>[]
+  refetch: () => Promise<void> //// Neoffice — the page asks for the list again when it opens.
 }
 
-const state = vi.hoisted((): Fakes => ({ calendars: [] }))
+const state = vi.hoisted((): Fakes => ({ calendars: [], refetch: vi.fn(async () => {}) }))
 vi.mock('@/apps/calendar/stores/user', () => ({
   userStore: () => ({
     accountId: 'personal',
@@ -25,6 +26,7 @@ vi.mock('@/apps/calendar/stores/user', () => ({
       get data() {
         return state.calendars
       },
+      refetch: state.refetch, //// Neoffice — see Fakes.
     },
   }),
 }))
@@ -295,8 +297,11 @@ it('lists mine, those shared with me and those from outside apart, and says who 
     },
     { ...state.calendars[0], name: 'personal|erp:t', id: 'erp:t', _name: 'Tasks', virtual: 1 },
   )
+  //// Neoffice — the list is asked again when the page opens.
+  vi.mocked(state.refetch).mockClear()
   const root = mount()
   await nextTick()
+  expect(state.refetch).toHaveBeenCalledOnce() //// When one from outside was last read, as of now.
   const sections = Array.from(root.querySelectorAll('section')).map((section) => [
     section.querySelector('h2')?.textContent,
     Array.from(section.querySelectorAll('button span.truncate')).map((name) => name.textContent),
