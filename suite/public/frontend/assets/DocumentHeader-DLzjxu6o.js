@@ -1,0 +1,1 @@
+import{t as e}from"./DocumentHeader-B73293It.js";export{e as default};
