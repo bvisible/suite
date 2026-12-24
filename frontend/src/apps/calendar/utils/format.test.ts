@@ -147,7 +147,8 @@ describe('in French', () => {
     expect(on(24)).toBe('Every month on the 24')
   })
 
-  it('asks the rank of a weekday and the interval as words of their own', () => {
+  //// Neoffice — the page reads the words of every application of its site: see everyFew in format.ts.
+  it('asks the words another application says otherwise as words of their own', () => {
     const asked: unknown[][] = []
     const said = window.__
     window.__ = (...call: Parameters<typeof said>) => {
@@ -157,13 +158,18 @@ describe('in French', () => {
     try {
       repeat({ frequency: 'monthly', interval: 1, byDay: [{ day: 'th', nthOfPeriod: 4 }] })
       repeat({ frequency: 'weekly', interval: 2 })
-      repeat({ frequency: 'daily', interval: 2 })
+      //// Neoffice — a last day and a reminder too: another application says « jusqu'à », another « procès-verbal ».
+      repeat({ frequency: 'daily', interval: 2, until: '2026-12-31T00:00:00Z' })
+      formatAlertPhrase({ type: 'OffsetTrigger', number: -10, unit: 'minutes', direction: -1 })
     } finally {
       window.__ = said
     }
     expect(asked).toContainEqual(['4th', 'Weekday of the month'])
     expect(asked).toContainEqual(['Every {0} {1}', 'Weeks and years'])
-    expect(asked).toContainEqual(['Every {0} {1}', undefined])
+    //// Neoffice — each with its context.
+    expect(asked).toContainEqual(['Every {0} {1}', 'Days and months'])
+    expect(asked).toContainEqual(['{0} until {1}', 'Repetition'])
+    expect(asked).toContainEqual(['minutes', 'Length of time'])
   })
 
   it('names a week as the reader writes a date', () => {
