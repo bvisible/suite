@@ -1206,7 +1206,8 @@ const recurringScopeModalProps = computed(() => ({
                         i === 0
                           ? event.locations?.length > 1
                             ? __('Locations')
-                            : __('Location')
+                            : /* //// Neoffice — a context: « Lieu », where Drive says where a file is */
+                              __('Location', undefined, 'Calendars')
                           : ''
                       "
                       :placeholder="__('Meeting location {0}', [i + 1])"

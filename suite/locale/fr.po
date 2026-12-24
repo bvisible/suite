@@ -47697,6 +47697,26 @@ msgctxt "Weekday of the month"
 msgid "5th"
 msgstr "cinquième"
 
+#: frontend/src/apps/calendar/components/Modals/EventRepeatSettingsModal.vue
+msgctxt "Weekday of the month"
+msgid "Second"
+msgstr "Deuxième"
+
+#: frontend/src/apps/calendar/components/Modals/EventRepeatSettingsModal.vue
+msgctxt "Repetition"
+msgid "On"
+msgstr "Le"
+
+#: frontend/src/apps/calendar/components/Modals/EventModal.vue
+msgctxt "Calendars"
+msgid "Location"
+msgstr "Lieu"
+
+#: frontend/src/apps/calendar/utils/colorChoices.ts
+msgctxt "Calendars"
+msgid "Teal"
+msgstr "Canard"
+
 #: frontend/src/apps/calendar/composables/useNeofficeDates.ts:36
 msgid "Could not change whose dates are shown."
 msgstr "Impossible d'enregistrer votre choix entre vos dates et les dates de tous."

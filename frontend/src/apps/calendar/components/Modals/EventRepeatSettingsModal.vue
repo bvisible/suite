@@ -91,7 +91,9 @@ watch(
 const monthlyRepeatOnOptions = computed(() => {
   const date = dayjs(startDate)
   const dayName = date.format('dddd')
-  const ordinals = [__('First'), __('Second'), __('Third'), __('Fourth'), __('Fifth')]
+  //// Neoffice — a context: « second » alone is a sixtieth of a minute, « Seconde jeudi du mois » (25.12.2026).
+  const second = __('Second', undefined, 'Weekday of the month')
+  const ordinals = [__('First'), second, __('Third'), __('Fourth'), __('Fifth')]
   const daysInMonth = date.daysInMonth()
 
   const options = [{ label: __('{0} of Month', [date.format('Do')]), value: 'day_of_month' }]
@@ -194,7 +196,10 @@ const removeRepeat = () => {
         </div>
 
         <div v-if="repeat.frequency === 'weekly'">
-          <label class="mb-1.5 block text-xs text-ink-gray-5">{{ __('On') }}</label>
+          <!-- //// Neoffice — a context: « On » alone is a switch, « Activé » above the days (25.12.2026) -->
+          <label class="mb-1.5 block text-xs text-ink-gray-5">
+            {{ __('On', undefined, 'Repetition') }}
+          </label>
           <div class="flex gap-1.5">
             <button
               v-for="d in WEEKDAYS"
@@ -214,7 +219,10 @@ const removeRepeat = () => {
         </div>
 
         <div v-else-if="repeat.frequency === 'monthly'">
-          <label class="mb-1.5 block text-xs text-ink-gray-5">{{ __('On') }}</label>
+          <!-- //// Neoffice — a context: « On » alone is a switch, « Activé » above the days (25.12.2026) -->
+          <label class="mb-1.5 block text-xs text-ink-gray-5">
+            {{ __('On', undefined, 'Repetition') }}
+          </label>
           <FormControl v-model="repeat.repeatOn" type="select" :options="monthlyRepeatOnOptions" />
         </div>
 
