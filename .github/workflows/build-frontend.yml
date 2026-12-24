@@ -56,7 +56,9 @@ concurrency:
 jobs:
   build:
     # Never react to the bot's own artifact commit.
-    if: ${{ github.actor != 'github-actions[bot]' }}
+    # //// Neoffice — but let through the build the carry of version-15 into version-16 asks for: it asks as that robot, and five
+    # //// of its requests were skipped from 22 to 24 December 2026, so the page of version-16 stayed older than its sources.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.actor != 'github-actions[bot]' }}
     runs-on: ubuntu-latest
     env:
       # Vite/rolldown on this bundle exceeds Node's default heap and aborts with
