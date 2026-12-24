@@ -9,6 +9,8 @@ import {
   RELATIVE_TO_OPTIONS,
   UNIT_OPTIONS,
 } from '@/apps/calendar/utils/eventOptions'
+//// Neoffice — the reader's clock in the hour of an alert (maintenance#1321).
+import { timeInputFormat } from '@/apps/calendar/utils/eventTime'
 
 const { alerts } = defineProps<{ alerts: any[] }>()
 
@@ -81,11 +83,12 @@ const removeAlert = (i: number) => {
         @update:model-value="updateAlert(i, 'date', $event)"
       />
       <span class="text-ink-gray-8 mb-1.5 mt-auto text-base">{{ __('at') }}</span>
+      <!-- //// Neoffice — timeInputFormat: `HH:mm` on a 24-hour locale, upstream's `h:mm A` in English (#1321) -->
       <FormControl
         :model-value="alert.time"
         type="time"
         :interval="15"
-        format="h:mm A"
+        :format="timeInputFormat()"
         :placeholder="__('Select time')"
         class="mt-auto w-full"
         @update:model-value="updateAlert(i, 'time', $event)"

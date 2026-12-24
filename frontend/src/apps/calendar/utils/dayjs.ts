@@ -1,4 +1,6 @@
 import dayjs from 'dayjs/esm'
+//// Neoffice — see its use below.
+import advancedFormat from 'dayjs/esm/plugin/advancedFormat'
 import customParseFormat from 'dayjs/esm/plugin/customParseFormat'
 import duration from 'dayjs/esm/plugin/duration'
 import isSameOrAfter from 'dayjs/esm/plugin/isSameOrAfter'
@@ -22,5 +24,7 @@ dayjs.extend(isSameOrAfter)
 dayjs.extend(utc)
 dayjs.extend(timezone)
 dayjs.extend(duration)
+//// Neoffice — `Do`, a day of the month in the reader's language: « 1er », « 24 », « 24th » (utils/format.ts).
+dayjs.extend(advancedFormat)
 
 export default dayjs

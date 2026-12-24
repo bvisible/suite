@@ -4,6 +4,9 @@ import dayjs from '@/apps/calendar/utils/dayjs'
 import type { RecurrenceRule } from '@/apps/calendar/utils/format'
 import { reanchoredRule } from '@/apps/calendar/utils/recurrence'
 
+//// Neoffice — the days are asked in French too, see below.
+import 'dayjs/esm/locale/fr'
+
 const d = (iso: string) => dayjs(iso)
 
 const weekly = (byDay?: { day: string; nthOfPeriod?: number }[]): RecurrenceRule => {
@@ -115,4 +118,16 @@ describe('reanchoredRule', () => {
     expect(reanchoredRule(daily, d('2026-09-07'), d('2026-09-09'))).toBe(daily)
     expect(reanchoredRule(yearly, d('2026-09-07'), d('2026-09-09'))).toBe(yearly)
   })
+})
+
+//// Neoffice — a day's code is not its letters in the page's language (« je », « ve »): a series dragged in French kept its old day.
+it('moves the day of a weekly series on a French page', () => {
+  dayjs.locale('fr')
+  try {
+    expect(reanchoredRule(weekly([{ day: 'th' }]), d('2026-12-24'), d('2026-12-25'))).toEqual(
+      weekly([{ day: 'fr' }]),
+    )
+  } finally {
+    dayjs.locale('en')
+  }
 })

@@ -1,7 +1,11 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { formatAlertPhrase, getRepeatMessage } from './format'
+//// Neoffice — the French locale and weekSpanLabel, for « in French » below.
+import dayjs from './dayjs'
+import { formatAlertPhrase, getRepeatMessage, weekSpanLabel, type RecurrenceRule } from './format'
+
+import 'dayjs/esm/locale/fr'
 
 beforeAll(() => {
   window.__ = (text: string, args?: (string | number)[]) =>
@@ -109,5 +113,70 @@ describe('formatAlertPhrase', () => {
     expect(formatAlertPhrase({ type: 'AbsoluteTrigger', date: '2026-09-08', time: '09:00' })).toBe(
       'Notification on 8 Sep at 9:00 am',
     )
+  })
+})
+
+//// Neoffice — upstream named the days, their rank and the hours in English in every language (24.12.2026):
+//// « Chaque semaine le Monday », « Chaque mois le 4th », « le 8 sept. à 2:00 pm ».
+describe('in French', () => {
+  const french = <T>(say: () => T): T => {
+    dayjs.locale('fr')
+    try {
+      return say()
+    } finally {
+      dayjs.locale('en')
+    }
+  }
+  const repeat = (rule: Partial<RecurrenceRule>) =>
+    french(() => getRepeatMessage(fromPartial<RecurrenceRule>(rule)))
+
+  it('names the days', () => {
+    const byDay = [{ day: 'we' }, { day: 'mo' }]
+    expect(repeat({ frequency: 'weekly', interval: 1, byDay })).toBe(
+      'Every week on lundi, mercredi',
+    )
+    const last = [{ day: 'th', nthOfPeriod: -1 }]
+    expect(repeat({ frequency: 'monthly', interval: 1, byDay: last })).toBe(
+      'Every month on the last jeudi',
+    )
+  })
+
+  it('gives a day of the month its French rank', () => {
+    const on = (day: number) => repeat({ frequency: 'monthly', interval: 1, byMonthDay: [day] })
+    expect(on(1)).toBe('Every month on the 1er')
+    expect(on(24)).toBe('Every month on the 24')
+  })
+
+  it('asks the rank of a weekday and the interval as words of their own', () => {
+    const asked: unknown[][] = []
+    const said = window.__
+    window.__ = (...call: Parameters<typeof said>) => {
+      asked.push([call[0], call[2]])
+      return said(...call)
+    }
+    try {
+      repeat({ frequency: 'monthly', interval: 1, byDay: [{ day: 'th', nthOfPeriod: 4 }] })
+      repeat({ frequency: 'weekly', interval: 2 })
+      repeat({ frequency: 'daily', interval: 2 })
+    } finally {
+      window.__ = said
+    }
+    expect(asked).toContainEqual(['4th', 'Weekday of the month'])
+    expect(asked).toContainEqual(['Every {0} {1}', 'Weeks and years'])
+    expect(asked).toContainEqual(['Every {0} {1}', undefined])
+  })
+
+  it('names a week as the reader writes a date', () => {
+    expect(weekSpanLabel('2026-12-21', '2026-12-27').label).toBe('Dec 21 – 27')
+    expect(french(() => weekSpanLabel('2026-12-21', '2026-12-27').label)).toBe('21 – 27 déc.')
+    expect(french(() => weekSpanLabel('2026-12-28', '2027-01-03'))).toEqual({
+      label: '28 déc. – 3 janv.',
+      year: '2027',
+    })
+  })
+
+  it('gives the hour of an alert on the 24-hour clock', () => {
+    const alert = { type: 'AbsoluteTrigger', date: '2026-09-08', time: '14:00' }
+    expect(french(() => formatAlertPhrase(alert))).toBe('Notification on 8 sept. at 14:00')
   })
 })

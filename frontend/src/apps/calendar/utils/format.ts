@@ -1,17 +1,18 @@
 import { isEmail } from '@/apps/calendar/utils'
 import dayjs from '@/apps/calendar/utils/dayjs'
+//// Neoffice — the reader's clock (maintenance#1321).
+import { clockTime } from '@/apps/calendar/utils/eventTime'
 
-const DAYS_MAP = new Map<string, string>([
-  ['su', 'Sunday'],
-  ['mo', 'Monday'],
-  ['tu', 'Tuesday'],
-  ['we', 'Wednesday'],
-  ['th', 'Thursday'],
-  ['fr', 'Friday'],
-  ['sa', 'Saturday'],
-])
+//// Neoffice — the codes only: upstream kept each day's English name beside its code and wrote it in every language,
+//// « Chaque semaine le Monday » (24.12.2026). The name is the reader's, from dayjs.
+export const DAY_ORDER = ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa']
 
-const DAY_ORDER = [...DAYS_MAP.keys()]
+const dayName = (day: string) => {
+  const index = DAY_ORDER.indexOf(day)
+  //// Neoffice — upstream's table of English names, DAYS_MAP, is gone.
+  return index === -1 ? '' : dayjs().day(index).format('dddd')
+}
+
 const dayIndex = (day: string) => {
   const index = DAY_ORDER.indexOf(day)
   return index === -1 ? DAY_ORDER.length : index
@@ -21,15 +22,18 @@ const getByDayMessage = (byDay?: { day: string; nthOfPeriod?: number }[]) => {
   if (!byDay?.length) return ''
   const [first] = byDay
 
-  if (first.nthOfPeriod === -1) return __(' on the last {0}', [DAYS_MAP.get(first.day) ?? ''])
+  //// Neoffice — dayName: the day in the reader's language, here and below.
+  if (first.nthOfPeriod === -1) return __(' on the last {0}', [dayName(first.day)])
 
+  //// Neoffice — dayName, as above.
   if (first.nthOfPeriod != null)
-    return __(' on the {0} {1}', [getNthLabel(first.nthOfPeriod), DAYS_MAP.get(first.day) ?? ''])
+    return __(' on the {0} {1}', [getNthLabel(first.nthOfPeriod), dayName(first.day)])
 
   return __(' on {0}', [
     [...byDay]
       .sort((a, b) => dayIndex(a.day) - dayIndex(b.day))
-      .map((d) => DAYS_MAP.get(d.day))
+      //// Neoffice — dayName, as above.
+      .map((d) => dayName(d.day))
       .join(', '),
   ])
 }
@@ -38,18 +42,19 @@ const getByMonthDayMessage = (byMonthDay?: number[]) => {
   if (!byMonthDay?.length) return ''
   const [day] = byMonthDay
   if (day === -1) return __(' on the last day')
-  return __(' on the {0}', [getNthLabel(day)])
+  //// Neoffice — `Do`: « le 1er », « le 24 »; upstream wrote « 24th » in every language, and « 21th » in its own.
+  return __(' on the {0}', [dayjs('2026-01-01').date(day).format('Do')])
 }
 
-const getNthLabel = (n: number): string => {
-  const suffixes = new Map<string, string>([
-    ['1', 'st'],
-    ['2', 'nd'],
-    ['3', 'rd'],
-  ])
-  const suffix = suffixes.get(String(n)) ?? 'th'
-  return `${n}${suffix}`
-}
+//// Neoffice — the rank of a weekday in its month, a word to translate: « le quatrième jeudi », not « le 4th jeudi ».
+const getNthLabel = (n: number): string =>
+  [
+    __('1st', undefined, 'Weekday of the month'),
+    __('2nd', undefined, 'Weekday of the month'),
+    __('3rd', undefined, 'Weekday of the month'),
+    __('4th', undefined, 'Weekday of the month'),
+    __('5th', undefined, 'Weekday of the month'),
+  ][n - 1] ?? String(n)
 
 export const extractNameFromEmail = (email: string) =>
   isEmail(email)
@@ -73,10 +78,13 @@ export const getRepeatMessage = (recurrenceRule: RecurrenceRule) => {
   )
   if (!frequency) return ''
 
-  const message =
-    interval === 1
-      ? __('Every {0}', [frequency.label.toLowerCase()])
-      : __('Every {0} {1}', [interval, frequency.label.toLowerCase()])
+  const unit = frequency.label.toLowerCase()
+  //// Neoffice — a context for the units that are feminine in French: « toutes les 2 semaines », « tous les 2 jours ».
+  const everyFew = () =>
+    ['weekly', 'yearly'].includes(frequency.value)
+      ? __('Every {0} {1}', [interval, unit], 'Weeks and years')
+      : __('Every {0} {1}', [interval, unit])
+  const message = interval === 1 ? __('Every {0}', [unit]) : everyFew()
 
   const suffix =
     getByDayMessage(recurrenceRule.byDay) || getByMonthDayMessage(recurrenceRule.byMonthDay)
@@ -122,7 +130,8 @@ export const formatAlertPhrase = (alert: EventAlert) => {
       `${action} ` +
       __('on {0} at {1}', [
         dayjs(alert.date).format('D MMM'),
-        dayjs(`${alert.date}T${alert.time}`).format('h:mm a'),
+        //// Neoffice — clockTime: « le 8 sept. à 14:00 », upstream's « 2:00 pm » for an English reader only (maintenance#1321).
+        clockTime(dayjs(`${alert.date}T${alert.time}`)),
       ])
     )
 
@@ -158,8 +167,10 @@ export const formatAlertPhrase = (alert: EventAlert) => {
 export const weekSpanLabel = (start: string | Date, end: string | Date) => {
   const from = dayjs(start)
   const to = dayjs(end)
-  return {
-    label: `${from.format('MMM D')} – ${to.format(to.isSame(from, 'month') ? 'D' : 'MMM D')}`,
-    year: to.format('YYYY'),
-  }
+  //// Neoffice — the day first for a reader who writes it so, « 21 – 27 déc. »: upstream wrote « déc. 21 – 27 » (24.12.2026).
+  const oneMonth = to.isSame(from, 'month')
+  const label = /^\d/.test(from.format('ll'))
+    ? `${from.format(oneMonth ? 'D' : 'D MMM')} – ${to.format('D MMM')}`
+    : `${from.format('MMM D')} – ${to.format(oneMonth ? 'D' : 'MMM D')}`
+  return { label, year: to.format('YYYY') }
 }

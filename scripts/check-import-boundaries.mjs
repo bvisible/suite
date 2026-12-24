@@ -35,7 +35,6 @@ const boundaryDebtGroups = [
       'shell/ShellLayout.vue|@/neoffice/cockpit',
       'shell/ShellLayout.vue|@/neoffice/CockpitFrame.vue',
       'calendar/components/EventDetail.vue|@/neoffice/clock',
-      'calendar/components/Modals/EventModal.vue|@/neoffice/clock',
       'calendar/components/UpcomingEvents.vue|@/neoffice/clock',
       'calendar/utils/eventTime.ts|@/neoffice/clock',
       'calendar/utils/pageTitle.test.ts|@/boot/dateLocale',

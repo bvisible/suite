@@ -1,9 +1,13 @@
 import type { Dayjs } from 'dayjs'
 
 import dayjs from '@/apps/calendar/utils/dayjs'
-import type { RecurrenceRule } from '@/apps/calendar/utils/format'
+//// Neoffice — DAY_ORDER: see dayCode.
+import { DAY_ORDER, type RecurrenceRule } from '@/apps/calendar/utils/format'
 
-const dayCode = (date: Dayjs) => date.format('dd').toLowerCase()
+//// Neoffice — a weekday's code as the calendar standards write it, whatever the language of the page. Upstream lower-cased
+//// dayjs' `dd`, « je » on a Thursday in French, a day no server knows: a weekly repeat was refused with « 'je' », and a
+//// series dragged to another day kept its old one (24.12.2026).
+export const dayCode = (date: Pick<Dayjs, 'day'>) => DAY_ORDER[date.day()]
 
 const weekOfMonth = (date: Dayjs) => Math.ceil(date.date() / 7)
 

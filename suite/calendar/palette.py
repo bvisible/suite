@@ -99,20 +99,35 @@ def next_color(worn: list[str | None], passed_over: list[str | None] = ()) -> st
     return min(BY_NAME, key=names.count)
 
 
+def _said(row: dict) -> str | None:
+    return row.get("palette") or row.get("color")
+
+
+def _shown(rows: list[dict]) -> tuple[list[str | None], list[str | None]]:
+    """The colours a list shows: those of its calendars, then those of its lists of dates. A list of dates that has none
+    (`empty`) is not drawn, and keeps no colour busy."""
+
+    dates = [_said(row) for row in rows if row.get("virtual") and not row.get("empty")]
+    return [_said(row) for row in rows if not row.get("virtual")], dates
+
+
+def free_color(rows: list[dict]) -> str:
+    """What a calendar made or followed now is given, and keeps: a colour nothing beside it wears, the dates of Neoffice
+    included (24.12.2026: a Google calendar came out violet beside the violet « Events »). `rows` is the whole list."""
+
+    return BY_NAME[next_color(*_shown(rows))].light
+
+
 def painted(rows: list[dict]) -> list[dict]:
     """The rows of the list of calendars, each saying the colour it wears: `palette`, its name (empty for a colour set
     by another application), and `color_light` / `color_dark`, what to draw.
 
     A calendar nobody gave a colour takes the first one free in the list, own calendars first, so the same list gives
-    the same colours whoever draws it. A list of dates that has none (`empty`) is not drawn, and keeps no colour busy."""
+    the same colours whoever draws it."""
 
-    def said(row: dict) -> str | None:
-        return row.get("palette") or row.get("color")
-
-    dates = [said(row) for row in rows if row.get("virtual") and not row.get("empty")]
-    worn = [said(row) for row in rows if not row.get("virtual")]
+    worn, dates = _shown(rows)
     for row in rows:
-        name, custom = name_of(said(row)), own_hex(row.get("color"))
+        name, custom = name_of(_said(row)), own_hex(row.get("color"))
         if not name and not custom:
             name = next_color(worn, dates)
             worn.append(name)

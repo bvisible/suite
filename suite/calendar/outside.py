@@ -22,7 +22,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
-from suite.calendar.palette import BY_NAME, next_color
+from suite.calendar.palette import free_color
 from suite.utils.rate_limiter import dynamic_rate_limit
 
 HOOK = "suite_outside_calendars"
@@ -97,8 +97,8 @@ def get_services() -> list[str]:
 @frappe.whitelist(methods=["POST"])
 @dynamic_rate_limit()
 def follow_calendar(account: str, service: str, address: str) -> str:
-    """Adds a calendar of the person's, read at once, and answers its `external|id` name. It wears the first colour that no
-    calendar of their list has."""
+    """Adds a calendar of the person's, read at once, and answers its `external|id` name. It wears the first colour that
+    nothing in their list has, the dates of Neoffice included."""
 
     from suite.calendar.api import get_calendars_with_shared
     from suite.calendar.external import EXTERNAL_ACCOUNT
@@ -107,8 +107,8 @@ def follow_calendar(account: str, service: str, address: str) -> str:
     provider = _provider()
     if not provider:
         frappe.throw(_("Not permitted"), frappe.PermissionError)
-    worn = [row["palette"] or row["color"] for row in get_calendars_with_shared(account)]
-    calendar = provider.add_outside_calendar(user, service, address, BY_NAME[next_color(worn)].light)
+    color = free_color(get_calendars_with_shared(account, erp_dates=1))
+    calendar = provider.add_outside_calendar(user, service, address, color)
     return f"{EXTERNAL_ACCOUNT}|{calendar}"
 
 

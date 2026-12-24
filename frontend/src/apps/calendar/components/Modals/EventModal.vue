@@ -55,6 +55,8 @@ import { inUserTimeZone } from '@/apps/calendar/utils/datetime'
 import dayjs from '@/apps/calendar/utils/dayjs'
 import { serverEventId } from '@/apps/calendar/utils/eventIdentity'
 import { VISIBILITY_OPTIONS } from '@/apps/calendar/utils/eventOptions'
+//// Neoffice — timeInputFormat: the reader's clock in the time inputs (maintenance#1321).
+import { timeInputFormat } from '@/apps/calendar/utils/eventTime'
 import {
   formEventFields,
   formStart,
@@ -78,15 +80,11 @@ import {
 } from '@/apps/calendar/utils/recurringScope'
 import { MeetIcon } from '@/apps/meet'
 import { useScreenSize } from '@/composables/useScreenSize'
-//// Neoffice — the reader's clock in the time inputs (maintenance#1321).
-import { usesMeridiem } from '@/neoffice/clock'
 import AdaptiveDialog from '@/platform/feedback/AdaptiveDialog.vue'
 import { userTimeZone } from '@/platform/time-zone'
 import { translate as __ } from '@/platform/translation'
 import { TransportError } from '@/platform/transport'
 
-//// Neoffice — `HH:mm` on a 24-hour locale; upstream wrote `h:mm A` for every reader (maintenance#1321).
-const timeInputFormat = usesMeridiem(dayjs()) ? 'h:mm A' : 'HH:mm'
 const show = defineModel<boolean>()
 const {
   selectedEvent,
@@ -1062,7 +1060,7 @@ const recurringScopeModalProps = computed(() => ({
                       v-model="event.startTime"
                       type="time"
                       :interval="15"
-                      :format="timeInputFormat"
+                      :format="timeInputFormat()"
                       :placeholder="__('Select time')"
                       class="min-w-0 flex-[6]"
                     />
@@ -1087,7 +1085,7 @@ const recurringScopeModalProps = computed(() => ({
                       v-model="event.endTime"
                       type="time"
                       :interval="15"
-                      :format="timeInputFormat"
+                      :format="timeInputFormat()"
                       :placeholder="__('Select time')"
                       class="min-w-0 flex-[6]"
                     />
