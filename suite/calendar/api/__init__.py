@@ -16,7 +16,8 @@ from icalendar.prop import vRecur
 from jmap import MethodError
 from pydantic import BaseModel
 
-from suite.calendar import external_search, jmap_events
+# //// Neoffice — the switch of a calendar that is not one's own (suite/calendar/shown.py).
+from suite.calendar import external_search, jmap_events, shown
 
 # //// Neoffice — the dates of the ERP, shown as read-only calendars (maintenance#1428, suite/calendar/sources.py).
 from suite.calendar import sources as erp_sources
@@ -58,6 +59,7 @@ from suite.utils.validation import parse, without_blanks
 MAX_CALENDARS = 1000
 
 
+# permission-check: ok get_account_client (via fetch_calendars) refuses another's account
 @frappe.whitelist()
 # //// Neoffice — `erp_dates`: the dates of the ERP follow the person's own calendars, as calendars of their own.
 # //// Only the calendar page asks: the mail sidebar and Meet read the same calls for today's events (maintenance#1428).
@@ -173,6 +175,7 @@ def _with_shared(account: str, fetch) -> list:
     return rows
 
 
+# permission-check: ok get_account_client (via fetch_calendars) refuses another's account
 @frappe.whitelist()
 # //// Neoffice — `erp_dates`, see get_calendars.
 def get_calendars_with_shared(account: str, erp_dates: int = 0) -> list[dict]:
@@ -185,8 +188,10 @@ def get_calendars_with_shared(account: str, erp_dates: int = 0) -> list[dict]:
             row for row in _calendar_rows(each) if calendar_ids is None or row["id"] in calendar_ids
         ],
     )
-    # //// Neoffice — then the dates of the ERP, and the colour of each, see get_calendars.
-    return painted(rows + external_calendar_rows(frappe.session.user) + _erp_calendars(account, erp_dates))
+    # //// Neoffice — each that is not the person's own as they left it (suite/calendar/shown.py), then the dates of the
+    # //// ERP, and the colour of each, see get_calendars.
+    rows = shown.with_choices(rows + external_calendar_rows(frappe.session.user))
+    return painted(rows + _erp_calendars(account, erp_dates))
 
 
 # permission-check: ok get_account_client (via add_calendar) refuses another's account
@@ -222,6 +227,15 @@ def edit_calendar(
     The doctype's `update_calendar` writes every property, so renaming through it
     clears the description and time zone another client may have set. This patches
     only what it is given."""
+
+    # //// Neoffice — one door for the switch of any calendar of the list: a date source of the ERP keeps it with the app
+    # //// that provides it (sources.py), a calendar that is not the person's own with the person (shown.py).
+    if visible is not None and (erp_sources.is_virtual(id) or not shown.is_own(account)):
+        keep = erp_sources.set_visibility if erp_sources.is_virtual(id) else shown.keep
+        keep(account, id, visible)
+        visible = None
+        if name is None and color is None and not default:
+            return
 
     patch = {}
     if name is not None:

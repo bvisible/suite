@@ -7,13 +7,17 @@ import type { CalendarRow } from '@/apps/calendar/utils/calendars'
 
 const server = vi.hoisted(() => {
   const calendars: CalendarRow[] = []
-  return { calendars }
+  //// Neoffice — what the page writes, see « which calendars are drawn ».
+  const update = vi.fn(async (_door: unknown, _input: unknown) => undefined)
+  return { calendars, update }
 })
 
 vi.mock('@/api', async (original) => {
   const actual = await original<typeof import('@/api')>()
   return {
     ...actual,
+    //// Neoffice — see above.
+    client: { mutation: server.update },
     useQuery: (query: unknown) =>
       reactive({
         data: query === actual.api.calendar.calendars.list ? server.calendars : undefined,
@@ -99,20 +103,31 @@ describe('which calendars are drawn', () => {
   beforeEach(() => {
     localStorage.clear()
     server.calendars.splice(0, Infinity, mine, team, holidays)
+    //// Neoffice — each test counts its own.
+    server.update.mockClear()
     setActivePinia(createPinia())
   })
 
-  it("starts shared calendars unticked, the site's own among them, and the reader's own as the server says", () => {
-    expect(drawn()).toEqual({ 'acc|mine': 1, 'acc|team': 0, 'external|h1': 0 })
-  })
-
-  it('draws a shared calendar once the reader ticks it', () => {
-    userStore().sharedVisibility = { 'external|h1': 1 }
-    expect(drawn()).toEqual({ 'acc|mine': 1, 'acc|team': 0, 'external|h1': 1 })
-  })
-
-  it('keeps drawn the shared calendars an earlier build was drawing', () => {
-    localStorage.setItem('calendar-hidden-shared', JSON.stringify([]))
+  //// Neoffice — upstream starts a shared calendar unticked and keeps its tick in this browser; ours is the server's word,
+  //// for every screen of the person (suite/calendar/shown.py).
+  it('are the ones the server says, whoever they belong to', () => {
+    server.calendars.splice(0, Infinity, mine, team, { ...holidays, visible: 0 })
     expect(drawn()).toEqual({ 'acc|mine': 1, 'acc|team': 1, 'external|h1': 0 })
+  })
+
+  //// Neoffice — the ticks of before 24.12.2026, kept in the browser.
+  it('tells the server, once, what this browser had hidden', () => {
+    localStorage.setItem('calendar-shared-visibility', '{"acc|team":0,"external|h1":1}')
+    expect(drawn()).toEqual({ 'acc|mine': 1, 'acc|team': 0, 'external|h1': 1 })
+    //// Neoffice — what is hidden; a calendar is shown unless the person says otherwise.
+    expect(server.update.mock.calls).toEqual([
+      [expect.anything(), { account: 'acc', id: 'team', visible: false }],
+    ])
+
+    //// Neoffice — the page opened again: nothing more to say.
+    server.calendars.splice(0, Infinity, mine, row('team'), holidays)
+    setActivePinia(createPinia())
+    expect(drawn()).toEqual({ 'acc|mine': 1, 'acc|team': 1, 'external|h1': 1 })
+    expect(server.update).toHaveBeenCalledTimes(1)
   })
 })

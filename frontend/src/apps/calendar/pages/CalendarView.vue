@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useNow } from '@vueuse/core'
-import { Button, createResource, TabButtons, toast, useKeyboardShortcut } from 'frappe-ui' //// Neoffice — createResource: the ERP dates' scope and switch
+import { Button, TabButtons, toast, useKeyboardShortcut } from 'frappe-ui'
 import { Calendar, CalendarActiveEvent, calendarDaySpan } from 'frappe-ui/experimental'
 import {
   computed,
@@ -44,7 +44,6 @@ import {
   canEditEvent,
   calendarColor as colorOf,
   onShownCalendar,
-  type CalendarRow, //// Neoffice — the calendars of the ERP's dates extend a calendar's row (ErpCalendarRow below)
 } from '@/apps/calendar/utils/calendars'
 import { draggedDuration, fromEventZone, shiftedMasterStart } from '@/apps/calendar/utils/datetime'
 import { eventRowId, sameEvent, serverEventId } from '@/apps/calendar/utils/eventIdentity'
@@ -285,81 +284,14 @@ watch(
     ),
 )
 
-//// Neoffice — what a calendar of the ERP's dates carries on top of a calendar's (suite/calendar/sources.py,
-//// maintenance#1428): `virtual` marks it, `palette` is the colour it was given, `scope`/`scoped` say whose dates it shows.
-type ErpCalendarRow = CalendarRow & {
-  virtual?: 0 | 1
-  palette?: string
-  scope?: string
-  scoped?: 0 | 1
-}
-
-const erpRows = computed(() =>
-  ((calendars.data ?? []) as ErpCalendarRow[]).filter((cal) => cal.virtual),
-)
-
 //// Neoffice — the colour the server says, for the dates of the ERP too (suite/calendar/palette.py).
 const calendarColor = (name: string) => colorOf(calendars.data, name)
 
-//// Neoffice — whose dates the sources of the ERP show: the person's own, or all they may read (maintenance#1428).
-const erpScope = computed(() => erpRows.value[0]?.scope || 'mine')
-const erpScoped = computed(() => erpRows.value.some((cal) => cal.scoped))
-const setScope = createResource({
-  url: 'suite.calendar.sources.set_calendar_scope',
-  onSuccess: () => {
-    calendars.refetch()
-    reloadEvents()
-  },
-  onError: (error) => raiseToast(error.message, 'error'),
-})
-const toggleErpScope = () =>
-  setScope.submit({ account: store.accountId, scope: erpScope.value === 'all' ? 'mine' : 'all' })
-
-//// Neoffice — the switch of a calendar of the ERP's dates. Upstream keeps the show/hide of a calendar on the
-//// calendar itself (`visible`, flipped from its sidebar by useCalendarActions): on the mail server for a calendar
-//// the person writes to, in this browser for one shared read-only. A source of the ERP's dates is neither: its
-//// switch is kept by the app that provides it, and a source that is off sends no entries. So whoever flips the
-//// `visible` of such a row (AppSidebar does, for a row of the ERP's dates), this keeps the server in step and, once it
-//// has the switch, asks for the entries again (maintenance#1428).
-const setErpVisibility = createResource({
-  url: 'suite.calendar.doctype.calendar.calendar.set_calendar_visibility',
-  onError: (error) => raiseToast(error.message, 'error'),
-})
-
-//// What the server holds for the sources of each list it sent, read when the list arrives: a flip is a difference
-//// from it, a list that arrives is not.
-const keptSwitches = new WeakMap<object, Record<string, number>>()
-
+//// Neoffice — the dates of the ERP changed on the server (a list switched on, whose dates they are, in the menu or in the
+//// settings): their entries are asked for again (composables/useNeofficeDates.ts, maintenance#1428).
 watch(
-  () => [calendars.data, erpRows.value.map((cal) => cal.visible)],
-  () => {
-    const list = calendars.data
-    if (!list) return
-    const kept = keptSwitches.get(list)
-    if (!kept) {
-      keptSwitches.set(
-        list,
-        Object.fromEntries(erpRows.value.map((cal) => [cal.id, cal.visible ? 1 : 0])),
-      )
-      return
-    }
-    for (const calendar of erpRows.value) {
-      const visible = calendar.visible ? 1 : 0
-      if (kept[calendar.id] === visible) continue
-      kept[calendar.id] = visible
-      setErpVisibility.submit(
-        { account: store.accountId, id: calendar.id, visible },
-        {
-          onSuccess: () => reloadEvents(),
-          onError: () => {
-            kept[calendar.id] = visible ? 0 : 1
-            calendar.visible = visible ? 0 : 1
-          },
-        },
-      )
-    }
-  },
-  { immediate: true },
+  () => store.datesChanged,
+  () => reloadEvents(),
 )
 
 const visibleRange = ref<{ view: string; startDate: string; endDate: string } | null>(null)
@@ -1067,11 +999,8 @@ const NOTIFY_MODAL_OPTIONS = {
       :day="calendarRef?.currentDay"
       :events="visibleTodayEvents"
       :selected-event="openEvent"
-      :erp-scope="erpScope"
-      :erp-scoped="erpScoped"
       @select-date="(date) => calendarRef?.setCalendarDate(date)"
       @select-event="(event, e) => toggleEventDetail(event, rowOf(e), true)"
-      @toggle-erp-scope="toggleErpScope"
     />
     <div v-if="!isMobile" class="flex min-h-0 min-w-0 flex-1">
       <!-- //// Neoffice — neo-calendar: the scope of Neodesk's look (neodeskLook.css, board 11). -->

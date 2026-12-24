@@ -5,6 +5,8 @@ import { api, client } from '@/api'
 import { userStore } from '@/apps/calendar/stores/user'
 import { raiseToast } from '@/apps/calendar/utils'
 import { isDeletableCalendar, type CalendarRow } from '@/apps/calendar/utils/calendars'
+//// Neoffice — see toggleVisible.
+import { isErpCalendar } from '@/apps/calendar/utils/erpDates'
 import { translate as __ } from '@/platform/translation'
 
 export const useCalendarActions = () => {
@@ -23,22 +25,23 @@ export const useCalendarActions = () => {
     raiseToast(__('Default calendar changed'))
   }
 
-  const toggleVisible = (calendar: CalendarRow) => {
+  //// Neoffice — one switch for every row of the list, a calendar of somebody else's and the dates of Neoffice included:
+  //// the server knows where each is kept (suite/calendar/api, edit_calendar). Upstream kept those in this browser.
+  const toggleVisible = async (calendar: CalendarRow) => {
     const visible = calendar.visible ? 0 : 1
     calendar.visible = visible
-    if (!calendar.may_write_all) {
-      store.sharedVisibility = { ...store.sharedVisibility, [calendar.name]: visible }
-      return
-    }
-    void client
-      .mutation(api.calendar.calendars.update, {
+    //// Neoffice — awaited: what follows needs the server to have the switch.
+    try {
+      await client.mutation(api.calendar.calendars.update, {
         account: calendar.account,
         id: calendar.id,
         visible: !!visible,
       })
-      .catch(() => {
-        calendar.visible = visible ? 0 : 1
-      })
+      //// Neoffice — a list of dates that is off sends no entry: shown again, they are asked for.
+      if (visible && isErpCalendar(calendar)) store.datesChanged += 1
+    } catch {
+      calendar.visible = visible ? 0 : 1
+    }
   }
 
   const create = () => edit(undefined)

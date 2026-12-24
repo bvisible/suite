@@ -1,13 +1,10 @@
-import { until, useStorage } from '@vueuse/core'
+import { until } from '@vueuse/core' //// Neoffice — no useStorage: see `calendars` below
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 
-import { api, useQuery, type OutputOf } from '@/api'
-import {
-  calendarColor,
-  carriedVisibility,
-  type SharedVisibility,
-} from '@/apps/calendar/utils/calendars'
+//// Neoffice — client, takeHiddenHere: see `calendars` below.
+import { api, client, useQuery, type OutputOf } from '@/api'
+import { calendarColor, takeHiddenHere } from '@/apps/calendar/utils/calendars'
 //// Neoffice — the dates of the ERP come in the list of calendars as calendars of their own (maintenance#1428).
 import { isErpCalendar } from '@/apps/calendar/utils/erpDates'
 import { useSession } from '@/platform/session'
@@ -113,19 +110,9 @@ export const userStore = defineStore('calendar-user', () => {
   const identities = useQuery(api.mail.identities.list, mailAccount)
   const participantIdentities = useQuery(api.mail.participantIdentities.list, mailAccount)
   const calendarQuery = useQuery(api.calendar.calendars.list, calendarListParams)
-  const calendarData = computed(() =>
-    calendarQuery.data?.map((cal) =>
-      //// Neoffice — a source of the ERP's dates keeps what the server says: its switch is kept by the app that provides
-      //// it, and the entries of a source that is off are not sent (maintenance#1428). The visibility kept in this
-      //// browser is for a calendar shared read-only.
-      cal.may_write_all || isErpCalendar(cal)
-        ? cal
-        : {
-            ...cal,
-            visible: sharedVisibility.value[cal.name] ?? 0,
-          },
-    ),
-  )
+  //// Neoffice — each row as the server sends it, its switch included, a calendar of somebody else's or from outside too
+  //// (suite/calendar/shown.py): upstream kept those in this browser.
+  const calendarData = computed(() => calendarQuery.data)
   const calendars = reactive({
     get data() {
       return calendarData.value
@@ -139,21 +126,31 @@ export const userStore = defineStore('calendar-user', () => {
     },
   })
 
-  const sharedVisibility = useStorage<SharedVisibility>('calendar-shared-visibility', {})
-
-  const LEGACY_HIDDEN_KEY = 'calendar-hidden-shared'
+  //// Neoffice — what this browser had hidden is told to the server, once (upstream: the same for its own older key).
   watch(
     () => calendarQuery.data,
     (rows) => {
-      const legacy = localStorage.getItem(LEGACY_HIDDEN_KEY)
-      if (!rows || legacy === null) return
-      try {
-        sharedVisibility.value = carriedVisibility(rows, JSON.parse(legacy), sharedVisibility.value)
-      } catch {}
-      localStorage.removeItem(LEGACY_HIDDEN_KEY)
+      //// Neoffice — the keys are read and emptied once, the rows they named are hidden here at once.
+      if (!rows) return
+      const hidden = takeHiddenHere(localStorage)
+      for (const row of rows) {
+        if (!row.visible || !hidden.includes(row.name)) continue
+        row.visible = 0
+        void client
+          .mutation(api.calendar.calendars.update, {
+            account: row.account,
+            id: row.id,
+            visible: false,
+          })
+          .catch(() => {})
+      }
     },
     { flush: 'sync', immediate: true },
   )
+
+  //// Neoffice — how many times the dates of Neoffice changed on the server from this page (a list switched on, whose
+  //// dates they are): the page asks for its entries again then, wherever it was changed (menu, settings).
+  const datesChanged = ref(0)
 
   const calendarOptions = computed(() => {
     const accounts: UserAccount[] = userResource.data?.all_accounts ?? []
@@ -215,7 +212,8 @@ export const userStore = defineStore('calendar-user', () => {
     identities,
     participantIdentities,
     calendars,
-    sharedVisibility,
+    //// Neoffice — see above.
+    datesChanged,
     calendarOptions,
     accountCalendarOptions,
     organizerIdentity,

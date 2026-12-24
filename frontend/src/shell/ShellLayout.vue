@@ -116,6 +116,8 @@ import { useRoute } from 'vue-router'
 import { cockpitAppFor, cockpitFailed } from '@/neoffice/cockpit'
 //// Neoffice — the Neoffice menu around Drive, Meet and Calendar (neoffice/cockpit.ts).
 import CockpitFrame from '@/neoffice/CockpitFrame.vue'
+//// Neoffice — an address opens a page of the settings (?settings=).
+import { useSettingsLink } from '@/neoffice/settingsLink'
 import { areaSidebarFramed, AreaSidebarTarget } from '@/platform/area-sidebar'
 import type { AreaBadge, AreaDefinition, ScrollOwner, ShellFrame } from '@/platform/contracts'
 import { shellPhoneChromeRequested } from '@/platform/phone-chrome'
@@ -149,6 +151,8 @@ defineSlots<{
 }>()
 
 const route = useRoute()
+//// Neoffice — see the import.
+useSettingsLink()
 const SuiteSettingsDialog = defineAsyncComponent(
   () => import('@/shell/settings/SuiteSettingsDialog.vue'),
 )

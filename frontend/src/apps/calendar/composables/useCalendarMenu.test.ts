@@ -1,0 +1,174 @@
+//// Neoffice — added file (no upstream equivalent): the calendars in the Neoffice menu (useCalendarMenu.ts).
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive, ref } from 'vue'
+
+import { useCalendarMenu } from '@/apps/calendar/composables/useCalendarMenu'
+import type { CalendarRow } from '@/apps/calendar/utils/calendars'
+import { settingsTab, showSettings } from '@/platform/settings'
+
+const store = vi.hoisted(() => {
+  const data: unknown[] = []
+  return {
+    accountId: 'mine',
+    datesChanged: 0,
+    calendars: { data, refetch: vi.fn(async () => undefined) },
+    userResource: { data: { all_accounts: [{ id: 'team', _name: 'Team mailbox' }] } },
+  }
+})
+const update = vi.hoisted(() => vi.fn(async (_door: unknown, _input: unknown) => undefined))
+const request = vi.hoisted(() => vi.fn(async (_call: unknown) => undefined))
+
+vi.mock('@/api', () => ({
+  api: { calendar: { calendars: { update: 'update' } } },
+  client: { mutation: update },
+}))
+vi.mock('@/apps/calendar/stores/user', () => ({ userStore: () => store }))
+vi.mock('frappe-ui', () => ({
+  frappeRequest: request,
+  toast: { error: vi.fn(), success: vi.fn() },
+}))
+
+const cal = (id: string, extra: Partial<CalendarRow> = {}): CalendarRow => ({
+  name: `${extra.account ?? 'mine'}|${id}`,
+  account: 'mine',
+  id,
+  _name: id,
+  default: 0,
+  visible: 1,
+  may_write_all: 1,
+  may_delete: 1,
+  ...extra,
+})
+const list = (id: string, extra: Partial<CalendarRow> = {}) =>
+  cal(`erp:${id}`, { _name: id, virtual: 1, may_write_all: 0, may_delete: 0, ...extra })
+
+const folded = ref<string[]>([])
+const menu = () =>
+  useCalendarMenu(
+    {
+      label: (calendar) => calendar._name,
+      color: (calendar) => `color of ${calendar._name}`,
+    },
+    folded,
+  )
+
+const flush = () => new Promise((done) => setTimeout(done))
+
+beforeEach(() => {
+  store.calendars.data = reactive([])
+  store.datesChanged = 0
+  folded.value = []
+  showSettings.value = false
+  settingsTab.value = undefined
+  vi.clearAllMocks()
+})
+
+describe('the calendars in the Neoffice menu', () => {
+  it("lists one's own, those shared with me and those from outside together, one mark a row", () => {
+    store.calendars.data = [
+      cal('Personal'),
+      cal('Board', { share_with: ['paul'] }),
+      cal('Sales', { account: 'marie', owner_name: 'Marie', may_write_all: 0 }),
+      cal('Workshop', { account: 'paul', owner_name: 'Paul' }),
+      cal('Desk', { account: 'team' }),
+      cal('Gmail', { account: 'external', may_write_all: 0, visible: 0 }),
+    ]
+    const [mine, ...rest] = menu().nav.value
+    expect(rest).toEqual([])
+    expect(mine.label).toBe('My calendars')
+    expect(
+      mine.items.map((item) => [item.label, !!item.dim, item.readOnlyTitle ?? item.sharedTitle]),
+    ).toEqual([
+      ['Personal', false, undefined],
+      ['Board', false, 'Shared with 1 person'],
+      ['Sales', false, 'From Marie, to read'],
+      ['Workshop', false, 'From Paul'],
+      ['Desk', false, 'From Team mailbox'],
+      ['Gmail', true, 'To read'],
+    ])
+    expect(mine.items.map((item) => [!!item.readOnly, !!item.shared, !!item.onGear])).toEqual([
+      [false, false, false],
+      [false, true, false],
+      [true, false, false],
+      [false, true, false],
+      [false, true, false],
+      [true, false, false],
+    ])
+  })
+
+  it('has one gear, at the head of the list, which opens the settings of the calendars', () => {
+    store.calendars.data = [cal('Personal')]
+    const [mine] = menu().nav.value
+    expect(mine.gearTitle).toBe('Calendar settings')
+    mine.onGear?.()
+    expect([showSettings.value, settingsTab.value]).toEqual([true, 'calendar.calendars'])
+  })
+
+  it('shows and hides a calendar with a click on its row, and puts it back when that failed', async () => {
+    const row = reactive(cal('Personal'))
+    store.calendars.data = [row]
+    menu().nav.value[0].items[0].onClick?.()
+    expect(row.visible).toBe(0)
+    expect(update).toHaveBeenCalledWith('update', {
+      account: 'mine',
+      id: 'Personal',
+      visible: false,
+    })
+
+    update.mockRejectedValueOnce(new Error('offline'))
+    menu().nav.value[0].items[0].onClick?.()
+    expect(row.visible).toBe(1)
+    await flush()
+    expect(row.visible).toBe(0)
+  })
+
+  it('folds the dates of Neoffice away, and says how many of them are shown', () => {
+    store.calendars.data = [
+      cal('Personal'),
+      list('Tasks'),
+      list('Leaves', { visible: 0 }),
+      list('Birthdays', { visible: 0 }),
+      list('Quotations', { empty: 1 }),
+    ]
+    const dates = () => menu().nav.value[1]
+    expect([dates().label, dates().count, dates().collapsed]).toEqual([
+      'Dates of Neoffice',
+      '1 of 3',
+      false,
+    ])
+    expect(dates().items.map((item) => item.label)).toEqual(['Tasks', 'Leaves', 'Birthdays'])
+
+    dates().onToggle?.()
+    expect(folded.value).toEqual(['erp'])
+    expect(dates().collapsed).toBe(true)
+    dates().onToggle?.()
+    expect(folded.value).toEqual([])
+  })
+
+  it('ends the dates on whose they are, where the person may choose', async () => {
+    store.calendars.data = [list('Tasks', { scope: 'mine', scoped: 1 })]
+    const last = menu().nav.value[1].items.at(-1)
+    expect(last?.label).toBe('My dates')
+
+    last?.onClick?.()
+    await flush()
+    expect(request).toHaveBeenCalledWith({
+      url: 'suite.calendar.sources.set_calendar_scope',
+      params: { account: 'mine', scope: 'all' },
+    })
+    expect(store.datesChanged).toBe(1)
+  })
+
+  it('asks for the entries again once a list of dates is shown, not when it is hidden', async () => {
+    const leaves = reactive(list('Leaves', { visible: 0 }))
+    store.calendars.data = [leaves]
+    const click = () => menu().nav.value[1].items[0].onClick?.()
+
+    click()
+    await flush()
+    expect(store.datesChanged).toBe(1)
+    click()
+    await flush()
+    expect(store.datesChanged).toBe(1)
+  })
+})

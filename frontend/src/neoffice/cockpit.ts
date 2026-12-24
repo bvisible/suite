@@ -32,12 +32,21 @@ export interface CockpitNavItem {
   dim?: boolean
   shared?: boolean
   sharedTitle?: string
+  readOnly?: boolean
+  readOnlyTitle?: string
   onGear?: () => void
 }
 
+/** A titled group of the menu's list. With `onToggle` the title folds it (`collapsed`, kept by the area), `count` is what
+ *  the title says at its right end, and `onGear` is one gear for the settings of all it lists. */
 export interface CockpitNavSection {
   label?: string
   items: CockpitNavItem[]
+  collapsed?: boolean
+  onToggle?: () => void
+  count?: string
+  onGear?: () => void
+  gearTitle?: string
 }
 
 /** The small block above the menu's fold toggle: Drive's storage. */

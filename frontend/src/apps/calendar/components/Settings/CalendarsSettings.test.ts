@@ -19,6 +19,8 @@ const state = vi.hoisted((): Fakes => ({ calendars: [] }))
 vi.mock('@/apps/calendar/stores/user', () => ({
   userStore: () => ({
     accountId: 'personal',
+    //// Neoffice — the names of the accounts, for whose a shared calendar is.
+    userResource: { data: { all_accounts: [{ id: 'team', _name: 'Head office' }] } },
     calendars: {
       get data() {
         return state.calendars
@@ -77,7 +79,11 @@ vi.mock('@/apps/calendar/components/Modals/DeleteCalendarModal.vue', () => ({
     },
   }),
 }))
-vi.mock('@/api', () => ({ api: {}, client: {} }))
+//// Neoffice — the switch of any calendar is the server's (useCalendarActions.ts), upstream kept this one in the browser.
+vi.mock('@/api', () => ({
+  api: { calendar: { calendars: {} } },
+  client: { mutation: vi.fn(async () => undefined) },
+}))
 vi.mock('frappe-ui', () => ({
   toast: { create: vi.fn() },
   Badge: { render: () => null },
@@ -171,7 +177,8 @@ async function press(within: HTMLElement, label: string) {
 
 function calendarRow(root: HTMLElement, name: string) {
   const title = Array.from(root.querySelectorAll('span')).find((span) => span.textContent === name)
-  return requireTestElement(title?.parentElement?.parentElement, HTMLElement)
+  //// Neoffice — from the row's button: the row also says whose the calendar is, so its text is more than the name.
+  return requireTestElement(title?.closest('button')?.parentElement, HTMLElement)
 }
 
 function rowButton(row: HTMLElement) {
@@ -244,8 +251,19 @@ it('asks about deleting the calendar whose edit dialog Delete was pressed in', a
   const open = Array.from(root.querySelectorAll('dialog')).map((dialog) => dialog.textContent)
   expect(open).toEqual(['Delete Holidays?'])
 })
-it('lists a calendar shared from another account under Shared calendars, not mine', async () => {
+//// Neoffice — the headings of the page, those from outside apart, and in words whose each is and who sees it.
+it('lists mine, those shared with me and those from outside apart, and says who sees each', async () => {
   listCalendars()
+  state.calendars.push(
+    {
+      ...state.calendars[2],
+      name: 'external|g',
+      account: 'external',
+      id: 'g',
+      _name: 'Gmail',
+    },
+    { ...state.calendars[0], name: 'personal|erp:t', id: 'erp:t', _name: 'Tasks', virtual: 1 },
+  )
   const root = mount()
   await nextTick()
   const sections = Array.from(root.querySelectorAll('section')).map((section) => [
@@ -253,7 +271,13 @@ it('lists a calendar shared from another account under Shared calendars, not min
     Array.from(section.querySelectorAll('button span.truncate')).map((name) => name.textContent),
   ])
   expect(sections).toEqual([
-    ['My calendars', ['Work', 'Holidays']],
-    ['Shared calendars', ['Company']],
+    //// Neoffice — our headings, where upstream has « My calendars » and « Shared calendars ».
+    ['Mine', ['Work', 'Holidays']],
+    ['Shared with me', ['Company']],
+    ['From outside', ['Gmail']],
   ])
+  //// Neoffice — in words, at the end of the row.
+  expect(calendarRow(root, 'Work').textContent).toContain('Only you')
+  expect(calendarRow(root, 'Company').textContent).toContain('From Head office, to read')
+  expect(calendarRow(root, 'Gmail').textContent).toContain('To read')
 })

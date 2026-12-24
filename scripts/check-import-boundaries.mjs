@@ -30,6 +30,8 @@ const boundaryDebtGroups = [
     entries: [
       //// Neoffice — read by the shell, which draws the menu, and by the calendar sidebar, which says what goes in it.
       'calendar/components/AppSidebar.vue|@/neoffice/cockpit',
+      'calendar/composables/useCalendarMenu.ts|@/neoffice/cockpit',
+      'shell/ShellLayout.vue|@/neoffice/settingsLink',
       'shell/ShellLayout.vue|@/neoffice/cockpit',
       'shell/ShellLayout.vue|@/neoffice/CockpitFrame.vue',
       'calendar/components/EventDetail.vue|@/neoffice/clock',

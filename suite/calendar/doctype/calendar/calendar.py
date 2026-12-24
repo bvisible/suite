@@ -573,20 +573,18 @@ def get_caldav_url(account: str, id: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+# permission-check: ok edit_calendar refuses an account or a calendar that is not given to whoever asks
 def set_calendar_visibility(account: str, id: str, visible: int = 1) -> None:
     """//// Neoffice: persist a calendar's show/hide state (isVisible) so the
     sidebar toggle survives reloads. `visible` is int (0/1) — a `int | bool`
     Union annotation made Frappe fail to coerce the string the HTTP layer
     sends → ValidationError. ////"""
 
-    # //// Neoffice — a date source of the ERP is not a calendar of the mail server: its switch is kept by the app
-    # //// that provides it (maintenance#1428, suite/calendar/sources.py).
-    from suite.calendar.sources import is_virtual, set_visibility
+    # //// Neoffice — the same door as the page's own switch: the dates of the ERP, a calendar that is not one's own and
+    # //// one's own each keep it in their place (suite/calendar/api, edit_calendar).
+    from suite.calendar.api import edit_calendar
 
-    if is_virtual(id):
-        return set_visibility(account, id, visible)
-
-    _update_calendar(account, id, {"isVisible": bool(cint(visible))}, _("Calendar Update Error"))
+    edit_calendar(account, id, visible=bool(cint(visible)))
 
 
 @frappe.whitelist()

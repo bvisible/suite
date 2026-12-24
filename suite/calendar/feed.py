@@ -270,7 +270,7 @@ def render_ics(events: list[dict], shown: set[str], name: str, time_zone: str) -
     calendar.add("version", "2.0")
     calendar.add("calscale", "GREGORIAN")
     calendar.add("method", "PUBLISH")
-    calendar.add("x-wr-calname", _("Agenda of {0}").format(name))
+    calendar.add("x-wr-calname", _("Calendar of {0}").format(name))
     calendar.add("x-wr-timezone", time_zone)
     # How often a reader may come back: an hour. The providers decide for themselves, and say so on the screen.
     calendar.add("refresh-interval", vDuration(timedelta(hours=1)), parameters={"VALUE": "DURATION"})

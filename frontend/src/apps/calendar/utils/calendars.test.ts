@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   calendarColor,
   canEditEvent,
-  carriedVisibility,
+  //// Neoffice — no carriedVisibility, see the end.
   defaultCalendar,
   destinationOptions,
   onShownCalendar,
@@ -94,27 +94,7 @@ describe('canEditEvent', () => {
   })
 })
 
-describe('carriedVisibility', () => {
-  const team = cal('team', { may_write_all: 0 })
-  const archive = cal('archive', { may_write_all: 0 })
-  const holidays = { ...cal('h1', { may_write_all: 0 }), name: 'external|h1', account: 'external' }
-
-  it('keeps drawn the shared calendars the old list did not hide, and hidden the ones it did', () => {
-    expect(carriedVisibility([cal('mine'), team, archive], ['acc|archive'], {})).toEqual({
-      'acc|team': 1,
-      'acc|archive': 0,
-    })
-  })
-
-  it("starts the site's own calendars unticked, whatever the old list says", () => {
-    expect(carriedVisibility([team, holidays], [], {})).toEqual({ 'acc|team': 1 })
-  })
-
-  it('leaves a choice already made in the map alone', () => {
-    expect(carriedVisibility([team], [], { 'acc|team': 0 })).toEqual({ 'acc|team': 0 })
-  })
-})
-
+//// Neoffice — `carriedVisibility` is gone with the ticks kept in the browser (hiddenHere.test.ts, suite/calendar/shown.py).
 describe('onShownCalendar', () => {
   const drawn = onShownCalendar([cal('mine'), cal('birthdays', { may_write_all: 0, visible: 0 })])
 

@@ -11,9 +11,15 @@ export type CalendarRow = {
   //// Neoffice — who it is shared with (suite/calendar/api), for the mark in the sidebar; and the colour the server
   //// says it wears (suite/calendar/palette.py): its name, empty for a colour set by another application, and what to draw.
   share_with?: readonly unknown[]
+  owner_name?: string
   palette?: string
   color_light?: string
   color_dark?: string
+  //// Neoffice — a list of the dates of Neoffice (suite/calendar/sources.py): whether it holds one at all, whose it shows.
+  virtual?: number
+  empty?: number
+  scope?: string
+  scoped?: number
 }
 
 export const calendarsByOwner = <T extends Pick<CalendarRow, 'account'>>(
@@ -26,22 +32,23 @@ export const calendarsByOwner = <T extends Pick<CalendarRow, 'account'>>(
 
 export const EXTERNAL_ACCOUNT = 'external'
 
-export type SharedVisibility = Record<string, 0 | 1>
+//// Neoffice — whether a calendar that is not one's own is shown is kept with the person (suite/calendar/shown.py), for
+//// Neodesk and every browser. Upstream kept it in this one, under two names in turn: what was hidden here, for the
+//// server to be told once.
+const HIDDEN_HERE_KEYS = ['calendar-hidden-shared', 'calendar-shared-visibility'] as const
 
-export const carriedVisibility = (
-  calendars: CalendarRow[],
-  hidden: string[],
-  chosen: SharedVisibility,
-) => ({
-  ...Object.fromEntries(
-    calendars.flatMap((cal) =>
-      cal.may_write_all || cal.account === EXTERNAL_ACCOUNT
-        ? []
-        : [[cal.name, hidden.includes(cal.name) ? (0 as const) : (1 as const)]],
-    ),
-  ),
-  ...chosen,
-})
+export const takeHiddenHere = (storage: Pick<Storage, 'getItem' | 'removeItem'>): string[] =>
+  HIDDEN_HERE_KEYS.flatMap((key) => {
+    const kept = storage.getItem(key)
+    storage.removeItem(key)
+    try {
+      const value: unknown = JSON.parse(kept ?? '[]')
+      if (Array.isArray(value)) return value.map(String)
+      return Object.entries(value ?? {}).flatMap(([name, visible]) => (visible === 0 ? [name] : []))
+    } catch {
+      return []
+    }
+  })
 
 export const onShownCalendar = (calendars: CalendarRow[] | undefined) => {
   const shown = new Set(calendars?.filter((cal) => cal.visible).map((cal) => cal.name))

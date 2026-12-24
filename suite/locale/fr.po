@@ -24409,11 +24409,11 @@ msgstr "{0} de plus"
 
 #: suite/calendar/local.py:125
 msgid "Calendar account {0} does not belong to the user {1}."
-msgstr "Le compte d'agenda {0} n'appartient pas à l'utilisateur {1}."
+msgstr "Le compte de calendrier {0} n'appartient pas à l'utilisateur {1}."
 
 #: suite/calendar/local.py:111
 msgid "Calendar account {0} does not exist."
-msgstr "Le compte d'agenda {0} n'existe pas."
+msgstr "Le compte de calendrier {0} n'existe pas."
 
 #: suite/calendar/local.py:611 suite/calendar/local.py:631
 msgid "Sharing needs a mail account."
@@ -24497,10 +24497,6 @@ msgstr "Cette date provient de l'ERP : ouvrez le document pour la modifier."
 msgid "Address copied."
 msgstr "Adresse copiée."
 
-#: suite/calendar/feed.py:271
-msgid "Agenda of {0}"
-msgstr "Agenda de {0}"
-
 #: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:34
 msgid "Apple Calendar: File, New Calendar Subscription."
 msgstr "Apple Calendrier : Fichier, Nouvel abonnement à un calendrier."
@@ -24533,10 +24529,6 @@ msgstr "Créer une adresse privée"
 msgid "Google Calendar: Other calendars, From URL."
 msgstr "Google Agenda : Autres agendas, À partir de l'URL."
 
-#: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:38
-msgid "Google updates a subscribed calendar every few hours, sometimes only once a day; Outlook and Apple within the hour. Keep this address to yourself: whoever has it can read your agenda."
-msgstr "Google met à jour un calendrier auquel vous êtes abonné toutes les quelques heures, parfois une seule fois par jour ; Outlook et Apple, dans l'heure. Gardez cette adresse pour vous : quiconque la possède peut lire votre agenda."
-
 #: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:96
 #: suite/public/frontend/assets/CalendarView-CJKWQmL8.js:2
 msgid "New address created. The previous one no longer works."
@@ -24555,20 +24547,10 @@ msgstr "Lecture seule : les événements de ce compte apparaîtront ici."
 msgid "Select the address and copy it."
 msgstr "Sélectionnez l'adresse et copiez-la."
 
-#: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:6
-#: frontend/src/apps/calendar/components/NeoCockpitSidebar.vue:134
-#: suite/public/frontend/assets/CalendarView-CJKWQmL8.js:2
-msgid "Share your agenda"
-msgstr "Partager votre agenda"
-
 #: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:104
 #: suite/public/frontend/assets/CalendarView-CJKWQmL8.js:2
 msgid "Sharing stopped."
 msgstr "Partage arrêté."
-
-#: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:11
-msgid "Show this agenda in Google Calendar, Outlook or Apple Calendar. They get what you see here, your events and the dates of the ERP you show, and only show it: what you change there does not come back."
-msgstr "Affichez cet agenda dans Google Agenda, Outlook ou Apple Calendrier. Ces applications reçoivent ce que vous voyez ici (vos événements et les dates de l'ERP que vous affichez) et ne font que l'afficher : ce que vous y modifiez ne revient pas ici."
 
 #: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:56
 msgid "Stop sharing"
@@ -24586,10 +24568,6 @@ msgstr "Votre adresse privée"
 #: suite/public/frontend/assets/CalendarView-DQskN5h0.js:2
 msgid "Dates of Neoffice"
 msgstr "Dates de Neoffice"
-
-#: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:11
-msgid "Show this agenda in Google Calendar, Outlook or Apple Calendar. They get what you see here, your events and the dates of Neoffice you show, and only show it: what you change there does not come back."
-msgstr "Affichez cet agenda dans Google Agenda, Outlook ou Apple Calendrier. Ces applications reçoivent ce que vous voyez ici (vos événements et les dates de Neoffice que vous affichez) et ne font que l'afficher : ce que vous y modifiez ne revient pas ici."
 
 #: frontend/src/apps/calendar/components/ErpDateDetail.vue:76
 #: frontend/src/apps/calendar/pages/CalendarView.vue:494
@@ -26583,7 +26561,7 @@ msgstr "{0} téléversements échoués"
 #: frontend/src/apps/calendar/utils/mobileView.ts
 msgctxt "Calendar view"
 msgid "Agenda"
-msgstr "Agenda"
+msgstr "Liste"
 
 #: frontend/src/apps/meet/components/PeopleParticipantTile.vue:48
 msgctxt "Meet notes"
@@ -30861,7 +30839,7 @@ msgstr "Sélectionner l'année"
 
 #: frontend/src/neoffice/i18nRegistry.ts
 msgid "Set up Calendar before creating an event."
-msgstr "Configurez l'agenda avant de créer un événement."
+msgstr "Configurez le calendrier avant de créer un événement."
 
 #: frontend/src/neoffice/i18nRegistry.ts
 msgid "Some files failed to upload."
@@ -34737,7 +34715,7 @@ msgstr "Page de réservation"
 #: suite/calendar/doctype/booking_page/booking_page.py:98
 #, python-brace-format
 msgid "Bookings for {0} must go to one of their own calendars."
-msgstr "Les réservations pour {0} doivent aller dans l'un de ses propres agendas."
+msgstr "Les réservations pour {0} doivent aller dans l'un de ses propres calendriers."
 
 #: frontend/src/neoffice/i18nRegistry.ts:151
 #: suite/public/frontend/assets/validators-kzVh9XJo.js:1
@@ -35973,15 +35951,15 @@ msgstr "Impossible de charger les effets d'arrière-plan. Réessayez."
 
 #: frontend/src/apps/meet/components/ScheduleMeetingDialog.vue:125
 msgid "Could not load Calendar account. Retry to check availability."
-msgstr "Impossible de charger le compte Agenda. Réessayez pour vérifier les disponibilités."
+msgstr "Impossible de charger le compte de calendrier. Réessayez pour vérifier les disponibilités."
 
 #: frontend/src/apps/calendar/pages/CalendarView.vue:1058
 msgid "Could not load calendar events"
-msgstr "Impossible de charger les événements de l'agenda"
+msgstr "Impossible de charger les événements du calendrier"
 
 #: frontend/src/apps/calendar/pages/CalendarView.vue:282
 msgid "Could not load calendars"
-msgstr "Impossible de charger les agendas"
+msgstr "Impossible de charger les calendriers"
 
 #: frontend/src/apps/mail/pages/dashboard/DmarcReportsView.vue:60
 #: suite/public/frontend/assets/DmarcReportsView-D4vGU1rg.js:1
@@ -36695,7 +36673,7 @@ msgstr "Dédupliquer le titre"
 
 #: frontend/src/apps/calendar/composables/useCalendarActions.ts:23
 msgid "Default calendar changed"
-msgstr "Agenda par défaut modifié"
+msgstr "Calendrier par défaut modifié"
 
 #: frontend/src/composition/admin/StorageView.vue:137
 msgid "Default limit"
@@ -38796,7 +38774,7 @@ msgstr "Dans 3 jours"
 #: frontend/src/neoffice/i18nRegistry.ts:556
 #: suite/public/frontend/assets/validators-CCDlugmW.js:1
 msgid "In Calendar"
-msgstr "Dans Agenda"
+msgstr "Dans le calendrier"
 
 #: frontend/src/neoffice/i18nRegistry.ts:557
 #: suite/public/frontend/assets/validators-CCDlugmW.js:1
@@ -39074,7 +39052,7 @@ msgstr "Adresses d'invitation"
 
 #: frontend/src/apps/calendar/components/Settings/ParticipantIdentitySettings.vue:125
 msgid "Invite addresses are the addresses you organize and attend calendar events as. Create one to get started."
-msgstr "Les adresses d'invitation sont celles sous lesquelles vous organisez et participez aux événements de l'agenda. Créez-en une pour commencer."
+msgstr "Les adresses d'invitation sont celles sous lesquelles vous organisez et participez aux événements du calendrier. Créez-en une pour commencer."
 
 #: frontend/src/apps/calendar/components/EventDetail.vue:368
 msgid "Invite copied"
@@ -41183,7 +41161,7 @@ msgstr "Ouvrir comme tableur"
 
 #: frontend/src/apps/meet/components/UpcomingMeetings.vue:250
 msgid "Open Calendar"
-msgstr "Ouvrir l'agenda"
+msgstr "Ouvrir le calendrier"
 
 #: frontend/src/apps/mail/pages/SubmissionDetailsView.vue:57
 msgid "Open delivery report"
@@ -41554,7 +41532,7 @@ msgstr "Choisir une date et une heure…"
 
 #: suite/calendar/doctype/booking_page/booking_page.py:173
 msgid "Pick the calendar bookings go to."
-msgstr "Choisissez l'agenda où arrivent les réservations."
+msgstr "Choisissez le calendrier où arrivent les réservations."
 
 #: frontend/src/apps/meet/components/settings/LayoutSettingsTab.vue:32
 #: frontend/src/apps/meet/components/settings/LayoutSettingsTab.vue:37
@@ -46389,7 +46367,7 @@ msgstr "Vous ne pouvez pas rejoindre cette réunion"
 
 #: frontend/src/apps/meet/components/ScheduleMeetingDialog.vue:135
 msgid "You do not have a Calendar account. Open Admin users to review your Mail account setup, then retry."
-msgstr "Vous n'avez pas de compte Agenda. Ouvrez les utilisateurs de l'administration pour vérifier la configuration de votre compte Messagerie, puis réessayez."
+msgstr "Vous n'avez pas de compte de calendrier. Ouvrez les utilisateurs de l'administration pour vérifier la configuration de votre compte Messagerie, puis réessayez."
 
 #: frontend/src/apps/mail/pages/MimeMessageView.vue:82
 #: suite/public/frontend/assets/MimeMessageView-1HQelSSP.js:1
@@ -46551,7 +46529,7 @@ msgstr "Votre accès va changer"
 
 #: frontend/src/apps/meet/components/ScheduleMeetingDialog.vue:127
 msgid "Your account cannot access Calendar. Ask a site administrator to review your access."
-msgstr "Votre compte n'a pas accès à l'Agenda. Demandez à un administrateur du site de vérifier votre accès."
+msgstr "Votre compte n'a pas accès au calendrier. Demandez à un administrateur du site de vérifier votre accès."
 
 #: frontend/src/shell/unavailable.ts:19
 msgid "Your account does not have the capability required for this area."
@@ -47640,3 +47618,76 @@ msgstr "Dessin"
 #: frontend/src/apps/drive/files/features/office/officeFiles.ts:39
 msgid "Presentation (.pptx)"
 msgstr "Présentation (.pptx)"
+
+#: frontend/src/apps/calendar/utils/colorChoices.ts:33
+msgid "Brown"
+msgstr "Brun"
+
+#: frontend/src/apps/calendar/utils/colorChoices.ts:32
+msgid "Burgundy"
+msgstr "Bordeaux"
+
+#: suite/calendar/feed.py:273
+#, python-brace-format
+msgid "Calendar of {0}"
+msgstr "Calendrier de {0}"
+
+#: frontend/src/apps/calendar/composables/useNeofficeDates.ts:36
+msgid "Could not change whose dates are shown."
+msgstr "Impossible d'enregistrer votre choix entre vos dates et les dates de tous."
+
+#: frontend/src/apps/calendar/components/Settings/CalendarsSettings.vue:92
+msgctxt "Calendars"
+msgid "From outside"
+msgstr "De l'extérieur"
+
+#: frontend/src/apps/calendar/composables/useStanding.ts:21
+#, python-brace-format
+msgid "From {0}, to read"
+msgstr "De {0}, à lire"
+
+#: frontend/src/apps/calendar/settings.ts:46
+msgid "iCal, Gmail, iPhone, address, subscribe"
+msgstr "iCal, Gmail, iPhone, adresse, s'abonner"
+
+#: frontend/src/apps/calendar/components/Settings/CalendarsSettings.vue:90
+msgctxt "Calendars"
+msgid "Mine"
+msgstr "À moi"
+
+#: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:6
+msgid "My calendars on my phone, in Google or Outlook"
+msgstr "Mes calendriers sur téléphone, dans Google ou Outlook"
+
+#: frontend/src/apps/calendar/components/Settings/NeofficeDatesSettings.vue:27
+msgid "No date yet"
+msgstr "Pas encore de date"
+
+#: frontend/src/apps/calendar/utils/colorChoices.ts:35
+msgid "Ochre"
+msgstr "Ocre"
+
+#: frontend/src/apps/calendar/utils/colorChoices.ts:36
+msgid "Plum"
+msgstr "Prune"
+
+#: frontend/src/apps/calendar/components/Settings/CalendarsSettings.vue:91
+msgctxt "Calendars"
+msgid "Shared with me"
+msgstr "Partagés avec moi"
+
+#: frontend/src/apps/calendar/utils/colorChoices.ts:38
+msgid "Slate"
+msgstr "Ardoise"
+
+#: frontend/src/apps/calendar/settings.ts:55
+msgid "tasks, leaves, bookings, birthdays"
+msgstr "tâches, congés, rendez-vous, anniversaires"
+
+#: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:76
+msgid "They show what you see here, and cannot change it. Google reads it every few hours, Outlook and Apple within the hour. Keep the address to yourself: whoever has it can read your calendars."
+msgstr "Ils affichent ce que vous voyez ici, et ne peuvent pas le modifier. Google le relit toutes les quelques heures, Outlook et Apple dans l'heure. Gardez l'adresse pour vous : quiconque la possède peut lire vos calendriers."
+
+#: frontend/src/apps/calendar/composables/useStanding.ts:21
+msgid "To read"
+msgstr "À lire"
