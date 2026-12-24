@@ -25,18 +25,22 @@
       </div>
       <div class="flex space-x-4">
         <div data-field="after" class="w-full">
+          <!-- //// Neoffice — format `ll`, the date as the reader writes it, « 30 déc. 2026 »: upstream shows 2026-12-30 -->
           <DatePicker
             v-model="filter.after"
             v-model:open="afterOpen"
+            format="ll"
             :label="__('From date')"
             :placeholder="__('Any date')"
             class="w-full"
           />
         </div>
         <div data-field="before" class="w-full">
+          <!-- //// Neoffice — format `ll`, as above -->
           <DatePicker
             v-model="filter.before"
             v-model:open="beforeOpen"
+            format="ll"
             :label="__('To date')"
             :placeholder="__('Any date')"
             class="w-full"

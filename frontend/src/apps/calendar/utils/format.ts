@@ -13,9 +13,12 @@ const dayName = (day: string) => {
   return index === -1 ? '' : dayjs().day(index).format('dddd')
 }
 
-const dayIndex = (day: string) => {
+//// Neoffice — its place in the reader's week, which starts on Monday on a French page as the grid does; upstream counts
+//// from Sunday in every language (25.12.2026). Exported for the buttons of a weekly repeat.
+export const dayIndex = (day: string) => {
   const index = DAY_ORDER.indexOf(day)
-  return index === -1 ? DAY_ORDER.length : index
+  //// Neoffice — see above.
+  return index === -1 ? DAY_ORDER.length : (index - dayjs().startOf('week').day() + 7) % 7
 }
 
 const getByDayMessage = (byDay?: { day: string; nthOfPeriod?: number }[]) => {

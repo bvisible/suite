@@ -30,8 +30,22 @@
         :options="calendarOptions"
       />
       <FormControl v-model="filter.title" type="text" variant="outline" :label="__('Title')" />
-      <FormControl v-model="filter.after" type="date" variant="outline" :label="__('From date')" />
-      <FormControl v-model="filter.before" type="date" variant="outline" :label="__('To date')" />
+      <!-- //// Neoffice — format `ll`, the date as the reader writes it, « 30 déc. 2026 »: upstream shows 2026-12-30 -->
+      <FormControl
+        v-model="filter.after"
+        type="date"
+        format="ll"
+        variant="outline"
+        :label="__('From date')"
+      />
+      <!-- //// Neoffice — format `ll`, as above -->
+      <FormControl
+        v-model="filter.before"
+        type="date"
+        format="ll"
+        variant="outline"
+        :label="__('To date')"
+      />
       <FormControl
         v-model="calendarExport.limit"
         :label="__('Max number of events')"

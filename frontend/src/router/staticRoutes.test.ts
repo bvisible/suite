@@ -29,7 +29,8 @@ vi.mock('@/platform/session', async (importOriginal) => {
     },
     capabilities: {
       get value() {
-        return { jmap: state.jmap, systemManager: true }
+        //// Neoffice — `calendar`: what our calendar asks for, a mailbox or not (apps/calendar/index.ts, maintenance#1387)
+        return { jmap: state.jmap, calendar: true, systemManager: true }
       },
     },
     login: async () => {},
