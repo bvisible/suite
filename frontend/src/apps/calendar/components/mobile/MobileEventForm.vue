@@ -267,7 +267,8 @@
           />
         </div>
         <div :class="SHEET_ROW">
-          <span class="flex-1">{{ __('Time') }}</span>
+          <!-- //// Neoffice — a context: another application says « Temps », of a length -->
+          <span class="flex-1">{{ __('Time', undefined, 'Hour of the day') }}</span>
           <input
             :value="editedAlert.time"
             type="time"

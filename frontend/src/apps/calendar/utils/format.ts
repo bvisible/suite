@@ -79,11 +79,13 @@ export const getRepeatMessage = (recurrenceRule: RecurrenceRule) => {
   if (!frequency) return ''
 
   const unit = frequency.label.toLowerCase()
-  //// Neoffice — a context for the units that are feminine in French: « toutes les 2 semaines », « tous les 2 jours ».
+  //// Neoffice — a context for each: some units are feminine in French, « toutes les 2 semaines », and the page reads the words of
+  //// every application of the site, where another says « Chaque 2 jours ».
   const everyFew = () =>
     ['weekly', 'yearly'].includes(frequency.value)
       ? __('Every {0} {1}', [interval, unit], 'Weeks and years')
-      : __('Every {0} {1}', [interval, unit])
+      : //// Neoffice — see above.
+        __('Every {0} {1}', [interval, unit], 'Days and months')
   const message = interval === 1 ? __('Every {0}', [unit]) : everyFew()
 
   const suffix =
@@ -91,12 +93,12 @@ export const getRepeatMessage = (recurrenceRule: RecurrenceRule) => {
 
   const fullMessage = `${message}${suffix}`
 
-  if (recurrenceRule?.until)
-    return __('{0} until {1}', [
-      fullMessage,
-      // //// Neoffice — `ll`, in the reader's language (maintenance#1321); upstream: 'MMM DD, YYYY'.
-      dayjs(recurrenceRule.until.replace(/Z$/, '')).format('ll'),
-    ])
+  if (recurrenceRule?.until) {
+    //// Neoffice — `ll`, in the reader's language (maintenance#1321), upstream: 'MMM DD, YYYY'; and a context, as above: another
+    //// application says « jusqu'à {1} », of an hour.
+    const lastDay = dayjs(recurrenceRule.until.replace(/Z$/, '')).format('ll')
+    return __('{0} until {1}', [fullMessage, lastDay], 'Repetition')
+  }
   if (recurrenceRule?.count) return __('{0}, {1} times', [fullMessage, recurrenceRule.count])
 
   return fullMessage
@@ -142,7 +144,8 @@ export const formatAlertPhrase = (alert: EventAlert) => {
     ['weeks', [__('week'), __('weeks')]],
     ['days', [__('day'), __('days')]],
     ['hours', [__('hour'), __('hours')]],
-    ['minutes', [__('minute'), __('minutes')]],
+    //// Neoffice — a context: two applications of ours say « minutes » of a meeting, « 10 procès-verbal avant le début ».
+    ['minutes', [__('minute'), __('minutes', undefined, 'Length of time')]],
   ])
 
   const [singular, plural] = units.get(alert.unit ?? 'minutes') ?? units.get('minutes')!

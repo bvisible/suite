@@ -47642,6 +47642,26 @@ msgstr "Bordeaux"
 msgid "Calendar of {0}"
 msgstr "Calendrier de {0}"
 
+#: frontend/src/apps/calendar/utils/format.ts
+msgctxt "Days and months"
+msgid "Every {0} {1}"
+msgstr "Tous les {0} {1}"
+
+#: frontend/src/apps/calendar/utils/format.ts
+msgctxt "Repetition"
+msgid "{0} until {1}"
+msgstr "{0} jusqu'au {1}"
+
+#: frontend/src/apps/calendar/utils/format.ts
+msgctxt "Length of time"
+msgid "minutes"
+msgstr "minutes"
+
+#: frontend/src/apps/calendar/components/mobile/MobileEventForm.vue
+msgctxt "Hour of the day"
+msgid "Time"
+msgstr "Heure"
+
 #: frontend/src/apps/calendar/utils/format.ts:83
 msgctxt "Weeks and years"
 msgid "Every {0} {1}"
