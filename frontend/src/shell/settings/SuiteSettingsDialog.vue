@@ -58,8 +58,10 @@
         {{ __('No settings match your search.') }}
       </p>
     </SettingsSidebar>
-    <SettingsContent>
-      <SettingsPanel v-for="tab in tabs" :key="tab.id" :value="tab.id">
+    <!-- //// Neoffice — min-w-0, twice: the column took the width of its longest line, and one calendar with a long name
+         //// pushed every button of the page out of the window. -->
+    <SettingsContent class="min-w-0">
+      <SettingsPanel v-for="tab in tabs" :key="tab.id" :value="tab.id" class="min-w-0">
         <SettingsTabBody :tab="tab" />
       </SettingsPanel>
     </SettingsContent>

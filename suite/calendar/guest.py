@@ -121,6 +121,8 @@ class GuestConnection(LocalJMAPConnection):
         named = [part.get("calendarIds") or {} for part in parts if part is event or "calendarIds" in part]
         for calendars in named:
             ids = [id for id, on in calendars.items() if on]
+            if ids and not any(id in self.levels for id in ids):
+                return _forbidden(_("This calendar is no longer shared with you."))
             if not ids or any(self.levels.get(id) != shares.WRITE for id in ids):
                 return _forbidden(_("You can read this calendar, not change it."))
         if any(_privacy(part.get("privacy")) != "public" for part in parts):
@@ -128,3 +130,9 @@ class GuestConnection(LocalJMAPConnection):
                 _("Only the owner of a calendar can change a private event, or make an event private.")
             )
         return None
+
+    def event_gone(self) -> dict:
+        """One sentence whether it was deleted, moved to a calendar kept back, made secret or taken back with its calendar:
+        which of these it was is the owner's."""
+
+        return {"type": "notFound", "description": _("This event is no longer shared with you.")}

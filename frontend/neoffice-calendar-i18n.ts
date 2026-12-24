@@ -20,6 +20,11 @@ import type { Plugin } from 'vite'
 // //// « From 9 am », « Day 2/3 », « Now » and whose weeks are « This week », « Next week », « Last week », in English;
 // //// and a time was « 10:00:00 » — frappe-ui pads its times with seconds, which its 24-hour formatTime handed back as
 // //// they were.
+// ////
+// //// The date picker (src/components/DatePicker), of every field of the suite that asks for a date, is rewritten here too:
+// //// its header is written by hand from Sunday (« S M T W T F S ») and its grid follows dayjs, which boot/dateLocale.ts
+// //// sets to the reader's language. In French the grid began on Monday under that header: Thursday 24 December 2026
+// //// stood under « W » (24.12.2026). Header, grid and the Home and End keys count from the site's first day, as above.
 
 type Rewrite = { find: RegExp | string; replace: string }
 
@@ -51,11 +56,15 @@ function neoWeekOrder(days) {
   const start = neoWeekStart()
   return days.slice(start).concat(days.slice(0, start))
 }
+function neoSay(text) {
+  // the page's own __(): the one of a template belongs to an application, and a pop-up mounted on its own has none
+  return typeof window !== 'undefined' && window.__ ? window.__(text) : text
+}
 `
 
-// What the other files of the calendar import from calendarUtils.ts.
+// What the other files of the calendar import from calendarUtils.ts, and those of the date picker from its utils.ts.
 const EXPORTS = `
-export { neoMonths, neoWeekColumn, neoWeekOrder }
+export { neoDays, neoMonths, neoSay, neoWeekColumn, neoWeekOrder }
 `
 
 export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
@@ -229,14 +238,52 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
   ],
 }
 
+// //// Neoffice — the date picker: see the head of this file.
+export const DATE_PICKER_REWRITES = {
+  'utils.ts': [
+    {
+      find: /export const months: string\[\] = \[[^\]]*\]/,
+      replace: "export const months: string[] = neoMonths('short')",
+    },
+    {
+      find: "const start = monthStart(year, monthIndex).startOf('week')",
+      replace:
+        "const first = monthStart(year, monthIndex)\n  const start = first.subtract(neoWeekColumn(first.toDate()), 'day')",
+    },
+  ],
+  'CalendarPanel.vue': [
+    {
+      find: "import { months } from './utils'",
+      replace: "import { months, neoDays, neoSay, neoWeekColumn, neoWeekOrder } from './utils'",
+    },
+    // « Today » and « Now », whichever of the pickers asks for them
+    { find: ':label="todayLabel"', replace: ':label="neoSay(todayLabel)"' },
+    {
+      find: "const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']",
+      replace: "const WEEKDAYS = neoWeekOrder(neoDays('narrow'))",
+    },
+    // the Home and End keys: the first and the last day of the row
+    {
+      find: "cell.date.subtract(cell.date.day(), 'day')",
+      replace: "cell.date.subtract(neoWeekColumn(cell.date.toDate()), 'day')",
+    },
+    {
+      find: "cell.date.add(6 - cell.date.day(), 'day')",
+      replace: "cell.date.add(6 - neoWeekColumn(cell.date.toDate()), 'day')",
+    },
+  ],
+} satisfies Record<string, Rewrite[]>
+
 const CALENDAR_DIR = /[\\/]frappe-ui[\\/]experimental[\\/]Calendar[\\/]([^\\/]+)$/
+const DATE_PICKER_DIR = /[\\/]frappe-ui[\\/]src[\\/]components[\\/]DatePicker[\\/]([^\\/]+)$/
 
 /** Applies the rewrites of one file; reports the first text it cannot find. */
 export function rewriteCalendarFile(
   file: string,
   code: string,
+  table: Record<string, Rewrite[]> = CALENDAR_REWRITES,
 ): { code: string; missing?: string } {
-  const rewrites = CALENDAR_REWRITES[file]
+  const rewrites = table[file]
   if (!rewrites) return { code }
   let out = code
   for (const { find, replace } of rewrites) {
@@ -244,7 +291,7 @@ export function rewriteCalendarFile(
     if (!found) return { code, missing: String(find) }
     out = out.replace(find, replace)
   }
-  if (file === 'calendarUtils.ts') out += HELPERS + EXPORTS
+  if (file === 'calendarUtils.ts' || file === 'utils.ts') out += HELPERS + EXPORTS
   return { code: out }
 }
 
@@ -257,12 +304,14 @@ export function neofficeCalendarI18n(): Plugin {
       // server names a file of node_modules with its version (?v=…): it is the same file.
       const file = id.replace(/\?v=[\da-f]+$/, '')
       if (file.includes('?')) return null
-      const match = file.match(CALENDAR_DIR)
-      if (!match || !CALENDAR_REWRITES[match[1]]) return null
-      const { code: out, missing } = rewriteCalendarFile(match[1], code)
+      const picker = file.match(DATE_PICKER_DIR)
+      const match = picker ?? file.match(CALENDAR_DIR)
+      const table: Record<string, Rewrite[]> = picker ? DATE_PICKER_REWRITES : CALENDAR_REWRITES
+      if (!match || !table[match[1]]) return null
+      const { code: out, missing } = rewriteCalendarFile(match[1], code, table)
       if (missing) {
         this.error(
-          `frappe-ui's ${match[1]} no longer contains ${missing}: update CALENDAR_REWRITES in neoffice-calendar-i18n.ts`,
+          `frappe-ui's ${match[1]} no longer contains ${missing}: update its rewrites in neoffice-calendar-i18n.ts`,
         )
       }
       return { code: out, map: null }

@@ -11,6 +11,8 @@ const text = computed(() => {
   const [first, ...rest] = conflicts
   if (!first) return ''
   const title = first.title || __('Untitled event')
+  //// Neoffice — one more has its own sentence: upstream's « and {2} more » is « et 1 autres » in French.
+  if (rest.length === 1) return __('Overlaps {0}, {1}, and one more', [title, conflictWhen(first)])
   return rest.length
     ? __('Overlaps {0}, {1}, and {2} more', [title, conflictWhen(first), rest.length])
     : __('Overlaps {0}, {1}', [title, conflictWhen(first)])

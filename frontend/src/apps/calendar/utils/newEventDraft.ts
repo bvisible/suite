@@ -51,20 +51,33 @@ export interface NewEventTimes {
   endTime: string
 }
 
+//// Neoffice — the hour proposed when none is named, with its day: after eleven at night the next hour is the first of
+//// tomorrow, and upstream kept today's date with it, a midnight already gone.
+export const proposedStart = (date: string, now = dayjs()) => {
+  if (!dayjs(date).isSame(now, 'day')) return { date, time: '10:00' }
+  const next = now.add(1, 'hour').startOf('hour')
+  return { date: next.format('YYYY-MM-DD'), time: next.format('HH:mm') }
+}
+
 export const newEventTimes = (
   draft: NewEventDraft | undefined,
   slot: { date: string; time: string; isAllDay: boolean },
   minutes: number,
 ): NewEventTimes => {
   const slotEnd = dayjs(slot.time, 'HH:mm').add(minutes, 'minute').format('HH:mm')
+  //// Neoffice — past midnight the end is on the next day: upstream kept the day of the slot, so an event at 23:00 ended
+  //// before it began and the window took it back by a day. A whole day ends with its own day, hours included.
+  const endsOn = dayjs(`${slot.date}T${slot.time}`).add(minutes, 'minute').format('YYYY-MM-DD')
+  const wholeDayEnd = endsOn > slot.date ? '23:59' : slotEnd
   const start = draft?.start
   if (!start)
     return {
       isAllDay: slot.isAllDay,
       startDate: slot.date,
       startTime: slot.time,
-      endDate: slot.date,
-      endTime: slotEnd,
+      //// Neoffice — see `endsOn`, above.
+      endDate: slot.isAllDay ? slot.date : endsOn,
+      endTime: slot.isAllDay ? wholeDayEnd : slotEnd,
     }
   if (!start.time) {
     const last = draft?.end?.date
@@ -73,7 +86,8 @@ export const newEventTimes = (
       startDate: start.date,
       startTime: slot.time,
       endDate: last && last > start.date ? last : start.date,
-      endTime: slotEnd,
+      //// Neoffice — see `endsOn`, above.
+      endTime: wholeDayEnd,
     }
   }
   const startsAt = dayjs(`${start.date}T${start.time}`)

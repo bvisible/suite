@@ -39,6 +39,8 @@ import RecurringScopeModal from '@/apps/calendar/components/Modals/RecurringScop
 import ParticipantSelector from '@/apps/calendar/components/ParticipantSelector.vue'
 import { reportPhoneEventForm } from '@/apps/calendar/composables/phoneEventForm'
 import { useAvailability } from '@/apps/calendar/composables/useAvailability'
+//// Neoffice — see `handleSuccess`.
+import { useCalendarActions } from '@/apps/calendar/composables/useCalendarActions'
 import { useEventDelete } from '@/apps/calendar/composables/useEventDelete'
 import { userStore } from '@/apps/calendar/stores/user'
 import type { ParticipantIdentity } from '@/apps/calendar/types/doctypes'
@@ -67,6 +69,7 @@ import { getRepeatMessage, type EventAlert } from '@/apps/calendar/utils/format'
 import {
   draftGuests,
   newEventTimes,
+  proposedStart, //// Neoffice — the proposed hour and its day.
   seatOrganizer,
   withoutReader,
   type CreatedEvent,
@@ -187,13 +190,16 @@ const SLOT_TIME_FORMATS = ['h:mm a', 'h a', 'HH:mm']
 const getDefaultEventData = () => {
   const prefill: NewEventDraft | undefined = selectedEvent?.prefill
   const slotDate = dayjs(selectedEvent.date).format('YYYY-MM-DD')
+  //// Neoffice — the proposed hour comes with its day (newEventDraft.ts); an hour or a whole day clicked keeps the day clicked.
+  const proposed = proposedStart(slotDate)
   const { isAllDay, startDate, startTime, endDate, endTime } = newEventTimes(
     prefill,
     {
-      date: slotDate,
+      //// Neoffice — `proposed`, above.
+      date: selectedEvent?.time || selectedEvent?.isFullDay ? slotDate : proposed.date,
       time: selectedEvent?.time
         ? dayjs(selectedEvent.time, SLOT_TIME_FORMATS).format('HH:mm')
-        : defaultStartTime(selectedEvent.date),
+        : proposed.time, //// Neoffice — `proposed`, above.
       isAllDay: selectedEvent?.isFullDay === true,
     },
     DEFAULT_DURATION_MINUTES,
@@ -521,7 +527,9 @@ const createdEvent = (result: unknown): CreatedEvent => ({
   account: event.account ?? '',
   date: event.startDate ?? '',
 })
+const { showWritten } = useCalendarActions() //// Neoffice — see `handleSuccess`.
 const handleSuccess = () => {
+  void showWritten(eventCalendar.value) //// Neoffice — what was saved in a hidden calendar is seen.
   show.value = false
   emit('reloadEvents')
 }
