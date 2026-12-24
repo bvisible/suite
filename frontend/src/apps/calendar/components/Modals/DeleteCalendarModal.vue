@@ -33,6 +33,15 @@ const show = defineModel<boolean>()
 
 const { calendar } = defineProps<{ calendar?: CalendarRow }>()
 
+//// Neoffice — the people it is shared with lose it too, and nothing said so.
+const sharedWith = () => {
+  const people = calendar?.share_with ?? []
+  if (!people.length) return ''
+  if (people.length > 1) return `${__('Shared with {0} people', [people.length])}. `
+  const [{ _name: person }] = people
+  return `${person ? __('Shared with {0}', [person]) : __('Shared with 1 person')}. `
+}
+
 //// Neoffice — a calendar the person follows at Google, Outlook or Apple is not deleted: nothing changes there.
 const words = computed(() => {
   const name = calendar?._name ?? ''
@@ -45,7 +54,8 @@ const words = computed(() => {
     }
   return {
     title: __('Delete {0}?', [name]),
-    message: __("Every event on this calendar will be deleted too. This can't be undone."),
+    //// Neoffice — `sharedWith`, above.
+    message: `${sharedWith()}${__("Every event on this calendar will be deleted too. This can't be undone.")}`,
     action: __('Delete'),
     done: __('Calendar deleted'),
   }

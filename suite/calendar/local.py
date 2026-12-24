@@ -142,11 +142,8 @@ def local_account_user(
         return owner
 
     if raise_exception:
-        frappe.throw(
-            _("Calendar account {0} does not belong to the user {1}.").format(
-                frappe.bold(account), frappe.bold(user)
-            )
-        )
+        # Whoever asks had it open when its owner took it back: nothing else leads to somebody else's account.
+        frappe.throw(_("This calendar is no longer shared with you."))
     return None
 
 
@@ -717,6 +714,12 @@ class LocalJMAPConnection:
 
         return None
 
+    def event_gone(self) -> dict:
+        """The answer about an event that is not there: whoever names it had it open when it went. Without a sentence the
+        page shows the type, a word of the protocol."""
+
+        return {"type": "notFound", "description": _("This event no longer exists.")}
+
     def store_event(self, obj: dict, id: str | None = None) -> str:
         check_rule(obj, self.time_zone)
         begin, finish, recurs = span_of(obj, self.time_zone)
@@ -767,6 +770,10 @@ def _resolve_creation_reference(value, created: dict):
     return value
 
 
+def _calendar_gone() -> dict:
+    return {"type": "notFound", "description": _("This calendar no longer exists.")}
+
+
 def calendar_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
     result = {
         "accountId": connection.account,
@@ -811,7 +818,7 @@ def calendar_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
 
     for id, patch in (arguments.get("update") or {}).items():
         if id not in known:
-            result["notUpdated"][id] = {"type": "notFound"}
+            result["notUpdated"][id] = _calendar_gone()
             continue
         calendar = apply_patch(
             copy.deepcopy(known[id]), {key: value for key, value in patch.items() if key != "myRights"}
@@ -830,7 +837,7 @@ def calendar_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
     for id in arguments.get("destroy") or []:
         calendar = known.get(id)
         if not calendar:
-            result["notDestroyed"][id] = {"type": "notFound"}
+            result["notDestroyed"][id] = _calendar_gone()
             continue
         if calendar.get("isDefault"):
             result["notDestroyed"][id] = {
@@ -1065,7 +1072,7 @@ def event_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
         base_id, recurrence_id = split_id(id)
         event = connection.stored(base_id)
         if not event:
-            result["notUpdated"][id] = {"type": "notFound"}
+            result["notUpdated"][id] = connection.event_gone()
             continue
         if refused := connection.event_refused(event):
             result["notUpdated"][id] = refused
@@ -1091,7 +1098,7 @@ def event_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
         base_id, recurrence_id = split_id(id)
         event = connection.stored(base_id)
         if not event:
-            result["notDestroyed"][id] = {"type": "notFound"}
+            result["notDestroyed"][id] = connection.event_gone()
             continue
         if refused := connection.event_refused(event):
             result["notDestroyed"][id] = refused

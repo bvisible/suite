@@ -103,3 +103,19 @@ it.each([
     expect(show.value).toBe(false)
   },
 )
+
+//// The people it is shared with lose it too: it is said before, with their name when there is one.
+it.each([
+  [[], 'Every event'],
+  [[{ _name: 'Paul Exemple' }], 'Shared with Paul Exemple. Every event'],
+  [[{ _name: '' }], 'Shared with 1 person. Every event'],
+  [[{ _name: 'Paul Exemple' }, { _name: 'Luc Exemple' }], 'Shared with 2 people. Every event'],
+])('says who else has the calendar before it goes', async (people, said) => {
+  const share_with = people.map((person, index) => ({
+    ...person,
+    principal_id: `p${index}`,
+    may_write_all: 0 as const,
+  }))
+  await open({ ...PERSONAL, share_with })
+  expect(state.asked[0].message.startsWith(said)).toBe(true)
+})

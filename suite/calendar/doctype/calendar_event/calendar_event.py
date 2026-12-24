@@ -1080,6 +1080,12 @@ def _raise_if_not_destroyed(response: SetResult) -> None:
     if not response.not_destroyed:
         return
 
+    # //// Neoffice — one event refused, what a person deletes on screen, says why and nothing more: upstream writes its id and
+    # //// a « <br> » before the reason, and the page shows them as they are. Several keep upstream's list.
+    if len(response.not_destroyed) == 1:
+        [error] = response.not_destroyed.values()
+        frappe.throw(_(format_set_error(error)), title=_("Calendar Event Deletion Error"))
+
     messages = [f"{id}: {format_set_error(error)}" for id, error in response.not_destroyed.items()]
     frappe.throw(
         _("Calendar Event Deletion Error(s):<br>{0}").format("<br>".join(messages)),

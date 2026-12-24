@@ -50,6 +50,13 @@ export const useCalendarActions = () => {
     }
   }
 
+  //// Neoffice — something was just written in this calendar: hidden, it is shown again. The page said « created » and the
+  //// event appeared nowhere.
+  const showWritten = async (name?: string) => {
+    const calendar = store.calendars.data?.find((row) => row.name === name)
+    if (calendar && !calendar.visible) await toggleVisible(calendar)
+  }
+
   const create = () => edit(undefined)
 
   const edit = (calendar?: CalendarRow) => {
@@ -154,6 +161,7 @@ export const useCalendarActions = () => {
     share,
     canShare,
     toggleVisible,
+    showWritten, //// Neoffice — see `showWritten`.
     menuOptions,
     hasMenuOptions,
     deleteSelected,

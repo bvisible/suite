@@ -1164,7 +1164,10 @@ const NOTIFY_MODAL_OPTIONS = {
     @reload-events="reloadEvents"
     @email-participants="emailParticipants"
   />
-  <EventModal v-model="showEditEvent" :selected-event="event" @reload-events="reloadEvents" />
+  <!-- //// Neoffice — sent to the body, as upstream does from a mail (NewEventDialog.vue): on a phone the bar of the Neoffice menu stands above the whole page and hid the head of the form, « Save » with it. -->
+  <Teleport to="body">
+    <EventModal v-model="showEditEvent" :selected-event="event" @reload-events="reloadEvents" />
+  </Teleport>
   <RecurringScopeModal
     v-model="showRecurringEventModal"
     v-bind="recurringScopeModalProps"

@@ -1,11 +1,22 @@
-import { describe, expect, it, vi } from 'vitest'
+//// Neoffice — beforeEach: what is said of a hidden calendar.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CalendarRow } from '@/apps/calendar/utils/calendars'
 
 import { useCalendarActions } from './useCalendarActions'
 
-vi.mock('@/api', () => ({ api: {}, client: {} }))
-vi.mock('@/apps/calendar/stores/user', () => ({ userStore: () => ({}) }))
+//// Neoffice — a list of calendars and what is sent, for the one shown again (upstream: nothing in either).
+const state = vi.hoisted(() => ({
+  rows: new Array<{ name: string; visible: 0 | 1 }>(),
+  sent: vi.fn(async (..._call: unknown[]) => undefined),
+}))
+vi.mock('@/api', () => ({
+  api: { calendar: { calendars: { update: 'update' } } },
+  client: { mutation: state.sent },
+}))
+vi.mock('@/apps/calendar/stores/user', () => ({
+  userStore: () => ({ calendars: { data: state.rows } }),
+}))
 
 const cal = (extra: Partial<CalendarRow> = {}): CalendarRow => ({
   name: 'acc|a',
@@ -53,5 +64,26 @@ describe('useCalendarActions', () => {
     expect(useCalendarActions().canShare(followed)).toBe(false)
     //// One an integration holds for everybody (the holidays of the company) is not the person's to change.
     expect(offered({ ...followed, outside: undefined, may_delete: 0 })).toEqual([])
+  })
+})
+
+//// Neoffice — an event saved in a hidden calendar was « created » and appeared nowhere.
+describe('a calendar something was written in', () => {
+  beforeEach(() => state.sent.mockClear())
+
+  it('is shown again when it was hidden, and stays as it is otherwise', async () => {
+    const hidden = cal({ name: 'acc|b', id: 'b', visible: 0 })
+    const shown = cal()
+    state.rows = [shown, hidden]
+    const { showWritten } = useCalendarActions()
+
+    await showWritten('acc|a')
+    await showWritten('acc|gone')
+    await showWritten(undefined)
+    expect(state.sent).not.toHaveBeenCalled()
+
+    await showWritten('acc|b')
+    expect(hidden.visible).toBe(1)
+    expect(state.sent.mock.calls).toEqual([['update', { account: 'acc', id: 'b', visible: true }]])
   })
 })

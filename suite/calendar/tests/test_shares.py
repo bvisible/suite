@@ -591,6 +591,61 @@ class TestSharedCalendars(IntegrationTestCase):
         with _as(READER):
             self.assertRaises(frappe.ValidationError, _events, self.account)
 
+    def test_who_was_writing_when_it_was_taken_back_is_told_so(self):
+        # the page said « notFound », a word of the protocol, or the name of the owner's account
+        from suite.calendar.api import create_calendar
+        from suite.calendar.doctype.calendar_event.calendar_event import (
+            delete_calendar_events,
+            update_calendar_event,
+        )
+
+        with _as(OWNER):
+            other = create_calendar(self.account, "Équipe").split("|")[1]
+        changed = {"start": "2026-10-12T11:00:00", "duration": "PT1H", "time_zone": ZURICH}
+        acts = {
+            "adds": lambda: _add(self.account, self.direction, "Budget"),
+            "changes": lambda: update_calendar_event(
+                self.account, self.meeting, title="Changé", calendar_ids=[self.direction], **changed
+            ),
+            "deletes": lambda: delete_calendar_events(self.account, [self.meeting]),
+        }
+        for still, levels in {"another one stays shared": {WRITER: WRITE}, "nothing is": {}}.items():
+            self.share({WRITER: WRITE})
+            self.share(levels, other)
+            self.share({})
+            for what, act in acts.items():
+                with self.subTest(what, still=still), _as(WRITER):
+                    with self.assertRaisesRegex(
+                        frappe.ValidationError, r"^This \w+ is no longer shared with you\.$"
+                    ):
+                        act()
+        self.assertEqual(self.stored(self.meeting)["title"], "Séance de direction")
+
+    def test_an_event_deleted_while_its_owner_has_it_open_is_said_so(self):
+        from suite.calendar.doctype.calendar_event.calendar_event import (
+            delete_calendar_events,
+            update_calendar_event,
+        )
+
+        with _as(OWNER):
+            delete_calendar_events(self.account, [self.dentist])
+            acts = {
+                "changes": lambda: update_calendar_event(
+                    self.account,
+                    self.dentist,
+                    title="Dentiste, contrôle",
+                    start="2026-10-13T10:00:00",
+                    duration="PT1H",
+                    time_zone=ZURICH,
+                    calendar_ids=[self.own],
+                ),
+                "deletes again": lambda: delete_calendar_events(self.account, [self.dentist]),
+            }
+            for what, act in acts.items():
+                with self.subTest(what):
+                    with self.assertRaisesRegex(frappe.ValidationError, r"^This event no longer exists\.$"):
+                        act()
+
     def test_somebody_who_was_not_invited_is_refused_everywhere(self):
         from suite.calendar.api import edit_calendar, get_calendars, search_calendar_events_with_shared
         from suite.calendar.doctype.calendar.calendar import (

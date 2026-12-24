@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import dayjs from '@/apps/calendar/utils/dayjs' //// Neoffice — for the clock of the proposed hour.
 import {
   draftGuests,
   newEventTimes,
+  proposedStart, //// Neoffice — see its tests, below.
   seatOrganizer,
   withoutReader,
 } from '@/apps/calendar/utils/newEventDraft'
@@ -72,6 +74,50 @@ describe('when a new event filled in elsewhere runs', () => {
       startTime: '07:30',
       endDate: '2026-11-18',
       endTime: '08:30',
+    })
+  })
+
+  //// Neoffice — asked at 22:44, or by a double click on the row of 23:00: the end named the same day, before the start,
+  //// and the window took the whole event back by a day.
+  it('ends the next day from the last hour of a day', () => {
+    const last = { date: '2026-12-24', time: '23:00', isAllDay: false }
+    expect(newEventTimes(undefined, last, 60)).toEqual({
+      isAllDay: false,
+      startDate: '2026-12-24',
+      startTime: '23:00',
+      endDate: '2026-12-25',
+      endTime: '00:00',
+    })
+  })
+  it('stays on its day when it lasts the whole of it', () => {
+    const day = { date: '2026-12-24', time: '23:00', isAllDay: true }
+    expect(newEventTimes(undefined, day, 60)).toMatchObject({
+      isAllDay: true,
+      startDate: '2026-12-24',
+      endDate: '2026-12-24',
+      endTime: '23:59',
+    })
+  })
+})
+
+//// Neoffice — the hour proposed when none is named, with its day (newEventDraft.ts).
+describe('the hour a new event is proposed at', () => {
+  const at = (moment: string) => dayjs(moment)
+
+  it('is the next one today, and ten in the morning on another day', () => {
+    expect(proposedStart('2026-12-24', at('2026-12-24T14:20'))).toEqual({
+      date: '2026-12-24',
+      time: '15:00',
+    })
+    expect(proposedStart('2026-12-26', at('2026-12-24T14:20'))).toEqual({
+      date: '2026-12-26',
+      time: '10:00',
+    })
+  })
+  it('is the first of tomorrow after eleven at night, not the midnight already gone', () => {
+    expect(proposedStart('2026-12-24', at('2026-12-24T23:10'))).toEqual({
+      date: '2026-12-25',
+      time: '00:00',
     })
   })
 })

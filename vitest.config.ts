@@ -3,11 +3,15 @@ import vue from '@vitejs/plugin-vue'
 import { lucideIconsPlugin } from 'frappe-ui/vite/lucideIconsPlugin'
 import { defineConfig } from 'vitest/config'
 
+//// Neoffice — the tests read frappe-ui's calendar and date picker as the build serves them.
+import { neofficeCalendarI18n } from './frontend/neoffice-calendar-i18n'
+
 const frontend = path.resolve(__dirname, 'frontend')
 
 export default defineConfig({
   root: frontend,
-  plugins: [vue(), lucideIconsPlugin()],
+  //// Neoffice — neofficeCalendarI18n: see its import.
+  plugins: [neofficeCalendarI18n(), vue(), lucideIconsPlugin()],
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(frontend, 'src') },
