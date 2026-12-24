@@ -1,0 +1,1 @@
+import{t as e}from"./MailScope-BBcBUOmp.js";export{e as default};
