@@ -3,7 +3,8 @@ import { BottomSheet, Button, Dialog, FormControl, TabButtons } from 'frappe-ui'
 import { Repeat } from 'lucide-vue-next'
 import { computed, inject, reactive, watch } from 'vue'
 
-import { getRepeatMessage, type RecurrenceRule } from '@/apps/calendar/utils/format'
+//// Neoffice — dayIndex: see WEEKDAYS.
+import { dayIndex, getRepeatMessage, type RecurrenceRule } from '@/apps/calendar/utils/format'
 //// Neoffice — see startDay.
 import { dayCode } from '@/apps/calendar/utils/recurrence'
 import { useScreenSize } from '@/composables/useScreenSize'
@@ -137,7 +138,8 @@ const WEEKDAYS = [
   { label: __('Th'), value: 'th' },
   { label: __('Fr'), value: 'fr' },
   { label: __('Sa'), value: 'sa' },
-]
+  //// Neoffice — sorted: the week starts on Monday on a French page, here as in the grid.
+].sort((a, b) => dayIndex(a.value) - dayIndex(b.value))
 
 const FREQUENCIES = [
   { label: __('Day'), value: 'daily' },
@@ -226,10 +228,12 @@ const removeRepeat = () => {
               type="date"
               class="w-full rounded-4 border-outline-gray-2 bg-surface-base px-2 py-1 text-p-base text-ink-gray-8 focus:border-outline-gray-3 focus:ring-0"
             />
+            <!-- //// Neoffice — format `ll`, the date as the reader writes it, « 30 déc. 2026 »: upstream shows 2026-12-30 -->
             <FormControl
               v-else-if="repeat.end === 'On Date'"
               v-model="repeat.until"
               type="date"
+              format="ll"
               class="w-full"
             />
             <FormControl

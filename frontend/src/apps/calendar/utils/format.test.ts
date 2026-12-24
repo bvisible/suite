@@ -141,6 +141,14 @@ describe('in French', () => {
     )
   })
 
+  //// Neoffice — upstream counts the week from Sunday in every language, « le dimanche, samedi » (25.12.2026).
+  it('starts the week on Monday, as the grid does', () => {
+    const byDay = [{ day: 'su' }, { day: 'sa' }]
+    expect(repeat({ frequency: 'weekly', interval: 1, byDay })).toBe(
+      'Every week on samedi, dimanche',
+    )
+  })
+
   it('gives a day of the month its French rank', () => {
     const on = (day: number) => repeat({ frequency: 'monthly', interval: 1, byMonthDay: [day] })
     expect(on(1)).toBe('Every month on the 1er')

@@ -66,7 +66,8 @@ const mount = (rRule: Partial<RecurrenceRule>) => {
     button(label).click()
     await nextTick()
   }
-  return { applied, button, press }
+  const labels = () => [...root.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '')
+  return { applied, button, labels, press }
 }
 
 describe('a repeat chosen on a French page', () => {
@@ -81,6 +82,14 @@ describe('a repeat chosen on a French page', () => {
       interval: 1,
       byDay: [{ day: 'th' }],
     })
+  })
+
+  it('offers the days from Monday to Sunday, as the grid shows them', async () => {
+    dayjs.locale('fr')
+    const { labels, press } = mount({})
+    await press('Week')
+    const days = labels().filter((label) => /^[A-Z][a-z]$/.test(label))
+    expect(days).toEqual(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'])
   })
 
   it('names the weekday of a monthly repeat by its code', async () => {
