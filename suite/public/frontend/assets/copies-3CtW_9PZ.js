@@ -1,0 +1,1 @@
+import{t as e}from"./copies-D_ibIc01.js";export{e as copyEntries};
