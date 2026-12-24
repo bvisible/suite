@@ -172,10 +172,10 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
       replace:
         ':label="`+${__(\'{0} more\', [String(hiddenFullDayEvents || dayFullDayEvents.length)])}`"',
     },
-    // the label of the all-day row, a bare text node
+    //// Neoffice — the label of the all-day row, a bare text node: one lane tall in a 56 px column, so a word of its own
     {
       find: /(calendar-all-day-label[^>]*>)\s*All day\s*(<\/div>)/,
-      replace: "$1{{ __('All day') }}$2",
+      replace: "$1{{ __('All day', null, 'Beside the hours') }}$2",
     },
   ],
   'CalendarWeekly.vue': [
@@ -184,10 +184,10 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
       replace:
         "isNarrow ? `+${hiddenCount(col)}` : `+${__('{0} more', [String(hiddenCount(col))])}`",
     },
-    // the label of the all-day row, a bare text node
+    //// Neoffice — the label of the all-day row, a bare text node: one lane tall in a 56 px column, so a word of its own
     {
       find: /(calendar-all-day-label[^>]*>)\s*All day\s*(<\/div>)/,
-      replace: "$1{{ __('All day') }}$2",
+      replace: "$1{{ __('All day', null, 'Beside the hours') }}$2",
     },
   ],
   // the Month view's week rows, from the site's first day; the months abbreviated by Intl, not cut at three letters
