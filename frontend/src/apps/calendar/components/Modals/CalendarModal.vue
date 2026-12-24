@@ -52,12 +52,11 @@ import { api, useMutation } from '@/api'
 import CalendarSharing from '@/apps/calendar/components/Modals/CalendarSharing.vue'
 import { userStore } from '@/apps/calendar/stores/user'
 import { raiseToast } from '@/apps/calendar/utils'
-import {
-  CALENDAR_COLORS,
-  isDeletableCalendar,
-  type CalendarRow,
-} from '@/apps/calendar/utils/calendars'
+//// Neoffice — the colours are in a file of their own (utils/palette.ts): twelve, said by the server, in place of upstream's seven.
+import { isDeletableCalendar, type CalendarRow } from '@/apps/calendar/utils/calendars'
 import { eventColor } from '@/apps/calendar/utils/color'
+//// Neoffice — see above: what the picker lists, and where it starts.
+import * as choices from '@/apps/calendar/utils/colorChoices'
 import { failureLine } from '@/platform/feedback'
 import AdaptiveDialog from '@/platform/feedback/AdaptiveDialog.vue'
 import { translate as __ } from '@/platform/translation'
@@ -81,38 +80,9 @@ const canShare = computed(
   () => !!calendar?.may_write_all && calendar.account === store.accountId && !store.isLocal,
 )
 
-const COLOR_LABELS = () =>
-  new Map<string, string>(
-    Object.entries({
-      blue: __('Blue'),
-      green: __('Green'),
-      violet: __('Violet'),
-      amber: __('Amber'),
-      pink: __('Pink'),
-      cyan: __('Cyan'),
-      orange: __('Orange'),
-    }),
-  )
-
-const colorOptions = computed(() => {
-  const palette = CALENDAR_COLORS.map(({ name, hex }) => ({
-    label: COLOR_LABELS().get(name),
-    value: hex,
-  }))
-  const own = calendar?.color
-  return own && !palette.some((option) => option.value === own.toLowerCase())
-    ? [...palette, { label: __('Custom'), value: own }]
-    : palette
-})
-
-const startingColor = () => {
-  if (calendar?.color) return calendar.color
-  const calendars = store.calendars.data ?? []
-  const index = calendar
-    ? calendars.findIndex((cal) => cal.name === calendar.name)
-    : calendars.length
-  return CALENDAR_COLORS[Math.max(index, 0) % CALENDAR_COLORS.length].hex
-}
+//// Neoffice — see utils/colorChoices.ts: upstream gave a calendar without a colour one by its rank in the list.
+const startingColor = () => choices.startingColor(calendar, store.calendars.data)
+const colorOptions = computed(() => choices.colorChoices(startingColor()))
 
 watch(show, (open) => {
   if (!open) return

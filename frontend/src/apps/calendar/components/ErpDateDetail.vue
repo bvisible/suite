@@ -9,10 +9,11 @@ import { Badge, Button, Tooltip } from 'frappe-ui'
 import { CalendarDays, ExternalLink, X } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
+import { eventColor } from '@/apps/calendar/utils/color'
 import { fromEventZone } from '@/apps/calendar/utils/datetime'
 import dayjs from '@/apps/calendar/utils/dayjs' //// Neoffice — the typed dayjs of the calendar, not the untyped `inject('$dayjs')`
 
-import { erpEventRoute, swatch } from '@/apps/calendar/utils/erpDates'
+import { erpEventRoute } from '@/apps/calendar/utils/erpDates'
 import { formatEventWhen, isAllDayEvent } from '@/apps/calendar/utils/eventTime'
 
 const { calendarEvent } = defineProps<{ calendarEvent: any }>()
@@ -48,7 +49,7 @@ onMounted(() => rootRef.value?.focus({ preventScroll: true }))
       <div class="flex min-w-0 items-center gap-2">
         <span
           class="size-2.5 shrink-0 rounded-full"
-          :style="{ backgroundColor: swatch(calendarEvent.palette) || '#9BA3AF' }"
+          :style="{ backgroundColor: eventColor(calendarEvent.palette) }"
         />
         <Tooltip :text="calendarEvent.title" class="min-w-0">
           <h3 class="text-ink-gray-8 truncate text-md font-semibold">

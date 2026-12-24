@@ -8,8 +8,12 @@ export type CalendarRow = {
   visible: 0 | 1
   may_write_all: 0 | 1
   may_delete: 0 | 1
-  //// Neoffice — who it is shared with (suite/calendar/api), for the mark in the sidebar.
+  //// Neoffice — who it is shared with (suite/calendar/api), for the mark in the sidebar; and the colour the server
+  //// says it wears (suite/calendar/palette.py): its name, empty for a colour set by another application, and what to draw.
   share_with?: readonly unknown[]
+  palette?: string
+  color_light?: string
+  color_dark?: string
 }
 
 export const calendarsByOwner = <T extends Pick<CalendarRow, 'account'>>(
@@ -45,21 +49,11 @@ export const onShownCalendar = (calendars: CalendarRow[] | undefined) => {
     event.calendars.some((c) => shown.has(typeof c === 'string' ? c : c.calendar))
 }
 
-export const CALENDAR_COLORS = [
-  { name: 'green', hex: '#30a66d' },
-  { name: 'blue', hex: '#0289f7' },
-  { name: 'violet', hex: '#6846e3' },
-  { name: 'amber', hex: '#db7706' },
-  { name: 'pink', hex: '#e34aa6' },
-  { name: 'cyan', hex: '#3bbde5' },
-  { name: 'orange', hex: '#e86c13' },
-] as const
-
-const PALETTE = CALENDAR_COLORS.map(({ name }) => name)
-
+//// Neoffice — the server says which colour each calendar wears (suite/calendar/palette.py), so that Neodesk and this page
+//// draw the same. Upstream offered seven colours from here and gave a calendar without one a colour by its rank.
 export const calendarColor = (calendars: CalendarRow[] | undefined, name: string): string => {
-  const index = calendars?.findIndex((cal) => cal.name === name) ?? -1
-  return calendars?.[index]?.color || PALETTE[Math.max(index, 0) % PALETTE.length]
+  const row = calendars?.find((cal) => cal.name === name)
+  return row?.palette || row?.color_light || row?.color || 'blue'
 }
 
 export const defaultCalendar = (calendars: CalendarRow[] | undefined): CalendarRow | undefined => {

@@ -148,6 +148,15 @@ class Provider:
         self.scope = scope
 
 
+class ProviderThatKnows(Provider):
+    """One that also says which of its sources hold no date at all."""
+
+    without_a_date = ("quiet",)
+
+    def empty_calendar_sources(self, user):
+        return list(self.without_a_date)
+
+
 def _events(account, start="2026-10-01T00:00:00Z", end="2026-11-30T00:00:00Z"):
     from suite.calendar.api import get_calendar_events
 
@@ -172,7 +181,12 @@ class TestCalendarSources(IntegrationTestCase):
         self.provider = Provider()
         from suite.calendar.sources import FAILURE_KEY
 
-        for source in ("broken", "sources", "scope"):  # a failure said a moment ago is not said again
+        for source in (
+            "broken",
+            "sources",
+            "scope",
+            "empty",
+        ):  # a failure said a moment ago is not said again
             frappe.cache.delete_value(FAILURE_KEY.format(source))
         for patch in (
             mock.patch("suite.calendar.sources._providers", return_value=[self.provider]),
@@ -239,6 +253,41 @@ class TestCalendarSources(IntegrationTestCase):
             [],
         )
         self.assertEqual(self.provider.asked, [], "and nothing was read for them")
+
+    def test_a_source_without_a_single_date_is_marked_and_left_out_of_neodesks_list(self):
+        # The page draws the list without it and its settings with it; the Neodesk already installed (1.5.4) draws
+        # every row `get_calendars` gives.
+        from suite.calendar.api import get_calendars_with_shared
+
+        self.assertEqual(
+            {row["empty"] for row in self.virtual()}, {0}, "a provider that does not say has none"
+        )
+        with mock.patch("suite.calendar.sources._providers", return_value=[ProviderThatKnows()]):
+            page = get_calendars_with_shared(self.account, erp_dates=1)
+            self.assertEqual(
+                {row["id"]: row["empty"] for row in page if row.get("virtual")},
+                {"erp:things": 0, "erp:quiet": 1, "erp:broken": 0},
+            )
+            self.assertEqual([row["id"] for row in self.virtual()], ["erp:things", "erp:broken"])
+
+    def test_a_provider_that_fails_to_say_which_are_empty_hides_nothing(self):
+        failing = ProviderThatKnows()
+        failing.empty_calendar_sources = mock.Mock(side_effect=RuntimeError("down"))
+        with mock.patch("suite.calendar.sources._providers", return_value=[failing]):
+            self.assertEqual(len(self.virtual()), 3)
+
+    def test_the_events_never_ask_which_sources_are_empty(self):
+        # Asked with the list, once; the events are asked at every move from a week to the next.
+        knows = ProviderThatKnows()
+        knows.empty_calendar_sources = mock.Mock(return_value=[])
+        with mock.patch("suite.calendar.sources._providers", return_value=[knows]):
+            _events(self.account)
+        knows.empty_calendar_sources.assert_not_called()
+
+    def test_each_source_says_what_to_draw_in_light_and_in_dark(self):
+        things, quiet, _broken = self.virtual()
+        self.assertEqual((things["color_light"], things["color_dark"]), ("#0AA145", "#0AB45E"))
+        self.assertEqual(quiet["palette"], "ochre", "amber, as an app may still say it")
 
     # --- the events -------------------------------------------------------------------------------------------
 

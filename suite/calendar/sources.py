@@ -20,6 +20,8 @@
 # ////                              opens, said in the reader's language, where it is not the document itself)
 # ////   set_calendar_source_enabled(user, source, enabled)
 # ////   set_calendar_scope(user, scope)
+# ////   empty_calendar_sources(user) -> [id]   (optional: the sources that hold no date the person may read, in any
+# ////                              period; asked with the list only, never with the events)
 # //// Remove this file with the hook once the calendar of the base desk is gone for good and nothing else uses it.
 from __future__ import annotations
 
@@ -112,6 +114,7 @@ def virtual_calendars(account: str) -> list[dict]:
     calendars = []
     for provider in _providers():
         scope = _scope(provider, user)
+        empty = _empty(provider, user)
         for source in _sources(provider, user):
             calendars.append(
                 {
@@ -137,9 +140,22 @@ def virtual_calendars(account: str) -> list[dict]:
                     "icon": source.get("icon") or "",
                     "scoped": 1 if source.get("scoped") else 0,
                     "scope": scope,
+                    # No date of it anywhere that the person may read: out of the list, not of the settings.
+                    "empty": 1 if source["id"] in empty else 0,
                 }
             )
     return calendars
+
+
+def _empty(provider, user: str) -> set[str]:
+    """The sources without a single date. A provider that does not say has none, and a failure hides nothing."""
+    if not hasattr(provider, "empty_calendar_sources"):
+        return set()
+    try:
+        return set(provider.empty_calendar_sources(user) or [])
+    except Exception:
+        _failed("empty", "Calendar sources: a provider cannot tell which of its sources are empty")
+        return set()
 
 
 def _scope(provider, user: str) -> str:

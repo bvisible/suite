@@ -1,0 +1,31 @@
+/* //// Neoffice — added file (no upstream equivalent): the twelve colours of the calendars, in light and in dark
+   (utils/palette.ts, held to this sheet by palette.test.ts). */
+:root {
+  --neo-cal-blue: #2f7de1;
+  --neo-cal-violet: #5b3fd0;
+  --neo-cal-green: #0aa145;
+  --neo-cal-pink: #d45bb0;
+  --neo-cal-burgundy: #7a184d;
+  --neo-cal-brown: #74421c;
+  --neo-cal-teal: #1f7f86;
+  --neo-cal-ochre: #b8790b;
+  --neo-cal-plum: #8c569e;
+  --neo-cal-olive: #647b1e;
+  --neo-cal-slate: #33526e;
+  --neo-cal-taupe: #8a8072;
+}
+
+[data-theme='dark'] {
+  --neo-cal-blue: #3c94f4;
+  --neo-cal-violet: #8767f1;
+  --neo-cal-green: #0ab45e;
+  --neo-cal-pink: #f2a2de;
+  --neo-cal-burgundy: #e95c9e;
+  --neo-cal-brown: #b08a62;
+  --neo-cal-teal: #1da6a8;
+  --neo-cal-ochre: #e9ab1f;
+  --neo-cal-plum: #b585d0;
+  --neo-cal-olive: #98ca5a;
+  --neo-cal-slate: #8ab2dd;
+  --neo-cal-taupe: #cebead;
+}

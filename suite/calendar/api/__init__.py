@@ -42,6 +42,9 @@ from suite.calendar.doctype.calendar_exchange.calendar_exchange import _build_re
 from suite.calendar.external import EXTERNAL_ACCOUNT
 from suite.calendar.external import calendar_rows as external_calendar_rows
 from suite.calendar.external import events_in_window as external_events
+
+# //// Neoffice — the colour each calendar of the list wears, said for every screen (suite/calendar/palette.py).
+from suite.calendar.palette import BY_NAME, next_color, painted
 from suite.mail.jmap import (
     format_method_error,
     get_account_client,
@@ -68,8 +71,10 @@ def get_calendars(account: str, erp_dates: int = 0) -> list[dict[str, str]]:
     """
 
     ensure_default_alerts(account)
-    # //// Neoffice — the dates of the ERP, see the signature.
-    return _calendar_rows(account) + _erp_calendars(account, erp_dates)
+    # //// Neoffice — the dates of the ERP, see the signature; and the colour of each, one table for every screen. The
+    # //// lists without a date are left out here: Neodesk up to 1.5.4 asks this call and draws every row it gets.
+    rows = painted(_calendar_rows(account) + _erp_calendars(account, erp_dates))
+    return [row for row in rows if not row.get("empty")]
 
 
 def _calendar_rows(account: str) -> list[dict]:
@@ -180,8 +185,8 @@ def get_calendars_with_shared(account: str, erp_dates: int = 0) -> list[dict]:
             row for row in _calendar_rows(each) if calendar_ids is None or row["id"] in calendar_ids
         ],
     )
-    # //// Neoffice — then the dates of the ERP, see get_calendars.
-    return rows + external_calendar_rows(frappe.session.user) + _erp_calendars(account, erp_dates)
+    # //// Neoffice — then the dates of the ERP, and the colour of each, see get_calendars.
+    return painted(rows + external_calendar_rows(frappe.session.user) + _erp_calendars(account, erp_dates))
 
 
 # permission-check: ok get_account_client (via add_calendar) refuses another's account
@@ -191,6 +196,11 @@ def create_calendar(account: str, name: str, color: str | None = None) -> str:
     """Creates a calendar and returns its `account|id` name."""
 
     name = _calendar_name(name)
+    # //// Neoffice — a calendar made without a colour takes the first free one and keeps it: left without one, it would
+    # //// change colour with the calendars beside it in the list.
+    if not color:
+        worn = [row["palette"] or row["color"] for row in get_calendars_with_shared(account)]
+        color = BY_NAME[next_color(worn)].light
     calendar_id = add_calendar(account, name, color=color)
     forget_default_alerts_seeded(account)
     return f"{account}|{calendar_id}"

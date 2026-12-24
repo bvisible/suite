@@ -2,12 +2,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  erpEventPalette,
   erpEventRoute,
   isErpCalendar,
   isErpEvent,
-  LATE_PALETTE,
-  swatch,
+  listedDates,
 } from '@/apps/calendar/utils/erpDates'
 
 describe('telling the dates of the ERP apart', () => {
@@ -22,34 +20,16 @@ describe('telling the dates of the ERP apart', () => {
   })
 })
 
-describe('the colour of a dot', () => {
-  it('draws a palette name with the ink of the grid, since CSS has no amber or violet', () => {
-    expect(swatch('amber')).toBe('var(--ink-amber-6)')
-    expect(swatch('violet')).toBe('var(--ink-violet-6)')
-  })
-
-  it('leaves a real colour alone', () => {
-    expect(swatch('#9BA3AF')).toBe('#9BA3AF')
-    expect(swatch('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)')
-  })
-
-  it('draws nothing for nothing', () => {
-    expect(swatch(undefined)).toBeUndefined()
-    expect(swatch(null)).toBeUndefined()
-    expect(swatch('')).toBeUndefined()
-  })
-})
-
-describe('the colour of a pill', () => {
-  it("is its source's, and pink when the date is late", () => {
-    expect(erpEventPalette({ late: 0, palette: 'green' }, 'green')).toBe('green')
-    expect(erpEventPalette({ late: 1, palette: 'green' }, 'green')).toBe(LATE_PALETTE)
-    expect(erpEventPalette({ late: 1 })).toBe(LATE_PALETTE)
-  })
-
-  it("falls back on the event's own palette when the calendar says none", () => {
-    expect(erpEventPalette({ palette: 'cyan' }, '')).toBe('cyan')
-    expect(erpEventPalette({}, undefined)).toBeUndefined()
+describe('the lists of dates in the menu', () => {
+  it('leave out the one without a single date, and never one of the person', () => {
+    const rows = [
+      { id: 'mine' },
+      { id: 'erp:tasks', virtual: 1, empty: 0, visible: 0 },
+      { id: 'erp:quotations', virtual: 1, empty: 1, visible: 1 },
+      { id: 'erp:older-server', virtual: 1 },
+    ]
+    expect(listedDates(rows).map((row) => row.id)).toEqual(['erp:tasks', 'erp:older-server'])
+    expect(listedDates(undefined)).toEqual([])
   })
 })
 

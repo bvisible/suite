@@ -7,11 +7,18 @@ import { requireTestElement } from '@/platform/testing/dom'
 import CalendarModal from './CalendarModal.vue'
 
 //// Neoffice — `isLocal`: a calendar account without a mailbox has no sharing.
-const state = vi.hoisted(() => ({ save: vi.fn(), failureToast: vi.fn(), isLocal: false }))
+//// Neoffice — `rows`: the list a new calendar's colour is taken from.
+const state = vi.hoisted(() => ({
+  save: vi.fn(),
+  failureToast: vi.fn(),
+  isLocal: false,
+  rows: new Array<{ palette: string }>(),
+}))
 vi.mock('@/apps/calendar/stores/user', () => ({
   userStore: () => ({
     accountId: 'personal',
-    calendars: { data: [], refetch: async () => {} },
+    //// Neoffice — see `rows`.
+    calendars: { data: state.rows, refetch: async () => {} },
     //// Neoffice — see `state.isLocal`.
     isLocal: state.isLocal,
   }),
@@ -224,6 +231,23 @@ it('has no default to tick on the calendar that is the default, or on a new one'
   expect(root.querySelector('input[type="checkbox"]')).toBeNull()
   await reopen()
   expect(root.querySelector('input[type="checkbox"]')).toBeNull()
+})
+
+//// Neoffice — the twelve colours of the calendars (utils/palette.ts).
+const chosenColor = () =>
+  requireTestElement(root.querySelector('input[aria-label="Color"]'), HTMLInputElement).value
+
+it('starts a new calendar on the first colour nobody wears', async () => {
+  state.rows.push({ palette: 'blue' }, { palette: 'violet' })
+  await reopen()
+  expect(chosenColor()).toBe('#0AA145')
+  state.rows.length = 0
+})
+it('reads a colour offered before as its neighbour, and keeps somebody’s own', async () => {
+  await reopen({ ...HOLIDAYS, color: '#db7706', palette: 'ochre' })
+  expect(chosenColor()).toBe('#B8790B')
+  await reopen({ ...HOLIDAYS, color: '#336699', palette: '', color_light: '#336699' })
+  expect(chosenColor()).toBe('#336699')
 })
 
 //// Neoffice — sharing with colleagues is offered on one's own calendar of a mail account only.

@@ -293,6 +293,11 @@ export type GetCalendarsWithSharedOutputCalendarRow = {
   may_write_all: 0 | 1
   may_delete: 0 | 1
   include_in_availability?: 'All' | 'Attending' | 'None'
+  palette?: string
+  color_light?: string
+  color_dark?: string
+  virtual?: number
+  empty?: number
 }
 
 export type GetCalendarsWithSharedInput = { account: string; erp_dates?: number }

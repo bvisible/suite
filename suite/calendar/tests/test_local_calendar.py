@@ -349,6 +349,37 @@ class TestLocalCalendar(IntegrationTestCase):
         self.assertNotIn(calendar, {c["id"] for c in get_calendars(self.account)})
         self.assertFalse([event for event in _events(self.account) if event["id"] == id])
 
+    def test_every_row_of_the_list_says_the_colour_it_wears(self):
+        # Neodesk and the page draw what the row says (suite/calendar/palette.py), in light and in dark.
+        from suite.calendar.api import (
+            create_calendar,
+            delete_calendar,
+            edit_calendar,
+            get_calendars,
+            get_calendars_with_shared,
+        )
+
+        created = create_calendar(self.account, "Workshop")
+        self.addCleanup(delete_calendar, self.account, created.split("|")[1])
+        edit_calendar(self.account, created.split("|")[1], color="#db7706")  # a colour offered until today
+        for rows in (get_calendars(self.account), get_calendars_with_shared(self.account)):
+            colours = {row["name"]: row["palette"] for row in rows}
+            self.assertEqual(colours[created], "ochre")
+            default = next(row for row in rows if row["default"])
+            self.assertEqual(
+                (default["palette"], default["color_light"], default["color_dark"]),
+                ("blue", "#2F7DE1", "#3C94F4"),
+            )
+
+    def test_a_calendar_made_without_a_colour_keeps_the_first_free_one(self):
+        from suite.calendar.api import create_calendar, delete_calendar, get_calendars
+
+        names = [create_calendar(self.account, title) for title in ("One", "Two")]
+        for name in names:
+            self.addCleanup(delete_calendar, self.account, name.split("|")[1])
+        stored = {row["name"]: row["color"] for row in get_calendars(self.account)}
+        self.assertEqual([stored[name] for name in names], ["#5B3FD0", "#0AA145"])
+
     def test_what_needs_a_mail_account_says_so(self):
         from jmap import MethodError
 

@@ -196,6 +196,13 @@ class CalendarRow(TypedDict):
     # //// maintenance#1428): they are not shared with anyone, so they carry no availability setting. Required here, the
     # //// output check refused the whole list and the Calendar showed none of its calendars.
     include_in_availability: NotRequired[Literal["All", "Attending", "None"]]
+    # //// Neoffice — the colour a row wears, by name and by what to draw (suite/calendar/palette.py); and, for the dates
+    # //// of Neoffice, that it is one of them and whether it holds a single date (suite/calendar/sources.py).
+    palette: NotRequired[str]
+    color_light: NotRequired[str]
+    color_dark: NotRequired[str]
+    virtual: NotRequired[int]
+    empty: NotRequired[int]
 
 
 class CalendarCreate(BaseModel):

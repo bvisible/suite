@@ -18,7 +18,7 @@ import { calendarsByOwner, type CalendarRow } from '@/apps/calendar/utils/calend
 import { eventColor } from '@/apps/calendar/utils/color'
 import dayjs from '@/apps/calendar/utils/dayjs'
 //// Neoffice — the dates of the ERP, a group of read-only calendars of their own (maintenance#1428).
-import { isErpCalendar, swatch } from '@/apps/calendar/utils/erpDates'
+import { isErpCalendar, listedDates } from '@/apps/calendar/utils/erpDates'
 import {
   MOBILE_VIEWS,
   routeDate,
@@ -58,10 +58,9 @@ const dotStyle = (color: string) => ({ background: eventColor(color) })
 
 //// Neoffice — the dates of the ERP (tasks, reminders, bookings, leaves…) are calendars the server adds to the list, read-only
 //// and switched like the others: listed apart, with no menu, and their switch is kept by the page (CalendarView.vue).
-const erpDates = computed(() =>
-  (store.calendars.data ?? []).filter((calendar) => isErpCalendar(calendar)),
-)
-const erpSwatch = (calendar: any) => ({ background: swatch(calendar.palette) || '#9BA3AF' })
+//// A list without a single date is left out until its first one (24.12.2026): eight of fourteen had none at a client's.
+const erpDates = computed(() => listedDates(store.calendars.data))
+const erpSwatch = (calendar: any) => dotStyle(calendar.palette)
 const toggleErpDate = (calendar: any) => {
   calendar.visible = calendar.visible ? 0 : 1
 }

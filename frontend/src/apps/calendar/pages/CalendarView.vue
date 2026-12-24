@@ -19,7 +19,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, useMutation, useQuery } from '@/api'
 import type { SearchCalendarEventsWithSharedInput } from '@/apps/calendar/client/generated'
 //// Neoffice — the dates of the ERP (tasks, reminders, bookings, leaves...) read-only in the calendar (maintenance#1428).
-import { erpEventRoute, LATE_PALETTE } from '@/apps/calendar/utils/erpDates'
+import { erpEventRoute } from '@/apps/calendar/utils/erpDates'
+import { LATE_COLOR } from '@/apps/calendar/utils/palette'
 // //// Neoffice — the reader's clock (maintenance#1321).
 import { usesMeridiem } from '@/neoffice/clock'
 
@@ -297,9 +298,8 @@ const erpRows = computed(() =>
   ((calendars.data ?? []) as ErpCalendarRow[]).filter((cal) => cal.virtual),
 )
 
-//// Neoffice — a source of the ERP keeps the colour it was given, wherever it comes in the list (maintenance#1428).
-const calendarColor = (name: string) =>
-  erpRows.value.find((cal) => cal.name === name)?.palette || colorOf(calendars.data, name)
+//// Neoffice — the colour the server says, for the dates of the ERP too (suite/calendar/palette.py).
+const calendarColor = (name: string) => colorOf(calendars.data, name)
 
 //// Neoffice — whose dates the sources of the ERP show: the person's own, or all they may read (maintenance#1428).
 const erpScope = computed(() => erpRows.value[0]?.scope || 'mine')
@@ -428,8 +428,8 @@ const reloadEvents = () => {
 
 const withCalendarColor = (event) => ({
   ...event,
-  //// Neoffice — a date of the ERP that is late draws in pink whatever its source's colour (maintenance#1428).
-  color: event.virtual && event.late ? LATE_PALETTE : calendarColor(event.calendars[0]?.calendar),
+  //// Neoffice — a date of the ERP that is late draws in red whatever its source's colour (maintenance#1428).
+  color: event.virtual && event.late ? LATE_COLOR : calendarColor(event.calendars[0]?.calendar),
 })
 
 const eventsPending = computed(() => events.isFetching || (!eventRows.value && !events.error))

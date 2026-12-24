@@ -22,15 +22,22 @@ const cal = (name: string, extra: Partial<CalendarRow> = {}): CalendarRow => ({
   ...extra,
 })
 
+//// Neoffice — the server says the colour of every calendar (suite/calendar/palette.py), the page no longer gives one by rank.
 describe('calendarColor', () => {
-  it('uses the colour the calendar carries', () => {
-    expect(calendarColor([cal('a'), cal('b', { color: '#336699' })], 'acc|b')).toBe('#336699')
+  it('is the one the server says the calendar wears', () => {
+    const calendars = [cal('a', { palette: 'violet', color: '#6846e3' }), cal('b')]
+    expect(calendarColor(calendars, 'acc|a')).toBe('violet')
   })
 
-  it('assigns a palette colour by position when the calendar has none', () => {
-    const calendars = [cal('a'), cal('b', { color: null })]
-    expect(calendarColor(calendars, 'acc|a')).toBe('green')
-    expect(calendarColor(calendars, 'acc|b')).toBe('blue')
+  //// Neoffice — see above.
+  it("is somebody's own colour when it is none of ours", () => {
+    const custom = cal('b', { palette: '', color: '#336699ff', color_light: '#336699' })
+    expect(calendarColor([cal('a'), custom], 'acc|b')).toBe('#336699')
+  })
+
+  it('is blue for a calendar the list does not have', () => {
+    expect(calendarColor([], 'acc|gone')).toBe('blue')
+    expect(calendarColor(undefined, 'acc|gone')).toBe('blue')
   })
 })
 

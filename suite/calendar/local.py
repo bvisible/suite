@@ -27,11 +27,12 @@ from dateutil import rrule
 from frappe import _
 from frappe.utils import get_system_timezone
 
+from suite.calendar.palette import COLORS
+
 LOCAL_PREFIX = "local-"
 STATE = "local"
 UTC = UTC
 MAX_OCCURRENCES = 2000  # occurrences unrolled for one series in one call: a rule without an end stops here
-DEFAULT_COLOR = "#D68A59"
 CORE_URN = "urn:ietf:params:jmap:core"
 CALENDARS_URN = "urn:ietf:params:jmap:calendars"
 CAPABILITIES = {
@@ -624,7 +625,7 @@ class LocalJMAPConnection:
                 {
                     "name": _("Calendar"),
                     "description": "",
-                    "color": DEFAULT_COLOR,
+                    "color": COLORS[0].light,
                     "sortOrder": 0,
                     "isDefault": True,
                     "isSubscribed": True,
@@ -739,7 +740,7 @@ def calendar_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
             continue
         calendar = {
             "description": "",
-            "color": DEFAULT_COLOR,
+            "color": COLORS[0].light,
             "sortOrder": 0,
             "isSubscribed": True,
             "isVisible": True,

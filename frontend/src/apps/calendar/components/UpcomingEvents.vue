@@ -39,19 +39,19 @@
 </template>
 
 <script setup lang="ts">
+//// Neoffice — an event in the colour of its calendar as every screen draws it (utils/palette.ts), blue when it has none.
+import { eventColor as drawnColor } from '@/apps/calendar/utils/color'
 import dayjs from '@/apps/calendar/utils/dayjs'
 import { isAllDayEvent } from '@/apps/calendar/utils/eventTime'
 // //// Neoffice — the reader's clock (maintenance#1321).
 import { clockTime, usesMeridiem } from '@/neoffice/clock'
 
-const DEFAULT_EVENT_COLOR = '#30a66d'
-
 const {
   events,
   isCollapsed,
   isOpen = () => false,
-  eventColor = (event: any) =>
-    event.calendars?.find((c: any) => c.color)?.color || DEFAULT_EVENT_COLOR,
+  //// Neoffice — see the import: upstream fell back to its own green.
+  eventColor = (event: any) => drawnColor(event.calendars?.find((c: any) => c.color)?.color),
 } = defineProps<{
   events: any[]
   isCollapsed: boolean

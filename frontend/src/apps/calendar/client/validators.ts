@@ -645,6 +645,11 @@ export const operationGetCalendarsWithShared: Validators<
                 title: 'Include In Availability',
                 type: 'string',
               },
+              palette: { title: 'Palette', type: 'string' },
+              color_light: { title: 'Color Light', type: 'string' },
+              color_dark: { title: 'Color Dark', type: 'string' },
+              virtual: { title: 'Virtual', type: 'integer' },
+              empty: { title: 'Empty', type: 'integer' },
             },
             required: [
               'name',
