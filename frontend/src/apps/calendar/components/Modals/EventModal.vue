@@ -41,6 +41,8 @@ import { reportPhoneEventForm } from '@/apps/calendar/composables/phoneEventForm
 import { useAvailability } from '@/apps/calendar/composables/useAvailability'
 //// Neoffice — see `handleSuccess`.
 import { useCalendarActions } from '@/apps/calendar/composables/useCalendarActions'
+//// Neoffice — see `dismiss`, below.
+import { useDismiss } from '@/apps/calendar/composables/useDismiss'
 import { useEventDelete } from '@/apps/calendar/composables/useEventDelete'
 import { userStore } from '@/apps/calendar/stores/user'
 import type { ParticipantIdentity } from '@/apps/calendar/types/doctypes'
@@ -738,6 +740,8 @@ const leave = () => {
   if (canKeepAsDraft.value && !askBeforeLeaving) saveDraftAndLeave()
   else showDiscardModal.value = true
 }
+//// Neoffice — a click beside the window, or Escape: a double click in an empty hour opened it and closed it again.
+const dismiss = useDismiss(show, leave)
 const discardDraft = useMutation(api.calendar.events.delete, {
   silent: true,
 })
@@ -959,7 +963,7 @@ const recurringScopeModalProps = computed(() => ({
     :open="show"
     size="4xl"
     bare
-    @update:open="(open) => (open ? (show = true) : leave())"
+    @update:open="(open) => (open ? (show = true) : dismiss()) /* //// Neoffice — see `dismiss` */"
     @after-leave="emit('afterLeave')"
   >
     <template #default>
