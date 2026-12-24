@@ -8,6 +8,7 @@
   "uid",
   "title",
   "description",
+  "location",
   "column_break_when",
   "starts_on",
   "ends_on",
@@ -44,6 +45,11 @@
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Description"
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Small Text",
+   "label": "Location"
   },
   {
    "fieldname": "column_break_when",
@@ -90,7 +96,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-18 12:00:00.000000",
+ "modified": "2026-12-24 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Calendar",
  "name": "External Calendar Event",

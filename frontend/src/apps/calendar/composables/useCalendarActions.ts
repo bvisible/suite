@@ -1,8 +1,11 @@
 //// Neoffice — Users: a calendar is shared from here, upstream has no sharing screen.
-import { Eye, EyeOff, Pencil, Pin, Trash2, Users } from 'lucide-vue-next'
+//// RefreshCw: one from outside is read again from here.
+import { Eye, EyeOff, Pencil, Pin, RefreshCw, Trash2, Users } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import { api, client } from '@/api'
+//// Neoffice — see readAgain.
+import { reasonOf, useOutsideCalendars } from '@/apps/calendar/composables/useOutsideCalendars'
 import { userStore } from '@/apps/calendar/stores/user'
 import { raiseToast } from '@/apps/calendar/utils'
 import { isDeletableCalendar, type CalendarRow } from '@/apps/calendar/utils/calendars'
@@ -12,6 +15,7 @@ import { translate as __ } from '@/platform/translation'
 
 export const useCalendarActions = () => {
   const store = userStore()
+  const outside = useOutsideCalendars() //// Neoffice — see readAgain.
 
   const selected = ref<CalendarRow>()
   const showEdit = ref(false)
@@ -54,8 +58,10 @@ export const useCalendarActions = () => {
   }
 
   //// Neoffice — a colleague's calendar one may modify is written in, not renamed or recoloured: that is its owner's
-  //// (suite/calendar/guest.py). One of a team's account, reached by the account switcher, stays editable.
-  const canEdit = (calendar: CalendarRow) => !!calendar.may_write_all && !calendar.owner_name
+  //// (suite/calendar/guest.py). One of a team's account, reached by the account switcher, stays editable. One the person
+  //// follows at Google, Outlook or Apple has its name and its colour here, and nothing is written there.
+  const canEdit = (calendar: CalendarRow) =>
+    !!calendar.outside || (!!calendar.may_write_all && !calendar.owner_name)
 
   //// Neoffice — who one's own calendar is shared with (ShareCalendarModal.vue): upstream has no sharing screen.
   const canShare = (calendar: CalendarRow) =>
@@ -65,6 +71,18 @@ export const useCalendarActions = () => {
     showShare.value = true
   }
 
+  //// Neoffice — reads a calendar of Google, Outlook or Apple now, for somebody who has just changed something there.
+  const readAgain = async (calendar: CalendarRow) => {
+    const failed = __('This calendar could not be read.')
+    try {
+      const { trouble } = await outside.readAgain(calendar)
+      if (trouble) raiseToast(trouble, 'error')
+      else raiseToast(__('Calendar up to date'))
+    } catch (error) {
+      raiseToast(reasonOf(error, failed), 'error')
+    }
+  }
+
   const menuOptions = (calendar: CalendarRow, { visibility = false, sharing = false } = {}) => [
     {
       label: __('Edit'),
@@ -72,6 +90,10 @@ export const useCalendarActions = () => {
       condition: () => canEdit(calendar),
       onClick: () => edit(calendar),
     },
+    //// Neoffice — see `readAgain`.
+    ...(calendar.outside
+      ? [{ label: __('Read again now'), icon: RefreshCw, onClick: () => readAgain(calendar) }]
+      : []),
     //// Neoffice — see `share`.
     ...(sharing
       ? [
@@ -95,11 +117,13 @@ export const useCalendarActions = () => {
     {
       label: __('Set as default'),
       icon: Pin,
-      condition: () => canEdit(calendar) && !calendar.default,
+      //// Neoffice — nothing is written in one from outside: no event starts there.
+      condition: () => canEdit(calendar) && !calendar.default && !calendar.outside,
       onClick: () => makeDefault(calendar),
     },
     {
-      label: __('Delete'),
+      //// Neoffice — one from outside is not deleted, it only stops being shown here.
+      label: calendar.outside ? __('Remove', null, 'Calendars') : __('Delete'),
       icon: Trash2,
       theme: 'red' as const,
       condition: () => isDeletableCalendar(calendar),

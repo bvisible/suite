@@ -29,6 +29,7 @@ class ExternalCalendarEvent(Document):
         calendar: DF.Link
         description: DF.SmallText | None
         ends_on: DF.Datetime | None
+        location: DF.SmallText | None  # //// Neoffice — see EVENT_FIELDS (suite/calendar/external.py)
         month_day: DF.Data | None
         repeats: DF.Literal["", "Yearly"]
         starts_on: DF.Datetime

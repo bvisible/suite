@@ -27,6 +27,7 @@ const forkDirectCalls = new Set([
   'apps/calendar/components/Modals/ShareCalendarModal.vue',
   'apps/calendar/components/Settings/PrivateAddress.vue',
   'apps/calendar/composables/useNeofficeDates.ts',
+  'apps/calendar/composables/useOutsideCalendars.ts', //// Neoffice — Google, Outlook and Apple.
   'apps/calendar/router.ts',
   //// Neoffice — the boot, which wires where those calls go.
   'boot/config.ts',

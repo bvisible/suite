@@ -651,6 +651,7 @@ export const operationGetCalendarsWithShared: Validators<
               virtual: { title: 'Virtual', type: 'integer' },
               empty: { title: 'Empty', type: 'integer' },
               owner_name: { title: 'Owner Name', type: 'string' },
+              outside: { $ref: '#/$defs/OutsideState' },
             },
             required: [
               'name',
@@ -664,6 +665,16 @@ export const operationGetCalendarsWithShared: Validators<
               'may_delete',
             ],
             title: 'CalendarRow',
+            type: 'object',
+          },
+          OutsideState: {
+            properties: {
+              service: { title: 'Service', type: 'string' },
+              read_at: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Read At' },
+              trouble: { title: 'Trouble', type: 'string' },
+            },
+            required: ['service', 'read_at', 'trouble'],
+            title: 'OutsideState',
             type: 'object',
           },
         },

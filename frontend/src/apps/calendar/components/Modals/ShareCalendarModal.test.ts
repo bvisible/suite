@@ -1,7 +1,7 @@
 //// Neoffice — added file (no upstream equivalent): sharing a calendar with colleagues. The server replaces the whole list
 //// of who has it, so what these tests hold is that nobody is dropped or changed who was not touched.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, ref } from 'vue'
+import { createApp, defineComponent, h, ref } from 'vue'
 
 import type { CalendarRow } from '@/apps/calendar/utils/calendars'
 import { requireTestElement } from '@/platform/testing/dom'

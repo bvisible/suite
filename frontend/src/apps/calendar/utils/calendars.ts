@@ -1,3 +1,6 @@
+//// Neoffice — see `outside` below.
+import type { OutsideState } from '@/apps/calendar/utils/outsideCalendars'
+
 export type CalendarRow = {
   name: string
   account: string
@@ -13,6 +16,8 @@ export type CalendarRow = {
   share_with?: readonly { _name?: string; may_write_all?: unknown }[]
   owner_name?: string
   palette?: string
+  //// Neoffice — one the person follows at Google, Outlook or Apple (suite/calendar/outside.py): when it was read.
+  outside?: OutsideState
   color_light?: string
   color_dark?: string
   //// Neoffice — a list of the dates of Neoffice (suite/calendar/sources.py): whether it holds one at all, whose it shows.

@@ -32,6 +32,7 @@ class StubConnection:
 
     account = "local-recurrence-test"
     time_zone = "Europe/Zurich"
+    event_refused = local.LocalJMAPConnection.event_refused
     store_event = local.LocalJMAPConnection.store_event
 
     def calendars(self):

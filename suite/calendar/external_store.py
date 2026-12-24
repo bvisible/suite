@@ -145,6 +145,7 @@ def _stored_values(event: dict) -> dict:
     return {
         "title": event.get("title") or "",
         "description": event.get("description") or None,
+        "location": event.get("location") or None,  # //// Neoffice — see EVENT_FIELDS (external.py).
         "starts_on": starts_on,
         "ends_on": get_datetime(event["ends_on"]) if event.get("ends_on") else starts_on,
         "all_day": 1 if event.get("all_day") else 0,

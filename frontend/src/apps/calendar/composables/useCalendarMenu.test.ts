@@ -96,6 +96,27 @@ describe('the calendars in the Neoffice menu', () => {
     ])
   })
 
+  it('warns on a calendar from outside that has not been read for an hour, and says why', () => {
+    const outside = (minutes: number, trouble = '') => ({
+      service: 'Google',
+      read_at: new Date(Date.now() - minutes * 60_000).toISOString(),
+      trouble,
+    })
+    const followed = { account: 'external', may_write_all: 0 as const }
+    store.calendars.data = [
+      cal('Read', { ...followed, outside: outside(5) }),
+      cal('Missed once', { ...followed, outside: outside(20, 'Not found.') }),
+      cal('Gone', { ...followed, outside: outside(180, 'Not found.') }),
+    ]
+    expect(
+      menu().nav.value[0].items.map((item) => [item.badge, item.readOnly, item.readOnlyTitle]),
+    ).toEqual([
+      [undefined, true, 'To read'],
+      [undefined, true, 'Not found.'],
+      ['!', true, 'Not found.'],
+    ])
+  })
+
   it('has one gear, at the head of the list, which opens the settings of the calendars', () => {
     store.calendars.data = [cal('Personal')]
     const [mine] = menu().nav.value
