@@ -93,9 +93,10 @@ onMounted(() => rootRef.value?.focus({ preventScroll: true }))
           class="bg-surface-gray-2 hover:bg-surface-gray-3 text-ink-gray-8 flex w-full items-center justify-center gap-2 rounded-4 py-1.5 text-sm"
         >
           <ExternalLink class="icon size-4 shrink-0" />
-          {{ __('Open the document') }}
+          <!-- An intervention opens the planning on its day, where it is moved: the ERP then says so (`open_label`). -->
+          {{ calendarEvent.open_label || __('Open the document') }}
         </a>
-        <p class="text-ink-gray-5 text-xs leading-4">
+        <p v-if="!calendarEvent.open_label" class="text-ink-gray-5 text-xs leading-4">
           {{ __('This date comes from Neoffice: open the document to change it.') }}
         </p>
       </div>

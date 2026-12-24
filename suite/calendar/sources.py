@@ -15,8 +15,9 @@
 # ////   calendar_sources(user)  -> [{id, title, palette, icon, enabled, scoped, description?}]
 # ////   calendar_scope(user)    -> "mine" | "all"
 # ////   calendar_entries(user, source, start, end, scope) -> [{id, title, start, end, all_day, doctype, name,
-# ////                              route, status?, late?, meta?}]   (start, end: the site's wall clock; a day entry
-# ////                              gives its first and its LAST day, both included)
+# ////                              route, open_label?, status?, late?, meta?}]   (start, end: the site's wall clock; a
+# ////                              day entry gives its first and its LAST day, both included; open_label: what `route`
+# ////                              opens, said in the reader's language, where it is not the document itself)
 # ////   set_calendar_source_enabled(user, source, enabled)
 # ////   set_calendar_scope(user, scope)
 # //// Remove this file with the hook once the calendar of the base desk is gone for good and nothing else uses it.
@@ -241,6 +242,7 @@ def _event(account: str, source: dict, entry: dict, zone: str) -> dict:
         "doctype": entry.get("doctype") or "",
         "docname": entry.get("name") or "",
         "route": entry.get("route") or "",
+        "open_label": entry.get("open_label") or "",
         "doc_status": entry.get("status") or "",
         "late": 1 if entry.get("late") else 0,
         "meta": entry.get("meta") or "",

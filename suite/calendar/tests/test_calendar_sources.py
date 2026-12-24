@@ -261,6 +261,7 @@ class TestCalendarSources(IntegrationTestCase):
         self.assertTrue(todo["virtual"] and todo["read_only"])
         self.assertEqual(todo["route"], "/app/todo/TODO-1")
         self.assertEqual((todo["doctype"], todo["docname"]), ("ToDo", "TODO-1"))
+        self.assertEqual(todo["open_label"], "", "it opens the document, as the card says by itself")
         self.assertTrue(todo["late"])
         self.assertEqual(todo["source"], "things")
         self.assertEqual(todo["palette"], "green")
@@ -282,6 +283,26 @@ class TestCalendarSources(IntegrationTestCase):
 
         short = events["erp:things:ping-1"]  # no end: a hand's width, not a point
         self.assertEqual((short["start"], short["duration"]), ("2026-10-13T09:00:00", "PT30M"))
+
+    def test_an_entry_that_opens_something_else_than_its_document_says_what(self):
+        self.provider.entries["things"] = [
+            {
+                "id": "ACT-1",
+                "title": "Boiler check",
+                "start": datetime(2026, 10, 12, 14, 30),
+                "end": datetime(2026, 10, 12, 15, 30),
+                "all_day": False,
+                "doctype": "Activity",
+                "name": "ACT-1",
+                "route": "/app/dispatch?day=2026-10-12",
+                "open_label": "See it on the planning",
+            }
+        ]
+
+        (visit,) = [event for event in _events(self.account) if event.get("virtual")]
+        self.assertEqual(
+            (visit["route"], visit["open_label"]), ("/app/dispatch?day=2026-10-12", "See it on the planning")
+        )
 
     def test_only_the_sources_that_are_on_are_read(self):
         _events(self.account)

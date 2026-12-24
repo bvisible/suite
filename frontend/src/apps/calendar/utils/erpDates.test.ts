@@ -59,6 +59,9 @@ describe('where a date opens its document', () => {
     expect(erpEventRoute({ route: '/app/booking-session/BKS-2026-0001' })).toBe(
       '/app/booking-session/BKS-2026-0001',
     )
+    expect(erpEventRoute({ route: '/app/dispatch/garage?day=2026-10-12' })).toBe(
+      '/app/dispatch/garage?day=2026-10-12',
+    )
   })
 
   it('follows nothing else', () => {
