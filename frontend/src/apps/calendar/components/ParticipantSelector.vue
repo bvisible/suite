@@ -208,7 +208,8 @@ const removeParticipant = (email: string) => {
         </button>
         <p v-if="!options.length" class="px-2 py-1.5 text-p-sm text-ink-gray-5">
           {{
-            searchPending ? __('Loading...') : __('No matches. Press Enter to add this address.')
+            /* //// Neoffice — one character for the dots, as elsewhere here: with three of them it is « Chargement en Cours ... » */
+            searchPending ? __('Loading…') : __('No matches. Press Enter to add this address.')
           }}
         </p>
       </template>

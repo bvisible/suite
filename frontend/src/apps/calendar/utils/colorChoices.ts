@@ -31,7 +31,8 @@ export const colorChoices = (own?: string): { label: string; value: string }[] =
     pink: __('Pink'),
     burgundy: __('Burgundy'),
     brown: __('Brown'),
-    teal: __('Teal'),
+    //// Neoffice — a context: « Canard », its name in our design system; Writer's own is « Sarcelle ».
+    teal: __('Teal', undefined, 'Calendars'),
     ochre: __('Ochre'),
     plum: __('Plum'),
     olive: __('Olive'),
