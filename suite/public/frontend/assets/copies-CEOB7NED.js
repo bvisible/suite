@@ -1,0 +1,1 @@
+import{t as e}from"./copies-Djv2zyei.js";export{e as copyEntries};
