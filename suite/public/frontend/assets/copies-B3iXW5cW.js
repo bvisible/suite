@@ -1,0 +1,1 @@
+import{t as e}from"./copies-ZgrNaXav.js";export{e as copyEntries};
