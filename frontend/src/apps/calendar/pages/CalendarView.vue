@@ -45,6 +45,8 @@ import {
   isKeptInNeoffice,
   onShownCalendar,
 } from '@/apps/calendar/utils/calendars'
+//// Neoffice — the card of an event stays beside the menu of Neoffice (utils/cardSide.ts).
+import { besideTheMenu } from '@/apps/calendar/utils/cardSide'
 import { draggedDuration, fromEventZone, shiftedMasterStart } from '@/apps/calendar/utils/datetime'
 import { eventRowId, sameEvent, serverEventId } from '@/apps/calendar/utils/eventIdentity'
 import { eventPeople, eventPlace, eventRowDescription } from '@/apps/calendar/utils/eventMeta'
@@ -657,7 +659,13 @@ const cardInGrid = computed(() => !!cardAnchor.value && !!gridRef.value?.contain
 const cardSide = computed(() => {
   if (!cardInGrid.value) return 'right'
   const view = visibleRange.value?.view
-  return view === 'Month' || view === 'Week' ? 'left' : 'bottom'
+  //// Neoffice — not over the menu of Neoffice, at the left of the page (utils/cardSide.ts); upstream: 'left'.
+  const side = besideTheMenu(
+    cardAnchor.value?.getBoundingClientRect(),
+    gridRef.value?.getBoundingClientRect(),
+    window.innerWidth,
+  )
+  return view === 'Month' || view === 'Week' ? side : 'bottom'
 })
 
 watch(openEvent, (open) => {

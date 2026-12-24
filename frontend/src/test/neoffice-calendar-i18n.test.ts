@@ -57,6 +57,16 @@ describe("frappe-ui's calendar in the reader's language", () => {
     }
   })
 
+  //// Neoffice — « Toute la journée » took two lines beside the hours and touched the first of them (24.12.2026): the
+  //// word of that row has a context of its own, one short word in French (« Journée »).
+  it('writes a short word of its own beside the hours', () => {
+    for (const file of ['CalendarWeekly.vue', 'CalendarDaily.vue'])
+      expect(
+        rewriteCalendarFile(file, fs.readFileSync(path.join(calendarDir, file), 'utf8')).code,
+        file,
+      ).toContain("{{ __('All day', null, 'Beside the hours') }}")
+  })
+
   it('names the months and weekdays in French for a French account, from Sunday', () => {
     const { months, days, full } = names('fr')
     expect(months[9]).toBe('octobre')

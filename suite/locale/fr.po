@@ -26570,6 +26570,11 @@ msgid "From {0}"
 msgstr "Dès {0}"
 
 #: frontend/neoffice-calendar-i18n.ts
+msgctxt "Beside the hours"
+msgid "All day"
+msgstr "Journée"
+
+#: frontend/neoffice-calendar-i18n.ts
 msgid "Nothing planned in this period."
 msgstr "Rien de prévu sur cette période."
 
