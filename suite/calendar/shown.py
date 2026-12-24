@@ -26,13 +26,13 @@ def is_own(account: str) -> bool:
     Not a team's, not a colleague's, not what comes from outside."""
 
     from suite.calendar.local import is_local_account
-    from suite.mail.doctype.user_account.user_account import get_user_personal_jmap_account
+    from suite.mail import personal_account
 
     if account == EXTERNAL_ACCOUNT:
         return False
     if is_local_account(account):
         return frappe.db.get_value("Local Calendar Account", account, "user") == frappe.session.user
-    return get_user_personal_jmap_account() == account
+    return personal_account(frappe.session.user) == account
 
 
 def with_choices(rows: list[dict]) -> list[dict]:

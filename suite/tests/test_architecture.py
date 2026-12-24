@@ -458,6 +458,30 @@ BASELINE_DEBT = {
             "suite/www/wopi_handler.py|import|suite.drive.wopi.endpoints",
         ),
     ),
+    # //// Neoffice — sharing a calendar and the choice of what is shown (suite/calendar/shares.py, shown.py, 24.12.2026): whose an
+    # //// account is, which Mail says at its package root for one's own only, and what their tests stand in for.
+    **_debt(
+        "Neoffice fork, sharing a calendar",
+        "Drop the two imports when Mail says at its package root which accounts a person is given and whose they are; the tests keep standing in for Mail, Drive and Meet.",
+        (
+            "suite/calendar/api/__init__.py|import|suite.mail.doctype.user_account.user_account",
+            "suite/calendar/shown.py|import|suite.mail.doctype.user_account.user_account",
+            "suite/calendar/tests/test_shared_mail_calendars.py|dotted-string|suite.mail.jmap",
+            "suite/calendar/tests/test_shared_mail_calendars.py|import|suite.mail.doctype.user_account.user_account",
+            "suite/calendar/tests/test_shared_mail_calendars.py|import|suite.mail.doctype.user_account.user_account#2",
+            "suite/calendar/tests/test_shares.py|dotted-string|suite.drive.install.on_user_trash",
+            "suite/calendar/tests/test_shares.py|dotted-string|suite.mail.events._should_provision_mail",
+            "suite/calendar/tests/test_shares.py|dotted-string|suite.mail.events.delete_account",
+            "suite/calendar/tests/test_shares.py|dotted-string|suite.mail.events.delete_user_accounts",
+            "suite/calendar/tests/test_shares.py|dotted-string|suite.mail.events.delete_user_settings",
+            "suite/calendar/tests/test_shares.py|import|suite.mail.jmap",
+            "suite/calendar/tests/test_shares.py|import|suite.mail.jmap#2",
+            "suite/calendar/tests/test_shares.py|import|suite.mail.jmap#3",
+            "suite/calendar/tests/test_shares.py|import|suite.meet.api.schedule",
+            "suite/calendar/tests/test_shares.py|import|suite.meet.api.schedule#2",
+            "suite/calendar/tests/test_shown.py|dotted-string|suite.mail.events._should_provision_mail",
+        ),
+    ),
     # //// Neoffice — the three hooks the theme's tasks read (suite/drive/neo_tasks.py, 22.12.2026), named in hooks.py like the
     # //// presentation links above. To drop when the package root of the Drive names them.
     **_debt(

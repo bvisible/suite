@@ -78,6 +78,14 @@ def add_attendee(organizer: str, event_id: str, user: str) -> bool:
     return True
 
 
+# //// Neoffice — Meet asks it before it adds a meeting to an account that is not the person's own.
+def is_guest(account: str) -> bool:
+    """Whether a colleague shares a calendar of that account, kept in Neoffice, with the session user."""
+    from suite.calendar import shares
+
+    return shares.is_guest(account)
+
+
 def _with_attendee(client: SuiteJMAPClient, account: str, event_id: str, attendee: str) -> dict | None:
     """Add `attendee` to the account's event, as accepted, and return the event as stored."""
     from suite.calendar import jmap_events

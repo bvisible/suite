@@ -5,10 +5,9 @@ from typing import Literal, TypedDict
 import frappe
 from frappe import _
 
+# //// Neoffice — is_guest: see _require_calendar_account.
+from suite.calendar import is_guest as is_calendar_guest
 from suite.calendar.doctype.calendar_event.calendar_event import add_calendar_event
-
-# //// Neoffice — see _require_calendar_account.
-from suite.calendar.shares import is_guest as is_calendar_guest
 from suite.mail.doctype.user_account.user_account import is_jmap_account_belongs_to_user
 from suite.meet.api.meeting import create as create_meeting
 from suite.meet.doctype.meet_room.meet_room import MeetRoom
