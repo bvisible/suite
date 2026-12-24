@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 
 import MobileCalendar from '@/apps/calendar/components/mobile/MobileCalendar.vue'
+import dayjs from '@/apps/calendar/utils/dayjs'
+
+import 'dayjs/esm/locale/fr' //// Neoffice — for the clock of the list, below.
 
 vi.mock('@/platform/idle', () => ({ whenIdle: (run: () => void) => run() }))
 const sheets = vi.hoisted((): string[] => [])
@@ -87,5 +90,20 @@ describe('swiping the month on a phone', () => {
     touch('touchend', 100)
     await vi.runAllTimersAsync()
     expect(picked).toEqual(['2026-12-15'])
+  })
+})
+
+//// Neoffice — the week gave its hours on the reader's clock, the phone still wrote « 9 – 10 am » (24.12.2026).
+describe('the hours on a phone', () => {
+  it('are on the reader’s clock, as those of the week', () => {
+    const clock = () =>
+      mount(() => {})
+        .root.querySelector('[data-clock]')
+        ?.getAttribute('data-clock')
+    expect(clock()).toBe('12h')
+    cleanup?.()
+    dayjs.locale('fr')
+    expect(clock()).toBe('24h')
+    dayjs.locale('en')
   })
 })

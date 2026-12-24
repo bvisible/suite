@@ -89,7 +89,8 @@ describe("frappe-ui's calendar in the reader's language", () => {
     // what a listed event says about itself
     const row = read('eventRow.ts')
     expect(row).toContain("__('Ends {0}', [formatTime(ends, format)])")
-    expect(row).toContain("__('From {0}', [formatTime(begins, format)])")
+    // « From 9 am » with its own context: a bare « From {0} » is « À partir du {0} » in ERPNext, a date
+    expect(row).toContain("__('From {0}', [formatTime(begins, format)], 'Calendar view')")
     expect(row).toContain("__('Day {0}/{1}', [String(day), String(total)])")
     expect(row).toContain("__('Now')")
     expect(row).toContain("__('Soon')")
@@ -100,6 +101,8 @@ describe("frappe-ui's calendar in the reader's language", () => {
     expect(agenda).toContain("row.isToday ? __('Today')")
     for (const week of ['This week', 'Next week', 'Last week'])
       expect(agenda).toContain(`__('${week}')`)
+    // a period with nothing in it: « Nothing on between January and March. » stood under French dates (24.12.2026)
+    expect(agenda).toContain("{{ __('Nothing planned in this period.') }}")
 
     // the fourth view of the picker
     expect(read('Calendar.vue')).toContain(

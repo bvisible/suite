@@ -102,6 +102,7 @@ import {
 import MiniMonth from '@/apps/calendar/components/MiniMonth.vue'
 import dayjs from '@/apps/calendar/utils/dayjs'
 import { eventRowDescription } from '@/apps/calendar/utils/eventMeta'
+import { gridClock } from '@/apps/calendar/utils/eventTime' //// Neoffice — the reader's clock.
 import { weekSpanLabel } from '@/apps/calendar/utils/format'
 import { modeForView, viewForMode, type MobileView } from '@/apps/calendar/utils/mobileView'
 import { whenIdle } from '@/platform/idle'
@@ -147,6 +148,8 @@ const config = computed(() => {
     enableShortcuts: false,
     isEditMode: false,
     noBorder: true,
+    //// Neoffice — the hours on the reader's clock, as in the week (CalendarView.vue): this list wrote « 9 – 10 am » in French.
+    timeFormat: gridClock(),
   }
 })
 

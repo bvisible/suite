@@ -37,7 +37,6 @@ const boundaryDebtGroups = [
       'calendar/components/EventDetail.vue|@/neoffice/clock',
       'calendar/components/Modals/EventModal.vue|@/neoffice/clock',
       'calendar/components/UpcomingEvents.vue|@/neoffice/clock',
-      'calendar/pages/CalendarView.vue|@/neoffice/clock',
       'calendar/utils/eventTime.ts|@/neoffice/clock',
       'calendar/utils/pageTitle.test.ts|@/boot/dateLocale',
       'mail/components/Modals/ScheduleSendModal.vue|@/neoffice/clock',

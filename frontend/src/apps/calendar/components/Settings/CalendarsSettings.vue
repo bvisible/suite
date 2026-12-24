@@ -4,7 +4,7 @@
     <template #actions>
       <Button
         icon-left="lucide-plus"
-        :label="isMobile ? __('New') : __('New calendar')"
+        :label="isMobile ? __('New', null, 'Calendars') : __('New calendar')"
         :variant="isMobile ? 'ghost' : 'solid'"
         :size="buttonSize"
         @click="create"

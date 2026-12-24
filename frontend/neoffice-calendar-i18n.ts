@@ -118,6 +118,11 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
       find: "if (week.isPrevious) return 'Last week'",
       replace: "if (week.isPrevious) return __('Last week')",
     },
+    // a period with nothing in it (upstream names its first and last month, joined by an English « and »)
+    {
+      find: 'Nothing on between {{ spanLabel }}.',
+      replace: "{{ __('Nothing planned in this period.') }}",
+    },
   ],
   // The range of a week, in the reader's order (« 12–18 oct. », « Oct 12 – 18 »).
   'agendaDays.ts': [
@@ -144,7 +149,9 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
     },
     {
       find: "return begins ? `From ${formatTime(begins, format)}` : 'All day'",
-      replace: "return begins ? __('From {0}', [formatTime(begins, format)]) : __('All day')",
+      // its own context: for the other applications of the site « From {0} » is a date's (« À partir du »)
+      replace:
+        "return begins ? __('From {0}', [formatTime(begins, format)], 'Calendar view') : __('All day')",
     },
     {
       find: 'return `Day ${day}/${total}`',

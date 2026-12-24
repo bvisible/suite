@@ -74,6 +74,9 @@ const dayRangeLabel = (first: Dayjs, last: Dayjs, now: Dayjs) => {
   return `${from} – ${last.format(`ddd, D MMM${yearFormat(last, now)}`)}`
 }
 
+//// Neoffice — the clock of the library's calendar: frappe-ui draws `3 pm` unless told `24h` (maintenance#1321).
+export const gridClock = (): '12h' | '24h' => (usesMeridiem(dayjs()) ? '12h' : '24h')
+
 const timeRangeLabel = (start: Dayjs, end: Dayjs) => {
   //// Neoffice — a 24-hour locale reads `15:00 – 16:00`: no meridiem to share (maintenance#1321).
   if (!usesMeridiem(start))

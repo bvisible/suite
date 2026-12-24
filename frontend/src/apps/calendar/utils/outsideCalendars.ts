@@ -16,7 +16,7 @@ const DAY = 24 * HOUR
 export const timeSince = (at: string | null, now = Date.now()): string => {
   const ago = now - Date.parse(at ?? '')
   if (Number.isNaN(ago)) return ''
-  if (ago < MINUTE) return __('just now')
+  if (ago < MINUTE) return __('just now', null, 'Calendars')
   const say = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, {
     numeric: 'auto',
     style: 'short',

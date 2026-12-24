@@ -21,7 +21,8 @@ export const useStanding = () => {
     if (calendar.outside) return outsideStanding(calendar.outside)
     const owner = ownerName(calendar)
     if (!calendar.may_write_all) return owner ? __('From {0}, to read', [owner]) : __('To read')
-    if (owner) return __('From {0}', [owner])
+    //// The calendar's own « From »: for the other applications of the site it is a date's (« À partir du »).
+    if (owner) return __('From {0}', [owner], 'Calendars')
     const people = calendar.share_with ?? []
     if (!people.length) return __('Only you')
     const [person] = people
