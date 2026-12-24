@@ -26563,6 +26563,16 @@ msgctxt "Calendar view"
 msgid "Agenda"
 msgstr "Liste"
 
+#: frontend/neoffice-calendar-i18n.ts
+#, python-brace-format
+msgctxt "Calendar view"
+msgid "From {0}"
+msgstr "Dès {0}"
+
+#: frontend/neoffice-calendar-i18n.ts
+msgid "Nothing planned in this period."
+msgstr "Rien de prévu sur cette période."
+
 #: frontend/src/apps/meet/components/PeopleParticipantTile.vue:48
 msgctxt "Meet notes"
 msgid "Agreed"
@@ -47735,6 +47745,22 @@ msgstr "Partage de calendrier local"
 msgctxt "Calendars"
 msgid "Modify"
 msgstr "Modifier"
+
+#: frontend/src/apps/calendar/composables/useStanding.ts:25
+#, python-brace-format
+msgctxt "Calendars"
+msgid "From {0}"
+msgstr "De {0}"
+
+#: frontend/src/apps/calendar/components/Settings/CalendarsSettings.vue:7
+msgctxt "Calendars"
+msgid "New"
+msgstr "Nouveau"
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:19
+msgctxt "Calendars"
+msgid "just now"
+msgstr "à l'instant"
 
 #: frontend/src/apps/calendar/components/Modals/ShareCalendarModal.vue:26
 msgid "Add a colleague"

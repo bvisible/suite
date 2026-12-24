@@ -21,8 +21,6 @@ import type { SearchCalendarEventsWithSharedInput } from '@/apps/calendar/client
 //// Neoffice — the dates of the ERP (tasks, reminders, bookings, leaves...) read-only in the calendar (maintenance#1428).
 import { erpEventRoute } from '@/apps/calendar/utils/erpDates'
 import { LATE_COLOR } from '@/apps/calendar/utils/palette'
-// //// Neoffice — the reader's clock (maintenance#1321).
-import { usesMeridiem } from '@/neoffice/clock'
 
 import '@/apps/calendar/neodeskLook.css' //// Neoffice — Neodesk's look: the title in Forum, today in clay (board 11)
 
@@ -50,7 +48,8 @@ import {
 import { draggedDuration, fromEventZone, shiftedMasterStart } from '@/apps/calendar/utils/datetime'
 import { eventRowId, sameEvent, serverEventId } from '@/apps/calendar/utils/eventIdentity'
 import { eventPeople, eventPlace, eventRowDescription } from '@/apps/calendar/utils/eventMeta'
-import { eventLastDay, isAllDayEvent } from '@/apps/calendar/utils/eventTime'
+//// Neoffice — and gridClock, the reader's clock for the grid.
+import { eventLastDay, gridClock, isAllDayEvent } from '@/apps/calendar/utils/eventTime'
 //// Neoffice — upstream's weekSpanLabel import is gone with headerTitle: see `title` below (board 11).
 import { gridEventFields, type GridEvent } from '@/apps/calendar/utils/eventWrite'
 import { rememberCalendarView } from '@/apps/calendar/utils/lastView'
@@ -91,11 +90,11 @@ const route = useRoute()
 const router = useRouter()
 
 const calendarRef = useTemplateRef('calendar')
-//// Neoffice — the grid's hours on the reader's clock: frappe-ui draws `3 pm` unless told `24h` (maintenance#1321).
 const calendarConfig = {
   isEditMode: true,
   enableShortcuts: false,
-  timeFormat: usesMeridiem(dayjs()) ? '12h' : '24h',
+  //// Neoffice — the grid's hours on the reader's clock: frappe-ui draws `3 pm` unless told `24h` (maintenance#1321).
+  timeFormat: gridClock(),
 }
 
 const mobileDate = ref(routeDate(route.params).format('YYYY-MM-DD'))

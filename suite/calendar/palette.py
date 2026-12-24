@@ -10,7 +10,7 @@
 # ////
 # //// Red and bright orange are not here on purpose: they say that something is late.
 # //// The hexes were measured (OKLab, light and dark): the two closest are 11 apart, against 3 before. The design
-# //// system keeps the same table (readme §6.29).
+# //// system keeps the same table (readme §6.30).
 # //// Remove this file the day upstream lets the server name a calendar's colour.
 from __future__ import annotations
 
