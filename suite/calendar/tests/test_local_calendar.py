@@ -311,6 +311,28 @@ class TestLocalCalendar(IntegrationTestCase):
             )
         queued.assert_not_called()
 
+    def test_the_people_of_a_new_event_keep_their_names(self):
+        # The form writes a person's name as it read it, `_name`: a new event kept their address in its place, and the
+        # page then made a name out of the address.
+        from suite.calendar.api import edit_calendar_event
+        from suite.calendar.doctype.calendar_event.calendar_event import add_calendar_event
+
+        people = [
+            {"email": DESK, "_name": "Heidi Exemple", "participation_status": "ACCEPTED"},
+            {"email": "compta@example.com"},
+        ]
+        when = {"start": "2026-10-12T09:00:00", "duration": "PT1H", "time_zone": ZURICH}
+        event = add_calendar_event(self.account, title="Avec des noms", participants=people, **when)
+
+        def names():
+            row = next(row for row in _events(self.account) if row["id"] == event)
+            return {person["email"]: person["_name"] for person in row["participants"]}
+
+        kept = {DESK: "Heidi Exemple", "compta@example.com": "compta@example.com"}
+        self.assertEqual(names(), kept)
+        edit_calendar_event(self.account, event, title="Toujours avec des noms")
+        self.assertEqual(names(), kept)
+
     def test_a_search_by_person_or_by_place_finds_those_events_alone(self):
         from suite.calendar.api import search_calendar_events_with_shared
         from suite.calendar.doctype.calendar_event.calendar_event import add_calendar_event

@@ -679,7 +679,9 @@ def participants_map(participants: list[dict] | None = None) -> dict[str, dict] 
 
             result[uid] = {
                 "@type": "Participant",
-                "name": participant.get("name") or email,
+                # //// Neoffice — `_name`, as the form writes it: upstream reads it when an event is edited (_with_name), not
+                # //// when it is made, and every new event kept the address of its people for their name (24.12.2026).
+                "name": participant.get("name") or participant.get("_name") or email,
                 "sendTo": send_to,
                 "scheduleId": schedule_id,
                 "calendarAddress": calendar_address,
