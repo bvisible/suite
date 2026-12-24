@@ -1,1 +1,0 @@
-import{t as e}from"./copies-SRAXdG-O.js";export{e as copyEntries};
