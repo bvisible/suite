@@ -24,7 +24,7 @@ const protocols = new Set([
 //// the ERP, sharing a calendar and the mailbox guard (Calendar), the Séance notes (Meet), the cockpit bridge. The contract layer has no route
 //// for them yet; a route is the way out, one owner at a time, and this list the map of what is left.
 const forkDirectCalls = new Set([
-  'apps/calendar/components/Modals/CalendarSharing.vue',
+  'apps/calendar/components/Modals/ShareCalendarModal.vue',
   'apps/calendar/components/Settings/PrivateAddress.vue',
   'apps/calendar/composables/useNeofficeDates.ts',
   'apps/calendar/router.ts',

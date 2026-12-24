@@ -25,9 +25,12 @@ def before_insert(doc, method: str | None = None) -> None:
 
 
 def on_trash(doc, method: str | None = None) -> None:
+    from suite.calendar.shares import forget_person  # //// Neoffice — see below.
     from suite.drive.install import on_user_trash
     from suite.mail.events import delete_account, delete_user_accounts, delete_user_settings
 
+    # //// Neoffice — the calendars colleagues shared with them (suite/calendar/shares.py): that link would refuse it.
+    forget_person(doc.name)
     on_user_trash(doc, method)
     delete_account(doc, method)
     delete_user_accounts(doc, method)

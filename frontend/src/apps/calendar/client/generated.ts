@@ -298,6 +298,7 @@ export type GetCalendarsWithSharedOutputCalendarRow = {
   color_dark?: string
   virtual?: number
   empty?: number
+  owner_name?: string
 }
 
 export type GetCalendarsWithSharedInput = { account: string; erp_dates?: number }

@@ -311,10 +311,37 @@ class TestLocalCalendar(IntegrationTestCase):
             )
         queued.assert_not_called()
 
-    def test_sharing_finds_nobody_to_share_with(self):
-        from suite.calendar.doctype.calendar.calendar import get_shareable_principals
+    def test_a_search_by_person_or_by_place_finds_those_events_alone(self):
+        from suite.calendar.api import search_calendar_events_with_shared
+        from suite.calendar.doctype.calendar_event.calendar_event import add_calendar_event
 
-        self.assertEqual(get_shareable_principals(self.account), [])
+        when = {"start": "2026-10-12T09:00:00", "duration": "PT1H", "time_zone": ZURICH}
+        lucie = {"email": "lucie@example.com", "name": "Lucie Exemple", "roles": {"attendee": True}}
+        add_calendar_event(self.account, title="Recherche avec Lucie", participants=[lucie], **when)
+        add_calendar_event(self.account, title="Recherche au dépôt", locations=[{"name": "Hangar 7"}], **when)
+
+        def found(text=None, **filters):
+            events = search_calendar_events_with_shared(self.account, text, time_zone=ZURICH, filters=filters)
+            return sorted(event["title"] for event in events if event["title"].startswith("Recherche"))
+
+        self.assertEqual(found(attendee="lucie"), ["Recherche avec Lucie"])
+        self.assertEqual(found("Lucie Exemple"), ["Recherche avec Lucie"])
+        self.assertEqual(found("hangar"), ["Recherche au dépôt"])
+        self.assertEqual(found(organizer=DESK), ["Recherche au dépôt", "Recherche avec Lucie"])
+        self.assertEqual(found(organizer="lucie"), [])
+
+    def test_a_change_that_names_no_uid_keeps_the_events(self):
+        from suite.calendar.doctype.calendar_event.calendar_event import (
+            add_calendar_event,
+            update_calendar_event,
+        )
+
+        when = {"start": "2026-10-12T09:00:00", "duration": "PT1H", "time_zone": ZURICH}
+        event = add_calendar_event(self.account, title="Avant", **when)
+        uid = next(row["uid"] for row in _events(self.account) if row["id"] == event)
+        update_calendar_event(self.account, event, title="Après", **when)
+        changed = next(row for row in _events(self.account) if row["id"] == event)
+        self.assertEqual((changed["title"], changed["uid"]), ("Après", uid))
 
     def test_a_calendar_is_added_renamed_hidden_and_removed_with_its_events(self):
         from suite.calendar.api import get_calendars

@@ -67,7 +67,7 @@ describe('the calendars in the Neoffice menu', () => {
   it("lists one's own, those shared with me and those from outside together, one mark a row", () => {
     store.calendars.data = [
       cal('Personal'),
-      cal('Board', { share_with: ['paul'] }),
+      cal('Board', { share_with: [{ _name: '' }] }),
       cal('Sales', { account: 'marie', owner_name: 'Marie', may_write_all: 0 }),
       cal('Workshop', { account: 'paul', owner_name: 'Paul' }),
       cal('Desk', { account: 'team' }),

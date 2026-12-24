@@ -27,6 +27,7 @@ from dateutil import rrule
 from frappe import _
 from frappe.utils import get_system_timezone
 
+from suite.calendar import shares
 from suite.calendar.palette import COLORS
 
 LOCAL_PREFIX = "local-"
@@ -118,7 +119,8 @@ def local_account_user(
     raise_exception: bool = False,
     ignore_permissions: bool = False,
 ) -> str | None:
-    """The owner of a local account, under the same rules as a mail account's (get_user_for_jmap_account)."""
+    """Who a call on a local account acts as, under the same rules as a mail account's (get_user_for_jmap_account): its
+    owner, or whoever asks when the owner shares a calendar with them. None, or refused, for anybody else."""
 
     from suite.utils.user import is_administrator, is_system_manager
 
@@ -129,12 +131,14 @@ def local_account_user(
         return None
 
     user = frappe.session.user
-    if (
-        user == owner
-        or ignore_permissions
-        or is_administrator(user)
-        or (allow_system_manager and is_system_manager(user))
-    ):
+    if user == owner or ignore_permissions:
+        return owner
+    # Somebody the owner shares a calendar with acts as themselves, as on the mail server: the connection then holds
+    # what they are given and nothing else (guest.py). Asked before the System Manager's right to act on any account,
+    # who would otherwise see all of a calendar given to them to read.
+    if shares.given_to(user, account):
+        return user
+    if is_administrator(user) or (allow_system_manager and is_system_manager(user)):
         return owner
 
     if raise_exception:
@@ -147,26 +151,37 @@ def local_account_user(
 
 
 def get_local_connection(account: str, ignore_permissions: bool = False) -> LocalJMAPConnection | None:
-    """The records of a local account (its owner checked), or None when the account is a mail account."""
+    """The records of a local account, those the session user may see, or None when the account is a mail account."""
 
     if not is_local_account(account):
         return None
 
     user = local_account_user(account, raise_exception=True, ignore_permissions=ignore_permissions)
-    return LocalJMAPConnection(account, user)
+    return _connection(account, user)
+
+
+def _connection(account: str, user: str) -> LocalJMAPConnection:
+    """The account as that person may see it: its owner all of it, anybody else what they are given (guest.py)."""
+
+    owner = frappe.db.get_value("Local Calendar Account", account, "user")
+    if user == owner:
+        return LocalJMAPConnection(account, owner)
+
+    from suite.calendar.guest import GuestConnection
+
+    return GuestConnection(account, owner, guest=user)
 
 
 def get_local_client(account: str, user: str | None = None, ignore_permissions: bool = False):
-    """A jmaplib client (suite.mail.jmap.SuiteJMAPClient) for a local account, its owner checked, or None when the
-    account is a mail account. `user` is who the call is for when it is not the session user: the alert sender runs
-    in a job and names the account's owner, who must be the account's owner indeed."""
+    """A jmaplib client (suite.mail.jmap.SuiteJMAPClient) for a local account, as the session user may see it
+    (local_account_user), or None when the account is a mail account. `user` is who the call is for when it is not the
+    session user: the alert sender runs in a job and names the account's owner, who must be the account's owner indeed."""
 
     if not is_local_account(account):
         return None
 
-    owner = frappe.db.get_value("Local Calendar Account", account, "user")
     if user is not None:
-        if owner != user:
+        if frappe.db.get_value("Local Calendar Account", account, "user") != user:
             frappe.throw(
                 _("Calendar account {0} does not belong to the user {1}.").format(
                     frappe.bold(account), frappe.bold(user)
@@ -174,7 +189,8 @@ def get_local_client(account: str, user: str | None = None, ignore_permissions: 
                 frappe.PermissionError,
             )
     else:
-        owner = local_account_user(account, raise_exception=True, ignore_permissions=ignore_permissions)
+        user = local_account_user(account, raise_exception=True, ignore_permissions=ignore_permissions)
+    connection = _connection(account, user)
 
     # Lazy: suite.mail.jmap imports the user-account module, which imports this one.
     from jmap import Id
@@ -183,12 +199,12 @@ def get_local_client(account: str, user: str | None = None, ignore_permissions: 
 
     from suite.mail.jmap import RETRY_POLICY, SuiteHTTPClient, SuiteJMAPClient
 
-    session = Session.from_wire(session_document(account, owner))
+    session = Session.from_wire(session_document(account, connection.user, personal=user == connection.user))
     registry = default_registry()
     client = SuiteJMAPClient(
         session,
         registry.resolve(session, Id(account), experimental=True),
-        SuiteHTTPClient(transport=LocalTransport(LocalJMAPConnection(account, owner))),
+        SuiteHTTPClient(transport=LocalTransport(connection)),
         registry=registry,
         retry_policy=RETRY_POLICY,
         default_account=Id(account),
@@ -196,21 +212,22 @@ def get_local_client(account: str, user: str | None = None, ignore_permissions: 
         session_url=API_URL,
         experimental=True,
     )
-    client.user = owner
+    client.user = user
     client.peers = [client]
     return client
 
 
-def session_document(account: str, user: str) -> dict:
-    """The JMAP session of a local account, as the mail server would hand it out: one personal, writable account that
-    has the calendars and nothing else (no mail, no principals, no blobs), so jmaplib refuses the rest by itself."""
+def session_document(account: str, user: str, personal: bool = True) -> dict:
+    """The JMAP session of a local account, as the mail server would hand it out: one writable account, personal for its
+    owner, that has the calendars and nothing else (no mail, no principals, no blobs), so jmaplib refuses the rest by
+    itself."""
 
     return {
         "capabilities": CAPABILITIES,
         "accounts": {
             account: {
                 "name": user,
-                "isPersonal": True,
+                "isPersonal": personal,
                 "isReadOnly": False,
                 "accountCapabilities": CAPABILITIES,
             }
@@ -595,6 +612,7 @@ class LocalJMAPConnection:
     def __init__(self, account: str, user: str) -> None:
         self.account = account
         self.user = user
+        self.reader = user  # who asks: the owner here, somebody they share a calendar with in guest.py
 
     @property
     def time_zone(self) -> str:
@@ -635,7 +653,24 @@ class LocalJMAPConnection:
                 }
             )
             rows = self.calendar_rows()
-        return [{**_loads(row.data), "id": row.name, "shareWith": None, "myRights": RIGHTS} for row in rows]
+        people = shares.people_of([row.name for row in rows])
+        return [
+            {
+                **_loads(row.data),
+                "id": row.name,
+                "shareWith": {
+                    user: shares.RIGHTS[level] for user, level in (people.get(row.name) or {}).items()
+                }
+                or None,
+                "myRights": RIGHTS,
+            }
+            for row in rows
+        ]
+
+    def calendars_refused(self) -> dict | None:
+        """Why the reader may not change the calendars themselves, None for the owner."""
+
+        return None
 
     def insert_calendar(self, obj: dict) -> str:
         doc = frappe.get_doc({"doctype": "Local Calendar", "account": self.account})
@@ -663,9 +698,24 @@ class LocalJMAPConnection:
             "Local Calendar Event", {"name": id, "account": self.account}, ["name", "data"], as_dict=True
         )
 
+    def seen(self, row) -> dict | None:
+        """An event as the reader sees it, None when it is not for them."""
+
+        return {**_loads(row.data), "id": row.name}
+
     def event(self, id: str) -> dict | None:
         row = self.event_row(id)
-        return {**_loads(row.data), "id": row.name} if row else None
+        return self.seen(row) if row else None
+
+    def stored(self, id: str) -> dict | None:
+        """An event the reader sees, as it is kept: what a change is applied to."""
+
+        return self.event(id)
+
+    def event_refused(self, event: dict) -> dict | None:
+        """Why the reader may not write this event, None for the owner."""
+
+        return None
 
     def store_event(self, obj: dict, id: str | None = None) -> str:
         check_rule(obj, self.time_zone)
@@ -729,14 +779,20 @@ def calendar_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
         "destroyed": [],
         "notDestroyed": {},
     }
+    if refused := connection.calendars_refused():
+        for given, answered in (
+            ("create", "notCreated"),
+            ("update", "notUpdated"),
+            ("destroy", "notDestroyed"),
+        ):
+            result[answered] = {id: refused for id in arguments.get(given) or []}
+        return result
     known = {calendar["id"]: calendar for calendar in connection.calendars()}
 
     for creation_id, obj in (arguments.get("create") or {}).items():
-        if obj.get("shareWith"):
-            result["notCreated"][creation_id] = {
-                "type": "forbidden",
-                "description": _("Sharing needs a mail account."),
-            }
+        people = _people(obj.get("shareWith"))
+        if why := shares.refusal(connection.user, None, people):
+            result["notCreated"][creation_id] = {"type": "invalidProperties", "description": why}
             continue
         calendar = {
             "description": "",
@@ -750,20 +806,22 @@ def calendar_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
             "isDefault": False,
         }
         result["created"][creation_id] = {"id": connection.insert_calendar(calendar)}
+        if people:
+            shares.replace(result["created"][creation_id]["id"], people)
 
     for id, patch in (arguments.get("update") or {}).items():
         if id not in known:
             result["notUpdated"][id] = {"type": "notFound"}
             continue
-        if patch.get("shareWith") or any(key.startswith("shareWith/") for key in patch):
-            result["notUpdated"][id] = {
-                "type": "forbidden",
-                "description": _("Sharing needs a mail account."),
-            }
-            continue
         calendar = apply_patch(
-            dict(known[id]), {key: value for key, value in patch.items() if key != "myRights"}
+            copy.deepcopy(known[id]), {key: value for key, value in patch.items() if key != "myRights"}
         )
+        if any(key.split("/")[0] == "shareWith" for key in patch):
+            people = _people(calendar.get("shareWith"))
+            if why := shares.refusal(connection.user, id, people):
+                result["notUpdated"][id] = {"type": "invalidProperties", "description": why}
+                continue
+            shares.replace(id, people)
         connection.save_calendar(id, calendar)
         if patch.get("isDefault"):
             connection.set_only_default(id)
@@ -790,6 +848,12 @@ def calendar_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
     return result
 
 
+def _people(share_with: dict | None) -> dict[str, str]:
+    """`shareWith` as the levels kept here; somebody given nothing to read is not given the calendar."""
+
+    return {user: level for user, rights in (share_with or {}).items() if (level := shares.level_of(rights))}
+
+
 def _remove_calendar_from_events(
     connection: LocalJMAPConnection, calendar_id: str, remove_events: bool
 ) -> None:
@@ -812,11 +876,13 @@ def _remove_calendar_from_events(
 
 
 def participant_identity_get(connection: LocalJMAPConnection, arguments: dict) -> dict:
-    user = frappe.db.get_value("User", connection.user, ["full_name", "email"], as_dict=True) or {}
+    # Whoever asks, by their own address: an event somebody adds in a colleague's calendar is called by them.
+    reader = connection.reader
+    user = frappe.db.get_value("User", reader, ["full_name", "email"], as_dict=True) or {}
     identity = {
         "id": "local",
-        "name": user.get("full_name") or connection.user,
-        "calendarAddress": f"mailto:{(user.get('email') or connection.user).lower()}",
+        "name": user.get("full_name") or reader,
+        "calendarAddress": f"mailto:{(user.get('email') or reader).lower()}",
         "isDefault": True,
     }
     return {"accountId": connection.account, "state": STATE, "list": [identity], "notFound": []}
@@ -825,7 +891,8 @@ def participant_identity_get(connection: LocalJMAPConnection, arguments: dict) -
 def event_get(connection: LocalJMAPConnection, arguments: dict) -> dict:
     ids = arguments.get("ids")
     if ids is None:
-        ids = frappe.get_all("Local Calendar Event", filters={"account": connection.account}, pluck="name")
+        rows = frappe.get_all("Local Calendar Event", {"account": connection.account}, ["name", "data"])
+        ids = [row.name for row in rows if connection.seen(row)]
 
     found, not_found = [], []
     for id in ids:
@@ -861,14 +928,28 @@ def _matches(event: dict, condition: dict | None) -> bool:
         return False
     if (uid := condition.get("uid")) and event.get("uid") != uid:
         return False
-    for key in ("title", "description"):
-        if (needle := condition.get(key)) and str(needle).lower() not in str(event.get(key) or "").lower():
-            return False
-    if needle := condition.get("text"):
-        haystack = " ".join(str(event.get(key) or "") for key in ("title", "description")).lower()
-        if str(needle).lower() not in haystack:
-            return False
-    return True
+    words = _words_of(event)
+    if any(
+        (needle := condition.get(key)) and str(needle).lower() not in words[key]
+        for key in ("title", "description", "location", "owner", "attendee")
+    ):
+        return False
+    needle = condition.get("text")
+    return not needle or str(needle).lower() in " ".join(words.values())
+
+
+def _words_of(event: dict) -> dict[str, str]:
+    """What an event says, by the condition of a search that reads it. `text` reads all of it, as on the mail server."""
+
+    people = (event.get("participants") or {}).values()
+    said = {
+        "title": [event.get("title")],
+        "description": [event.get("description")],
+        "location": [place.get("name") for place in (event.get("locations") or {}).values()],
+        "owner": [event.get("organizerCalendarAddress")],
+        "attendee": [person.get(key) for person in people for key in ("name", "calendarAddress", "email")],
+    }
+    return {key: " ".join(str(word) for word in words if word).lower() for key, words in said.items()}
 
 
 def _bounds(condition: dict | None) -> tuple[datetime | None, datetime | None]:
@@ -905,7 +986,9 @@ def event_query(connection: LocalJMAPConnection, arguments: dict) -> dict:
     for row in rows:
         if after and row.range_end and row.range_end <= _naive_utc(after):
             continue
-        event = {**_loads(row.data), "id": row.name}
+        event = connection.seen(row)
+        if not event:
+            continue
         if event.get("recurrenceRule") or event.get("recurrenceOverrides"):
             instances = occurrences(event, after, before, fallback)
             if expand:
@@ -967,6 +1050,9 @@ def event_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
     }
 
     for creation_id, obj in (arguments.get("create") or {}).items():
+        if refused := connection.event_refused(obj):
+            result["notCreated"][creation_id] = refused
+            continue
         try:
             event = _with_calendar(connection, {**obj, "sequence": int(obj.get("sequence") or 0)})
             parse_local(event["start"])
@@ -977,14 +1063,23 @@ def event_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
 
     for id, patch in (arguments.get("update") or {}).items():
         base_id, recurrence_id = split_id(id)
-        event = connection.event(base_id)
+        event = connection.stored(base_id)
         if not event:
             result["notUpdated"][id] = {"type": "notFound"}
             continue
+        if refused := connection.event_refused(event):
+            result["notUpdated"][id] = refused
+            continue
+        # An event keeps its uid for life (RFC 8984 §4.1.2). A caller that names none sends an empty one, and an event
+        # without a uid is left out of every list: it was gone from the screen after such a change.
+        patch = {key: value for key, value in patch.items() if key != "uid"}
         if recurrence_id:  # an occurrence's own update is an exception of its series
             patch = {f"recurrenceOverrides/{recurrence_id}/{key}": value for key, value in patch.items()}
         try:
             changed = apply_patch(event, dict(patch))
+            if refused := connection.event_refused(changed):
+                result["notUpdated"][id] = refused
+                continue
             if "sequence" not in patch:
                 changed["sequence"] = int(changed.get("sequence") or 0) + 1
             connection.store_event(_with_calendar(connection, changed), base_id)
@@ -994,9 +1089,12 @@ def event_set(connection: LocalJMAPConnection, arguments: dict) -> dict:
 
     for id in arguments.get("destroy") or []:
         base_id, recurrence_id = split_id(id)
-        event = connection.event(base_id)
+        event = connection.stored(base_id)
         if not event:
             result["notDestroyed"][id] = {"type": "notFound"}
+            continue
+        if refused := connection.event_refused(event):
+            result["notDestroyed"][id] = refused
             continue
         if recurrence_id:
             connection.store_event(

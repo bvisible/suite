@@ -108,7 +108,9 @@ export const userStore = defineStore('calendar-user', () => {
   )
   //// Neoffice — no mail identity to list on a calendar kept in Neoffice: `mailAccount` is false there (maintenance#1387).
   const identities = useQuery(api.mail.identities.list, mailAccount)
-  const participantIdentities = useQuery(api.mail.participantIdentities.list, mailAccount)
+  //// Neoffice — but there is one who organizes what is written there: `account`, whichever it is. Asked of a mail account
+  //// only (the merge of v0.1.0), no event could be saved on a calendar kept in Neoffice.
+  const participantIdentities = useQuery(api.mail.participantIdentities.list, account)
   const calendarQuery = useQuery(api.calendar.calendars.list, calendarListParams)
   //// Neoffice — each row as the server sends it, its switch included, a calendar of somebody else's or from outside too
   //// (suite/calendar/shown.py): upstream kept those in this browser.
@@ -164,7 +166,8 @@ export const userStore = defineStore('calendar-user', () => {
           description:
             cal.account === accountId.value
               ? undefined
-              : (accounts.find((a) => a.id === cal.account)?._name ?? undefined),
+              : //// Neoffice — the colleague who shares it, by name (suite/calendar/api, _calendar_rows).
+                (cal.owner_name ?? accounts.find((a) => a.id === cal.account)?._name ?? undefined),
           value: cal.name,
           account: cal.account,
           color: calendarColor(calendars.data, cal.name),

@@ -203,6 +203,8 @@ class CalendarRow(TypedDict):
     color_dark: NotRequired[str]
     virtual: NotRequired[int]
     empty: NotRequired[int]
+    # //// Neoffice — whose it is, when a colleague shares it (suite/calendar/api, _calendar_rows).
+    owner_name: NotRequired[str]
 
 
 class CalendarCreate(BaseModel):

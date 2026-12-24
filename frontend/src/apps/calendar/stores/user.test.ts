@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
+import { api } from '@/api' //// Neoffice — see « who may organize ».
 import { userStore } from '@/apps/calendar/stores/user'
 import type { CalendarRow } from '@/apps/calendar/utils/calendars'
 
@@ -9,7 +10,9 @@ const server = vi.hoisted(() => {
   const calendars: CalendarRow[] = []
   //// Neoffice — what the page writes, see « which calendars are drawn ».
   const update = vi.fn(async (_door: unknown, _input: unknown) => undefined)
-  return { calendars, update }
+  //// Neoffice — of whom each list is asked, see « who may organize ».
+  const asked = new Map<unknown, unknown>()
+  return { calendars, update, asked }
 })
 
 vi.mock('@/api', async (original) => {
@@ -18,11 +21,14 @@ vi.mock('@/api', async (original) => {
     ...actual,
     //// Neoffice — see above.
     client: { mutation: server.update },
-    useQuery: (query: unknown) =>
-      reactive({
+    //// Neoffice — `input`: see above.
+    useQuery: (query: unknown, input: unknown) => {
+      server.asked.set(query, input)
+      return reactive({
         data: query === actual.api.calendar.calendars.list ? server.calendars : undefined,
         refetch: vi.fn().mockResolvedValue(undefined),
-      }),
+      })
+    }, //// Neoffice — a body, to keep what was asked.
   }
 })
 
@@ -78,6 +84,29 @@ describe('organizerIdentity', () => {
       [identity('b@x.io'), identity('a@x.io')],
     )
     expect(store.organizerIdentity?.email).toBe('a@x.io')
+  })
+})
+
+//// Neoffice — a calendar kept in Neoffice has no mail identity, but its person organizes what they write there: without
+//// that list, the event form could not be saved.
+describe('who may organize', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  const accountAsked = (query: unknown) => {
+    const input = server.asked.get(query)
+    return typeof input === 'function' ? input() : input
+  }
+
+  it('is asked of a calendar kept in Neoffice too, which has no mail identity', () => {
+    userStore().resolveAccount([], undefined, 'local-1')
+    expect(accountAsked(api.mail.participantIdentities.list)).toEqual({ account: 'local-1' })
+    expect(accountAsked(api.mail.identities.list)).toBe(false)
+  })
+
+  it('is asked of the mail account of who has one', () => {
+    const account = { id: 'acc', _name: 'me@x.io', is_personal: true }
+    userStore().resolveAccount([account], undefined, 'local-1')
+    expect(accountAsked(api.mail.participantIdentities.list)).toEqual({ account: 'acc' })
+    expect(accountAsked(api.mail.identities.list)).toEqual({ account: 'acc' })
   })
 })
 

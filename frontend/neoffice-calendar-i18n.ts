@@ -246,9 +246,11 @@ export function neofficeCalendarI18n(): Plugin {
     name: 'neoffice-calendar-i18n',
     enforce: 'pre',
     transform(code, id) {
-      // the SFC itself, before the Vue plugin splits it: its ?vue&type=… parts are already compiled
-      if (id.includes('?')) return null
-      const match = id.match(CALENDAR_DIR)
+      // the SFC itself, before the Vue plugin splits it: its ?vue&type=… parts are already compiled. The development
+      // server names a file of node_modules with its version (?v=…): it is the same file.
+      const file = id.replace(/\?v=[\da-f]+$/, '')
+      if (file.includes('?')) return null
+      const match = file.match(CALENDAR_DIR)
       if (!match || !CALENDAR_REWRITES[match[1]]) return null
       const { code: out, missing } = rewriteCalendarFile(match[1], code)
       if (missing) {

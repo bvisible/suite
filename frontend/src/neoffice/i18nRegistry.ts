@@ -852,6 +852,7 @@ export function neofficeI18nRegistry(): void {
   __('Override Reasons')
   __('Overview')
   __('Owner')
+  __('Owner Name')
   __('Ownership')
   __('OwnershipRecord')
   __('Page')

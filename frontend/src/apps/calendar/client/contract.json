@@ -1412,6 +1412,10 @@
               "empty": {
                 "title": "Empty",
                 "type": "integer"
+              },
+              "owner_name": {
+                "title": "Owner Name",
+                "type": "string"
               }
             },
             "required": [

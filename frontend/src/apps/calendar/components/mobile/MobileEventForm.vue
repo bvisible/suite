@@ -220,9 +220,10 @@
           </template>
           <template v-else>
             <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-3 pt-1">
+              <!-- //// Neoffice — `ownAccount`: the people the person knows (upstream: event.account). //// -->
               <ParticipantSelector
                 v-model="event.participants"
-                :account="event.account"
+                :account="ownAccount"
                 :display-participants="participants"
                 label=""
                 variant="inline"
@@ -383,6 +384,8 @@ const {
   conflicts = [],
 } = defineProps<{
   event: any
+  //// Neoffice — see the participants.
+  ownAccount: string
   title: string
   isNew: boolean
   disableSave: boolean

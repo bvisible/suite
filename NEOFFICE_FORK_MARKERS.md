@@ -210,13 +210,16 @@ to fetch. At a merge: keep the file whole.
 #### `suite/calendar/doctype/local_calendar_account/local_calendar_account.json`
 #### `suite/calendar/doctype/local_calendar/local_calendar.json`
 #### `suite/calendar/doctype/local_calendar_event/local_calendar_event.json`
-**Entirely ours — three new DocTypes, no upstream equivalent** (maintenance#1387).
+#### `suite/calendar/doctype/local_calendar_share/local_calendar_share.json`
+**Entirely ours — four new DocTypes, no upstream equivalent** (maintenance#1387).
 They keep the calendar of a desk user who has no mailbox, where upstream keeps every
 calendar on the mail server: the account of that user, its calendars and its events, as
 JMAP objects in a `data` JSON field, with the span of an event in UTC for the period
 queries. Only `suite/calendar/local.py` reads or writes them, after checking the owner;
-no role but System Manager has a permission on them. Each JSON's `description` carries
-the marker. A merge leaves them alone: nothing upstream has these paths.
+no role but System Manager has a permission on them. Since 24.12.2026 the fourth holds who
+a calendar is given to, to see or to modify: `suite/calendar/shares.py` keeps the list and
+`suite/calendar/guest.py` is what somebody invited reads and writes. Each JSON's
+`description` carries the marker. A merge leaves them alone: nothing upstream has these paths.
 
 #### `suite/mail/doctype/user_account/user_account.py`, `suite/mail/api/account.py`
 Ours (maintenance#1387): the account of a desk user without a mailbox is a *Local Calendar Account*, not a JMAP
@@ -606,8 +609,8 @@ the row and say why; never delete a row to get a green run.
 | `suite/hooks.py` | absent | `"from_route": "/home"` | 15.12.2026: `/home` is the reader's own home (the desk's « Mon espace », answered by the Neoffice theme), never Suite's: Suite's home is `/suite/home`. Upstream's route rule for `/home` must not come back. |
 | `suite/composition/redirects.py` | absent | `"/home"\)` | 15.12.2026: no redirect row leads to `/home` (it sent « Ouvrir Suite » to the shop); the launcher and the old product pages lead to `/suite/home`, whose stop row keeps `/suite` from looping on it. |
 | `frontend/src/router/index.ts` | absent | `startPath = '/home'` | 15.12.2026: Suite's start page is `/suite/home`; a full load of `/home` opens the desk, not this app. |
-| `frontend/src/apps/calendar/components/Modals/CalendarModal.vue` | present | `<CalendarSharing` | 16.12.2026: sharing a calendar with a colleague is ours (upstream has no screen for it); the v0.1.0 merge replaced the dialog that held it and the screen went away while the server methods stayed. |
-| `frontend/src/apps/calendar/components/AppSidebar.vue` | present | `sharedWith\(calendar\)` | 16.12.2026: one's own shared calendar says so in the sidebar; the v0.1.0 merge dropped the mark with the sharing dialog. |
+| `frontend/src/apps/calendar/components/Settings/CalendarsSettings.vue` | present | `<ShareCalendarModal` | sharing a calendar with a colleague is ours (upstream has no screen for it): since 24.12.2026 a window opened from the calendar's row in the settings, a calendar kept in Neoffice included. On 16.12.2026 it lived in CalendarModal.vue, and the v0.1.0 merge replaced that dialog: the screen went away while the server methods stayed. |
+| `frontend/src/apps/calendar/components/AppSidebar.vue` | present | `useCalendarMenu\(` | whose a calendar is and who it is shared with is said in the menu: since 24.12.2026 by useCalendarMenu.ts and useStanding.ts, for this sidebar and for the Neoffice menu that takes its place. The v0.1.0 merge had dropped the mark with the sharing dialog (16.12.2026). |
 | `frontend/src/boot/config.ts` | present | `setConfig\('resourceFetcher'` | 16.12.2026: our `createResource` calls (calendar sharing and feed, ERP dates, menu search) answered the app's page once upstream dropped the line. |
 | `suite/composition/welcome.py` | absent | `return bool\(frappe\.defaults\.get_user_default\(NEEDS_WELCOME` | 16.12.2026: no welcome screen; upstream's line would send every new account to /suite/welcome again. |
 | `suite/drive/_core/roots.py` | present | `organization = None` | 16.12.2026: an account that may not read the common folder (a portal account) keeps its own files; upstream refuses the whole answer and /drive shows grey bars. |

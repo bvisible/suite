@@ -4,6 +4,7 @@
 //// Neoffice — added DocType (no upstream equivalent): a calendar of a Local Calendar Account, kept as the mail server would answer it (JMAP Calendar object in `data`), maintenance#1387.
 //// Neoffice — added DocType (no upstream equivalent): an event of a Local Calendar Account, kept as the mail server would answer it (JMAP CalendarEvent object in `data`, series and their exceptions included), with the span it covers in UTC for the period queries (maintenance#1387).
 //// Neoffice — added DocType (no upstream equivalent): the calendar account of a desk user who has no mailbox, whose calendars and events are kept in Frappe instead of the mail server (maintenance#1387, suite/calendar/local.py).
+//// Neoffice — added DocType (no upstream equivalent): a colleague a Local Calendar is shared with, and whether they may change what is written in it (suite/calendar/shares.py).
 
 # Same word in French (or a protocol, a colour name, an address pattern): nothing to translate (14.10.2026, the merge's pass).
 Contact
@@ -71,3 +72,9 @@ Questions
 {0} min {1}
 E-mail
 {0} sites
+
+# The same in French: three colours of a calendar and three services (24.12.2026).
+Google, Outlook, Apple
+Olive
+Taupe
+Violet

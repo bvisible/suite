@@ -15,6 +15,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from suite.calendar import shares
 from suite.calendar.external import EXTERNAL_ACCOUNT, calendars_for
 
 KEY = "suite_calendars_shown"
@@ -73,4 +74,6 @@ def _is_given(account: str, id: str) -> bool:
 
     if account == EXTERNAL_ACCOUNT:
         return any(calendar.name == id for calendar in calendars_for(frappe.session.user))
-    return bool(is_jmap_account_belongs_to_user(account))
+    return bool(is_jmap_account_belongs_to_user(account)) or id in shares.levels_for(
+        frappe.session.user, account
+    )

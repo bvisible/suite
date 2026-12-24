@@ -43,6 +43,8 @@ import { raiseToast } from '@/apps/calendar/utils'
 import {
   canEditEvent,
   calendarColor as colorOf,
+  //// Neoffice — see handleUpdateEvent.
+  isKeptInNeoffice,
   onShownCalendar,
 } from '@/apps/calendar/utils/calendars'
 import { draggedDuration, fromEventZone, shiftedMasterStart } from '@/apps/calendar/utils/datetime'
@@ -822,7 +824,11 @@ const handleUpdateRecurringEvent = (scope: RecurringScope) => {
 
 const handleUpdateEvent = () => {
   //// Neoffice — nor is there anyone to notify from a calendar kept in Neoffice (maintenance#1387).
-  if (!store.isLocal && hasParticipantsOtherThanUser.value && !eventToBeUpdated.isDraft)
+  if (
+    !isKeptInNeoffice(eventToBeUpdated.account) &&
+    hasParticipantsOtherThanUser.value &&
+    !eventToBeUpdated.isDraft
+  )
     showNotifyModal.value = true
   else submitEvent(false)
 }

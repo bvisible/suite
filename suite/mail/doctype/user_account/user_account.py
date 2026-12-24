@@ -156,6 +156,38 @@ def get_user_personal_jmap_account(user: str | None = None, raise_exception: boo
         )
 
 
+# //// Neoffice — added function: whose an account of the session is, for the calendars shared in it (24.12.2026).
+def get_colleagues_jmap_accounts(user: str | None = None) -> dict[str, str]:
+    """The accounts in the user's session that are somebody else's own, who shares something with them, and that person's
+    name: not theirs, and not a team's, which belongs to nobody. Empty when their own cannot be told apart."""
+
+    user = user or frappe.session.user
+    own = get_user_personal_jmap_account(user)
+    others = [account for account in get_user_jmap_accounts(user) if account != own] if own else []
+    if not others:
+        return {}
+    colleagues = frappe.db.get_all(
+        "JMAP Account", {"is_personal": 1, "name": ("in", others)}, ["name", "_name"]
+    )
+    users = {
+        row.username: row.user
+        for row in frappe.db.get_all(
+            "User Settings",
+            {"username": ("in", [account._name for account in colleagues] or [""])},
+            ["username", "user"],
+        )
+    }
+    return {
+        account.name: (
+            frappe.get_cached_value("User", users[account._name], "full_name")
+            if account._name in users
+            else ""
+        )
+        or account._name
+        for account in colleagues
+    }
+
+
 def get_username(user: str) -> str | None:
     """The user's login on the mail server."""
 
@@ -275,6 +307,9 @@ def get_account_apps(user: str | None = None) -> dict[str, dict[str, bool]]:
     personal = get_user_personal_jmap_account(user)
     others = [account for account in accounts if account != personal]
     apps = {account: {"mail": True, "calendar": True} for account in accounts if account == personal}
+    # //// Neoffice — a calendar a colleague lets them modify is in their own list (suite/calendar/api): upstream put the
+    # //// colleague's whole account in the switcher for it, where nothing else is theirs.
+    colleagues = get_colleagues_jmap_accounts(user)
     try:
         if others:
             client = get_account_client(others[0])
@@ -291,7 +326,9 @@ def get_account_apps(user: str | None = None) -> dict[str, dict[str, bool]]:
             for account in others:
                 apps[account] = {
                     "mail": bool(mailboxes.get(account)),
-                    "calendar": any(
+                    # //// Neoffice — `colleagues`, see above.
+                    "calendar": account not in colleagues
+                    and any(
                         (row.get("myRights") or {}).get("mayWriteAll") for row in calendars.get(account) or []
                     ),
                 }

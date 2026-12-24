@@ -92,6 +92,15 @@ describe('canEditEvent', () => {
     expect(canEditEvent(on('elsewhere'), calendars)).toBe(true)
     expect(canEditEvent(on('shared'), undefined)).toBe(true)
   })
+
+  //// Neoffice — see canEditEvent.
+  it('keeps what a colleague marked private from the others, whatever they may write there', () => {
+    const rows = [cal('mine'), cal('theirs', { owner_name: 'Marie' })]
+    const event = (privacy: string, ...names: string[]) => ({ ...on(...names), privacy })
+    expect(canEditEvent(event('Public', 'theirs'), rows)).toBe(true)
+    expect(canEditEvent(event('Private', 'theirs'), rows)).toBe(false)
+    expect(canEditEvent(event('Private', 'mine'), rows)).toBe(true)
+  })
 })
 
 //// Neoffice — `carriedVisibility` is gone with the ticks kept in the browser (hiddenHere.test.ts, suite/calendar/shown.py).

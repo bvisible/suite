@@ -44,7 +44,12 @@ import { userStore } from '@/apps/calendar/stores/user'
 import type { ParticipantIdentity } from '@/apps/calendar/types/doctypes'
 import { getMeetUrl, getReorderedParticipants } from '@/apps/calendar/utils'
 import { defaultFreeBusy } from '@/apps/calendar/utils/availability'
-import { defaultCalendar, destinationOptions } from '@/apps/calendar/utils/calendars'
+//// Neoffice — isKeptInNeoffice: see handleSave.
+import {
+  defaultCalendar,
+  destinationOptions,
+  isKeptInNeoffice,
+} from '@/apps/calendar/utils/calendars'
 import { eventColor } from '@/apps/calendar/utils/color'
 import { inUserTimeZone } from '@/apps/calendar/utils/datetime'
 import dayjs from '@/apps/calendar/utils/dayjs'
@@ -255,7 +260,8 @@ const isDateTimeValid = computed(() => {
 })
 const { conflicts } = useAvailability({
   form: () => event,
-  account: () => event.account,
+  //// Neoffice — whether the person is free is said of their own calendars, also for an event in a colleague's.
+  account: () => store.accountId,
   uid: () => selectedEvent?.calendarEvent?.uid,
   calendars: () => calendars.data,
   ownEmails: ownAddresses,
@@ -485,14 +491,21 @@ const toggleRepeat = () => {
 
 const FIELD_ICON_SIZE = 16
 
+//// Neoffice — a new event goes in any calendar the person may write in, a colleague's too: the account goes with the
+//// choice. Upstream offered those of the open account alone. An event that exists stays in its own.
 const eventCalendar = computed({
   get: () => event.calendar_ids?.[0] && `${event.account}|${event.calendar_ids[0]}`,
-  set: (name: string) => (event.calendar_ids = [name.split('|')[1]]),
+  set: (name: string) => {
+    const [account, id] = name.split('|')
+    event.account = account
+    event.calendar_ids = [id]
+  },
 })
 
+//// Neoffice — see `eventCalendar`: every account for a new event, its own for one that exists.
 const eventCalendarOptions = computed(() =>
   destinationOptions(store.calendarOptions, eventCalendar.value).filter(
-    (option) => option.account === event.account,
+    (option) => isNew.value || option.account === event.account,
   ),
 )
 const repeatLabel = computed(() => {
@@ -770,7 +783,7 @@ const handleSave = () => {
   }
   //// Neoffice — a calendar kept in Neoffice sends no invitation: nothing to ask (maintenance#1387).
   const needsEmail =
-    !store.isLocal &&
+    !isKeptInNeoffice(event.account) &&
     (hasParticipantsOtherThanUser(selectedEvent?.calendarEvent?.participants) ||
       hasParticipantsOtherThanUser(event.participants))
   if (needsEmail) showNotifyParticipantsModal.value = true
@@ -1273,9 +1286,10 @@ const recurringScopeModalProps = computed(() => ({
               <span class="text-base font-medium">{{ __('Participants') }}</span>
               <span class="text-sm text-ink-gray-4">{{ participants.length }}</span>
             </div>
+            <!-- //// Neoffice — the people the person knows, in a colleague's calendar too (upstream: event.account). //// -->
             <ParticipantSelector
               v-model="event.participants"
-              :account="event.account"
+              :account="store.accountId"
               :display-participants="participants"
               label=""
             />
@@ -1323,10 +1337,12 @@ const recurringScopeModalProps = computed(() => ({
       <LoadingIndicator class="size-5 text-ink-gray-5" />
     </div>
   </div>
+  <!-- //// Neoffice — own-account: a calendar of somebody else's is named with its owner. -->
   <MobileEventForm
     v-else-if="show"
     v-model:calendar="eventCalendar"
     :event="event"
+    :own-account="store.accountId"
     :title="dialogTitle"
     :is-new="isNew"
     :disable-save="disableSave"

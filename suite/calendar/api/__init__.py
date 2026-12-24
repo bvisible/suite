@@ -16,8 +16,9 @@ from icalendar.prop import vRecur
 from jmap import MethodError
 from pydantic import BaseModel
 
-# //// Neoffice — the switch of a calendar that is not one's own (suite/calendar/shown.py).
-from suite.calendar import external_search, jmap_events, shown
+# //// Neoffice — the switch of a calendar that is not one's own (shown.py), and the calendars kept in Neoffice that a
+# //// colleague shares (shares.py).
+from suite.calendar import external_search, jmap_events, shares, shown
 
 # //// Neoffice — the dates of the ERP, shown as read-only calendars (maintenance#1428, suite/calendar/sources.py).
 from suite.calendar import sources as erp_sources
@@ -46,6 +47,9 @@ from suite.calendar.external import events_in_window as external_events
 
 # //// Neoffice — the colour each calendar of the list wears, said for every screen (suite/calendar/palette.py).
 from suite.calendar.palette import BY_NAME, next_color, painted
+
+# //// Neoffice — whose a calendar shared from a mailbox is.
+from suite.mail.doctype.user_account.user_account import get_colleagues_jmap_accounts
 from suite.mail.jmap import (
     format_method_error,
     get_account_client,
@@ -83,6 +87,10 @@ def _calendar_rows(account: str) -> list[dict]:
     """The account's calendars, in the shape the app reads, without seeding their reminders."""
 
     calendars = fetch_calendars(account, limit=MAX_CALENDARS)
+    # //// Neoffice — whose they are when a colleague shares them, from a calendar kept in Neoffice (shares.py) or a
+    # //// mailbox.
+    name = shares.owner_name(account) or get_colleagues_jmap_accounts().get(account)
+    owner = {"owner_name": name} if name else {}
 
     return [
         {
@@ -106,6 +114,7 @@ def _calendar_rows(account: str) -> list[dict]:
                 "include_in_availability",
             ]
         }
+        | owner  # //// Neoffice — see above.
         for cal in calendars
     ]
 
@@ -138,6 +147,9 @@ def _shared_calendars() -> list[str]:
 
     shared = []
     accounts = frappe.get_all("User Account", {"user": frappe.session.user}, pluck="account")
+    # //// Neoffice — a calendar a colleague lets the person modify is listed with the others: upstream sent them to the
+    # //// account switcher for it, as for a team's account, which still is there (get_account_apps).
+    colleagues = get_colleagues_jmap_accounts()
     if accounts:
         client = get_account_client(accounts[0])
         calendars = {}
@@ -151,7 +163,8 @@ def _shared_calendars() -> list[str]:
             shared.extend(
                 f"{account}|{row['id']}"
                 for row in rows or []
-                if not (row.get("myRights") or {}).get("mayWriteAll")
+                # //// Neoffice — `colleagues`, see above.
+                if account in colleagues or not (row.get("myRights") or {}).get("mayWriteAll")
             )
 
     frappe.cache.set_value(cache_key, shared, expires_in_sec=300)
@@ -164,7 +177,9 @@ def _with_shared(account: str, fetch) -> list:
     that also holds calendars the user can write to isn't read in full to throw most of it away."""
 
     shared: dict[str, list[str]] = {}
-    for name in _shared_calendars():
+    # //// Neoffice — and those kept in Neoffice (suite/calendar/shares.py), one to modify as well: they have no account
+    # //// switcher to be reached by. Read at each call: a calendar taken back is closed at once.
+    for name in _shared_calendars() + shares.names_given_to(frappe.session.user):
         other, calendar_id = name.split("|")
         if other != account:
             shared.setdefault(other, []).append(calendar_id)

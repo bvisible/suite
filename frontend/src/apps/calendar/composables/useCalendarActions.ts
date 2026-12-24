@@ -1,4 +1,5 @@
-import { Eye, EyeOff, Pencil, Pin, Trash2 } from 'lucide-vue-next'
+//// Neoffice — Users: a calendar is shared from here, upstream has no sharing screen.
+import { Eye, EyeOff, Pencil, Pin, Trash2, Users } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import { api, client } from '@/api'
@@ -15,6 +16,7 @@ export const useCalendarActions = () => {
   const selected = ref<CalendarRow>()
   const showEdit = ref(false)
   const showDelete = ref(false)
+  const showShare = ref(false) //// Neoffice — see `share`.
 
   const makeDefault = async (calendar: CalendarRow) => {
     await client.mutation(api.calendar.calendars.update, {
@@ -51,15 +53,36 @@ export const useCalendarActions = () => {
     showEdit.value = true
   }
 
-  const canEdit = (calendar: CalendarRow) => !!calendar.may_write_all
+  //// Neoffice — a colleague's calendar one may modify is written in, not renamed or recoloured: that is its owner's
+  //// (suite/calendar/guest.py). One of a team's account, reached by the account switcher, stays editable.
+  const canEdit = (calendar: CalendarRow) => !!calendar.may_write_all && !calendar.owner_name
 
-  const menuOptions = (calendar: CalendarRow, { visibility = false } = {}) => [
+  //// Neoffice — who one's own calendar is shared with (ShareCalendarModal.vue): upstream has no sharing screen.
+  const canShare = (calendar: CalendarRow) =>
+    canEdit(calendar) && calendar.account === store.accountId
+  const share = (calendar: CalendarRow) => {
+    selected.value = calendar
+    showShare.value = true
+  }
+
+  const menuOptions = (calendar: CalendarRow, { visibility = false, sharing = false } = {}) => [
     {
       label: __('Edit'),
       icon: Pencil,
       condition: () => canEdit(calendar),
       onClick: () => edit(calendar),
     },
+    //// Neoffice — see `share`.
+    ...(sharing
+      ? [
+          {
+            label: __('Share'),
+            icon: Users,
+            condition: () => canShare(calendar),
+            onClick: () => share(calendar),
+          },
+        ]
+      : []),
     ...(visibility
       ? [
           {
@@ -102,6 +125,10 @@ export const useCalendarActions = () => {
     create,
     edit,
     canEdit,
+    //// Neoffice — the window that shares a calendar: see `share`.
+    showShare,
+    share,
+    canShare,
     toggleVisible,
     menuOptions,
     hasMenuOptions,

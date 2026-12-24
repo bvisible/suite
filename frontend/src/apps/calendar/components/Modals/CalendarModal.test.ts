@@ -6,12 +6,10 @@ import { requireTestElement } from '@/platform/testing/dom'
 
 import CalendarModal from './CalendarModal.vue'
 
-//// Neoffice — `isLocal`: a calendar account without a mailbox has no sharing.
 //// Neoffice — `rows`: the list a new calendar's colour is taken from.
 const state = vi.hoisted(() => ({
   save: vi.fn(),
   failureToast: vi.fn(),
-  isLocal: false,
   rows: new Array<{ palette: string }>(),
 }))
 vi.mock('@/apps/calendar/stores/user', () => ({
@@ -19,15 +17,9 @@ vi.mock('@/apps/calendar/stores/user', () => ({
     accountId: 'personal',
     //// Neoffice — see `rows`.
     calendars: { data: state.rows, refetch: async () => {} },
-    //// Neoffice — see `state.isLocal`.
-    isLocal: state.isLocal,
   }),
 }))
 vi.mock('@/apps/calendar/utils', () => ({ raiseToast: vi.fn() }))
-//// Neoffice — the sharing section is its own component with its own test (CalendarSharing.test.ts).
-vi.mock('@/apps/calendar/components/Modals/CalendarSharing.vue', () => ({
-  default: { render: () => h('section', { 'data-sharing': '' }) },
-}))
 vi.mock('@/apps/calendar/utils/color', () => ({ eventColor: () => 'green' }))
 vi.mock('@/platform/feedback', () => ({
   failureLine: (error: Error | null) => error?.message,
@@ -248,23 +240,4 @@ it('reads a colour offered before as its neighbour, and keeps somebody’s own',
   expect(chosenColor()).toBe('#B8790B')
   await reopen({ ...HOLIDAYS, color: '#336699', palette: '', color_light: '#336699' })
   expect(chosenColor()).toBe('#336699')
-})
-
-//// Neoffice — sharing with colleagues is offered on one's own calendar of a mail account only.
-it.each([
-  ['one’s own calendar', HOLIDAYS, false, true],
-  ['a new calendar', undefined, false, false],
-  ['someone else’s calendar', { ...HOLIDAYS, account: 'colleague' }, false, false],
-  ['a calendar one may not change', { ...HOLIDAYS, may_write_all: 0 }, false, false],
-  ['an account without a mailbox', HOLIDAYS, true, false],
-])('offers sharing on %s: %j', async (_name, calendar, isLocal, offered) => {
-  state.isLocal = isLocal
-  app.unmount()
-  app = createApp({ setup: () => () => h(CalendarModal, { modelValue: true, calendar }) })
-  app.config.globalProperties.__ = (text: string) => text
-  app.mount(root)
-  await nextTick()
-  state.isLocal = false
-
-  expect(!!root.querySelector('[data-sharing]')).toBe(offered)
 })

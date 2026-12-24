@@ -79,6 +79,13 @@ vi.mock('@/apps/calendar/components/Modals/DeleteCalendarModal.vue', () => ({
     },
   }),
 }))
+//// Neoffice — the sharing window has its own test (ShareCalendarModal.test.ts).
+vi.mock('@/apps/calendar/components/Modals/ShareCalendarModal.vue', () => ({
+  default: defineComponent({
+    props: { modelValue: Boolean, calendar: { type: Object, default: undefined } },
+    setup: (props) => () => props.modelValue && h('dialog', `Share ${props.calendar?._name}`),
+  }),
+}))
 //// Neoffice — the switch of any calendar is the server's (useCalendarActions.ts), upstream kept this one in the browser.
 vi.mock('@/api', () => ({
   api: { calendar: { calendars: {} } },
@@ -251,6 +258,30 @@ it('asks about deleting the calendar whose edit dialog Delete was pressed in', a
   const open = Array.from(root.querySelectorAll('dialog')).map((dialog) => dialog.textContent)
   expect(open).toEqual(['Delete Holidays?'])
 })
+//// Neoffice — sharing, upstream has no screen for it.
+it('shares a calendar of one’s own from its row, and no other', async () => {
+  listCalendars()
+  state.calendars.push({
+    ...state.calendars[2],
+    name: 'marie|d',
+    account: 'marie',
+    id: 'd',
+    _name: 'Sales',
+    may_write_all: 1,
+    owner_name: 'Marie',
+  })
+  const root = mount()
+  await nextTick()
+  const sharing = Array.from(root.querySelectorAll('button'))
+    .filter((button) => button.textContent === 'Share')
+    .map((button) => button.parentElement?.querySelector('span.truncate')?.textContent)
+  expect(sharing).toEqual(['Work', 'Holidays'])
+  //// A colleague's calendar one may write in is not renamed from here either.
+  expect(rowButton(calendarRow(root, 'Sales')).disabled).toBe(true)
+
+  await press(calendarRow(root, 'Holidays'), 'Share')
+  expect(root.querySelector('dialog')?.textContent).toBe('Share Holidays')
+})
 //// Neoffice — the headings of the page, those from outside apart, and in words whose each is and who sees it.
 it('lists mine, those shared with me and those from outside apart, and says who sees each', async () => {
   listCalendars()
@@ -278,6 +309,9 @@ it('lists mine, those shared with me and those from outside apart, and says who 
   ])
   //// Neoffice — in words, at the end of the row.
   expect(calendarRow(root, 'Work').textContent).toContain('Only you')
+  state.calendars[0].share_with = [{ _name: 'Paul Exemple', may_write_all: 1 }]
+  await nextTick()
+  expect(calendarRow(root, 'Work').textContent).toContain('Paul Exemple modifies it')
   expect(calendarRow(root, 'Company').textContent).toContain('From Head office, to read')
   expect(calendarRow(root, 'Gmail').textContent).toContain('To read')
 })

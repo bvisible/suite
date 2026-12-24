@@ -650,6 +650,7 @@ export const operationGetCalendarsWithShared: Validators<
               color_dark: { title: 'Color Dark', type: 'string' },
               virtual: { title: 'Virtual', type: 'integer' },
               empty: { title: 'Empty', type: 'integer' },
+              owner_name: { title: 'Owner Name', type: 'string' },
             },
             required: [
               'name',

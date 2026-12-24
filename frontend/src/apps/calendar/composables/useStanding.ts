@@ -20,9 +20,15 @@ export const useStanding = () => {
     const owner = ownerName(calendar)
     if (!calendar.may_write_all) return owner ? __('From {0}, to read', [owner]) : __('To read')
     if (owner) return __('From {0}', [owner])
-    const people = calendar.share_with?.length ?? 0
-    if (!people) return __('Only you')
-    return people === 1 ? __('Shared with 1 person') : __('Shared with {0} people', [people])
+    const people = calendar.share_with ?? []
+    if (!people.length) return __('Only you')
+    const [person] = people
+    if (people.length > 1) return __('Shared with {0} people', [people.length])
+    //// The mail server names nobody in this list, a calendar kept in Neoffice does.
+    if (!person._name) return __('Shared with 1 person')
+    return person.may_write_all
+      ? __('{0} modifies it', [person._name])
+      : __('{0} sees it', [person._name])
   }
 
   return { ownerName, standing }

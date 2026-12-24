@@ -40,6 +40,16 @@
                 {{ standing(calendar) }}
               </span>
             </span>
+            <!-- //// Neoffice — a calendar of one's own is shared from its row; on a phone, from the row's menu. //// -->
+            <template #action>
+              <Button
+                v-if="!isMobile && canShare(calendar)"
+                class="ml-3 mr-1 shrink-0"
+                variant="outline"
+                :label="__('Share')"
+                @click="share(calendar)"
+              />
+            </template>
           </SettingsListRow>
         </div>
       </SettingsSection>
@@ -47,6 +57,8 @@
 
     <CalendarModal v-model="showEdit" :calendar="selected" @delete="deleteSelected" />
     <DeleteCalendarModal v-model="showDelete" :calendar="selected" />
+    <!-- //// Neoffice — upstream has no sharing screen. //// -->
+    <ShareCalendarModal v-model="showShare" :calendar="selected" />
   </SettingsPage>
 </template>
 
@@ -56,6 +68,8 @@ import { computed } from 'vue'
 
 import CalendarModal from '@/apps/calendar/components/Modals/CalendarModal.vue'
 import DeleteCalendarModal from '@/apps/calendar/components/Modals/DeleteCalendarModal.vue'
+//// Neoffice — see the template.
+import ShareCalendarModal from '@/apps/calendar/components/Modals/ShareCalendarModal.vue'
 import { useCalendarActions } from '@/apps/calendar/composables/useCalendarActions'
 //// Neoffice — whose each calendar is and who sees it, in words; and what comes from outside.
 import { useStanding } from '@/apps/calendar/composables/useStanding'
@@ -97,8 +111,22 @@ const groups = computed(() => {
 })
 const { isMobile } = useScreenSize()
 const buttonSize = computed(() => (isMobile.value ? 'md' : 'sm'))
-const { selected, showEdit, showDelete, create, edit, canEdit, menuOptions, deleteSelected } =
-  useCalendarActions()
+//// Neoffice — showShare, share, canShare added.
+const {
+  selected,
+  showEdit,
+  showDelete,
+  showShare,
+  create,
+  edit,
+  share,
+  canEdit,
+  canShare,
+  menuOptions,
+  deleteSelected,
+} = useCalendarActions()
 
-const rowOptions = (calendar: CalendarRow) => menuOptions(calendar, { visibility: true })
+//// Neoffice — `sharing`: on a phone the row has no button of its own.
+const rowOptions = (calendar: CalendarRow) =>
+  menuOptions(calendar, { visibility: true, sharing: isMobile.value })
 </script>

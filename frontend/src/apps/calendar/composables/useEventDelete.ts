@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { api, useMutation } from '@/api'
 import { userStore } from '@/apps/calendar/stores/user'
 import type { ParticipantIdentity } from '@/apps/calendar/types/doctypes'
+import { isKeptInNeoffice } from '@/apps/calendar/utils/calendars' //// Neoffice — see confirmDelete.
 import { serverEventId } from '@/apps/calendar/utils/eventIdentity'
 import {
   isFirstOccurrence,
@@ -130,7 +131,7 @@ export function useEventDelete(getEvent: () => DeletableEvent | undefined, onDel
     //// Neoffice — nor does a calendar kept in Neoffice e-mail a cancellation: it has no mailbox (maintenance#1387).
     //// Ported from EventDetailSidebar.confirmDelete, which upstream moved here.
     if (
-      !store.isLocal &&
+      !isKeptInNeoffice(calendarEvent.value.account) &&
       isOrganizer.value &&
       hasParticipantsOtherThanUser.value &&
       !calendarEvent.value.isDraft

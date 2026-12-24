@@ -2592,7 +2592,7 @@ msgstr "Le nom du calendrier doit être au format « compte|id »."
 
 #: frontend/src/apps/calendar/components/Modals/CalendarSettingsModal.vue:15
 msgid "Calendar settings"
-msgstr "Paramètres du calendrier"
+msgstr "Paramètres des calendriers"
 
 #: frontend/src/apps/calendar/components/Modals/CalendarSettingsModal.vue:274
 msgid "Calendar updated."
@@ -42670,7 +42670,7 @@ msgstr "Résultats de recherche pour « {0} »"
 #: frontend/src/shell/settings/SuiteSettingsDialog.vue:18
 #: frontend/src/shell/settings/SuiteSettingsDialog.vue:19
 msgid "Search settings"
-msgstr "Paramètres de recherche"
+msgstr "Rechercher un paramètre"
 
 #: frontend/src/neoffice/i18nRegistry.ts:1044
 #: suite/public/frontend/assets/validators-CCDlugmW.js:1
@@ -47691,3 +47691,97 @@ msgstr "Ils affichent ce que vous voyez ici, et ne peuvent pas le modifier. Goog
 #: frontend/src/apps/calendar/composables/useStanding.ts:21
 msgid "To read"
 msgstr "À lire"
+
+#: suite/calendar/shares.py:125
+msgid "A calendar can only be shared with a colleague who has an account here."
+msgstr "Un calendrier se partage seulement avec un collègue qui a un compte ici."
+
+#. Name of a DocType
+#: suite/calendar/doctype/booking_page/booking_page.json:138
+msgid "Booking Page"
+msgstr "Page de réservation"
+
+#. Name of a DocType
+#: suite/calendar/doctype/booking_page_host/booking_page_host.json:34
+msgid "Booking Page Host"
+msgstr "Hôte de page de réservation"
+
+#. Name of a DocType
+#: suite/calendar/doctype/booking_page_hours/booking_page_hours.json:43
+msgid "Booking Page Hours"
+msgstr "Horaires de page de réservation"
+
+#. Name of a DocType
+#: suite/calendar/doctype/external_calendar/external_calendar.json:67
+msgid "External Calendar"
+msgstr "Calendrier externe"
+
+#. Name of a DocType
+#: suite/calendar/doctype/external_calendar_assignment/external_calendar_assignment.json:36
+msgid "External Calendar Assignment"
+msgstr "Attribution de calendrier externe"
+
+#. Name of a DocType
+#: suite/calendar/doctype/external_calendar_event/external_calendar_event.json:96
+msgid "External Calendar Event"
+msgstr "Événement de calendrier externe"
+
+#. Name of a DocType
+#: suite/calendar/doctype/local_calendar_share/local_calendar_share.json:51
+msgid "Local Calendar Share"
+msgstr "Partage de calendrier local"
+
+#: frontend/src/apps/calendar/components/Modals/ShareCalendarModal.vue:113
+msgctxt "Calendars"
+msgid "Modify"
+msgstr "Modifier"
+
+#: frontend/src/apps/calendar/components/Modals/ShareCalendarModal.vue:26
+msgid "Add a colleague"
+msgstr "Ajouter un collègue"
+
+#: frontend/src/apps/calendar/components/Modals/ShareCalendarModal.vue:26
+msgid "No colleague by that name"
+msgstr "Aucun collègue de ce nom"
+
+#: suite/calendar/guest.py:128
+msgid "Only the owner of a calendar can change a private event, or make an event private."
+msgstr "Seul le propriétaire d'un calendrier peut modifier un événement privé ou rendre un événement privé."
+
+#: suite/calendar/guest.py:76
+msgid "Only the owner of this calendar can change it, share it or delete it."
+msgstr "Seul le propriétaire de ce calendrier peut le modifier, le partager ou le supprimer."
+
+#: frontend/src/apps/calendar/components/Modals/ShareCalendarModal.vue:67
+#, python-brace-format
+msgctxt "Calendars"
+msgid "Remove {0}"
+msgstr "Retirer {0}"
+
+#: frontend/src/apps/calendar/components/Modals/ShareCalendarModal.vue:112
+msgctxt "Calendars"
+msgid "See"
+msgstr "Voir"
+
+#: frontend/src/apps/calendar/components/Modals/ShareCalendarModal.vue:39
+msgid "Sees only when you are busy"
+msgstr "Voit seulement vos périodes occupées"
+
+#: frontend/src/apps/calendar/components/Modals/ShareCalendarModal.vue:5
+#, python-brace-format
+msgid "Share {0}"
+msgstr "Partager {0}"
+
+#: suite/calendar/guest.py:125
+msgid "You can read this calendar, not change it."
+msgstr "Vous pouvez consulter ce calendrier, sans le modifier."
+
+#: frontend/src/apps/calendar/composables/useStanding.ts:30
+#, python-brace-format
+msgid "{0} modifies it"
+msgstr "{0} modifie"
+
+#: frontend/src/apps/calendar/composables/useStanding.ts:31
+#, python-brace-format
+msgid "{0} sees it"
+msgstr "{0} voit"

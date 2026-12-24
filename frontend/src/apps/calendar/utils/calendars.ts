@@ -10,7 +10,7 @@ export type CalendarRow = {
   may_delete: 0 | 1
   //// Neoffice — who it is shared with (suite/calendar/api), for the mark in the sidebar; and the colour the server
   //// says it wears (suite/calendar/palette.py): its name, empty for a colour set by another application, and what to draw.
-  share_with?: readonly unknown[]
+  share_with?: readonly { _name?: string; may_write_all?: unknown }[]
   owner_name?: string
   palette?: string
   color_light?: string
@@ -72,15 +72,23 @@ export function isDeletableCalendar(calendar: CalendarRow) {
   return !calendar.default && !!calendar.may_delete
 }
 
+//// Neoffice — a calendar kept in Neoffice (suite/calendar/local.py) has no mailbox: nobody is written to from it, its
+//// owner's or that of a colleague who shares it.
+export const isKeptInNeoffice = (account?: string | null) => !!account?.startsWith('local-')
+
 export const destinationOptions = <T extends { value: string; writable: boolean }>(
   options: T[],
   current?: string,
 ): T[] => options.filter((option) => option.writable || option.value === current)
 
 export const canEditEvent = (
-  event: { calendars?: { calendar: string }[] },
+  //// Neoffice — `privacy`: see below.
+  event: { calendars?: { calendar: string }[]; privacy?: string | null },
   calendars: CalendarRow[] | undefined,
 ): boolean => {
   const rows = (event.calendars ?? []).map((c) => calendars?.find((cal) => cal.name === c.calendar))
+  //// Neoffice — what a colleague marked private in a calendar they share is busy time for the others, not theirs to change.
+  const isPrivate = !!event.privacy && event.privacy !== 'Public'
+  if (isPrivate && rows.length && rows.every((row) => row?.owner_name)) return false
   return !rows.length || rows.some((row) => !row || row.may_write_all)
 }

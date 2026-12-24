@@ -6,6 +6,9 @@ import frappe
 from frappe import _
 
 from suite.calendar.doctype.calendar_event.calendar_event import add_calendar_event
+
+# //// Neoffice — see _require_calendar_account.
+from suite.calendar.shares import is_guest as is_calendar_guest
 from suite.mail.doctype.user_account.user_account import is_jmap_account_belongs_to_user
 from suite.meet.api.meeting import create as create_meeting
 from suite.meet.doctype.meet_room.meet_room import MeetRoom
@@ -24,6 +27,13 @@ class DefaultInviteRoom(TypedDict):
     room: str | None
     meeting_url: str | None
     rooms: list[InviteRoom]
+
+
+# //// Neoffice — upstream asked that the account be one's own. A calendar kept in Neoffice can be shared by a colleague
+# //// (suite/calendar/shares.py): a meeting is added there too, and refused with the event where one may only read.
+def _require_calendar_account(account: str) -> None:
+    if not is_calendar_guest(account):
+        is_jmap_account_belongs_to_user(account, raise_exception=True)
 
 
 def _invite_user() -> str:
@@ -107,7 +117,7 @@ def create_scheduled_meeting(
     """Create a Meet room and attach it to a calendar event."""
     del user
 
-    is_jmap_account_belongs_to_user(account, raise_exception=True)
+    _require_calendar_account(account)  # //// Neoffice — a calendar a colleague shared passes too.
 
     meeting_id = create_meeting(meeting_type=meeting_type, title=title)
     meet_url = meeting_url(meeting_id)
@@ -143,7 +153,7 @@ def create_scheduled_meeting(
 def create_meet_link(account: str, title: str | None = None, meeting_type: str = "open") -> dict[str, str]:
     """Create a Meet room and return its link, for attaching to an existing calendar event."""
 
-    is_jmap_account_belongs_to_user(account, raise_exception=True)
+    _require_calendar_account(account)  # //// Neoffice — a calendar a colleague shared passes too.
 
     meeting_id = create_meeting(meeting_type=meeting_type, title=title)
     return {"meeting_id": meeting_id, "meeting_url": meeting_url(meeting_id)}

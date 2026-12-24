@@ -16,6 +16,9 @@ from frappe.model.document import Document
 from frappe.utils import cint, today
 from jmap import MethodError
 
+# //// Neoffice — the calendars kept in Neoffice, and who they are shared with (local.py, shares.py).
+from suite.calendar import shares
+from suite.calendar.local import is_local_account, local_account_user
 from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
 from suite.mail.jmap import (
     CALENDAR_PROPERTIES,
@@ -319,6 +322,11 @@ def ensure_default_alerts(account: str) -> None:
     keeps the extra round-trip off every sidebar load. A seeding that failed is marked too,
     for an hour: a calendar that refuses every time is not asked, and logged, on every load."""
 
+    # //// Neoffice — the reminders of a calendar kept in Neoffice are its owner's: a colleague it is shared with would be
+    # //// refused, and the mark would keep the owner from theirs (suite/calendar/shares.py).
+    if shares.is_guest(account):
+        return
+
     cache_key = _default_alerts_cache_key(account)
     back_off_key = _default_alerts_back_off_key(account)
     if frappe.cache.get_value(cache_key) or frappe.cache.get_value(back_off_key):
@@ -432,6 +440,9 @@ def format_calendar(account: str, calendar: dict) -> dict:
         share_with.append(
             {
                 "principal_id": pid,
+                # //// Neoffice — a colleague's name, for a calendar kept in Neoffice (suite/calendar/shares.py): the mail
+                # //// server's directory, asked apart, does not know it.
+                "_name": shares.name_of(pid) if is_local_account(account) else "",
                 "may_read_free_busy": cint(bool(r.get("mayReadFreeBusy", False))),
                 "may_read_items": cint(bool(r.get("mayReadItems", False))),
                 "may_write_all": cint(bool(r.get("mayWriteAll", False))),
@@ -500,11 +511,6 @@ def share_calendar(account: str, id: str, share_with: list | str) -> None:
     may_write_all, may_write_own, may_update_private, may_rsvp}. Passing an
     empty list unshares the calendar.
     """
-
-    from suite.calendar.local import is_local_account
-
-    if is_local_account(account):
-        frappe.throw(_("Sharing needs a mail account."), title=_("Calendar Sharing Error"))
 
     if isinstance(share_with, str):
         share_with = json.loads(share_with)
@@ -598,10 +604,10 @@ def get_shareable_principals(account: str) -> list[dict]:
     if frappe.get_cached_value("User", frappe.session.user, "user_type") != "System User":
         return []
 
-    from suite.calendar.local import is_local_account
-
+    # //// Neoffice — a calendar kept in Neoffice is given to the site's other desk users, by its owner (suite/calendar/shares.py).
     if is_local_account(account):
-        return []
+        owner = local_account_user(account)
+        return shares.colleagues(owner) if owner and not shares.is_guest(account) else []
 
     client = get_account_client(account)
     if "principals" not in client.capabilities.attrs:

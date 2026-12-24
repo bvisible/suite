@@ -36,4 +36,9 @@ describe('useCalendarActions', () => {
   it('offers a calendar of your own its edits', () => {
     expect(offered(cal())).toEqual(['Edit', 'Set as default', 'Delete'])
   })
+
+  //// Neoffice — a colleague's calendar one may modify is written in; its name, colour and people are its owner's.
+  it('offers a colleague’s calendar nothing, whatever one may write in it', () => {
+    expect(offered(cal({ owner_name: 'Marie', may_delete: 0 }))).toEqual([])
+  })
 })
