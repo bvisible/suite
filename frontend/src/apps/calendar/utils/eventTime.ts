@@ -3,6 +3,9 @@ import dayjs from '@/apps/calendar/utils/dayjs'
 import { clockTime, usesMeridiem } from '@/neoffice/clock'
 import { userTimeZone } from '@/platform/time-zone'
 
+//// Neoffice — the calendar's one door to the reader's clock (utils/format.ts, useAvailability.ts).
+export { clockTime }
+
 type Dayjs = ReturnType<typeof dayjs>
 
 interface EventTiming {
@@ -73,6 +76,9 @@ const dayRangeLabel = (first: Dayjs, last: Dayjs, now: Dayjs) => {
   const from = first.format(sharesMonth ? 'ddd, D' : `ddd, D MMM${yearFormat(first, now)}`)
   return `${from} – ${last.format(`ddd, D MMM${yearFormat(last, now)}`)}`
 }
+
+//// Neoffice — the format of the library's time fields: upstream wrote `h:mm A` for every reader (maintenance#1321).
+export const timeInputFormat = () => (usesMeridiem(dayjs()) ? 'h:mm A' : 'HH:mm')
 
 //// Neoffice — the clock of the library's calendar: frappe-ui draws `3 pm` unless told `24h` (maintenance#1321).
 export const gridClock = (): '12h' | '24h' => (usesMeridiem(dayjs()) ? '12h' : '24h')

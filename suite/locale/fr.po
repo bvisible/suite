@@ -21949,7 +21949,7 @@ msgstr "Le type {0} doit être l'un des suivants : {1}."
 
 #: suite/public/frontend/assets/EventParticipantList-D-Z-eC_k.js:1
 msgid "{0} until {1}"
-msgstr "{0} jusqu'à {1}"
+msgstr "{0} jusqu'au {1}"
 
 #: frontend/src/apps/mail/pages/dashboard/UsersView.vue:173
 #: suite/public/frontend/assets/MembersView-fw1Ro2Qx.js:2
@@ -22754,7 +22754,7 @@ msgstr "Entrée refusée"
 #: frontend/src/apps/calendar/utils/format.ts:73
 #: suite/public/frontend/assets/EventParticipantList-D-Z-eC_k.js:1
 msgid "Every {0} {1}"
-msgstr "Chaque {0} {1}"
+msgstr "Tous les {0} {1}"
 
 #: frontend/src/apps/meet/components/ParticipantTile.vue:42
 #: suite/public/frontend/assets/Meeting-CrcLJK69.js:2
@@ -47641,6 +47641,36 @@ msgstr "Bordeaux"
 #, python-brace-format
 msgid "Calendar of {0}"
 msgstr "Calendrier de {0}"
+
+#: frontend/src/apps/calendar/utils/format.ts:83
+msgctxt "Weeks and years"
+msgid "Every {0} {1}"
+msgstr "Toutes les {0} {1}"
+
+#: frontend/src/apps/calendar/utils/format.ts:50
+msgctxt "Weekday of the month"
+msgid "1st"
+msgstr "premier"
+
+#: frontend/src/apps/calendar/utils/format.ts:51
+msgctxt "Weekday of the month"
+msgid "2nd"
+msgstr "deuxième"
+
+#: frontend/src/apps/calendar/utils/format.ts:52
+msgctxt "Weekday of the month"
+msgid "3rd"
+msgstr "troisième"
+
+#: frontend/src/apps/calendar/utils/format.ts:53
+msgctxt "Weekday of the month"
+msgid "4th"
+msgstr "quatrième"
+
+#: frontend/src/apps/calendar/utils/format.ts:54
+msgctxt "Weekday of the month"
+msgid "5th"
+msgstr "cinquième"
 
 #: frontend/src/apps/calendar/composables/useNeofficeDates.ts:36
 msgid "Could not change whose dates are shown."

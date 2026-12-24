@@ -10,7 +10,8 @@ import {
   type FormTimes,
 } from '@/apps/calendar/utils/availability'
 import { utcDayEnd, utcDayStart } from '@/apps/calendar/utils/datetime'
-import { isAllDayEvent } from '@/apps/calendar/utils/eventTime'
+//// Neoffice — clockTime: the reader's clock (maintenance#1321).
+import { clockTime, isAllDayEvent } from '@/apps/calendar/utils/eventTime'
 import { userTimeZone } from '@/platform/time-zone'
 
 export interface AvailabilitySource {
@@ -57,6 +58,10 @@ export function conflictWhen(event: BusyCandidate) {
   const span = eventSpan(event)
   const start = span.start.tz(userTimeZone())
   const end = span.end.tz(userTimeZone())
-  const format = start.isSame(end, 'day') ? 'h:mm A' : 'MMM D, h:mm A'
-  return `${start.format(format)} – ${end.format(format)}`
+  //// Neoffice — clockTime: « Chevauche … 16:00 – 17:00 », upstream's « 4:00 PM » for an English reader only (24.12.2026).
+  const when = (day: typeof start) =>
+    start.isSame(end, 'day')
+      ? clockTime(day, 'h:mm A')
+      : clockTime(day, 'MMM D, h:mm A', 'D MMM, LT')
+  return `${when(start)} – ${when(end)}`
 }

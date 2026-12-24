@@ -11,7 +11,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from suite.calendar import external_store, outside
+from suite.calendar import sources as erp_sources
 from suite.calendar.api import (
+    create_calendar,
     delete_calendar,
     edit_calendar,
     get_calendar_events_with_shared,
@@ -118,6 +120,26 @@ class TestTheCalendarsFromOutside(IntegrationTestCase):
         self.assertTrue(row["palette"])
         self.assertNotIn(row["palette"], before)
         self.assertEqual(self.rows(STRANGER).keys() & {row["id"]}, set())
+
+    def test_it_does_not_take_the_colour_of_a_list_of_dates(self):
+        # On 24.12.2026 a Google calendar came out violet beside the « Events » of Neoffice: nothing told them apart.
+        dates = {
+            "id": "erp-event",
+            "_name": "Events",
+            "account": "erp",
+            "color": "violet",
+            "virtual": 1,
+            "empty": 0,
+        }
+        worn = {row["palette"] for row in self.rows().values()}
+        with mock.patch.object(erp_sources, "virtual_calendars", side_effect=lambda account: [dict(dates)]):
+            followed = self.follow()
+            with _as(OWNER):
+                made = create_calendar(self.account(OWNER), "Une couleur libre").split("|")[1]
+        rows = self.rows()
+        taken = rows[followed]["palette"]
+        self.assertNotIn(taken, {*worn, "violet"})
+        self.assertNotIn(rows[made]["palette"], {*worn, taken, "violet"})
 
     def test_an_event_says_where_it_is(self):
         calendar = self.follow()

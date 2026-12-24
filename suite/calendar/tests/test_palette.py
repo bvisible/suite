@@ -8,7 +8,16 @@ from pathlib import Path
 import frappe
 from frappe.tests import UnitTestCase
 
-from suite.calendar.palette import BY_NAME, COLORS, FORMER, name_of, next_color, own_hex, painted
+from suite.calendar.palette import (
+    BY_NAME,
+    COLORS,
+    FORMER,
+    free_color,
+    name_of,
+    next_color,
+    own_hex,
+    painted,
+)
 
 PAGE_TABLE = Path(frappe.get_app_path("suite")).parent / "frontend/src/apps/calendar/utils/palette.ts"
 
@@ -81,6 +90,11 @@ class TestPalette(UnitTestCase):
         self.assertEqual(
             painted([_row("mine"), _row("second"), {**shown, "empty": 1}])[1]["palette"], "violet"
         )
+
+    def test_a_calendar_made_beside_the_dates_of_neoffice_takes_none_of_their_colours(self):
+        events = _row("events", palette="violet", virtual=1, empty=0)
+        self.assertEqual(free_color([_row("mine", "blue"), events]), BY_NAME["green"].light)
+        self.assertEqual(free_color([_row("mine", "blue"), {**events, "empty": 1}]), BY_NAME["violet"].light)
 
     def test_what_is_not_a_colour_never_reaches_a_style(self):
         for written in ("red; background: url(//x)", "expression(1)", "#12", "var(--x)", 7):

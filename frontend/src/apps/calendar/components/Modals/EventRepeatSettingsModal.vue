@@ -4,6 +4,8 @@ import { Repeat } from 'lucide-vue-next'
 import { computed, inject, reactive, watch } from 'vue'
 
 import { getRepeatMessage, type RecurrenceRule } from '@/apps/calendar/utils/format'
+//// Neoffice — see startDay.
+import { dayCode } from '@/apps/calendar/utils/recurrence'
 import { useScreenSize } from '@/composables/useScreenSize'
 
 const show = defineModel<boolean>()
@@ -13,7 +15,9 @@ const emit = defineEmits(['updateRecurrenceRule'])
 const dayjs = inject<typeof import('dayjs')>('$dayjs')
 if (!dayjs) throw new Error('Missing calendar date formatter')
 
-const startDay = computed(() => dayjs(startDate).format('dd').toLowerCase())
+//// Neoffice — the day's code, not its letters in the page's language: « je » was sent on a Thursday in French, and no
+//// weekly event could be saved (24.12.2026).
+const startDay = computed(() => dayCode(dayjs(startDate)))
 const startWeekNumber = computed(() => Math.ceil(dayjs(startDate).date() / 7))
 
 const getDefaultRepeat = () => ({

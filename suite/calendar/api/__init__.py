@@ -46,7 +46,7 @@ from suite.calendar.external import calendar_rows as external_calendar_rows
 from suite.calendar.external import events_in_window as external_events
 
 # //// Neoffice — the colour each calendar of the list wears, said for every screen (suite/calendar/palette.py).
-from suite.calendar.palette import BY_NAME, next_color, painted
+from suite.calendar.palette import free_color, painted
 
 # //// Neoffice — whose a calendar shared from a mailbox is.
 from suite.mail.doctype.user_account.user_account import get_colleagues_jmap_accounts
@@ -221,8 +221,7 @@ def create_calendar(account: str, name: str, color: str | None = None) -> str:
     # //// Neoffice — a calendar made without a colour takes the first free one and keeps it: left without one, it would
     # //// change colour with the calendars beside it in the list.
     if not color:
-        worn = [row["palette"] or row["color"] for row in get_calendars_with_shared(account)]
-        color = BY_NAME[next_color(worn)].light
+        color = free_color(get_calendars_with_shared(account, erp_dates=1))
     calendar_id = add_calendar(account, name, color=color)
     forget_default_alerts_seeded(account)
     return f"{account}|{calendar_id}"
