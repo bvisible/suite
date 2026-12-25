@@ -355,9 +355,14 @@ after_app_install = "suite.composition.lifecycle.after_app_install"
 # //// /suite and /drive answered HTTP 500 to every visitor. `create` makes the object
 # //// (before_request) and `apply` merges it (after_request) — the same two points
 # //// v16 uses. ORDER MATTERS: create must run before any handler writes a header,
-# //// and apply last, once they all have. Drop both entries, and
+# //// and apply last, once they all have. Drop the three entries, and
 # //// suite/suite_core/v15_response_headers.py, when the fleet moves to v16.
 after_request = [
+    # //// Neoffice — `create` again, before the first writer: a request that fails before Frappe reaches its
+    # //// before_request hooks (a site in maintenance, a session or a CSRF token that is refused) gets here without
+    # //// the object, `allow_embedding` below raised AttributeError, and Frappe then skips every after_request hook
+    # //// left, those of the other apps included. It does nothing when the object is already there.
+    "suite.suite_core.v15_response_headers.create",
     "suite.suite_core.file_redirects.make_file_redirects_private",
     "suite.mail.framework.close_mail_clients",
     "suite.drive.framework.allow_embedding",
