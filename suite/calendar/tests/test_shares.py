@@ -536,6 +536,44 @@ class TestSharedCalendars(IntegrationTestCase):
             self.assertEqual(jmap_events.get_events(get_account_client(self.account), [secret]), [])
         self.assertIn("Secret", self.titles_of(OWNER))
 
+    def test_what_somebody_began_and_did_not_save_is_theirs_alone(self):
+        from suite.calendar.api import search_calendar_events_with_shared
+        from suite.calendar.doctype.calendar_event.calendar_event import update_calendar_event
+
+        self.share({READER: READ, WRITER: WRITE})
+        with _as(OWNER):
+            begun = _add(self.account, self.direction, "Licenciement", draft=True)
+        with _as(WRITER):
+            theirs = _add(self.account, self.direction, "Cadeau de Marie", draft=True)
+
+        def found(user: str, title: str) -> list[str]:
+            with _as(user):
+                rows = search_calendar_events_with_shared(self.accounts[user], title, time_zone=ZURICH)
+            return [row["title"] for row in rows]
+
+        for title, author in (("Licenciement", OWNER), ("Cadeau de Marie", WRITER)):
+            for user in (OWNER, WRITER, READER):
+                with self.subTest(title=title, user=user):
+                    self.assertEqual(title in self.titles_of(user), user == author)
+                    self.assertEqual(found(user, title), [title] if user == author else [])
+        saved = {
+            "calendar_ids": [self.direction],
+            "title": "Entretien",
+            "start": "2026-10-12T09:00:00",
+            "duration": "PT1H",
+            "time_zone": ZURICH,
+        }
+        for user, id in ((WRITER, begun), (OWNER, theirs)):
+            with self.subTest(changes=user), _as(user), self.assertRaises(frappe.ValidationError):
+                update_calendar_event(self.account, id, **saved)
+        self.assertEqual(self.stored(begun)["title"], "Licenciement")
+
+        with _as(OWNER):
+            update_calendar_event(self.account, begun, **saved, draft=False)
+        for user in (OWNER, READER, WRITER):
+            with self.subTest(saved=user):
+                self.assertIn("Entretien", self.titles_of(user))
+
     def test_one_who_may_modify_makes_nothing_private_in_somebody_elses_calendar(self):
         from suite.calendar.doctype.calendar_event.calendar_event import update_calendar_event_instance
 
@@ -772,6 +810,17 @@ class TestSharedCalendars(IntegrationTestCase):
             frappe.cache.delete_value(local.ALERT_MARK)
             local.deliver_due_alerts()
         self.assertEqual([user for user, alert in rung if alert["accountId"] == self.account], [OWNER])
+
+    def test_what_was_begun_and_not_saved_does_not_ring(self):
+        from suite.calendar.local import may_ring
+
+        with _as(OWNER):
+            alerts = [
+                {"action": "Display", "type": "OffsetTrigger", "offset": "-PT10M", "relative_to": "Start"}
+            ]
+            begun = _add(self.account, self.direction, "Pas fini", draft=True, alerts=alerts)
+            saved = _add(self.account, self.direction, "Fini", alerts=alerts)
+        self.assertEqual([may_ring(self.stored(id)) for id in (begun, saved)], [False, True])
 
     def test_the_private_address_of_a_reader_carries_their_own_calendars_only(self):
         from suite.calendar.feed import build_ics
