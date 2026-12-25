@@ -83,6 +83,12 @@ it('has no address until the person makes one, then shows it', async () => {
   expect(root.querySelector('input')).toBeNull()
   await press('Create a private address')
   expect(root.querySelector('input')?.value).toBe(ADDRESS)
+  const places = [...root.querySelectorAll('li')].map((place) => place.textContent ?? '')
+  expect(places.map((place) => place.split(/[,:] /)[0])).toEqual([
+    'Google Calendar',
+    'Outlook on the web',
+    'Calendar on a Mac',
+  ])
   await press('Stop sharing')
   expect(root.querySelector('input')).toBeNull()
 })

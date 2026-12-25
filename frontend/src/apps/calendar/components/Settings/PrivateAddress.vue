@@ -18,11 +18,12 @@
         />
         <Button :label="__('Copy')" icon-left="lucide-copy" @click="copy" />
       </div>
-      <ul class="list-disc space-y-1 pl-4 text-sm text-ink-gray-6">
-        <li>{{ __('Google Calendar: Other calendars, From URL.') }}</li>
-        <li>{{ __('Outlook: Add calendar, Subscribe from web.') }}</li>
-        <li>{{ __('Apple Calendar: File, New Calendar Subscription.') }}</li>
-      </ul>
+      <div class="text-p-sm text-ink-gray-7">
+        <p>{{ __('Copy this address, then paste it in:') }}</p>
+        <ul class="mt-1 list-disc space-y-1 pl-4">
+          <li v-for="place in places" :key="place">{{ place }}</li>
+        </ul>
+      </div>
       <div class="flex gap-2">
         <Button
           :theme="confirming ? 'red' : 'gray'"
@@ -66,8 +67,14 @@ const confirming = ref(false)
 const field = useTemplateRef<{ inputElement: HTMLInputElement | null }>('field')
 
 const explanation = __(
-  'They show what you see here, and cannot change it. Google reads it every few hours, Outlook and Apple within the hour. Keep the address to yourself: whoever has it can read your calendars.',
+  'Your own calendars and the dates of Neoffice shown here, to read only: not your Google calendar, nor those a colleague shares with you. Google and Outlook read the address every few hours, sometimes once a day. Keep it to yourself: whoever has it can read your calendars.',
 )
+//// Each in that service's own words, read in their help and in the menu of a Mac on 25.12.2026.
+const places = [
+  __('Google Calendar, on a computer: at the left, the “+” of “Other calendars”, then “From URL”.'),
+  __('Outlook on the web: “Add calendar”, then “Subscribe from web”.'),
+  __('Calendar on a Mac: “File”, then “New Calendar Subscription”.'),
+]
 
 const take = (answer: Address) => {
   address.value = { enabled: !!answer.enabled, url: answer.url || '' }
