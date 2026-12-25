@@ -1,0 +1,1 @@
+import{t as e}from"./MailScope-pfS50-mk.js";export{e as default};
