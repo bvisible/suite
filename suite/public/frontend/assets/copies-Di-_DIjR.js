@@ -1,0 +1,1 @@
+import{t as e}from"./copies-BqfuStum.js";export{e as copyEntries};

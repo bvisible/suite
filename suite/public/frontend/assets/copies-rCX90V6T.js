@@ -1,1 +1,0 @@
-import{t as e}from"./copies-Yezaws3t.js";export{e as copyEntries};
