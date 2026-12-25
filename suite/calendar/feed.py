@@ -277,6 +277,8 @@ def render_ics(events: list[dict], shown: set[str], name: str, time_zone: str) -
     calendar.add("x-published-ttl", vDuration(timedelta(hours=1)))
     stamp = now_datetime().astimezone(UTC)
     for event in events:
+        if cint(event.get("draft")):  # begun and never saved
+            continue
         in_shown = [c for c in event.get("calendars") or [] if c.get("calendar_id") in shown]
         if shown is not None and not in_shown:
             continue

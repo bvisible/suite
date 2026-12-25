@@ -603,6 +603,9 @@ def apply_patch(obj: dict, patch: dict) -> dict:
 # --- the connection ---------------------------------------------------------------------------------------------
 
 
+SEEN_BY = ["name", "data", "owner"]  # what `seen` reads of an event's row: owner is who wrote it
+
+
 class LocalJMAPConnection:
     """The records of one local account, which the JMAP methods below answer from (see the top of the file)."""
 
@@ -692,13 +695,15 @@ class LocalJMAPConnection:
 
     def event_row(self, id: str):
         return frappe.db.get_value(
-            "Local Calendar Event", {"name": id, "account": self.account}, ["name", "data"], as_dict=True
+            "Local Calendar Event", {"name": id, "account": self.account}, SEEN_BY, as_dict=True
         )
 
     def seen(self, row) -> dict | None:
-        """An event as the reader sees it, None when it is not for them."""
+        """An event as the reader sees it, None when it is not for them. What somebody began and never saved is kept as
+        a draft: it is theirs alone, in a calendar that others read or write too (25.12.2026)."""
 
-        return {**_loads(row.data), "id": row.name}
+        event = {**_loads(row.data), "id": row.name}
+        return None if event.get("isDraft") and row.owner != self.reader else event
 
     def event(self, id: str) -> dict | None:
         row = self.event_row(id)
@@ -898,7 +903,7 @@ def participant_identity_get(connection: LocalJMAPConnection, arguments: dict) -
 def event_get(connection: LocalJMAPConnection, arguments: dict) -> dict:
     ids = arguments.get("ids")
     if ids is None:
-        rows = frappe.get_all("Local Calendar Event", {"account": connection.account}, ["name", "data"])
+        rows = frappe.get_all("Local Calendar Event", {"account": connection.account}, SEEN_BY)
         ids = [row.name for row in rows if connection.seen(row)]
 
     found, not_found = [], []
@@ -987,7 +992,7 @@ def event_query(connection: LocalJMAPConnection, arguments: dict) -> dict:
     filters = [["account", "=", connection.account]]
     if before:
         filters.append(["range_start", "<", _naive_utc(before)])
-    rows = frappe.get_all("Local Calendar Event", filters=filters, fields=["name", "data", "range_end"])
+    rows = frappe.get_all("Local Calendar Event", filters=filters, fields=[*SEEN_BY, "range_end"])
 
     hits: list[tuple[datetime, str]] = []
     for row in rows:
@@ -1143,8 +1148,10 @@ def alerts_of(event: dict, calendars: dict[str, dict]) -> dict:
 
 
 def may_ring(event: dict) -> bool:
-    """Whether the event, or one of its occurrences changed alone, has alerts at all."""
+    """Whether the event, or one of its occurrences changed alone, has alerts at all. One that was never saved has none."""
 
+    if event.get("isDraft"):
+        return False
     changed = [patch or {} for patch in (event.get("recurrenceOverrides") or {}).values()]
     return any(part.get("alerts") or part.get("useDefaultAlerts") for part in [event, *changed])
 

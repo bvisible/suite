@@ -5,7 +5,7 @@
 # //// holds the whole account. For somebody invited it is this one: the calendars they are given and what is written in
 # //// them, changed only where they may modify; the owner's other calendars do not exist for them, and neither do the
 # //// names of the others who are invited. What the owner marked private is busy time and nothing more, whatever the
-# //// level, in the list, in a search and in a series; what is secret is not there.
+# //// level, in the list, in a search and in a series; what is secret is not there, nor what was begun and never saved.
 from __future__ import annotations
 
 from frappe import _
@@ -79,6 +79,8 @@ class GuestConnection(LocalJMAPConnection):
 
     def seen(self, row) -> dict | None:
         event = super().seen(row)
+        if not event:
+            return None
         calendars = self._given(event)
         privacy = _privacy(event.get("privacy"))
         if not calendars or privacy == "secret":

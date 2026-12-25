@@ -245,6 +245,13 @@ class TestWhatItPublishes(IntegrationTestCase):
         self.assertEqual(titles, ["Meeting"])
         self.assertEqual([str(c["summary"]) for c in _components(self.render([hidden], shown=()))], [])
 
+    def test_what_was_begun_and_not_saved_is_not_published(self):
+        begun = _event(id="e8", uid="uid-8", title="Begun", draft=1)
+
+        titles = [str(c["summary"]) for c in _components(self.render([begun, _event(draft=0)], shown=("b",)))]
+
+        self.assertEqual(titles, ["Meeting"])
+
     def test_a_date_of_the_erp_says_where_the_document_is_and_does_not_block_the_time(self):
         erp = _event(
             id="erp:tasks:todo:1",
