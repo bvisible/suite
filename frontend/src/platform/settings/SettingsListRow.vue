@@ -15,8 +15,12 @@
     <!-- //// Neoffice — an action of the row's own, in words, beside its menu (upstream: the menu alone). //// -->
     <slot name="action" />
     <AdaptiveDropdown v-if="isMobile" v-model:open="menuOpen" :options :title />
+    <!-- //// Neoffice — a context: elsewhere « {0} options » counts them, and one dictionary serves every app. //// -->
     <AdaptiveDropdown v-else :options :title>
-      <Button variant="ghost" :aria-label="menuLabel ?? __('{0} options', [title])">
+      <Button
+        variant="ghost"
+        :aria-label="menuLabel ?? __('{0} options', [title], 'Menu of a row')"
+      >
         <template #icon>
           <Ellipsis class="text-ink-gray-5 h-4 w-4" />
         </template>
