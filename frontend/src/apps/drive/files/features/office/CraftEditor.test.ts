@@ -410,3 +410,25 @@ describe('the line above an imported document', () => {
     doc.app.unmount()
   })
 })
+
+describe('a file the person may only view', () => {
+  it('is said to the editor with the file, and only then: Nora announced a change no save would keep', async () => {
+    const pdf = { ...imported, editor: 'pdf', base_url: '/assets/suite/craft/pdfcraft/' }
+    for (const can_write of [false, true]) {
+      posted = []
+      const { app, frame } = await mount({
+        ...pdf,
+        file_name: 'Contrat.pdf',
+        imported: false,
+        can_write,
+      })
+      editorSays(frame, 'pdfcraft:ready')
+      await settle()
+      const open = posted.find((m) => m.type === 'pdfcraft:open')
+      expect(open?.name).toBe('Contrat.pdf')
+      expect(open?.readOnly).toBe(can_write ? undefined : true)
+      app.unmount()
+      document.body.innerHTML = ''
+    }
+  })
+})
