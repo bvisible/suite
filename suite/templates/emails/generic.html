@@ -1,23 +1,9 @@
-{% import "templates/emails/macros.html" as utils %}
 {% extends "templates/emails/base.html" %}
-
-{% set title = title %}
-{% set description = description %}
-{% set button = button %}
-{% set link = link %}
+{#- //// Neoffice — upstream's `macros.html` drew the button; ours is the one of the notice (#3879). -#}
+{% from "templates/emails/_drive_notice.html" import notice %}
 
 {% block content %}
-
-<td class="text-base leading-6 text-gray-900">
-	<div class="bg-white p-8">
-		<p>{{ _('Hello,') }}</p>
-		<p class="mb-4 font-bold">{{ title }}</p>
-		<p class="mb-6">{{ description }}</p>
-		{{ utils.button(button, link) }}
-		{{ utils.separator() }}
-		{#- //// Neoffice — the signature is the product's, not the framework's (Jérémy, 15.10). -#}
-		<p class="my-0">{{ _('The Neoffice team') }}</p>
-	</div>
-</td>
-
+{#- //// Neoffice — a title, a sentence, a button when there is one: the content of the site's e-mail design (see base.html).
+    //// Upstream's greeting and signature went with its card: the design signs for the company that sends. -#}
+<td>{% call notice(button=button, link=link, title=title) %}{{ description }}{% endcall %}</td>
 {% endblock %}

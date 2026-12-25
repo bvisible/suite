@@ -1,38 +1,9 @@
-<table
-	class="sm:bg-white bg-gray-100"
-	cellpadding="0"
-	cellspacing="0"
-	role="presentation"
-	width="100%"
->
+{#- //// Neoffice — the frame of the suite's notices is the site's e-mail design, not this file: upstream drew here a whole
+    //// card (a grey page, a table fixed at 600 px, a logo, a footer), which made two frames one in the other and cut the
+    //// text off on a phone (neoffice-maintenance#3879, as #3877 for the Drive). What is left holds the row the templates
+    //// that extend this file fill, at the width the design gives: one that upstream adds needs no change here. -#}
+<table cellpadding="0" cellspacing="0" role="presentation" width="100%">
 	<tr>
-		<td align="center" valign="top">
-			<table cellpadding="0" cellspacing="0" role="presentation" width="600px">
-				<tbody>
-					<tr>
-						<td class="px-8 pt-10 pb-8 text-center text-gray-900">
-							<div>
-								{#- //// Neoffice — the logo was a Frappe image hot-linked from a GitHub repository, and the
-								    //// footer named Frappe Mail: this e-mail reaches our customers (Jérémy, 15.10). -#}
-								<img
-									src="{{ frappe.utils.get_url('/assets/suite/mail/images/neoffice-logo.png') }}"
-									alt="Neoffice"
-									class="h-6 mx-auto"
-								/>
-							</div>
-						</td>
-					</tr>
-					<tr>
-						{% block content %}{% endblock %}
-					</tr>
-					<tr>
-						<td class="py-8 text-center text-gray-500 text-sm">
-							{#- //// Neoffice — the product is Neoffice, not Frappe (Jérémy, 15.10). -#}
-							{{ _("This email was sent by Neoffice.") }}
-						</td>
-					</tr>
-				</tbody>
-			</table>
-		</td>
+		{% block content %}{% endblock %}
 	</tr>
 </table>

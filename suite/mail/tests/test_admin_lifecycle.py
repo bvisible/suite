@@ -842,7 +842,9 @@ class TestAdminLifecycle(IntegrationTestCase):
         self.assertNotIn("<b>Acme", html)
         self.assertNotIn("<i>Sam", html)
         self.assertNotIn("<u>Acme", html)
-        self.assertIn("&lt;b&gt;Acme", html)
+        # //// Neoffice — was `&lt;b&gt;Acme`, the workspace's name in the header of upstream's card: the header is gone,
+        # //// the heading carries the name (neoffice-maintenance#3879)
+        self.assertIn("&lt;i&gt;Sam", html)
 
     def test_an_invitation_sent_to_contact_email_uses_a_snapshot_and_replaces_old_links(self):
         from suite.mail.utils.dt import to_utc_z
