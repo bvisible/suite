@@ -482,6 +482,15 @@ BASELINE_DEBT = {
             "suite/calendar/tests/test_shown.py|dotted-string|suite.mail.events._should_provision_mail",
         ),
     ),
+    # //// Neoffice — the test that holds every notice of the suite to the site's one e-mail design reads the calendar's answer
+    # //// to an invitation with the others (25.12.2026). A test only: nothing of suite_core reaches the calendar.
+    **_debt(
+        "Neoffice fork, the design of the e-mails",
+        "Drop when the calendar says at its package root how the answer to an invitation reads.",
+        (
+            "suite/suite_core/test_neoffice_the_notices_are_content_of_the_sites_email_design.py|import|suite.calendar.doctype.calendar_event",
+        ),
+    ),
     # //// Neoffice — the three hooks the theme's tasks read (suite/drive/neo_tasks.py, 22.12.2026), named in hooks.py like the
     # //// presentation links above. To drop when the package root of the Drive names them.
     **_debt(
