@@ -3,8 +3,7 @@
      speaks `postMessage` to this page (`?host=parent`), which gives it the file and stores what it saves, through the
      content endpoints (suite/drive/wopi/endpoints.py), with a token and no session cookie. For staff, it also offers the
      editor its way to Nora (`window.<editor>NoraCall`, craftNora.js), with the desk session. It names the file
-     it sends (`id`, the Drive file's name), which the editor tells Nora; an editor that does not know `id` ignores it. It also
-     says when the person may only view the file (`readOnly`), which NeoPDF tells Nora; the other editors ignore it.
+     it sends (`id`, the Drive file's name), which the editor tells Nora; an editor that does not know `id` ignores it.
      The frame may use the microphone (`allow`): the pane's dictation records in the editor, and this page carries the recording to
      the server (`window.<editor>NoraDictation`, craftNora.js). //// -->
 <template>
@@ -37,7 +36,7 @@
       </div>
     </div>
 
-    <!-- The editor does not show that the document is read-only (NeoPDF tells Nora alone, `readOnly`): say it here -->
+    <!-- The editor does not know the permissions of the page: say it when the document is read-only -->
     <div
       v-if="!session.can_write"
       class="flex items-center gap-2 border-b border-outline-gray-2 bg-surface-gray-1 px-3 py-1.5 text-p-sm text-ink-gray-7"
@@ -237,8 +236,6 @@ async function openDocument() {
     const bytes = await response.arrayBuffer()
     fileSent = true
     // `id`: the Drive file this is, which the editor tells Nora with each message (the server reads it again).
-    // `readOnly`: the person may only view it, so that Nora does not announce a change that no save would keep. Said once,
-    // as the file opens: a right given or taken back later (renewToken) reaches the editor when the page is loaded again.
     // `imported`: this file stays as it is, a Save makes the editor's own type next to it (NeoWrite's .odt and .rtf).
     post(
       'open',
@@ -246,7 +243,6 @@ async function openDocument() {
         name: session.file_name,
         bytes,
         id: props.previewEntity.name,
-        ...(session.can_write ? {} : { readOnly: true }),
         ...(session.imported ? { imported: true } : {}),
       },
       [bytes],
