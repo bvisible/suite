@@ -49,6 +49,10 @@ def current_build() -> str | None:
 
 def after_request(response: Response) -> None:
     """Stamp the response with the server's build and each product's oldest editing build."""
+    # //// Neoffice — no response to stamp on Frappe 15 when the request ended on an HTTP exception (see
+    # //// file_redirects.make_file_redirects_private). Drop at Frappe 16.
+    if response is None:
+        return
     build = current_build()
     if build:
         response.headers["X-Suite-Build"] = build

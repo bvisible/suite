@@ -18,6 +18,11 @@ from werkzeug.wrappers import Request, Response
 
 def make_file_redirects_private(request: Request, response: Response) -> None:
     """Mark a redirect under `/files/` `private` in place of `public` (`after_request`)."""
+    # //// Neoffice — Frappe 15 calls the after_request hooks with no response when the request ended on an HTTP
+    # //// exception (a 404, a method that is not allowed); Frappe 16 hands them the exception's response. Raising here
+    # //// made Frappe skip every hook left. Drop at Frappe 16.
+    if response is None:
+        return
     if response.status_code != 302 or not request.path.startswith("/files/"):
         return
     cache_control = response.headers.get("Cache-Control")
