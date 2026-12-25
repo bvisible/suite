@@ -15,9 +15,9 @@
     "sha256": "facacdd04a1a3151dbfd8289689b6ec9d3d0c96b260ced28d5350c5901891efb"
   },
   "pdfcraft": {
-    "version": "0.23.2+11e1d2d",
-    "url": "https://github.com/bvisible/pdfcraft/releases/download/web-0.23.2-11e1d2d/pdfcraft-web-0.23.2.zip",
-    "sha256": "fdb086ef0dbaeed59799903eec06a3fac8a925e187ff95490cfa719d0ebc8639"
+    "version": "0.23.2+3e76f20",
+    "url": "https://github.com/bvisible/pdfcraft/releases/download/web-0.23.2-3e76f20/pdfcraft-web-0.23.2.zip",
+    "sha256": "d6a7e208586a7aa92d05633c0203aca5b6bcc55290b80695aa89b61464138b90"
   },
   "mailcraft": {
     "version": "0.19.0+e8452d1",
