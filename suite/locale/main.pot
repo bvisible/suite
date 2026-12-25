@@ -42326,3 +42326,18 @@ msgstr ""
 msgid "✓ Valid {0} URL"
 msgstr ""
 
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:110
+msgid "Could not create this folder."
+msgstr ""
+
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:109
+msgid "Could not create this link."
+msgstr ""
+
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:93
+msgid "Enter a full URL, starting with https://."
+msgstr ""
+
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:88
+msgid "Enter a name."
+msgstr ""

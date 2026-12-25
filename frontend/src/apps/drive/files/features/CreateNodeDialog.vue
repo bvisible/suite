@@ -40,6 +40,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import { createNode, type CreateNodeInput } from '@/apps/drive/client/nodes'
 import type { DriveNode } from '@/apps/drive/client/types'
+//// Neoffice — the window's title, the name it proposes and what it refuses go through the catalog; upstream builds
+//// them in English from the kind (« New folder »), neoffice-maintenance#1354.
+import { translate as __ } from '@/platform/translation'
 
 export interface CreateRequest {
   parent: string
@@ -58,14 +61,16 @@ const urlError = ref<string>()
 const error = ref<string>()
 const creating = ref(false)
 
-const noun = computed(() => props.request?.kind ?? '')
-const dialogTitle = computed(() => `New ${noun.value}`)
+//// Neoffice — whole sentences, one per kind: a language does not build them from « New » and a name.
+const isLink = computed(() => props.request?.kind === 'link')
+const dialogTitle = computed(() => (isLink.value ? __('New link') : __('New folder')))
 
 watch(
   () => [open.value, props.request] as const,
   ([isOpen]) => {
     if (!isOpen) return
-    title.value = props.request?.kind === 'link' ? '' : `Untitled ${noun.value}`
+    //// Neoffice — see dialogTitle.
+    title.value = isLink.value ? '' : __('Untitled folder')
     url.value = ''
     titleError.value = undefined
     urlError.value = undefined
@@ -79,11 +84,13 @@ async function submit() {
     const request = props.request
     if (!request || creating.value) return
     error.value = undefined
-    titleError.value = title.value.trim() ? undefined : 'Enter a name.'
+    //// Neoffice — see the import.
+    titleError.value = title.value.trim() ? undefined : __('Enter a name.')
     urlError.value =
       request.kind !== 'link' || validUrl(url.value)
         ? undefined
-        : 'Enter a full URL, starting with https://.'
+        : //// Neoffice — see the import.
+          __('Enter a full URL, starting with https://.')
     if (titleError.value || urlError.value) {
       await focusField(titleError.value ? 0 : 1)
       return
@@ -94,7 +101,13 @@ async function submit() {
     open.value = false
     emit('created', created)
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : `Could not create this ${noun.value}.`
+    //// Neoffice — see dialogTitle.
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : isLink.value
+          ? __('Could not create this link.')
+          : __('Could not create this folder.')
     return
   } finally {
     creating.value = false
