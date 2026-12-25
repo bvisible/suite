@@ -24497,9 +24497,9 @@ msgstr "Cette date provient de l'ERP : ouvrez le document pour la modifier."
 msgid "Address copied."
 msgstr "Adresse copiée."
 
-#: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:34
-msgid "Apple Calendar: File, New Calendar Subscription."
-msgstr "Apple Calendrier : Fichier, Nouvel abonnement à un calendrier."
+#: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:76
+msgid "Calendar on a Mac: “File”, then “New Calendar Subscription”."
+msgstr "Calendrier sur un Mac : « Fichier », puis « Abonnement à un calendrier »."
 
 #: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:98
 #: suite/public/frontend/assets/CalendarView-CJKWQmL8.js:2
@@ -24525,18 +24525,22 @@ msgstr "Impossible d'arrêter le partage."
 msgid "Create a private address"
 msgstr "Créer une adresse privée"
 
-#: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:32
-msgid "Google Calendar: Other calendars, From URL."
-msgstr "Google Agenda : Autres agendas, À partir de l'URL."
+#: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:74
+msgid "Google Calendar, on a computer: at the left, the “+” of “Other calendars”, then “From URL”."
+msgstr "Google Agenda, sur un ordinateur : à gauche, le « + » de « Autres agendas », puis « À partir de l'URL »."
+
+#: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:22
+msgid "Copy this address, then paste it in:"
+msgstr "Copiez cette adresse, puis collez-la dans :"
 
 #: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:96
 #: suite/public/frontend/assets/CalendarView-CJKWQmL8.js:2
 msgid "New address created. The previous one no longer works."
 msgstr "Nouvelle adresse créée. L'ancienne ne fonctionne plus."
 
-#: frontend/src/apps/calendar/components/Modals/CalendarFeedModal.vue:33
-msgid "Outlook: Add calendar, Subscribe from web."
-msgstr "Outlook : Ajouter un calendrier, S'abonner à partir du web."
+#: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:75
+msgid "Outlook on the web: “Add calendar”, then “Subscribe from web”."
+msgstr "Outlook sur le web : « Ajouter un calendrier », puis « S'abonner à partir du web »."
 
 #: frontend/src/apps/calendar/components/Modals/NewCalendarModal.vue:93
 msgid "Read-only: events from this account will appear here."
@@ -47774,9 +47778,9 @@ msgstr "Ardoise"
 msgid "tasks, leaves, bookings, birthdays"
 msgstr "tâches, congés, rendez-vous, anniversaires"
 
-#: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:76
-msgid "They show what you see here, and cannot change it. Google reads it every few hours, Outlook and Apple within the hour. Keep the address to yourself: whoever has it can read your calendars."
-msgstr "Ils affichent ce que vous voyez ici, et ne peuvent pas le modifier. Google le relit toutes les quelques heures, Outlook et Apple dans l'heure. Gardez l'adresse pour vous : quiconque la possède peut lire vos calendriers."
+#: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:70
+msgid "Your own calendars and the dates of Neoffice shown here, to read only: not your Google calendar, nor those a colleague shares with you. Google and Outlook read the address every few hours, sometimes once a day. Keep it to yourself: whoever has it can read your calendars."
+msgstr "Vos calendriers et les dates de Neoffice affichés ici, à lire seulement : ni votre Google Agenda ni les calendriers qu'un collègue partage avec vous. Google et Outlook lisent l'adresse plusieurs fois par jour, parfois une seule. Gardez-la pour vous : qui la possède peut lire vos calendriers."
 
 #: frontend/src/apps/calendar/composables/useStanding.ts:21
 msgid "To read"
