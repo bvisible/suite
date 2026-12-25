@@ -622,6 +622,7 @@ the row and say why; never delete a row to get a green run.
 | `suite/patches.txt` | present | `neoffice_provision_missing_personal_roots` | 16.12.2026: an account older than Suite Drive has no folder of its own, and /drive answers nothing to it. |
 | `frontend/src/apps/meet/pages/Home.vue` | present | `offeredActions` | 16.12.2026: Meet offers no meeting to create to an account the server would refuse (portal). |
 | `suite/api/account.py` | present | `can_create_meetings` | 16.12.2026: what Meet and the Suite home read to offer creation. |
+| `suite/public/js/ff_integration.bundle.js` | present | `new DeviceFileUploader\(opts\)` | maintenance#3593: a desk window whose caller says `disable_file_browser` itself (the photos of an intervention) shows no Library; upstream adds it to every window. Drop the row when upstream tells « said no » from « says nothing ». |
 
 ## Auto-marked (fork-markers workflow)
 

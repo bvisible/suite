@@ -48,8 +48,19 @@ function placeLibrarySecond(wrapper) {
   const Original = frappe.ui.FileUploader
   if (!Original || Original.__driveWrapped) return
 
+  //// Neoffice — a caller that says `disable_file_browser: true` itself opens a window on this device alone (the photos of an
+  //// intervention, neoffice-maintenance#3593). Upstream adds the Library to every window: it turns Frappe's own file browser
+  //// off for whoever says nothing, and reads « said no » the same way, so nobody could keep the Library out. Such a window
+  //// is Frappe's, without the Library among its ways in. To drop once upstream tells the two apart.
+  class DeviceFileUploader extends Original {
+    static get UploadOptions() {
+      return Original.UploadOptions.filter((option) => option.label !== LIBRARY_UPLOADER.label)
+    }
+  }
+
   class DriveFileUploader extends Original {
     constructor(opts = {}) {
+      if (opts.disable_file_browser) return new DeviceFileUploader(opts) //// Neoffice — see DeviceFileUploader
       if (opts.disable_file_browser === undefined) {
         opts.disable_file_browser = true
       }
