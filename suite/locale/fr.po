@@ -48066,3 +48066,23 @@ msgstr "Nouvelle règle"
 #: frontend/src/apps/mail/components/Modals/StorageLimitDialog.vue:142
 msgid "Retry failed"
 msgstr "Relancer les échecs"
+
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:110
+msgid "Could not create this folder."
+msgstr "Impossible de créer ce dossier."
+
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:109
+msgid "Could not create this link."
+msgstr "Impossible de créer ce lien."
+
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:93
+msgid "Enter a full URL, starting with https://."
+msgstr "Saisissez une adresse complète, commençant par https://."
+
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:88
+msgid "Enter a name."
+msgstr "Saisissez un nom."
+
+#: frontend/src/apps/drive/files/features/CreateNodeDialog.vue:66
+msgid "New link"
+msgstr "Nouveau lien"
