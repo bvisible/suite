@@ -47652,6 +47652,11 @@ msgctxt "Days and months"
 msgid "Every {0} {1}"
 msgstr "Tous les {0} {1}"
 
+#: frontend/src/platform/settings/SettingsListRow.vue
+msgctxt "Menu of a row"
+msgid "{0} options"
+msgstr "Options : {0}"
+
 #: frontend/src/apps/calendar/utils/format.ts
 msgctxt "Repetition"
 msgid "{0} until {1}"
