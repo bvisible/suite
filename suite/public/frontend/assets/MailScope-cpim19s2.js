@@ -1,0 +1,1 @@
+import{t as e}from"./MailScope-BGIvIBz4.js";export{e as default};
