@@ -3,17 +3,8 @@
      calendar page, read-only. The address is a secret: it can be shown again, replaced (the old one stops working) or
      closed. A window of the menu until 24.12.2026, a section of the settings since. //// -->
 <template>
-  <SettingsSection :title="__('My calendars on my phone, in Google or Outlook')">
-    <template #actions>
-      <Tooltip :text="explanation">
-        <span
-          class="lucide-lightbulb size-4 text-ink-gray-5"
-          role="img"
-          tabindex="0"
-          :aria-label="explanation"
-        />
-      </Tooltip>
-    </template>
+  <SettingsSection :title="__('See my Neoffice calendars in Google, Outlook or Apple')">
+    <template #actions><ReadingNote :text="explanation" /></template>
 
     <div v-if="address.enabled" class="mt-3 flex flex-col gap-4">
       <div class="flex items-center gap-2">
@@ -57,9 +48,10 @@
 </template>
 
 <script setup lang="ts">
-import { Button, createResource, TextInput, Tooltip } from 'frappe-ui'
+import { Button, createResource, TextInput } from 'frappe-ui'
 import { computed, ref, useTemplateRef } from 'vue'
 
+import ReadingNote from '@/apps/calendar/components/Settings/ReadingNote.vue'
 import { raiseToast } from '@/apps/calendar/utils'
 import SettingsSection from '@/platform/settings/SettingsSection.vue'
 import { translate as __ } from '@/platform/translation'

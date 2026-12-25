@@ -1,30 +1,32 @@
-<!-- //// Neoffice — added file (no upstream equivalent): one's calendars at Google, Outlook and Apple, in both directions:
-     theirs shown here (suite/calendar/outside.py), and one's own shown there (PrivateAddress.vue). //// -->
+<!-- //// Neoffice — added file (no upstream equivalent): one's calendars at Google, Outlook and Apple, in both directions, each
+     title saying which: theirs seen here (suite/calendar/outside.py), a button for each service, and one's own seen there
+     (PrivateAddress.vue). //// -->
 <template>
   <SettingsPage :title="__('Google, Outlook, Apple')">
-    <template v-if="choices.length" #actions>
-      <AdaptiveDropdown :options="choices" :title="__('Add a calendar')" align="end">
-        <Button
-          icon-left="lucide-plus"
-          :label="isMobile ? __('Add') : __('Add a calendar')"
-          :variant="isMobile ? 'ghost' : 'solid'"
-          :size="isMobile ? 'md' : 'sm'"
-        />
-      </AdaptiveDropdown>
-    </template>
     <div class="flex flex-col gap-8">
-      <SettingsSection v-if="choices.length || followed.length" :title="__('Shown here')">
-        <template #actions>
-          <Tooltip :text="explanation">
-            <span
-              class="lucide-lightbulb size-4 text-ink-gray-5"
-              role="img"
-              tabindex="0"
-              :aria-label="explanation"
-            />
-          </Tooltip>
-        </template>
-        <div v-if="followed.length" class="mt-2">
+      <SettingsSection
+        v-if="choices.length || followed.length"
+        :title="__('See my Google, Outlook or Apple calendar in Neoffice')"
+      >
+        <template #actions><ReadingNote :text="explanation" /></template>
+        <div
+          v-if="choices.length"
+          class="mt-3 flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2"
+          role="group"
+          :aria-label="__('Add a calendar')"
+        >
+          <Button
+            v-for="choice in choices"
+            :key="choice.service"
+            icon-left="lucide-plus"
+            variant="outline"
+            :size="isMobile ? 'lg' : 'md'"
+            :label="choice.label"
+            :tooltip="choice.title"
+            @click="add(choice)"
+          />
+        </div>
+        <div v-if="followed.length" class="mt-3">
           <CalendarSettingsRow
             v-for="calendar in followed"
             :key="calendar.name"
@@ -32,7 +34,6 @@
             :actions
           />
         </div>
-        <p v-else class="mt-3 text-base text-ink-gray-5">{{ __('No calendar yet.') }}</p>
       </SettingsSection>
       <PrivateAddress />
     </div>
@@ -44,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { Button, Tooltip } from 'frappe-ui'
+import { Button } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
 
 import AddOutsideCalendarModal from '@/apps/calendar/components/Modals/AddOutsideCalendarModal.vue'
@@ -52,13 +53,13 @@ import CalendarModal from '@/apps/calendar/components/Modals/CalendarModal.vue'
 import DeleteCalendarModal from '@/apps/calendar/components/Modals/DeleteCalendarModal.vue'
 import CalendarSettingsRow from '@/apps/calendar/components/Settings/CalendarSettingsRow.vue'
 import PrivateAddress from '@/apps/calendar/components/Settings/PrivateAddress.vue'
+import ReadingNote from '@/apps/calendar/components/Settings/ReadingNote.vue'
 import { useCalendarActions } from '@/apps/calendar/composables/useCalendarActions'
 import { reasonOf, useOutsideCalendars } from '@/apps/calendar/composables/useOutsideCalendars'
 import { userStore } from '@/apps/calendar/stores/user'
 import { raiseToast } from '@/apps/calendar/utils'
 import { EXTERNAL_ACCOUNT } from '@/apps/calendar/utils/calendars'
 import { outsideServices, type OutsideService } from '@/apps/calendar/utils/outsideCalendars'
-import AdaptiveDropdown from '@/platform/feedback/AdaptiveDropdown.vue'
 import { useScreenSize } from '@/platform/phone-width'
 import SettingsPage from '@/platform/settings/SettingsPage.vue'
 import SettingsSection from '@/platform/settings/SettingsSection.vue'
@@ -88,17 +89,13 @@ onMounted(async () => {
   }
 })
 
+const choices = computed(() =>
+  outsideServices().filter(({ service }) => offered.value.includes(service)),
+)
 const adding = ref(false)
 const chosen = ref<OutsideService>()
-const choices = computed(() =>
-  outsideServices()
-    .filter(({ service }) => offered.value.includes(service))
-    .map((service) => ({
-      label: service.label,
-      onClick: () => {
-        chosen.value = service
-        adding.value = true
-      },
-    })),
-)
+const add = (service: OutsideService) => {
+  chosen.value = service
+  adding.value = true
+}
 </script>

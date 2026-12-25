@@ -47746,8 +47746,8 @@ msgid "Mine"
 msgstr "À moi"
 
 #: frontend/src/apps/calendar/components/Settings/PrivateAddress.vue:6
-msgid "My calendars on my phone, in Google or Outlook"
-msgstr "Mes calendriers sur téléphone, dans Google ou Outlook"
+msgid "See my Neoffice calendars in Google, Outlook or Apple"
+msgstr "Voir mes calendriers Neoffice dans Google, Outlook ou Apple"
 
 #: frontend/src/apps/calendar/components/Settings/NeofficeDatesSettings.vue:27
 msgid "No date yet"
@@ -47920,9 +47920,9 @@ msgstr "Calendrier retiré"
 msgid "Calendar up to date"
 msgstr "Calendrier à jour"
 
-#: frontend/src/apps/calendar/utils/outsideCalendars.ts:56
-msgid "Copy its “Secret address in iCal format”, at the bottom of the page."
-msgstr "Copiez son « adresse secrète au format iCal », en bas de la page."
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:66
+msgid "Copy the link under “Secret address in iCal format”."
+msgstr "Copiez le lien sous « Adresse secrète au format iCal »."
 
 #: frontend/src/apps/calendar/utils/outsideCalendars.ts:81
 msgid "Copy the iCal address of the calendar. It often ends in .ics."
@@ -47945,17 +47945,21 @@ msgstr "Il n'apparaît plus dans Neoffice. Rien ne change à l'endroit d'où il 
 msgid "Last read {0}"
 msgstr "Dernière lecture {0}"
 
-#: frontend/src/apps/calendar/components/Settings/OutsideCalendarsSettings.vue:35
-msgid "No calendar yet."
-msgstr "Aucun calendrier pour l'instant."
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:58
+msgid "Open Google Calendar"
+msgstr "Ouvrir Google Agenda"
 
 #: frontend/src/apps/calendar/utils/outsideCalendars.ts:32
 msgid "Not read yet"
 msgstr "Pas encore lu"
 
-#: frontend/src/apps/calendar/utils/outsideCalendars.ts:55
-msgid "On a computer, in Google Calendar, open “Settings and sharing” for your calendar."
-msgstr "Sur un ordinateur, dans Google Agenda, ouvrez « Paramètres et partage » de votre calendrier."
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:62
+msgid "On a computer, open the settings of Google Calendar."
+msgstr "Sur un ordinateur, ouvrez les paramètres de Google Agenda."
+
+#: frontend/src/apps/calendar/utils/outsideCalendars.ts:64
+msgid "On the left, under “Settings for my calendars”, click the name of your calendar, then “Integrate calendar”."
+msgstr "À gauche, sous « Paramètres de mes agendas », cliquez sur le nom de votre agenda, puis sur « Intégrer l'agenda »."
 
 #: frontend/src/apps/calendar/utils/outsideCalendars.ts:73
 msgid "On your iPhone or your Mac, open the sharing of your iCloud calendar."
@@ -47980,9 +47984,9 @@ msgctxt "Calendars"
 msgid "Remove"
 msgstr "Retirer"
 
-#: frontend/src/apps/calendar/components/Settings/OutsideCalendarsSettings.vue:16
-msgid "Shown here"
-msgstr "Affichés ici"
+#: frontend/src/apps/calendar/components/Settings/OutsideCalendarsSettings.vue:9
+msgid "See my Google, Outlook or Apple calendar in Neoffice"
+msgstr "Voir mon calendrier Google, Outlook ou Apple dans Neoffice"
 
 #: frontend/src/apps/calendar/components/Modals/AddOutsideCalendarModal.vue:89
 msgid "This calendar could not be added."

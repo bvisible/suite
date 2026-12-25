@@ -74,8 +74,15 @@ vi.mock('frappe-ui', () => ({
     return answer
   },
   Badge: { render: () => null },
-  Button: { render: () => null },
-  Tooltip: { render: () => null },
+  Button: defineComponent(
+    (props: { label: string }, { emit }) =>
+      () =>
+        h('button', { onClick: () => emit('click') }, props.label),
+    { props: ['label'], emits: ['click'] },
+  ),
+  Tooltip: defineComponent((props: { text: string }) => () => h('abbr', { title: props.text }), {
+    props: ['text'],
+  }),
 }))
 
 const flush = () => new Promise((done) => setTimeout(done))
@@ -104,11 +111,10 @@ async function open(rows: CalendarRow[] = [], services: unknown = ['Google', 'Ou
   app.mount(root)
   await flush()
 }
-const offered = (within: string) =>
-  [...root.querySelectorAll(`${within} li`)].map((line) => line.textContent)
+const all = (within: string) => [...root.querySelectorAll(within)].map((each) => each.textContent)
 async function choose(within: string, label: string) {
-  const line = [...root.querySelectorAll(`${within} li`)].find((li) => li.textContent === label)
-  requireTestElement(line, HTMLLIElement).click()
+  const one = [...root.querySelectorAll(within)].find((each) => each.textContent === label)
+  requireTestElement(one, HTMLElement).click()
   await flush()
 }
 
@@ -125,24 +131,32 @@ afterEach(() => {
 })
 
 describe('the calendars of Google, Outlook and Apple in the settings', () => {
-  it('offers the services the server reads, each with its own window', async () => {
+  //// « + Add a calendar » stood far from the words, and the one button under them went the other way (asked 25.12.2026).
+  it('says which way it goes, with a button for each service the server reads', async () => {
     await open()
-    expect(offered('header')).toEqual(['Google', 'Outlook'])
-    expect(root.textContent).toContain('No calendar yet.')
-    await choose('header', 'Outlook')
+    expect(all('h2')).toEqual(['See my Google, Outlook or Apple calendar in Neoffice'])
+    expect(all('[role=group] button')).toEqual(['Google', 'Outlook'])
+    expect(all('header')).toEqual([''])
+    await choose('[role=group] button', 'Outlook')
     expect(root.textContent).toContain('Window: Add your Outlook calendar')
+  })
+
+  it('offers another calendar beside those there are', async () => {
+    await open([gmail()], ['Google'])
+    await choose('[role=group] button', 'Google')
+    expect(root.textContent).toContain('Window: Add your Google calendar')
+    expect(root.textContent).toContain('Gmail')
   })
 
   it('offers nothing to add where no application reads them, and keeps the address of my own', async () => {
     await open([], [])
-    expect(offered('header')).toEqual([])
     expect(root.textContent).toBe('My private address')
   })
 
   it('says so when the server does not answer what can be added, and keeps the calendars there are', async () => {
     await open([gmail()], Object.assign(new Error('refused'), { messages: ['Too many requests'] }))
     expect(toasts).toEqual(['Too many requests'])
-    expect(offered('header')).toEqual([])
+    expect(all('[role=group]')).toEqual([])
     expect(root.textContent).toContain('Gmail')
   })
 
@@ -162,10 +176,10 @@ describe('the calendars of Google, Outlook and Apple in the settings', () => {
 
   it('names, colours, reads again and removes a calendar from its row', async () => {
     await open([gmail()])
-    expect(offered('section')).toEqual(['Edit', 'Read again now', 'Hide', 'Remove'])
-    await choose('section', 'Edit')
+    expect(all('menu li')).toEqual(['Edit', 'Read again now', 'Hide', 'Remove'])
+    await choose('menu li', 'Edit')
     expect(root.textContent).toContain('Window: edit Gmail')
-    await choose('section', 'Remove')
+    await choose('menu li', 'Remove')
     expect(root.textContent).toContain('Window: remove Gmail')
   })
 
@@ -173,16 +187,16 @@ describe('the calendars of Google, Outlook and Apple in the settings', () => {
     await open([gmail()])
     const url = `${METHOD}read_again`
     server.answers.set(url, { service: 'Google', read_at: null, trouble: '' })
-    await choose('section', 'Read again now')
+    await choose('menu li', 'Read again now')
     expect(server.sent.at(-1)).toEqual({ url, params: { calendar: 'g' } })
     expect(store.datesChanged).toBe(1)
     server.answers.set(url, { service: 'Google', read_at: null, trouble: 'Not found.' })
-    await choose('section', 'Read again now')
+    await choose('menu li', 'Read again now')
     server.answers.set(
       url,
       Object.assign(new Error('refused'), { messages: ['Too many requests'] }),
     )
-    await choose('section', 'Read again now')
+    await choose('menu li', 'Read again now')
     expect(toasts).toEqual(['Calendar up to date', 'Not found.', 'Too many requests'])
   })
 })

@@ -39,11 +39,13 @@ export const isLate = ({ read_at, trouble }: OutsideState, now = Date.now()): bo
 
 export interface OutsideService {
   service: string
-  /** In the list of what can be added. */
+  /** On its button. */
   label: string
   title: string
-  /** What to do there, before pasting the address here. */
+  /** What to do there, before pasting the address here, in that service's own words. */
   steps: string[]
+  /** Where the first step is done, on a computer. */
+  page?: { label: string; href: string }
 }
 
 export const outsideServices = (): OutsideService[] => [
@@ -51,9 +53,17 @@ export const outsideServices = (): OutsideService[] => [
     service: 'Google',
     label: __('Google'),
     title: __('Add your Google calendar'),
+    //// https://support.google.com/calendar/answer/37648
+    page: {
+      label: __('Open Google Calendar'),
+      href: 'https://calendar.google.com/calendar/u/0/r/settings',
+    },
     steps: [
-      __('On a computer, in Google Calendar, open “Settings and sharing” for your calendar.'),
-      __('Copy its “Secret address in iCal format”, at the bottom of the page.'),
+      __('On a computer, open the settings of Google Calendar.'),
+      __(
+        'On the left, under “Settings for my calendars”, click the name of your calendar, then “Integrate calendar”.',
+      ),
+      __('Copy the link under “Secret address in iCal format”.'),
     ],
   },
   {
