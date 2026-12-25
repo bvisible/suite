@@ -1,0 +1,1 @@
+import{t as e}from"./OpeningEditor-DAhQ5nZE.js";export{e as default};
