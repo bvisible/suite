@@ -48048,3 +48048,21 @@ msgstr "Chevauche {0}, {1} et un autre"
 #: frontend/src/apps/calendar/components/Modals/DeleteCalendarModal.vue
 msgid "Shared with {0}"
 msgstr "Partagé avec {0}"
+
+#: suite/templates/emails/reset_password.html:12
+msgid "Click the button below to choose a new password."
+msgstr "Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe."
+
+#. Label of a Datetime field in DocType 'Suite Collab Settings'
+#: suite/content/doctype/suite_collab_settings/suite_collab_settings.json:29
+msgid "Last run"
+msgstr "Dernière exécution"
+
+#: frontend/src/apps/mail/components/Modals/SieveScriptModal.vue:73
+#: frontend/src/apps/mail/components/Settings/AutomationSettings.vue:11
+msgid "New rule"
+msgstr "Nouvelle règle"
+
+#: frontend/src/apps/mail/components/Modals/StorageLimitDialog.vue:142
+msgid "Retry failed"
+msgstr "Relancer les échecs"
