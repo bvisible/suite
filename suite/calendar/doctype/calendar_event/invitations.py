@@ -55,7 +55,8 @@ RESPONSE_DISPLAY: dict[str, tuple[str, str]] = {
     "declined": ("No", "no"),
 }
 
-RESPONSE_LOGO_EMBED = "event-logo.png"
+# //// Neoffice — upstream's RESPONSE_LOGO_EMBED is gone, with `_response_inline_images`: the logo of an answer sent through
+# //// frappe.sendmail is the one of the site's e-mail design (neoffice-maintenance#3879).
 
 EMAIL_FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
@@ -191,7 +192,7 @@ def notify_organizer_of_response(account: str, event_id: str, participant_email:
                 "subject": subject,
                 "message": html,
                 "reply_to": participant_email,
-                "inline_images": _response_inline_images(),
+                # //// Neoffice — no `inline_images` any more: the site's e-mail design carries the logo (#3879).
             },
         )
     except Exception:
@@ -263,13 +264,7 @@ def notify_organizer_of_reply(
         log_error("Calendar", title=_("Failed to send RSVP reply for event {0}").format(event_id))
 
 
-def _response_inline_images() -> list[dict]:
-    """Returns the Calendar logo for the response email in frappe.sendmail's `embed=` format."""
-
-    logo = _image_bytes("public", "calendar", "images", "logo.png")
-    return [{"filename": RESPONSE_LOGO_EMBED, "filecontent": logo}] if logo else []
-
-
+# //// Neoffice — `_response_inline_images` was here: see the note under RESPONSE_DISPLAY (#3879).
 def _plan(action: str, current: set[str], previous: set[str] | None) -> dict[str, str]:
     """Maps each recipient email to the email kind (invite/update/cancel) to send."""
 
@@ -343,8 +338,8 @@ def _render_response(
 ) -> tuple[str, str]:
     """Returns (subject, html) for the organizer's RSVP notification email.
 
-    The default logo reference suits frappe.sendmail (the HTTP RSVP heads-up), which inlines
-    images from an `embed=` attribute; the iTIP REPLY path passes its own CID reference.
+    Without a logo reference the html is what frappe.sendmail puts in the site's e-mail design (the
+    HTTP RSVP heads-up); the iTIP REPLY path builds its own message and passes its CID reference.
     """
 
     label, state = display
@@ -355,7 +350,10 @@ def _render_response(
             "responder_email": responder_email,
             "response_label": label,
             "response_state": state,
-            "logo_src_attr": logo_src_attr or f'embed="{RESPONSE_LOGO_EMBED}"',
+            # //// Neoffice — upstream sends the same whole page both ways, its logo embedded by frappe.sendmail: inside
+            # //// the site's e-mail design it was a page in a page (neoffice-maintenance#3879, see _event_base.html).
+            "logo_src_attr": logo_src_attr,
+            "in_site_envelope": not logo_src_attr,
         }
     )
 

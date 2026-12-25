@@ -36,7 +36,7 @@ from suite.utils import execute_with_logging, generate_otp
 from suite.utils.user import is_suite_admin, is_system_manager
 
 OTP_TTL_SECONDS = 10 * 60
-SUITE_MARK = "assets/suite/frontend/pwa/suite/apple-icon-180.png"
+# //// Neoffice — upstream's SUITE_MARK, the logo of the invitation's own card, is gone with that card (#3879).
 
 
 def _lines(value: str | None) -> list[str]:
@@ -400,9 +400,9 @@ class MailAccountRequest(Document):
             local={
                 "subject": heading,
                 "template": "account_invitation",
+                # //// Neoffice — no `workspace_name` nor `logo_embed` any more: they were the header of upstream's card,
+                # //// and the site's e-mail design carries the logo (neoffice-maintenance#3879).
                 "args": {
-                    "workspace_name": workspace,
-                    "logo_embed": invitation["workspace_logo"] or SUITE_MARK,
                     "heading": heading,
                     "description": _(
                         "Accept the invitation to set up your {0} account with your own name and password."

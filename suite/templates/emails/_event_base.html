@@ -1,3 +1,9 @@
+{%- if in_site_envelope -%}
+{#- //// Neoffice — sent through frappe.sendmail (an answer given from the link of an invitation), this e-mail is the CONTENT
+    //// of the site's e-mail design: the card alone. The page below, whole, is for the messages the calendar builds itself,
+    //// which nothing wraps (neoffice-maintenance#3879). -#}
+{{ self.card() }}
+{%- else -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -70,3 +76,4 @@
 </table>
 </body>
 </html>
+{%- endif %}{#- //// Neoffice — closes `in_site_envelope`, at the top of this file. -#}
