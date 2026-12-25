@@ -188,9 +188,10 @@ def _graft_sqlite_db_type() -> None:
 
 def _graft_rate_limit_user_based() -> None:
     """`frappe.rate_limiter.rate_limit(user_based=True)` (v16): the limit counts per signed-in user, not per
-    address. v15's decorator has no such argument; without a key or an address it refuses to build. The
-    counter is named after the decorated function: v15 names it after `form_dict.cmd`, which a path-routed
-    endpoint does not carry, so two endpoints would share one counter. Without `user_based`, v15's own
+    address, and per endpoint: the counter is named after the decorated function. v15 has the argument since
+    15.132, but names its counter after `form_dict.cmd`, which a path-routed endpoint does not carry: a person
+    had one counter for the whole of Suite, and the endpoint with the lowest limit refused them after thirty
+    calls of any other. `endpoint` is the argument that came with v16's naming. Without `user_based`, v15's own
     decorator runs. Remove when Frappe is 16."""
     import inspect
     from collections.abc import Callable
@@ -201,7 +202,7 @@ def _graft_rate_limit_user_based() -> None:
     from frappe import _
 
     original = rate_limiter.rate_limit
-    if "user_based" in inspect.signature(original).parameters:
+    if "endpoint" in inspect.signature(original).parameters:
         return
 
     def rate_limit(
@@ -241,6 +242,8 @@ def _graft_rate_limit_user_based() -> None:
                 # nosemgrep: frappe-cache-breaks-multitenancy
                 frappe.cache.set(cache_key, 0, ex=seconds, nx=True)
                 if frappe.cache.incrby(cache_key, 1) > (limit() if callable(limit) else limit):
+                    # what the fork's own decorator leaves for the page of a refusal
+                    frappe.local.retry_after = max(frappe.cache.ttl(cache_key), 1)
                     frappe.throw(
                         _("You hit the rate limit because of too many requests. Please try after sometime."),
                         frappe.RateLimitExceededError,

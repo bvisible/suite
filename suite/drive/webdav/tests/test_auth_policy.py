@@ -14,7 +14,8 @@ from suite.drive.webdav.errors import AuthRequired
 from suite.drive.webdav.tests.test_auth import PASSWORD, authenticate, make_user
 from suite.drive.webdav.tests.utils import ensure_system_settings_saveable
 
-ALLOWED = "198.51.100."
+# //// Neoffice — networks since Frappe 15.132 and 16.67; the beginning of an address (« 198.51.100. ») matches nothing
+ALLOWED = "198.51.100.0/24"
 INSIDE = "198.51.100.20"
 OUTSIDE = "203.0.113.7"
 
