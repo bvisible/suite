@@ -87,6 +87,29 @@ class TestFrappeCompat(IntegrationTestCase):
         self.assertFalse(frappe.db.exists("ToDo", undone.name))
         frappe.db.rollback()
 
+    def test_two_endpoints_reached_by_their_path_count_a_persons_calls_apart(self):
+        # Such a request names no `cmd`. With the counter of Frappe 15.132, named after it, the second endpoint was
+        # refused for the calls of the first (neoffice-maintenance#4232).
+        from unittest.mock import patch
+
+        from frappe.rate_limiter import rate_limit
+        from frappe.utils import set_request
+
+        def endpoint(name):
+            def work():
+                return name
+
+            work.__qualname__ = f"compat_{name}_{frappe.generate_hash(length=6)}"
+            return rate_limit(limit=2, seconds=60, ip_based=False, user_based=True)(work)
+
+        first, second = endpoint("first"), endpoint("second")
+        self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+        set_request(method="GET", path="/api/suite/files")
+        with patch.object(frappe.local, "form_dict", frappe._dict()):
+            self.assertEqual([first(), first(), second(), second()], ["first", "first", "second", "second"])
+            for spent in (first, second):
+                self.assertRaises(frappe.RateLimitExceededError, spent)
+
     def test_a_key_written_through_the_cache_wrapper_gets_a_time_to_live(self):
         key = "suite-compat-expire-key"
         frappe.cache.set_value(key, "x")

@@ -13,6 +13,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 import frappe
+
+# //// Neoffice — the document of these tests answers with Frappe's own reading of networks
+from frappe.utils.ip_network import get_ip_networks, is_ip_in_networks
 from werkzeug.datastructures import Headers
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
@@ -27,10 +30,13 @@ class TestWebDAVIPPolicy(unittest.TestCase):
         # //// Neoffice — a `Mock` only fits Frappe 16, which asks the document for `get_restricted_ip_list()`.
         # //// Frappe 15 reads the fields (`get_cached_value` -> `restrict_ip` as text) and splits the text itself,
         # //// which a `Mock` answers with another `Mock`. A dict carries both: the fields, and the method.
+        # //// Since 15.132 and 16.67 it holds networks, and Frappe 16 asks the document whether it holds the address.
         self.user_doc = frappe._dict(
-            restrict_ip="192.0.2.",
+            restrict_ip="192.0.2.0/24",
             bypass_restrict_ip_check_if_2fa_enabled=0,
-            get_restricted_ip_list=lambda: ["192.0.2."],
+            # //// Neoffice — what Frappe 16.67 asks the document (see above)
+            get_restricted_ip_list=lambda: ["192.0.2.0/24"],
+            is_ip_in_restricted_networks=lambda ip: is_ip_in_networks(ip, get_ip_networks("192.0.2.0/24")),
         )
         self.tracker = Mock()
         self.tracker.is_user_allowed.return_value = True
