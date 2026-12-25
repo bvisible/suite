@@ -44,6 +44,21 @@
     <template v-for="(_, name) in $slots" #[name]="scope">
       <slot :name v-bind="scope ?? {}" />
     </template>
+    <!-- //// Neoffice — the buttons are drawn here, as on a phone. frappe-ui 1.0 draws an action anew, never busy, each time the
+         list of actions changes, and a list that says `loading` changes as soon as its button is pressed: « Add » stayed
+         live while it worked, and a second click sent the same thing twice (a calendar of Google added twice, 25.12.2026).
+         Remove once its Dialog keeps the caller's `loading`. //// -->
+    <template v-if="actions?.length && !bare && !$slots.actions" #actions>
+      <div :class="oneWideAction ? '' : 'flex justify-end gap-2'">
+        <Button
+          v-for="action in shownActions"
+          :key="action.label"
+          :class="oneWideAction ? 'w-full' : ''"
+          v-bind="action"
+          @click="run(action)"
+        />
+      </div>
+    </template>
   </Dialog>
 </template>
 
@@ -88,7 +103,8 @@ const dialogProps = computed(() => {
 const pending = reactive(new Set<string>())
 const shownActions = computed(() =>
   (props.actions ?? []).flatMap((action) => {
-    if (isQuestion.value && action.label === __('Cancel')) return []
+    //// Neoffice — `isMobile`: the window of a computer draws every action, « Cancel » too.
+    if (isMobile.value && isQuestion.value && action.label === __('Cancel')) return []
 
     const { onClick: _onClick, ...button } = action
     return [
@@ -100,7 +116,12 @@ const shownActions = computed(() =>
     ]
   }),
 )
+//// Neoffice — as frappe-ui draws it: the one button of a narrow window takes its width.
+const oneWideAction = computed(
+  () => props.actions?.length === 1 && ['xs', 'sm', 'md'].includes(props.size ?? 'lg'),
+)
 async function run(shown: { label: string }) {
+  if (pending.has(shown.label)) return //// Neoffice — what is under way is not asked twice.
   const action = props.actions?.find((each: DialogAction) => (each.label ?? '') === shown.label)
   if (!action?.onClick) return close()
   pending.add(shown.label)

@@ -46,7 +46,8 @@ vi.mock('@/platform/feedback/AdaptiveDialog.vue', () => ({
             h(
               'button',
               {
-                disabled: action.disabled || action.loading,
+                disabled: action.disabled,
+                'aria-busy': action.loading,
                 onClick: () => action.onClick({ close }),
               },
               action.label,
@@ -58,6 +59,10 @@ vi.mock('@/platform/feedback/AdaptiveDialog.vue', () => ({
 }))
 vi.mock('frappe-ui', () => ({
   frappeRequest: server.answer,
+  Button: defineComponent(
+    (props: { label: string; href: string }) => () => h('a', { href: props.href }, props.label),
+    { props: ['label', 'href'] },
+  ),
   TextInput: defineComponent({
     inheritAttrs: false,
     props: { modelValue: { type: String, default: '' } },
@@ -122,7 +127,11 @@ describe('adding a calendar from outside', () => {
       '1',
       '2',
       '3',
+      '4',
     ])
+    expect(root.querySelector('li a')?.getAttribute('href')).toBe(
+      'https://calendar.google.com/calendar/u/0/r/settings',
+    )
     expect(field().classList).toContain('neo-cal-secret')
     expect(field().getAttribute('autocomplete')).toBe('off')
     expect(root.querySelector(`label[for="${field().id}"]`)?.textContent?.trim()).toBe(
@@ -167,12 +176,13 @@ describe('adding a calendar from outside', () => {
     button('Add').click()
     await nextTick()
     expect(root.querySelector('[role="alert"]')).toBeNull()
-    expect(button('Add').disabled).toBe(true)
+    expect(button('Add').getAttribute('aria-busy')).toBe('true')
     await flush()
     expect(show.value).toBe(false)
   })
 
-  it('takes Enter for the button, once', async () => {
+  //// Pressed again while the calendar was read, which takes seconds, it was added twice (25.12.2026).
+  it('takes Enter for the button, and sends once what is asked twice', async () => {
     const enter = () => field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     enter()
     expect(server.answer).not.toHaveBeenCalled()
@@ -180,6 +190,7 @@ describe('adding a calendar from outside', () => {
     enter()
     await nextTick()
     enter()
+    button('Add').click()
     await flush()
     expect(server.answer).toHaveBeenCalledTimes(1)
   })

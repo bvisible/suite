@@ -13,7 +13,17 @@
       <ol class="flex flex-col gap-4">
         <li v-for="(step, index) in service?.steps" :key="step" class="flex gap-3">
           <span :class="NUMBER">{{ index + 1 }}</span>
-          <p class="text-p-base text-ink-gray-8">{{ step }}</p>
+          <div class="min-w-0 flex-1">
+            <p class="text-p-base text-ink-gray-8">{{ step }}</p>
+            <Button
+              v-if="!index && service?.page && !isMobile"
+              class="mt-2"
+              variant="outline"
+              icon-right="lucide-external-link"
+              :label="service.page.label"
+              :href="service.page.href"
+            />
+          </div>
         </li>
         <li class="flex gap-3">
           <span :class="NUMBER">{{ (service?.steps.length ?? 0) + 1 }}</span>
@@ -33,7 +43,7 @@
               autofocus
               :aria-invalid="!!refused"
               :aria-describedby="refused ? `${field}-refused` : undefined"
-              @keydown.enter="address.trim() && !reading && add()"
+              @keydown.enter="add()"
             />
             <p
               v-if="refused"
@@ -51,7 +61,7 @@
 </template>
 
 <script setup lang="ts">
-import { TextInput, type DialogAction } from 'frappe-ui'
+import { Button, TextInput, type DialogAction } from 'frappe-ui'
 import { computed, ref, useId, watch } from 'vue'
 
 import '@/apps/calendar/neodeskLook.css' //// The title in Forum, also from another app's settings.
@@ -60,6 +70,7 @@ import { reasonOf, useOutsideCalendars } from '@/apps/calendar/composables/useOu
 import { raiseToast } from '@/apps/calendar/utils'
 import type { OutsideService } from '@/apps/calendar/utils/outsideCalendars'
 import AdaptiveDialog from '@/platform/feedback/AdaptiveDialog.vue'
+import { useScreenSize } from '@/platform/phone-width'
 import { translate as __ } from '@/platform/translation'
 
 const NUMBER =
@@ -68,6 +79,7 @@ const NUMBER =
 const show = defineModel<boolean>()
 const { service } = defineProps<{ service?: OutsideService }>()
 const { follow } = useOutsideCalendars()
+const { isMobile } = useScreenSize()
 
 const field = useId()
 const address = ref('')
@@ -78,9 +90,10 @@ watch(show, () => {
   address.value = refused.value = ''
 })
 
-//// The calendar is read before it is added: a wrong address is said here, and nothing is kept of it.
+//// The calendar is read before it is added: a wrong address is said here, and nothing is kept of it. Reading takes seconds:
+//// pressed again meanwhile, the button or Enter asks nothing more.
 const add = async () => {
-  if (!service) return
+  if (!service || !address.value.trim() || reading.value) return
   refused.value = ''
   reading.value = true
   try {
