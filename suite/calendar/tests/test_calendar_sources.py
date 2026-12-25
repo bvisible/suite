@@ -229,6 +229,23 @@ class TestCalendarSources(IntegrationTestCase):
         self.assertEqual((things["scoped"], virtual[1]["scoped"]), (1, 0))
         self.assertEqual(things["scope"], "mine")
 
+    def test_what_a_source_says_of_new_entries_reaches_the_screen(self):
+        # Neodesk's card (25.12.2026) takes an appointment in the planning of works, or opens the page that takes it.
+        from suite.calendar.api import get_calendars_with_shared
+
+        quick, door = {"space": "garage", "alone": 0}, {"label": "Salon", "route": "/app/dispatch/salon"}
+        said = self.provider.calendar_sources
+        self.provider.calendar_sources = lambda user: [
+            {**source, **{"things": {"quick": quick}, "quiet": {"door": door}}.get(source["id"], {})}
+            for source in said(user)
+        ]
+        things, quiet, broken = self.virtual(get_calendars_with_shared(self.account, erp_dates=1))
+
+        self.assertEqual((things["quick"], quiet["door"]), (quick, door))
+        self.assertTrue(things["read_only"], "nothing is written in the calendar itself")
+        for row, absent in ((things, "door"), (quiet, "quick"), (broken, "quick"), (broken, "door")):
+            self.assertNotIn(absent, row, "a source that says nothing of it is as it was")
+
     def test_an_app_that_puts_nothing_behind_the_hook_changes_nothing(self):
         from suite.calendar.api import get_calendars
 
@@ -352,6 +369,12 @@ class TestCalendarSources(IntegrationTestCase):
         self.assertEqual(
             (visit["route"], visit["open_label"]), ("/app/dispatch?day=2026-10-12", "See it on the planning")
         )
+
+    def test_an_entry_still_to_complete_says_so(self):
+        self.provider.entries["things"][0]["to_complete"] = 1
+
+        said = {e["docname"]: e["to_complete"] for e in _events(self.account) if e.get("virtual")}
+        self.assertEqual(said, {"TODO-1": 1, "HR-LAP-1": 0, "ACT-1": 0, "REM-1": 0})
 
     def test_only_the_sources_that_are_on_are_read(self):
         _events(self.account)

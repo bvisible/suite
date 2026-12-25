@@ -12,12 +12,16 @@
 # //// shape of an event. Suite does not know what a task is; the app does. Nothing here touches the mail server.
 # ////
 # //// The provider's module offers (user is always the person reading, entries are read with their rights):
-# ////   calendar_sources(user)  -> [{id, title, palette, icon, enabled, scoped, description?}]
+# ////   calendar_sources(user)  -> [{id, title, palette, icon, enabled, scoped, description?, quick?, door?}]
+# ////                              (how a new entry is taken from a calendar, which writes in none of them: `quick`,
+# ////                              what the app's own quick entry asks to know which source it is for; `door`, the page
+# ////                              that takes it, {label, route}. Passed on as they are: Neodesk's card reads them)
 # ////   calendar_scope(user)    -> "mine" | "all"
 # ////   calendar_entries(user, source, start, end, scope) -> [{id, title, start, end, all_day, doctype, name,
-# ////                              route, open_label?, status?, late?, meta?}]   (start, end: the site's wall clock; a
-# ////                              day entry gives its first and its LAST day, both included; open_label: what `route`
-# ////                              opens, said in the reader's language, where it is not the document itself)
+# ////                              route, open_label?, status?, late?, to_complete?, meta?}]   (start, end: the site's
+# ////                              wall clock; a day entry gives its first and its LAST day, both included; open_label:
+# ////                              what `route` opens, said in the reader's language, where it is not the document
+# ////                              itself; to_complete: taken in a few words, the rest is still to be said)
 # ////   set_calendar_source_enabled(user, source, enabled)
 # ////   set_calendar_scope(user, scope)
 # ////   empty_calendar_sources(user) -> [id]   (optional: the sources that hold no date the person may read, in any
@@ -142,6 +146,8 @@ def virtual_calendars(account: str) -> list[dict]:
                     "scope": scope,
                     # No date of it anywhere that the person may read: out of the list, not of the settings.
                     "empty": 1 if source["id"] in empty else 0,
+                    # Where a new one is taken, for the sources that say it.
+                    **{key: source[key] for key in ("quick", "door") if source.get(key)},
                 }
             )
     return calendars
@@ -261,6 +267,7 @@ def _event(account: str, source: dict, entry: dict, zone: str) -> dict:
         "open_label": entry.get("open_label") or "",
         "doc_status": entry.get("status") or "",
         "late": 1 if entry.get("late") else 0,
+        "to_complete": 1 if entry.get("to_complete") else 0,
         "meta": entry.get("meta") or "",
     }
 
