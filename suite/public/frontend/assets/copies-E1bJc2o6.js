@@ -1,0 +1,1 @@
+import{t as e}from"./copies-VeaTYXOv.js";export{e as copyEntries};
