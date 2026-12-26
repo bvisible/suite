@@ -441,6 +441,18 @@ describe('a file the person may only view', () => {
     }
   })
 
+  it('leaves nothing unsaved behind: an editor whose save was refused calls its document changed', async () => {
+    for (const can_write of [false, true]) {
+      const { app, frame } = await mount({ ...imported, imported: undefined, can_write })
+      editorSays(frame, 'gridcraft:ready')
+      await vi.waitFor(() => expect(posted.some((m) => m.type === 'gridcraft:open')).toBe(true))
+      editorSays(frame, 'gridcraft:dirty', { dirty: true })
+      expect((app._instance?.exposed?.dirty as { value: boolean }).value).toBe(can_write)
+      app.unmount()
+      posted = []
+    }
+  })
+
   it('is not said of an imported file whose copy can be made', async () => {
     posted = []
     const { app, frame } = await mount({ ...imported, imported: true, can_write: true })
