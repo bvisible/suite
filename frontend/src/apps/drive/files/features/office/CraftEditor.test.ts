@@ -410,3 +410,45 @@ describe('the line above an imported document', () => {
     doc.app.unmount()
   })
 })
+
+describe('a file the person may only view', () => {
+  it('is said to every editor with the file, and only then: what they typed was never kept', async () => {
+    const editors = [
+      ['word', 'wordcraft', 'Rapport.docx'],
+      ['sheet', 'gridcraft', 'Budget.xlsx'],
+      ['deck', 'deckcraft', 'Exposé.pptx'],
+      ['pdf', 'pdfcraft', 'Contrat.pdf'],
+    ]
+    for (const [editor, prefix, file_name] of editors) {
+      for (const can_write of [false, true]) {
+        posted = []
+        const { app, frame } = await mount({
+          ...imported,
+          editor,
+          base_url: `/assets/suite/craft/${prefix}/`,
+          file_name,
+          imported: false,
+          can_write,
+        })
+        editorSays(frame, `${prefix}:ready`)
+        await settle()
+        const open = posted.find((m) => m.type === `${prefix}:open`)
+        expect(open?.name).toBe(file_name)
+        expect(open?.readOnly).toBe(can_write ? undefined : true)
+        app.unmount()
+        document.body.innerHTML = ''
+      }
+    }
+  })
+
+  it('is not said of an imported file whose copy can be made', async () => {
+    posted = []
+    const { app, frame } = await mount({ ...imported, imported: true, can_write: true })
+    editorSays(frame, `${imported.base_url.split('/').at(-2)}:ready`)
+    await settle()
+    const open = posted.find((m) => m.type.endsWith(':open'))
+    expect(open?.imported).toBe(true)
+    expect(open?.readOnly).toBeUndefined()
+    app.unmount()
+  })
+})
