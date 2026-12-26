@@ -1,1 +1,0 @@
-import{t as e}from"./copies-CVk-g0El.js";export{e as copyEntries};
