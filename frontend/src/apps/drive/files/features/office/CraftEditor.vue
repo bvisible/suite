@@ -176,6 +176,9 @@ let movedToImport = false
 const notOpened = ref(false)
 // The file went to the editor: a `failed` from now on is about that file, not about the editor starting.
 let fileSent = false
+// The file went to the editor to be read only: nothing can be typed in it, so nothing is lost by leaving. After a refused
+// save (Cmd+S), NeoGrille and NeoPrés call their document changed all the same.
+let openedToRead = false
 // The editor makes its own type on Save of an import it is told about (`savesImports` of its `ready`, NeoWrite): a build
 // that does not say so writes an .odt or .rtf back as it came, which the page refuses (`kept`).
 const savesImports = ref(false)
@@ -237,6 +240,7 @@ async function openDocument() {
     baseVersion = response.headers.get('X-Neoffice-Content-Version') || ''
     const bytes = await response.arrayBuffer()
     fileSent = true
+    openedToRead = !session.can_write
     // `id`: the Drive file this is, which the editor tells Nora with each message (the server reads it again).
     // `readOnly`: the person may only view it. Said once, as the file opens: a right given or taken back later (renewToken)
     // reaches the editor when the page is loaded again, and until then the server decides.
@@ -460,7 +464,7 @@ function onMessage(event) {
       openDocument()
       break
     case 'dirty':
-      dirty.value = !!data.dirty && !notOpened.value
+      dirty.value = !!data.dirty && !notOpened.value && !openedToRead
       break
     case 'save':
       save(data.name, data.bytes, data.saveAs === true)
