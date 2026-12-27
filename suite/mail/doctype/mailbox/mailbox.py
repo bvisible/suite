@@ -141,7 +141,7 @@ def parse_mailbox_name(name: str) -> tuple[str, str]:
 
 
 # permission-check: ok get_account_client (via delete_mailboxes) refuses another's account
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def bulk_delete(names: JSONList[str]) -> None:
     """Deletes multiple mailboxes given their names."""
 
@@ -156,7 +156,7 @@ def bulk_delete(names: JSONList[str]) -> None:
     frappe.msgprint(_("Mailboxes deleted successfully."), alert=True)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def add_mailbox(
     account: str,
     name: str,
@@ -210,7 +210,7 @@ def get_mailbox(account: str, id: str, raise_exception: bool = False) -> dict | 
         )
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def update_mailbox(
     account: str,
     id: str,
@@ -248,7 +248,7 @@ def update_mailbox(
     invalidate_jmap_mailboxes_cache(account)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def delete_mailboxes(account: str, ids: list[str], remove_emails: bool = True) -> None:
     """Deletes a mailbox for the given account by its ID."""
 
@@ -305,7 +305,7 @@ def fetch_mailboxes(account: str, page: int = 1, limit: int | None = 10) -> list
     return sorted_mailboxes[start:end]
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def update_mailbox_position(
     account: str, target_mailbox_id: str, prior_mailbox_id: str | None = None
 ) -> None:

@@ -8,6 +8,7 @@ import SheetTabsBar from './SheetTabsBar.vue'
 vi.mock('frappe-ui', async () => ({
   ...(await import('../../../../../../node_modules/frappe-ui/src/components/Button')),
   ...(await import('../../../../../../node_modules/frappe-ui/src/components/Tabs')),
+  ...(await import('../../../../../../node_modules/frappe-ui/src/components/Tooltip')),
   ...(await import('../../../../../../node_modules/frappe-ui/src/directives/onOutsideClick')),
   toast: { error: vi.fn() },
 }))
@@ -35,6 +36,7 @@ function mountBar(overrides: Partial<BarProps> = {}) {
     dragStart: vi.fn(),
     drop: vi.fn(),
     renameEnd: vi.fn(),
+    peerClick: vi.fn(),
   }
   const renameSheet = vi.fn((_from: string, to: string) => to !== 'Taken')
   const props = reactive({
@@ -46,6 +48,7 @@ function mountBar(overrides: Partial<BarProps> = {}) {
     tabDragName: null,
     peersBySubSheet: new Map(),
     selectionStats: null,
+    tabColor: () => undefined,
     renameSheet,
     ...overrides,
   })
@@ -60,6 +63,7 @@ function mountBar(overrides: Partial<BarProps> = {}) {
         onDragStart: events.dragStart,
         onTabDrop: events.drop,
         onRenameEnd: events.renameEnd,
+        onPeerClick: events.peerClick,
       }),
   })
   app.mount(root)
@@ -94,6 +98,15 @@ const type = async (input: HTMLInputElement, value: string) => {
 }
 
 describe('SheetTabsBar', () => {
+  it('marks a coloured tab, and no other', () => {
+    const { root } = mountBar({
+      tabColor: (name) => (name === 'Sheet2' ? 'rgb(239, 68, 68)' : undefined),
+    })
+    const marks = [...root.querySelectorAll<HTMLElement>('.sn-tab-colour')]
+    expect(marks.map((m) => m.parentElement!.textContent?.trim())).toEqual(['Sheet2'])
+    expect(marks[0]!.style.backgroundColor).toBe('rgb(239, 68, 68)')
+  })
+
   it("uses Writer's small ghost tab list, with the current sheet selected", async () => {
     const { root } = mountBar()
     await settle()
@@ -103,11 +116,6 @@ describe('SheetTabsBar', () => {
     expect(root.querySelectorAll('[role="tab"]').length).toBe(3)
     expect(tab(root, 'Sheet1').getAttribute('aria-selected')).toBe('true')
     expect(tab(root, 'Sheet2').getAttribute('aria-selected')).toBe('false')
-  })
-
-  it('has no chevron on a tab', async () => {
-    const { root } = mountBar()
-    await settle()
     expect(root.querySelector('[aria-label$="options"]')).toBeNull()
   })
 
@@ -118,7 +126,51 @@ describe('SheetTabsBar', () => {
     await settle()
     expect(events.tabClick).not.toHaveBeenCalled()
     tab(root, 'Sheet2').click()
-    expect(events.tabClick).toHaveBeenCalledWith('Sheet2')
+    expect(events.tabClick).toHaveBeenCalledWith('Sheet2', expect.any(MouseEvent))
+  })
+
+  it('jumps to a peer when their dot on a tab is clicked, without switching to the tab first', async () => {
+    const ann = { user: 'ann@x', full_name: 'Ann Lee', colour: PALETTE[0]! }
+    const { root, events } = mountBar({ peersBySubSheet: new Map([['Sheet2', [ann]]]) })
+    await settle()
+    const dot = tab(root, 'Sheet2').querySelector<HTMLElement>('.sn-tab-peer-dot')!
+    dot.click()
+    expect(events.peerClick).toHaveBeenCalledWith('ann@x')
+    expect(events.tabClick).not.toHaveBeenCalled()
+  })
+
+  it('tells a screen reader who is on a tab, and marks the tab for the keyboard tab menu', async () => {
+    const ann = { user: 'ann@x', full_name: 'Ann Lee', colour: PALETTE[0]! }
+    const bo = { user: 'bo@x', full_name: 'Bo Chen', colour: PALETTE[1]! }
+    const { root } = mountBar({ peersBySubSheet: new Map([['Sheet2', [ann, bo]]]) })
+    await settle()
+    expect(tab(root, 'Sheet2').getAttribute('aria-description')).toBe(
+      'Here: Ann Lee, Bo Chen. Open the tab menu to go to them.',
+    )
+    expect(tab(root, 'Sheet1').hasAttribute('aria-description')).toBe(false)
+    expect(tab(root, 'Sheet2').closest('[data-sheet-tab]')?.getAttribute('data-sheet-tab')).toBe(
+      'Sheet2',
+    )
+    expect(tab(root, 'Sheet2').querySelector('.sn-tab-peers')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    )
+  })
+
+  it('does not switch when the tab you are on is clicked', async () => {
+    const { root, events } = mountBar()
+    await settle()
+    tab(root, 'Sheet1').click()
+    expect(events.tabClick).not.toHaveBeenCalled()
+  })
+
+  it('renames the tab you are on without switching to it', async () => {
+    const { root, events } = mountBar()
+    await settle()
+    tab(root, 'Sheet1').click()
+    tab(root, 'Sheet1').click()
+    await dblclick(tab(root, 'Sheet1'))
+    expect(field(root)!.value).toBe('Sheet1')
+    expect(events.tabClick).not.toHaveBeenCalled()
   })
 
   it('opens the tab menu on right-click', async () => {

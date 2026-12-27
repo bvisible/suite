@@ -1,7 +1,10 @@
 <template>
   <Dialog v-model:open="show" :title="__('Insert hyperlink')" size="sm">
     <template #default>
-      <div class="sn-form-stack">
+      <DialogDescription class="sr-only">{{
+        __('Set the text and the web address of the link in this cell.')
+      }}</DialogDescription>
+      <div class="flex flex-col gap-4">
         <FormControl v-model="text" :label="__('Display text')" :placeholder="__('Click here')" />
         <FormControl
           v-model="url"
@@ -23,6 +26,7 @@
 
 <script setup lang="ts">
 import { Button, Dialog, FormControl } from 'frappe-ui'
+import { DialogDescription } from 'reka-ui'
 import { ref } from 'vue'
 
 defineProps<{ hasLink: boolean }>()
@@ -48,11 +52,3 @@ function remove() {
 
 defineExpose({ open })
 </script>
-
-<style scoped>
-.sn-form-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-</style>

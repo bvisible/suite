@@ -1,33 +1,19 @@
 <script setup lang="ts">
 //// Neoffice — « Meet », not « Frappe Meet »: the brand of the suite is Neoffice's, every string of this file (#1316).
-import DOMPurify from 'dompurify'
-import { Avatar, Button, TabButtons, toast, Tooltip } from 'frappe-ui'
-import {
-  Bell,
-  Briefcase,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  ExternalLink,
-  Globe,
-  Lock,
-  Mail,
-  MapPin,
-  MoreHorizontal,
-  SquarePen,
-  Text,
-  User,
-  Users,
-  X,
-} from 'lucide-vue-next'
+import { Avatar, Badge, Button, TabButtons, toast, Tooltip } from 'frappe-ui'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { api, useMutation } from '@/api'
+import EventBookingLink from '@/apps/calendar/components/BookingPages/EventBookingLink.vue'
+import CalendarColorDot from '@/apps/calendar/components/CalendarColorDot.vue'
+import ConflictNote from '@/apps/calendar/components/ConflictNote.vue'
+import EventDescription from '@/apps/calendar/components/EventDescription.vue'
 import EventParticipantList from '@/apps/calendar/components/EventParticipantList.vue'
 import RecurringScopeModal from '@/apps/calendar/components/Modals/RecurringScopeModal.vue'
+import { useAvailability } from '@/apps/calendar/composables/useAvailability'
 import { useEventDelete } from '@/apps/calendar/composables/useEventDelete'
+import { useLeaveActions } from '@/apps/calendar/composables/useLeaveActions'
 import { userStore } from '@/apps/calendar/stores/user'
 import {
   getMeetUrl,
@@ -35,25 +21,25 @@ import {
   locationUrl,
   participationStatusDisplay,
 } from '@/apps/calendar/utils'
-import { canEditEvent } from '@/apps/calendar/utils/calendars'
-import { eventColor } from '@/apps/calendar/utils/color'
+import { eventSpan } from '@/apps/calendar/utils/availability'
+import { canEditEvent, isFromFrappe } from '@/apps/calendar/utils/calendars'
 import { fromEventZone, inUserTimeZone } from '@/apps/calendar/utils/datetime'
 import { serverEventId } from '@/apps/calendar/utils/eventIdentity'
 import { eventLastDay, isAllDayEvent } from '@/apps/calendar/utils/eventTime'
 import { getRepeatMessage } from '@/apps/calendar/utils/format'
 import { notifyActions } from '@/apps/calendar/utils/notifyActions'
 import { scopeOptions, type RecurringScope } from '@/apps/calendar/utils/recurringScope'
+import { isTimeOff } from '@/apps/calendar/utils/timeOff'
 import type { MailRecipient } from '@/apps/mail'
 import { MeetIcon } from '@/apps/meet'
-import LinkifiedText from '@/components/LinkifiedText.vue'
 // //// Neoffice — the reader's clock (maintenance#1321).
 import { clockTime } from '@/neoffice/clock'
+import { refusalText } from '@/platform/feedback'
 import AdaptiveDialog from '@/platform/feedback/AdaptiveDialog.vue'
 import AdaptiveDropdown from '@/platform/feedback/AdaptiveDropdown.vue'
-import { useScreenSize } from '@/platform/phone-width'
+import { PHONE_ACTION, PHONE_ACTION_TABS, useScreenSize } from '@/platform/phone-width'
 import { useSession } from '@/platform/session'
 import { translate as __ } from '@/platform/translation'
-import { TransportError } from '@/platform/transport'
 
 const { calendarEvent, variant = 'popover' } = defineProps<{
   calendarEvent: any
@@ -63,6 +49,8 @@ const router = useRouter()
 const { isMobile } = useScreenSize()
 
 const emit = defineEmits(['close', 'edit', 'reloadEvents', 'emailParticipants'])
+
+const bookedEventId = computed(() => serverEventId(calendarEvent) || '')
 
 const dayjs = inject('$dayjs')
 
@@ -111,12 +99,7 @@ const submitResponse = (response: string, scope: RecurringScope) => {
   toast.promise(respond(response, scope), {
     loading: __('Sending response…'),
     success: __('Response sent'),
-    error: (error: unknown) =>
-      (error instanceof TransportError &&
-      error.type !== 'NetworkError' &&
-      error.type !== 'AbortError'
-        ? __(error.message)
-        : null) || __('Could not send the response'),
+    error: (error: unknown) => refusalText(error, __('Could not send the response')),
   })
 }
 
@@ -127,21 +110,14 @@ const handleSetResponse = (response: string) => {
   showRsvpScopeModal.value = true
 }
 
-const isOwnEvent = computed(
-  () =>
-    !calendarEvent.organizer ||
-    (participantIdentities.data?.some(
-      (id) => id.email === calendarEvent.organizer.replace('mailto:', ''),
-    ) ??
-      false),
-)
+const answersOneDate = computed(() => Boolean(calendarEvent.recurrence_rule?.frequency))
 
 const rsvpScopeModalProps = computed(() => ({
   title: __('Respond to repeating event'),
   icon: participationStatusDisplay(pendingResponse.value).name,
   iconTheme: participationStatusDisplay(pendingResponse.value).theme,
   options: scopeOptions({
-    unavailable: isOwnEvent.value ? [] : ['instance'],
+    unavailable: answersOneDate.value ? [] : ['instance'],
   }).filter((option) => option.value !== 'following'),
   confirmLabel: __('Send response'),
   loading: rsvpEvent.isPending,
@@ -155,9 +131,11 @@ const eventCalendar = computed(
   () => calendarEvent.calendars?.find((c: any) => c.color) ?? calendarEvent.calendars?.[0],
 )
 
-const dotColor = computed(() => eventColor(calendarEvent.color || eventCalendar.value?.color))
+const timeOff = computed(() => isTimeOff(calendarEvent))
 
-const organizerEmail = computed(() => calendarEvent.organizer?.replace('mailto:', ''))
+const organizerEmail = computed(() =>
+  timeOff.value ? '' : calendarEvent.organizer?.replace('mailto:', ''),
+)
 
 const dateLabel = computed(() => {
   const isFullDay = isAllDayEvent(calendarEvent)
@@ -202,6 +180,7 @@ const responseSummary = computed(() => {
 })
 
 const orderedParticipants = computed(() => {
+  if (timeOff.value) return []
   const ordered = getReorderedParticipants(calendarEvent.participants, calendarEvent.organizer)
 
   if (!ordered.some((p) => p.isOrganizer) && calendarEvent.organizer)
@@ -277,63 +256,8 @@ const formatAlert = (a: any) => {
     : __('{0} {1} after', [number, label])
 }
 
-const ALLOWED_TAGS = [
-  'a',
-  'p',
-  'br',
-  'div',
-  'span',
-  'b',
-  'strong',
-  'i',
-  'em',
-  'u',
-  's',
-  'ul',
-  'ol',
-  'li',
-  'blockquote',
-  'code',
-  'pre',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'table',
-  'caption',
-  'thead',
-  'tbody',
-  'tfoot',
-  'tr',
-  'th',
-  'td',
-]
-
-const HTML_TAG_RE = new RegExp(`<(${ALLOWED_TAGS.join('|')})\\b[^>]*>`, 'i')
-
-const isHtmlDescription = computed(() => HTML_TAG_RE.test(calendarEvent.description ?? ''))
-
-const sanitizedDescription = computed(() => {
-  const clean = DOMPurify.sanitize(calendarEvent.description ?? '', {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR: ['href', 'title'],
-  })
-  const doc = new DOMParser().parseFromString(clean, 'text/html')
-  doc.querySelectorAll('a').forEach((anchor) => {
-    anchor.setAttribute('target', '_blank')
-    anchor.setAttribute('rel', 'noopener noreferrer')
-  })
-  return doc.body.innerHTML
-})
-
 const meetUrl = computed(() => {
-  const href =
-    calendarEvent.links?.find((item: any) => item?.href?.includes('/meet/'))?.href ||
-    calendarEvent.description?.match(
-      /https?:\/\/\S+\/meet\/[a-zA-Z0-9-]+|\/meet\/[a-zA-Z0-9-]+/,
-    )?.[0]
+  const href = calendarEvent.links?.find((item: any) => item?.href?.includes('/meet/'))?.href
   if (!href) return ''
   return getMeetUrl(href) || href.replace(/\W+$/, '')
 })
@@ -385,10 +309,18 @@ const {
   NOTIFY_DELETE_OPTIONS,
 } = useEventDelete(
   () => calendarEvent,
-  () => {
-    emit('reloadEvents')
-    emit('close')
-  },
+  () => emit('close'),
+)
+
+const {
+  options: leaveOptions,
+  mayApprove: mayApproveLeave,
+  approve: approveLeave,
+  isActing: isActingOnLeave,
+  isApproving: isApprovingLeave,
+} = useLeaveActions(
+  () => calendarEvent,
+  () => emit('close'),
 )
 
 //// Neoffice — a date of the ERP (`virtual`) is read-only wherever it is drawn: never changed, answered or deleted
@@ -397,22 +329,35 @@ const {
 const canEdit = computed(
   () => !calendarEvent.virtual && canEditEvent(calendarEvent, calendars.data),
 )
+const askedToReply = computed(() => canEdit.value && !!userParticipant.value?.expect_reply)
+const { conflicts } = useAvailability({
+  span: () => (askedToReply.value ? eventSpan(calendarEvent) : null),
+  account: () => calendarEvent.account,
+  uid: () => calendarEvent.uid,
+})
 
 const dropdownOptions = computed(() => [
   {
     label: __('Edit'),
-    icon: SquarePen,
+    icon: 'lucide-square-pen',
     onClick: () => emit('edit'),
     condition: () => canEdit.value,
   },
-  { label: __('Copy invite'), icon: Copy, onClick: copyInvite, condition: () => canEdit.value },
+  {
+    label: __('Copy invite'),
+    icon: 'lucide-copy',
+    onClick: copyInvite,
+    condition: () => canEdit.value && participantsToEmail.value.length > 0,
+  },
   {
     label: __('View in Desk'),
-    icon: ExternalLink,
+    icon: 'lucide-external-link',
     onClick: openInDesk,
-    condition: () => !!deskName.value && session.capabilities.value.systemManager,
+    condition: () =>
+      !!deskName.value && !isFromFrappe(calendarEvent) && session.capabilities.value.systemManager,
   },
   { ...deleteOption.value, condition: () => canEdit.value },
+  ...leaveOptions.value,
 ])
 
 const session = useSession()
@@ -431,7 +376,10 @@ const openInDesk = () =>
     :style="heldHeight ? { height: `${heldHeight}px` } : undefined"
     :class="
       variant === 'sheet'
-        ? 'relative flex max-h-[90dvh] min-h-[50dvh] w-full flex-col overflow-hidden text-left'
+        ? [
+            'relative flex max-h-[90dvh] w-full flex-col overflow-hidden text-left',
+            !timeOff && !isFromFrappe(calendarEvent) && 'min-h-[50dvh]',
+          ]
         : 'relative flex max-h-[min(var(--reka-popover-content-available-height),40rem)] w-96 flex-col overflow-hidden text-left outline-none'
     "
   >
@@ -444,28 +392,40 @@ const openInDesk = () =>
       >
         <div class="flex h-12 shrink-0 items-center gap-3 px-4.5">
           <div class="flex min-w-0 items-center gap-2">
-            <span
-              class="size-2.5 shrink-0 rounded-full"
-              :style="
-                calendarEvent.isDraft
-                  ? { border: `2px solid ${dotColor}` }
-                  : { backgroundColor: dotColor }
-              "
-            />
             <Tooltip :text="calendarEvent.title || __('Untitled event')" class="min-w-0">
               <h3 class="text-ink-gray-8 truncate text-md font-semibold leading-tighter">
                 {{ calendarEvent.title || __('Untitled event') }}
               </h3>
             </Tooltip>
+            <Badge
+              v-if="calendarEvent.isDraft && !isFromFrappe(calendarEvent)"
+              :label="__('Draft')"
+              size="sm"
+              class="shrink-0"
+            />
+            <Badge
+              v-if="isFromFrappe(calendarEvent) && calendarEvent.status === 'Tentative'"
+              :label="__('Awaiting approval')"
+              theme="amber"
+              size="sm"
+              class="shrink-0"
+            />
           </div>
           <div class="ml-auto flex shrink-0 items-center gap-1">
             <AdaptiveDropdown
-              v-if="canEdit"
+              v-if="canEdit || leaveOptions.length"
               :options="dropdownOptions"
               :title="calendarEvent.title || __('Untitled event')"
             >
-              <Button variant="ghost" :disabled="isDeleting" :aria-label="__('More')">
-                <MoreHorizontal class="icon size-3.5 text-ink-gray-7" />
+              <Button
+                variant="ghost"
+                :disabled="isDeleting || isActingOnLeave"
+                :aria-label="__('More')"
+              >
+                <span
+                  class="lucide-more-horizontal icon size-3.5 text-ink-gray-7"
+                  aria-hidden="true"
+                />
               </Button>
             </AdaptiveDropdown>
             <Button
@@ -474,7 +434,7 @@ const openInDesk = () =>
               :tooltip="__('Close')"
               @click="emit('close')"
             >
-              <X class="icon size-3.5 text-ink-gray-7" />
+              <span class="lucide-x icon size-3.5 text-ink-gray-7" aria-hidden="true" />
             </Button>
           </div>
         </div>
@@ -499,7 +459,7 @@ const openInDesk = () =>
           <div class="flex flex-col" :class="variant === 'sheet' ? 'pt-2' : 'py-2'">
             <template v-if="meetUrl">
               <div class="flex items-center gap-2.5 px-4.5 py-2">
-                <MeetIcon class="size-6 shrink-0 text-[#E54E17]" />
+                <MeetIcon class="size-6 shrink-0 text-meet" />
                 <div class="min-w-0 flex-1">
                   <div class="text-ink-gray-8 text-sm font-medium">
                     <!-- //// Neoffice — « Meet », not « Frappe Meet »: the brand is Neoffice's (#1316). -->
@@ -514,13 +474,14 @@ const openInDesk = () =>
                   :tooltip="__('Copy Meet link')"
                   @click="copyMeetLink"
                 >
-                  <Copy class="icon text-ink-gray-5 size-4" />
+                  <span class="lucide-copy icon text-ink-gray-5 size-4" aria-hidden="true" />
                 </Button>
               </div>
               <div class="px-4.5 py-2">
                 <Button
                   variant="subtle"
-                  :size="variant === 'sheet' ? 'md' : 'sm'"
+                  :size="variant === 'sheet' ? 'lg' : 'sm'"
+                  :class="PHONE_ACTION"
                   class="w-full"
                   :label="__('Join')"
                   @click="joinMeet"
@@ -533,9 +494,10 @@ const openInDesk = () =>
               :key="location.uid"
               class="flex items-start gap-2.5 px-4.5 py-2"
             >
-              <component
-                :is="locationUrl(location._name) ? Globe : MapPin"
+              <span
+                :class="locationUrl(location._name) ? 'lucide-link' : 'lucide-map-pin'"
                 class="icon text-ink-gray-5 mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
               />
               <a
                 v-if="locationUrl(location._name)"
@@ -557,7 +519,11 @@ const openInDesk = () =>
                 :key="i"
                 class="flex items-center gap-2.5"
               >
-                <Bell v-if="i === 0" class="icon text-ink-gray-5 size-4 shrink-0" />
+                <span
+                  v-if="i === 0"
+                  class="lucide-bell icon text-ink-gray-5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <span v-else class="size-4 shrink-0" />
                 <span class="text-ink-gray-7 min-w-0 break-words text-sm">
                   {{ formatAlert(alert) }}
@@ -566,25 +532,53 @@ const openInDesk = () =>
             </div>
 
             <div
-              v-if="canEdit && calendarEvent.free_busy_status"
+              v-if="canEdit && calendarEvent.free_busy_status && !timeOff"
               class="flex items-center gap-2.5 px-4.5 py-2"
             >
-              <Briefcase class="icon text-ink-gray-5 size-4 shrink-0" />
+              <span
+                class="lucide-briefcase icon text-ink-gray-5 size-4 shrink-0"
+                aria-hidden="true"
+              />
               <span class="text-ink-gray-7 text-sm">{{ __(calendarEvent.free_busy_status) }}</span>
             </div>
 
-            <div v-if="calendarEvent.privacy" class="flex items-center gap-2.5 px-4.5 py-2">
-              <Lock class="icon text-ink-gray-5 size-4 shrink-0" />
+            <div
+              v-if="calendarEvent.privacy && !timeOff"
+              class="flex items-center gap-2.5 px-4.5 py-2"
+            >
+              <span class="lucide-lock icon text-ink-gray-5 size-4 shrink-0" aria-hidden="true" />
               <span class="text-ink-gray-7 text-sm">{{ __(calendarEvent.privacy) }}</span>
             </div>
 
-            <div class="flex items-center gap-2.5 px-4.5 py-2">
-              <component
-                :is="organizerEmail ? User : CalendarDays"
-                class="icon text-ink-gray-5 size-4 shrink-0"
-              />
+            <div v-if="organizerEmail" class="flex items-center gap-2.5 px-4.5 py-2">
+              <span class="lucide-user icon text-ink-gray-5 size-4 shrink-0" aria-hidden="true" />
+              <span class="text-ink-gray-7 min-w-0 truncate text-sm">{{ organizerEmail }}</span>
+            </div>
+
+            <div
+              v-if="eventCalendar?.calendar_name && !isFromFrappe(calendarEvent)"
+              class="flex items-center gap-2.5 px-4.5 py-2"
+            >
+              <span class="grid size-4 shrink-0 place-items-center">
+                <CalendarColorDot :color="calendarEvent.color || eventCalendar?.color" />
+              </span>
               <span class="text-ink-gray-7 min-w-0 truncate text-sm">
-                {{ organizerEmail || eventCalendar?.calendar_name }}
+                {{ eventCalendar.calendar_name }}
+              </span>
+            </div>
+
+            <div
+              v-if="isFromFrappe(calendarEvent) && calendarEvent.approver"
+              class="flex items-center gap-2.5 px-4.5 py-2"
+            >
+              <Tooltip :text="__('Leave approver')">
+                <span
+                  class="lucide-user-check icon text-ink-gray-5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
+              </Tooltip>
+              <span class="text-ink-gray-7 min-w-0 truncate text-sm">
+                {{ calendarEvent.approver }}
               </span>
             </div>
           </div>
@@ -601,7 +595,7 @@ const openInDesk = () =>
               class="active:bg-surface-gray-1 flex items-center gap-2.5 px-4.5 py-2 text-left"
               @click="openParticipants"
             >
-              <Users class="icon text-ink-gray-5 size-4 shrink-0" />
+              <span class="lucide-users icon text-ink-gray-5 size-4 shrink-0" aria-hidden="true" />
               <div class="text-ink-gray-7 min-w-0 flex-1 truncate text-sm">
                 {{ participantSummary
                 }}<span v-if="responseSummary" class="text-ink-gray-6">
@@ -618,11 +612,17 @@ const openInDesk = () =>
                   class="-ml-2 ring-1 ring-outline-gray-2 first:ml-0"
                 />
               </div>
-              <ChevronRight class="icon text-ink-gray-5 size-4 shrink-0" />
+              <span
+                class="lucide-chevron-right icon text-ink-gray-5 size-4 shrink-0"
+                aria-hidden="true"
+              />
             </button>
             <template v-else>
               <div class="flex items-center gap-2.5 px-4.5 py-2">
-                <Users class="icon text-ink-gray-5 size-4 shrink-0" />
+                <span
+                  class="lucide-users icon text-ink-gray-5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <div class="text-ink-gray-7 min-w-0 flex-1 truncate text-sm">
                   {{ participantSummary
                   }}<span v-if="responseSummary" class="text-ink-gray-6">
@@ -637,7 +637,7 @@ const openInDesk = () =>
                   :tooltip="__('Email participants')"
                   @click="emit('emailParticipants', participantsToEmail)"
                 >
-                  <Mail class="icon text-ink-gray-5 size-4" />
+                  <span class="lucide-mail icon text-ink-gray-5 size-4" aria-hidden="true" />
                 </Button>
               </div>
               <div class="space-y-2 pb-2 pl-11 pr-4.5 pt-1">
@@ -652,39 +652,79 @@ const openInDesk = () =>
                   class="text-ink-gray-6 hover:text-ink-gray-8 flex items-center gap-2.5 pb-0.5 pt-1 text-sm"
                   @click="showAllParticipants = true"
                 >
-                  <MoreHorizontal class="icon size-3.5 shrink-0" />
+                  <span class="lucide-more-horizontal icon size-3.5 shrink-0" aria-hidden="true" />
                   {{ __('See all participants') }}
                 </button>
               </div>
             </template>
           </div>
 
-          <template v-if="calendarEvent.description">
-            <div class="border-t" />
+          <EventBookingLink
+            v-if="!isMobile && bookedEventId"
+            :event-id="bookedEventId"
+            @opened="emit('close')"
+          />
 
-            <div class="flex items-start gap-2.5 px-4.5 py-4">
-              <Text class="icon text-ink-gray-5 mt-0.5 size-4 shrink-0" />
+          <template v-if="calendarEvent.description">
+            <div v-if="!isFromFrappe(calendarEvent)" class="border-t" />
+
+            <div
+              class="flex items-start gap-2.5 px-4.5"
+              :class="isFromFrappe(calendarEvent) ? 'pb-2' : 'py-4'"
+            >
+              <span
+                class="lucide-text icon text-ink-gray-5 mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
               <div class="text-ink-gray-7 min-w-0 flex-1 text-sm leading-normal">
-                <div
-                  v-if="isHtmlDescription"
-                  class="break-words [&_a]:text-ink-blue-6 [&_a]:hover:underline [&_p]:m-0"
-                  v-html="sanitizedDescription"
-                />
-                <LinkifiedText v-else :text="calendarEvent.description" />
+                <EventDescription :text="calendarEvent.description" />
               </div>
             </div>
           </template>
+
+          <div
+            v-if="eventCalendar?.calendar_name && isFromFrappe(calendarEvent)"
+            class="flex items-center gap-2.5 px-4.5"
+            :class="[
+              calendarEvent.description && 'pt-2',
+              variant === 'sheet' || mayApproveLeave ? 'pb-2' : 'pb-4',
+            ]"
+          >
+            <span class="grid size-4 shrink-0 place-items-center">
+              <CalendarColorDot :color="calendarEvent.color || eventCalendar?.color" />
+            </span>
+            <span class="text-ink-gray-7 min-w-0 truncate text-sm">
+              {{ eventCalendar.calendar_name }}
+            </span>
+          </div>
         </div>
 
-        <div v-if="canEdit && userParticipant?.expect_reply" class="shrink-0 border-t" />
+        <template v-if="mayApproveLeave">
+          <div class="shrink-0 px-4.5 pt-2" :class="variant === 'sheet' ? 'pb-1' : 'pb-3'">
+            <Button
+              variant="solid"
+              :size="variant === 'sheet' ? 'lg' : 'sm'"
+              :class="PHONE_ACTION"
+              class="w-full"
+              :label="__('Approve')"
+              :loading="isApprovingLeave"
+              :disabled="isActingOnLeave"
+              @click="approveLeave"
+            />
+          </div>
+        </template>
+
+        <div v-if="askedToReply" class="shrink-0 border-t" />
         <div
-          v-if="canEdit && userParticipant?.expect_reply"
+          v-if="askedToReply"
           class="flex shrink-0 flex-col gap-2 px-4.5 pt-3"
           :class="variant === 'sheet' ? 'pb-1' : 'pb-3'"
         >
+          <ConflictNote v-if="conflicts.length" :conflicts="conflicts" />
           <span class="text-ink-gray-6 text-sm">{{ __('Going?') }}</span>
           <TabButtons
             class="w-full [&>div>[data-slot=tab-button]]:flex-1 [&>div]:w-full [&_[data-slot=tab-button]>span]:w-full"
+            :class="PHONE_ACTION_TABS"
             :size="variant === 'sheet' ? 'md' : 'sm'"
             :model-value="userResponse"
             :options="RSVP_OPTIONS"
@@ -700,7 +740,7 @@ const openInDesk = () =>
       >
         <div class="flex h-12 shrink-0 items-center gap-2 px-3">
           <Button variant="ghost" :tooltip="__('Back')" @click="backToEvent">
-            <ChevronLeft class="icon size-3.5 text-ink-gray-7" />
+            <span class="lucide-chevron-left icon size-3.5 text-ink-gray-7" aria-hidden="true" />
           </Button>
           <h3 class="text-ink-gray-8 min-w-0 truncate text-md font-semibold">
             {{ __('Participants') }}
@@ -721,12 +761,13 @@ const openInDesk = () =>
           <div class="shrink-0 px-4.5 pb-1 pt-2">
             <Button
               variant="subtle"
-              size="md"
+              :size="variant === 'sheet' ? 'lg' : 'md'"
+              :class="PHONE_ACTION"
               class="w-full"
               @click="emit('emailParticipants', participantsToEmail)"
             >
               <template #prefix>
-                <Mail class="size-4" />
+                <span class="lucide-mail size-4" aria-hidden="true" />
               </template>
               {{ __('Email participants') }}
             </Button>

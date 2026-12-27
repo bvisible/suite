@@ -74,7 +74,7 @@ const VERSION = fromPartial<DocumentVersion>({
   seq: 3,
   label: 'Draft',
   creation: '2026-11-01',
-  person: { id: 'ana@example.com', full_name: 'Ana Silva', user_image: null },
+  person: { id: 'ana@example.com', full_name: 'Ana Silva', user_image: null, email: null },
 })
 
 let app: App | null = null
@@ -109,7 +109,6 @@ async function openBeside(panel: DocumentPanel, previewedVersion: DocumentVersio
             previewedVersion,
             session,
             canComment: true,
-            canEditDocument: true,
             canShare: false,
             canRestoreVersion: true,
             canSaveVersion: true,

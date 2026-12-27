@@ -2,17 +2,27 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import ExcelJS from 'exceljs'
 import { toast } from 'frappe-ui'
 import JSZip from 'jszip'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createChartEngine } from '../../engine/charts.js'
 import { createCondFormatEngine } from '../../engine/cond-format.js'
 import { createFormatsEngine } from '../../engine/formats.js'
 import { createMergeEngine } from '../../engine/merge.js'
+import { createSheetValues } from '../../engine/sheet-values'
 import { createValidationEngine } from '../../engine/validation.js'
 import layoutFixture from '../../engine/xlsx-layout.fixture.json'
+import styleFixture from '../../engine/xlsx-style.fixture.json'
 import { useExportImport } from './useExportImport.js'
 
-vi.mock('frappe-ui', () => ({ toast: { info: vi.fn(), error: vi.fn() } }))
+vi.mock('frappe-ui', () => ({
+  toast: {
+    info: vi.fn(),
+    error: vi.fn(),
+    loading: vi.fn(() => 'busy'),
+    success: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}))
 
 type Sheet = { inputs: string[][]; displays: string[][]; numFmts: string[][] }
 type XCell = { t: string; v: unknown; z?: string; f?: string }
@@ -89,6 +99,7 @@ describe('xlsx dates in a timezone ahead of UTC', () => {
       getFormats: () => ({
         get: (id: string) => (id === 'A1' || id === 'B1' ? { numberFormat: 'date:long' } : {}),
         set: (id: string, f: { numberFormat: string }) => (fmts[id] = f.numberFormat),
+        setCol: vi.fn(),
       }),
       getMerge: () => null,
       repopulateGrid: vi.fn(),
@@ -137,6 +148,46 @@ describe('xlsx dates in a timezone ahead of UTC', () => {
     const back = editor({ inputs: [], displays: [], numFmts: [] }, [])
     await back.importXLSX(file(await out.buildXLSX()))
     expect(back.writes.Sheet1).toEqual({ A1: '2026-01-15', B1: '=A1+1' })
+  })
+})
+
+describe('importing a file', () => {
+  it('writes every cell while saves are held, and saves it all after', async () => {
+    const { utils, write } = await import('xlsx')
+    const wb = utils.book_new()
+    utils.book_append_sheet(wb, { '!ref': 'A1', A1: { t: 'n', v: 1 } }, 'One')
+    utils.book_append_sheet(wb, { '!ref': 'A1', A1: { t: 'n', v: 2 } }, 'Two')
+    const buf = write(wb, { type: 'array', bookType: 'xlsx' })
+    const steps: string[] = []
+    let isHeld = false
+    const { importXLSX } = useExportImport({
+      cells: {
+        write: (sn: string) => steps.push(`${isHeld ? 'held' : 'loose'} write ${sn}`),
+        addSheet: vi.fn(),
+        idle: async () => {},
+      },
+      sheetNames: () => ['Sheet1'],
+      currentSheet: { value: 'Sheet1' },
+      getCurrentTitle: () => 't',
+      getFormats: () => null,
+      getMerge: () => null,
+      repopulateGrid: vi.fn(),
+      syncNames: vi.fn(),
+      switchSheet: vi.fn(),
+      syncFlags: vi.fn(),
+      isDirty: { value: false },
+      holdSaves: async (run: () => Promise<unknown>) => {
+        isHeld = true
+        try {
+          return await run()
+        } finally {
+          isHeld = false
+        }
+      },
+      flush: async () => void steps.push(`${isHeld ? 'held' : 'loose'} flush`),
+    })
+    await importXLSX(file(buf))
+    expect(steps).toEqual(['held write One', 'held write Two', 'loose flush'])
   })
 })
 
@@ -193,6 +244,8 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
     const formats = createFormatsEngine()
     const merge = createMergeEngine()
     const condFormat = createCondFormatEngine()
+    const hiddenGridlines = createSheetValues<boolean>()
+    const tabColors = createSheetValues<string>()
     const state = { views }
     const opts = {
       cells: {
@@ -208,6 +261,8 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
       getFormats: () => formats,
       getMerge: () => merge,
       getCondFormat: () => condFormat,
+      getHiddenGridlines: () => hiddenGridlines,
+      getTabColors: () => tabColors,
       getViews: () => state.views,
       setViews: (v: Record<string, unknown>) => (state.views = v),
       repopulateGrid: vi.fn(),
@@ -216,7 +271,16 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
       syncFlags: vi.fn(),
       isDirty: { value: false },
     }
-    return { ...useExportImport(opts), writes, formats, merge, condFormat, state }
+    return {
+      ...useExportImport(opts),
+      writes,
+      formats,
+      merge,
+      condFormat,
+      hiddenGridlines,
+      tabColors,
+      state,
+    }
   }
 
   const sales: Sheet = {
@@ -235,7 +299,7 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
   const header = { bold: true, backgroundColor: '#cfe2f3' }
   const total = { bold: true, italic: true, color: '#ff0000' }
   const title = {
-    fontSize: 21,
+    fontSize: 21.33,
     underline: true,
     strikethrough: true,
     align: 'center',
@@ -284,18 +348,59 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
     return { buf, back }
   }
 
+  it('keeps tab colours', async () => {
+    const out = editor({ Plain: sales, Red: sales })
+    out.tabColors.set('Red', '#ef4444')
+    const back = editor({})
+    await back.importXLSX(file(await out.buildXLSX()))
+    expect(back.tabColors.snapshot()).toEqual({ Red: '#ef4444' })
+  })
+
+  it('keeps hidden gridlines, with or without frozen panes', async () => {
+    const tabs = ['Plain', 'Frozen', 'Shown']
+    const out = editor(Object.fromEntries(tabs.map((sn) => [sn, sales])), {
+      Frozen: { freezeRows: 1 },
+    })
+    out.hiddenGridlines.set('Plain', true)
+    out.hiddenGridlines.set('Frozen', true)
+    const back = editor({})
+    await back.importXLSX(file(await out.buildXLSX()))
+    expect(back.hiddenGridlines.snapshot()).toEqual({ Plain: true, Frozen: true })
+    expect(back.state.views.Frozen).toMatchObject({ freezeRows: 1 })
+  })
+
   it('keeps bold, italic, colour, fill, font size, alignment, wrap and borders', async () => {
     const { back } = await roundTrip()
     const f = (id: string) => back.formats.get(id, 'Sales')
-    expect(f('A1')).toEqual(header)
-    expect(f('B1')).toEqual(header)
-    expect(f('A3')).toEqual(total)
-    expect(f('B3')).toEqual({ ...total, numberFormat: 'currency:INR:2' })
+    const middle = (fmt: Record<string, unknown>) => ({ valign: 'middle', ...fmt })
+    expect(f('A1')).toEqual(middle(header))
+    expect(f('B1')).toEqual(middle(header))
+    expect(f('A3')).toEqual(middle(total))
+    expect(f('B3')).toEqual(middle({ ...total, numberFormat: 'currency:INR:2' }))
     expect(f('C1')).toEqual(title)
-    expect(f('E7')).toEqual({ backgroundColor: '#ffff00' })
-    expect(f('A2')).toEqual({})
-    expect(f('D40')).toEqual({ italic: true })
+    expect(f('E7')).toEqual(middle({ backgroundColor: '#ffff00' }))
+    expect(f('A2')).toEqual(middle({}))
+    expect(f('D40')).toEqual(middle({ italic: true }))
     expect(back.writes.Sales).toMatchObject({ A1: 'Region', B2: '30000', B3: '=SUM(B2:B2)' })
+  })
+
+  it('exports each cell at the height the grid draws it, as Excel puts a cell with none at the bottom', async () => {
+    const out = editor({ Sales: sales })
+    out.formats.set('A1', { valign: 'bottom' }, 'Sales')
+    out.formats.set('B1', { valign: 'top' }, 'Sales')
+    out.formats.setCol(3, { italic: true }, 'Sales')
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(await out.buildXLSX())
+    const ws = wb.getWorksheet('Sales')!
+    const vertical = (ref: string) => ws.getCell(ref).alignment?.vertical
+    expect([
+      vertical('A1'),
+      vertical('B1'),
+      vertical('C1'),
+      vertical('A2'),
+      vertical('B3'),
+    ]).toEqual(['bottom', 'top', 'middle', 'middle', 'middle'])
+    expect(ws.getColumn(4).alignment?.vertical).toBe('middle')
   })
 
   it('keeps column widths, row heights, hidden rows and columns and the freeze', async () => {
@@ -332,7 +437,7 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(buf)
     const ws = wb.getWorksheet('Sales')!
-    expect(ws.properties.defaultColWidth).toBe(16.43)
+    expect(ws.properties.defaultColWidth).toBe(13.57)
     expect(ws.getColumn(1).width).toBe(27.86)
   })
 
@@ -357,9 +462,13 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
     ws.getColumn(1).width = 21.88
     const back = editor({})
     await back.importXLSX(file(await wb.xlsx.writeBuffer()))
-    expect(back.formats.get('A1', 'Sales')).toEqual({ bold: true, backgroundColor: '#cfe2f3' })
-    expect(back.formats.get('A2', 'Sales')).toEqual({})
-    expect(back.formats.get('A4', 'Sales')).toEqual({ fontSize: 21 })
+    expect(back.formats.get('A1', 'Sales')).toEqual({
+      bold: true,
+      backgroundColor: '#cfe2f3',
+      valign: 'bottom',
+    })
+    expect(back.formats.get('A2', 'Sales')).toEqual({ valign: 'bottom' })
+    expect(back.formats.get('A4', 'Sales')).toEqual({ fontSize: 21.33, valign: 'bottom' })
     expect(back.state.views.Sales).toMatchObject({ colW: { 0: 158 }, freezeRows: 1, freezeCols: 0 })
   })
 
@@ -384,11 +493,55 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
       expect(back.writes.Sales).toMatchObject({ A1: 'Region', B1: '0.25', A2: 'North' })
       if (ext === 'xls') {
         expect(back.writes.Sales?.B2).toBe('2026-01-15')
-        expect(back.formats.get('B1', 'Sales')).toEqual({ numberFormat: 'percentage' })
-        expect(back.formats.get('B2', 'Sales')).toEqual({ numberFormat: 'date:long' })
+        expect(back.formats.get('B1', 'Sales')).toEqual({
+          numberFormat: 'percentage',
+          valign: 'bottom',
+        })
+        expect(back.formats.get('B2', 'Sales')).toEqual({
+          numberFormat: 'date:long',
+          valign: 'bottom',
+        })
       }
     })
   }
+
+  it('imports the formulas of a LibreOffice .ods that point at other tabs', async () => {
+    const number = (v: number) =>
+      `<table:table-cell office:value-type="float" office:value="${v}"><text:p>${v}</text:p></table:table-cell>`
+    const formula = (f: string, v: number) =>
+      `<table:table-cell table:formula="${f}" office:value-type="float" office:value="${v}"><text:p>${v}</text:p></table:table-cell>`
+    const row = (...cells: string[]) => `<table:table-row>${cells.join('')}</table:table-row>`
+    const zip = new JSZip()
+    zip.file('mimetype', 'application/vnd.oasis.opendocument.spreadsheet', { compression: 'STORE' })
+    zip.file(
+      'META-INF/manifest.xml',
+      `<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>`,
+    )
+    zip.file(
+      'content.xml',
+      `<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2"><office:body><office:spreadsheet>` +
+        `<table:table table:name="Calculation">${row(
+          formula('of:=[$Data.A1]', 10),
+          formula('of:=([.A1]-[.$C$1])/[$&apos;90&apos;&apos;s Data&apos;.$A$1]', 4),
+          number(2),
+          formula('of:=[$&apos;P&amp;L&apos;.A1]*2', 6),
+        )}${row(formula('of:=SUM([$Data.A1:.A2];1)', 31))}</table:table>` +
+        `<table:table table:name="Data">${row(number(10))}${row(number(20))}</table:table>` +
+        `<table:table table:name="90&apos;s Data">${row(number(2))}</table:table>` +
+        `<table:table table:name="P&amp;L">${row(number(3))}</table:table>` +
+        `</office:spreadsheet></office:body></office:document-content>`,
+    )
+    const back = editor({})
+    await back.importXLSX(file(await zip.generateAsync({ type: 'uint8array' }), 'book.ods'))
+    expect(back.writes.Calculation).toMatchObject({
+      A1: '=Data!A1',
+      B1: "=(A1-$C$1)/'90''s Data'!$A$1",
+      D1: "='P&L'!A1*2",
+      A2: '=SUM(Data!A1:A2,1)',
+    })
+    expect(back.writes["90's Data"]).toMatchObject({ A1: '2' })
+    expect(back.writes['P&L']).toMatchObject({ A1: '3' })
+  })
 
   it("keeps hand-set row heights, lets Excel's auto-fitted ones refit, and no 5 px columns", async () => {
     const wb = new ExcelJS.Workbook()
@@ -420,7 +573,10 @@ describe('xlsx round trip of styling, sizes, freeze, merges and conditional form
 })
 
 describe('xlsx layout: hidden rows and columns, freeze and default sizes', () => {
-  function editor(views: Record<string, unknown> = {}) {
+  function editor(
+    views: Record<string, unknown> = {},
+    openAt?: (at: Record<string, string>, active: Record<string, string>) => void,
+  ) {
     const state = { views }
     const out = useExportImport({
       cells: {
@@ -442,11 +598,15 @@ describe('xlsx layout: hidden rows and columns, freeze and default sizes', () =>
       switchSheet: vi.fn(),
       syncFlags: vi.fn(),
       isDirty: { value: false },
+      openAt,
     })
     return { ...out, state }
   }
 
-  async function imported(body: string) {
+  async function imported(
+    body: string,
+    openAt?: (at: Record<string, string>, active: Record<string, string>) => void,
+  ) {
     const wb = new ExcelJS.Workbook()
     wb.addWorksheet('Sheet').getCell('A1').value = 'x'
     const zip = await JSZip.loadAsync(await wb.xlsx.writeBuffer())
@@ -455,7 +615,7 @@ describe('xlsx layout: hidden rows and columns, freeze and default sizes', () =>
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${body}</worksheet>`,
     )
-    const back = editor()
+    const back = editor({}, openAt)
     await back.importXLSX(file(await zip.generateAsync({ type: 'arraybuffer' })))
     return back.state.views.Sheet
   }
@@ -465,6 +625,26 @@ describe('xlsx layout: hidden rows and columns, freeze and default sizes', () =>
 
   it('imports the layout fixture as the Drive import reads it', async () => {
     expect(await imported(layoutFixture.worksheet)).toMatchObject(layoutFixture.view)
+  })
+
+  it('opens a sheet where the file was saved scrolled to, and keeps that out of its view', async () => {
+    const opened = vi.fn()
+    const at = '<sheetViews><sheetView workbookViewId="0" topLeftCell="A50"/></sheetViews>'
+    expect(await imported(at + cell, opened)).not.toHaveProperty('topLeft')
+    expect(opened).toHaveBeenCalledWith({ Sheet: 'A50' }, {})
+    const selected = vi.fn()
+    await imported(
+      at.replace('"A50"/>', '"A50"><selection activeCell="B52"/></sheetView>') + cell,
+      selected,
+    )
+    expect(selected).toHaveBeenCalledWith({ Sheet: 'A50' }, { Sheet: 'B52' })
+
+    const frozen = vi.fn()
+    const pane = '<pane ySplit="1" topLeftCell="A50" state="frozen"/>'
+    await imported(at.replace('"A50"/>', `"A50">${pane}</sheetView>`) + cell, frozen)
+    const plain = vi.fn()
+    await imported(cell, plain)
+    expect([frozen, plain].map((f) => f.mock.calls.length)).toEqual([0, 0])
   })
 
   it('takes the default row height only when Excel marks it changed', async () => {
@@ -505,6 +685,86 @@ describe('xlsx layout: hidden rows and columns, freeze and default sizes', () =>
       defaultRowHeight: 30,
       defaultColWidth: 20,
     })
+  })
+
+  const rowsBut = (end: number, shown: number[]) =>
+    Array.from({ length: end }, (_, r) => r).filter((r) => !shown.includes(r))
+
+  async function exported(view: Record<string, unknown>, inputs: string[][] = [['x']]) {
+    const exporter = useExportImport({
+      cells: {
+        readSheet: async () => ({ inputs, displays: inputs, numFmts: [] }),
+        write: vi.fn(),
+        addSheet: vi.fn(),
+        idle: async () => {},
+      },
+      sheetNames: () => ['Sheet1'],
+      currentSheet: { value: 'Sheet1' },
+      getCurrentTitle: () => 't',
+      getViews: () => ({ Sheet1: view }),
+    })
+    const buf = await exporter.buildXLSX()
+    const zip = await JSZip.loadAsync(buf)
+    const xml = await zip.file('xl/worksheets/sheet1.xml')!.async('string')
+    const rows = [...xml.matchAll(/<row\b[^>]*>/g)].map(([tag]) => tag)
+    const back = editor()
+    await back.importXLSX(file(buf))
+    return {
+      format: xml.match(/<sheetFormatPr\b[^>]*>/)?.[0] ?? '',
+      listed: rows.map((tag) => Number(tag.match(/\br="(\d+)"/)?.[1])),
+      hidden: rows.flatMap((tag) =>
+        / hidden="1"/.test(tag) ? [Number(tag.match(/\br="(\d+)"/)?.[1])] : [],
+      ),
+      back: back.state.views.Sheet1,
+    }
+  }
+
+  it('hides every row the file does not list when Excel hides rows by default', async () => {
+    const view = await imported(
+      '<sheetFormatPr defaultRowHeight="15" zeroHeight="1"/><sheetData>' +
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row>' +
+        '<row r="3" ht="30" customHeight="1"/><row r="4" hidden="1"/><row r="6"/></sheetData>',
+    )
+    expect(view).toMatchObject({ hiddenRows: rowsBut(1000, [0, 2, 5]), rowH: { 2: 40 } })
+  })
+
+  it('hides rows by default through the last row the file lists', async () => {
+    const view = await imported(
+      `<sheetFormatPr defaultRowHeight="15" zeroHeight="1"/>${cell.replace('</sheetData>', '<row r="1500"/></sheetData>')}`,
+    )
+    expect(view).toMatchObject({ hiddenRows: rowsBut(1500, [0, 1499]) })
+  })
+
+  it('exports rows hidden through the last row as hidden by default, and imports them back', async () => {
+    const hiddenRows = rowsBut(1000, [0, 2, 3, 4])
+    const out = await exported({ hiddenRows, rowH: { 2: 40 }, manualRows: [2] })
+    expect(out.format).toContain('zeroHeight="1"')
+    expect(out.listed).toEqual([1, 2, 3, 4, 5])
+    expect(out.hidden).toEqual([2])
+    expect(out.back).toMatchObject({ hiddenRows, rowH: { 2: 40 } })
+  })
+
+  it('keeps the rows after the last grid row as they were when hiding rows through it', async () => {
+    const inputs = Array.from({ length: 1200 }, (_, r) => (r === 0 || r === 1199 ? ['x'] : []))
+    const hiddenRows = Array.from({ length: 991 }, (_, r) => r + 9)
+    const out = await exported({ hiddenRows }, inputs)
+    expect(out.back.hiddenRows).toEqual(hiddenRows)
+  })
+
+  it('exports hidden rows that stop before the last row one by one, as before', async () => {
+    const out = await exported({ hiddenRows: [1, 2] })
+    expect(out.format).not.toContain('zeroHeight')
+    expect(out.hidden).toEqual([2, 3])
+    expect(out.back).toMatchObject({ hiddenRows: [1, 2] })
+  })
+
+  it('keeps every default row height through an export and an import, 15 pt too', async () => {
+    for (const defaultRowH of [20, 40]) {
+      const out = await exported({ defaultRowH })
+      expect(out.format).toContain('customHeight="1"')
+      expect(out.back).toMatchObject({ defaultRowH })
+    }
+    expect((await exported({})).back).not.toHaveProperty('defaultRowH')
   })
 })
 
@@ -741,6 +1001,194 @@ describe('print', () => {
     await print('sheet')
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/allow pop-ups/i))
     expect(readSheet).not.toHaveBeenCalled()
+    open.mockRestore()
+  })
+})
+
+describe('xlsx styles: what File > Import keeps', () => {
+  it('imports the style fixture as the Drive import reads it', async () => {
+    const formats = createFormatsEngine()
+    const hiddenGridlines = createSheetValues<boolean>()
+    const tabColors = createSheetValues<string>()
+    const back = useExportImport({
+      cells: {
+        readSheet: async () => ({ inputs: [], displays: [], numFmts: [] }),
+        write: vi.fn(),
+        addSheet: vi.fn(),
+        idle: async () => {},
+      },
+      sheetNames: () => [],
+      currentSheet: { value: 'Sheet1' },
+      getCurrentTitle: () => 't',
+      getFormats: () => formats,
+      getMerge: () => createMergeEngine(),
+      getCondFormat: () => createCondFormatEngine(),
+      getHiddenGridlines: () => hiddenGridlines,
+      getTabColors: () => tabColors,
+      getViews: () => ({}),
+      setViews: vi.fn(),
+      repopulateGrid: vi.fn(),
+      syncNames: vi.fn(),
+      switchSheet: vi.fn(),
+      syncFlags: vi.fn(),
+      isDirty: { value: false },
+    })
+    const wb = new ExcelJS.Workbook()
+    wb.addWorksheet('Sheet').getCell('A1').value = 1
+    const zip = await JSZip.loadAsync(await wb.xlsx.writeBuffer())
+    zip.file('xl/styles.xml', styleFixture.styles)
+    zip.file('xl/theme/theme1.xml', styleFixture.theme)
+    zip.file(
+      'xl/worksheets/sheet1.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${styleFixture.worksheet}</worksheet>`,
+    )
+    await back.importXLSX(file(await zip.generateAsync({ type: 'arraybuffer' })))
+    expect({
+      formats: formats.snapshot().Sheet,
+      hiddenGridlines: hiddenGridlines.snapshot(),
+      tabColors: tabColors.snapshot(),
+    }).toEqual(styleFixture.imported)
+  })
+})
+
+describe('Sheets: import, export and print say how they went', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  function io(cells: Record<string, unknown> = {}, flush?: () => Promise<void>) {
+    const workbook = new Map<string, Record<string, string>>([['Sheet1', {}]])
+    const api = useExportImport({
+      cells: {
+        readSheet: async () => ({ inputs: [['1']], displays: [['1']], numFmts: [['']] }),
+        write: (sheet: string, map: Record<string, string>) =>
+          Object.assign(workbook.get(sheet) ?? {}, map),
+        addSheet: (name: string) => workbook.set(name, {}),
+        clear: async () => {},
+        idle: async () => {},
+        ...cells,
+      },
+      sheetNames: () => [...workbook.keys()],
+      currentSheet: { value: 'Sheet1' },
+      getCurrentTitle: () => 'Budget',
+      getFormats: () => null,
+      getMerge: () => null,
+      repopulateGrid: vi.fn(),
+      syncNames: vi.fn(),
+      switchSheet: vi.fn(),
+      syncFlags: vi.fn(),
+      isDirty: { value: false },
+      flush,
+    })
+    return { ...api, workbook }
+  }
+
+  async function twoSheets() {
+    const { utils, write } = await import('xlsx')
+    const book = utils.book_new()
+    utils.book_append_sheet(book, utils.aoa_to_sheet([['Item', 'Cost']]), 'Q4 Budget')
+    utils.book_append_sheet(book, utils.aoa_to_sheet([['Team']]), 'Headcount')
+    return write(book, { type: 'array', bookType: 'xlsx' })
+  }
+
+  function csv(text: string) {
+    return { target: { files: [new File([text], 'people.csv')], value: 'people.csv' } }
+  }
+
+  function leaving() {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  it('shows the import working as soon as a file is picked, then how many sheets came in', async () => {
+    const { importXLSX } = io()
+    const done = importXLSX(file(await twoSheets()))
+    expect(toast.loading).toHaveBeenCalledWith('Importing book.xlsx…')
+    await done
+    expect(toast.success).toHaveBeenCalledWith('Imported 2 sheets', { id: 'busy' })
+  })
+
+  it('says why an import failed, in place of the progress toast', async () => {
+    const { importXLSX } = io()
+    await expect(importXLSX(file(new Uint8Array([1, 2, 3]), 'broken.xlsx'))).resolves.toBe(
+      undefined,
+    )
+    expect(toast.error).toHaveBeenCalledWith("Couldn't import broken.xlsx", {
+      id: 'busy',
+      description: expect.any(String),
+    })
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('asks before the page is left until the server has the import', async () => {
+    let saved = () => {}
+    const flush = vi.fn(() => new Promise<void>((r) => (saved = r)))
+    const { importXLSX } = io({}, flush)
+    const done = importXLSX(file(await twoSheets()))
+    expect(leaving()).toBe(true)
+    await vi.waitFor(() => expect(flush).toHaveBeenCalled())
+    expect(leaving()).toBe(true)
+    expect(toast.success).not.toHaveBeenCalled()
+    saved()
+    await done
+    expect(leaving()).toBe(false)
+    expect(toast.success).toHaveBeenCalledWith('Imported 2 sheets', { id: 'busy' })
+  })
+
+  it('shows a CSV import working, then how many rows came in', async () => {
+    const { importCSV, workbook } = io()
+    await importCSV(csv('name,age\nAda,36\nAlan,41'))
+    expect(toast.loading).toHaveBeenCalledWith('Importing people.csv…')
+    expect(toast.success).toHaveBeenCalledWith('Imported 3 rows', { id: 'busy' })
+    expect(workbook.get('people')).toMatchObject({ A1: 'name', B3: '41' })
+  })
+
+  it('says why a CSV import failed', async () => {
+    const { importCSV } = io({
+      write: () => {
+        throw new Error('IronCalc is not running')
+      },
+    })
+    await expect(importCSV(csv('a,b'))).resolves.toBe(undefined)
+    expect(toast.error).toHaveBeenCalledWith("Couldn't import people.csv", {
+      id: 'busy',
+      description: 'IronCalc is not running',
+    })
+  })
+
+  it('says why a download failed', async () => {
+    const { exportXLSX, exportCSV } = io({
+      readSheet: async () => {
+        throw new Error('IronCalc is not running')
+      },
+    })
+    await expect(exportXLSX()).resolves.toBe(undefined)
+    await expect(exportCSV()).resolves.toBe(undefined)
+    expect(toast.loading).toHaveBeenCalledWith('Preparing Budget.xlsx…')
+    expect(toast.error).toHaveBeenCalledWith("Couldn't download Budget.xlsx", {
+      id: 'busy',
+      description: 'IronCalc is not running',
+    })
+    expect(toast.error).toHaveBeenCalledWith("Couldn't download Budget.csv", {
+      id: 'busy',
+      description: 'IronCalc is not running',
+    })
+  })
+
+  it('closes the print window and says why when the sheet could not be read', async () => {
+    const win = { close: vi.fn(), document: { write: vi.fn(), close: vi.fn() } }
+    const open = vi.spyOn(window, 'open').mockReturnValue(fromPartial<Window>(win))
+    const { print } = io({
+      usedCells: async () => {
+        throw new Error('IronCalc is not running')
+      },
+    })
+    await expect(print('sheet')).resolves.toBe(undefined)
+    expect(win.close).toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith("Couldn't print", {
+      id: 'busy',
+      description: 'IronCalc is not running',
+    })
     open.mockRestore()
   })
 })

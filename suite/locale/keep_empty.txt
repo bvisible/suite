@@ -78,3 +78,356 @@ Google, Outlook, Apple
 Olive
 Taupe
 Violet
+
+# Same word in French, a mark, an example address, or the name of a type the code sends to the screen's client
+# (27.12.2026, the merge of develop b58113c7be53).
+"text"
+${words}
+1 minute
+2fa, mfa, passkey, security key, totp, authenticator, recovery
+A → Z
+AccessGainShape
+AccessShape
+AccountChanges
+AccountOptions
+AccountPreferences
+AccountRequest
+AccountUnread
+AccountUpcoming
+acme.com
+ActionProgress
+ActivityShape
+AddressBook
+AddressRef
+Adkim
+AdminSiteSettings
+AgentShape
+AISettings
+alice@gmail.com
+Alt
+Apple
+ArchivedRootShape
+Aspf
+AssistResult
+BeforeDraft
+Blob
+BookingAnswer
+BookingDetails
+BookingMade
+BookingQuestion
+Budget 2
+CalDAV
+ChatResult
+Cid
+Client
+Clientid
+Composite
+Conditions
+Confirmation
+ContentShare
+CopyEntry
+Createdat
+Createdby
+Createdbyname
+Credential
+Ctrl
+Dates
+DaysOff
+Destination
+Dkim
+DmarcRecord
+DmarcReport
+DmarcReporter
+DmarcRow
+DmarcSource
+DmarcSummary
+DmarcTotals
+DnsGroup
+DnsRecord
+Doctype
+document
+Document (.docx)
+DomainPage
+DomainRow
+DownloadNotificationShape
+DownloadShape
+DraftAttachment
+DraftResult
+Drive Activity
+Drive Comment
+Drive Comment Thread
+Drive Download
+Drive Grant
+Drive Node
+Drive Node Preview
+Drive Node Version
+Drive Recent
+Drive Root
+Drive Saved Import
+Drive {0}
+e.g. ::
+Ellipse
+EmailSuggestion
+Epochs
+Erp Dates
+ERPNext
+EventBooking
+EventCalendar
+EventLink
+example.com
+ExchangeFilters
+ExchangeName
+ExplainRowShape
+ExplainShape
+FailureType
+Favicon
+FiledResult
+FlagResult
+Flock
+Flock Connection Source
+Flock Project
+Flock Secret
+Flock URL
+Flock Webhook Secret
+Fo
+Formats
+Forums
+Fqdn
+Frappe Account
+Frappe Account Settings
+Frappe Suite
+frappe, hr, holidays, leave, connect
+FrappeEvent
+Fromname
+Fromuser
+fx
+Gains
+GB
+Georgia
+Google
+GrantShape
+GrantsShape
+GroupMember
+GroupPage
+GroupResult
+GroupRow
+Hands
+Hasattachment
+Hasemail
+Haskeyword
+Hasvoted
+height
+HostedBooking
+HostedBookingPage
+Hostonlychat
+Href
+Html
+https://
+https://example.com
+https://example.com/push
+Id
+IdResult
+Ids
+Idx
+Images
+IMAP, SMTP, mail client, sign in
+IMAP, SMTP, POP
+Inaddressbook
+InboxMessage
+InboxSummary
+Incalendar
+Index
+IndexEntry
+InheritedGrantShape
+Inmailbox
+Inmailboxotherthan
+Inter
+InviteCount
+InviteDetails
+InvitePage
+InviteRoom
+InviteRow
+Isactive
+Isread
+JobPage
+johndoe
+johndoe@example.com
+johndoe@personal.com
+KeyChanges
+Keyed
+KeyEpoch
+Keyisset
+KeyMember
+KeyResult
+LargestNode
+LeaveActed
+LeaveActions
+LeaveApplied
+LeaveApprover
+LeaveDays
+LeaveForm
+LeaveType
+LeftOut
+LineSizes
+LinkAvailability
+LinkFailure
+LinkPreview
+MailboxRef
+MailClientConfig
+MailFilter
+MailingList
+MailingListPage
+MailingListRow
+Mailroom
+Mailto
+Marketing
+MediaItem
+MediaList
+MemberPage
+MemberRow
+Mentions
+Menu
+MessageContent
+Messageid
+MessageNotificationShape
+Mime
+MimeField
+MimeMessage
+Mobile
+Mode
+MovePreviewShape
+MyRoom
+NewCredential
+NodeShape
+Notes ({0})
+NotificationShape
+Notinaddressbook
+Notkeyword
+OldBody
+OpenedConversation
+Option
+Original
+Outlook
+OutsideState
+OwnershipRecord
+Page
+PageQuestion
+Palette
+Participant
+ParticipantIdentity
+PersonAvailability
+photo, avatar
+Pinnedid
+PinnedMessage
+Pinnedretained
+PinResult
+PlacedObject
+Pollid
+PollOption
+PollSnapshot
+PostalAddress
+PresenceToken
+PresentationSlides
+PreviewAnswer
+PreviewShape
+Principal
+PrincipalAccessShape
+Promotions
+Python
+q
+Q
+Query State
+ReactionUpdate
+RecentAccount
+RecentThread
+RecentThreadMailbox
+RecipientContact
+RecipientInput
+RecipientPage
+RecipientRow
+RecipientState
+RecordingCommand
+RecordingPreflight
+RecordingState
+RecordingSummary
+RecoveryName
+RedactedGrantShape
+ReferenceAnswer
+RefusedRecipient
+RegionalPreferences
+RejectedRecording
+ReminderResult
+Roomid
+rrggbb
+SentMessage
+Shantell
+Sheet Fast Copy
+Sheet3
+SheetObject
+SheetOutline
+sort_too_heavy
+Sp
+Spf
+SpreadsheetCells
+SpreadsheetOutline
+SubmissionDetail
+SubmissionPage
+Suite Account State
+Suite Collab App
+Suite Collab Settings
+Suite Guest
+Suite Security Credential
+Suite Security Factor
+Suite Storage State
+SyncedChanges
+TabCount
+TabMail
+ThemedDeck
+ThreadList
+ThreadPage
+ThreadRef
+ThreadShape
+Ticket
+TlsDomain
+TlsFailure
+TlsPage
+TlsPolicy
+TlsReport
+TlsReporter
+TlsRow
+TlsSummary
+TlsTotals
+Total
+Transcription
+Ttl
+Txt
+TypeBytes
+TypedSheet
+TypeScript
+Uid
+UnifiedFolder
+UnifiedThreadPage
+UnlockTicket
+UnreadCount
+UnsnoozedResult
+UnsubscribeOption
+UpcomingSummary
+UploadProgress
+Userids
+Via
+Votes
+WeeklyHours
+XLSX
+you@gmail.com
+you@{0}
+Z → A
+Zoom
+{0} +{1}
+{0} h
+{0} h {1} min
+{0} minutes
+{0} · {1}
+{0}, {1}
+{0}. {1}
+ÉTÉ
+⇧q

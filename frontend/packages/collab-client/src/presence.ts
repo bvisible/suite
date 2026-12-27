@@ -12,7 +12,7 @@ import {
 } from './payloads'
 import type { LiveSocket, Peer } from './types'
 
-const SEND_MS = 100
+const SEND_MS = 50
 const IDLE_MS = 300_000
 const HIDDEN_IDLE_MS = 60_000
 const HIDDEN_CARET_MS = 30_000
@@ -35,6 +35,15 @@ interface Member {
 }
 
 type Clocked = [number, number, object]
+
+interface OutgoingPresenceState {
+  cursor: unknown
+  at: number
+  typed?: number
+  following?: number
+  idleFor?: number
+  hiddenFor?: number
+}
 
 export class Presence {
   readonly awareness: Awareness
@@ -211,7 +220,7 @@ export class Presence {
   }
 
   private acceptCaret(caret: HeardCaret, now: number): Clocked | null {
-    const { pid, clock, cursor, typed, at, idleFor, hiddenFor } = caret
+    const { pid, clock, cursor, typed, following, at, idleFor, hiddenFor } = caret
     const member = this.members.get(pid)
     if (!member) {
       return null
@@ -233,6 +242,7 @@ export class Presence {
       user,
       cursor: this.hooks.position(cursor),
       typed,
+      following,
     }
     return [pid, clock, shown]
   }
@@ -324,18 +334,14 @@ export class Presence {
     const local = this.awareness.getLocalState()
     const now = Date.now()
     this.lastSentAt = now
-    let cursor = null
-    if (this.hooks.showsCaret()) {
-      cursor = local?.cursor ?? null
-    }
-
-    const state = {
-      cursor,
-      typed: local?.typed ?? 0,
-      at: this.hooks.appliedThrough(),
-      idleFor: durationSince(this.idleStart, now),
-      hiddenFor: durationSince(this.hiddenAt, now),
-    }
+    const cursor = this.hooks.showsCaret() ? (local?.cursor ?? null) : null
+    const idleFor = durationSince(this.idleStart, now)
+    const hiddenFor = durationSince(this.hiddenAt, now)
+    const state: OutgoingPresenceState = { cursor, at: this.hooks.appliedThrough() }
+    if (typeof local?.typed === 'number' && local.typed) state.typed = local.typed
+    if (Number.isSafeInteger(local?.following)) state.following = local?.following
+    if (idleFor !== null) state.idleFor = idleFor
+    if (hiddenFor !== null) state.hiddenFor = hiddenFor
     this.socket.emit('suite_collab_presence', { rooms: this.joinedRooms, state })
   }
 

@@ -14,7 +14,9 @@ merged ``SetResult`` for chunked calls) so callers read failures via
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import uuid7
+from zoneinfo import ZoneInfo
 
 from jmap.models.responses import SetResponse
 
@@ -74,6 +76,7 @@ def create_events(
             "participants": participants_map(event.get("participants")),
             "alerts": alerts_map(event.get("alerts")),
             "useDefaultAlerts": bool(event.get("use_default_alerts") or False),
+            "keywords": keywords_map(event.get("keywords")),
             "created": timestamp,
             "updated": timestamp,
         }
@@ -93,7 +96,10 @@ def update_events(
     events: list[dict],
     send_scheduling_messages: bool = False,
 ) -> SetResult:
-    """Updates calendar events from snake_case event rows (same shape the old service took)."""
+    """Updates calendar events from snake_case event rows (same shape the old service took).
+
+    A row without a uid keeps the stored one: Stalwart takes a `null` uid as an order to drop it,
+    and an event with no uid can no longer be read back."""
 
     payload = {}
     for event in events:
@@ -109,7 +115,6 @@ def update_events(
             "privacy": event.get("privacy"),
             "freeBusyStatus": event.get("free_busy_status"),
             "alerts": alerts_map(event.get("alerts")),
-            "uid": event["uid"],
             "organizerCalendarAddress": _mailto(organizer) if organizer else None,
             "status": event.get("status"),
             "isDraft": bool(event.get("is_draft") or False),
@@ -127,8 +132,12 @@ def update_events(
             "updated": utcnow(),
         }
 
+        if uid := event.get("uid"):
+            payload[event["id"]]["uid"] = uid
         if (sequence := event.get("sequence")) is not None:
             payload[event["id"]]["sequence"] = int(sequence)
+        if (keywords := event.get("keywords")) is not None:
+            payload[event["id"]]["keywords"] = keywords_map(keywords)
 
     return chunked_set(
         client,
@@ -153,6 +162,20 @@ def get_events(client: SuiteJMAPClient, ids: list[str] | None = None) -> list[di
         events = chunked_get(client, lambda b, chunk: b.calendars.calendar_event.get(ids=chunk), ids)
 
     return [e.to_wire() for e in events]
+
+
+def principal_ids_by_email(client: SuiteJMAPClient, emails: list[str]) -> dict[str, str]:
+    """The principal on this mail server that each address belongs to, by address.
+
+    An address the server does not know (another company's, a Gmail one) is left out. An alias
+    finds the principal it is an alias of.
+    """
+
+    if not emails:
+        return {}
+    with client.batch() as b:
+        handles = {email: b.add("Principal/query", {"filter": {"email": email}}) for email in emails}
+    return {email: h.result.ids[0] for email, h in handles.items() if h.result.ids}
 
 
 def get_calendars(client: SuiteJMAPClient, ids: list[str] | None = None) -> list[dict]:
@@ -292,7 +315,9 @@ def occurrences_from(
     yearly one had appeared once. The window is not optional — expansion is refused without
     one — which is why both ends are named; the near end is the caller's per series, since
     where a series' window should begin depends on how often it runs. A series with nothing in
-    its window is absent from the answer, as is one whose query the server refused.
+    its window is absent from the answer, as is one whose query the server refused. Each
+    occurrence is listed once, though Stalwart lists an overridden one twice when the series
+    carries a `sequence`, as a delivered invitation does.
     """
 
     with client.batch() as b:
@@ -312,7 +337,7 @@ def occurrences_from(
             for uid, after in after_by_uid.items()
         }
 
-    return {uid: list(h.result.ids) for uid, h in handles.items() if not h.error}
+    return {uid: list(dict.fromkeys(h.result.ids)) for uid, h in handles.items() if not h.error}
 
 
 def _queue_query(b, **arguments):
@@ -324,9 +349,40 @@ def _queue_query(b, **arguments):
     expand with AND/OR filters, and the search with a one-sided window — which Stalwart
     accepts, and which no bounded single condition reproduces (a series' occurrences past any
     horizon would be cut). The answer still parses as a typed QueryResponse.
+
+    A window's ends go out as the clock reads them in the query's `timeZone` (see
+    `_on_clock`); callers name them as instants.
     """
 
+    if arguments.get("filter") and arguments.get("timeZone"):
+        arguments["filter"] = _on_clock(arguments["filter"], ZoneInfo(arguments["timeZone"]))
     return b.add("CalendarEvent/query", omit_none(**arguments))
+
+
+def _on_clock(filter: dict, zone: ZoneInfo) -> dict:
+    """`filter` with every `after` and `before` instant, at any depth, as `zone`'s clock reads it.
+
+    draft-ietf-jmap-calendars has both as a LocalDateTime in the query's `timeZone`, and
+    Stalwart reads them so, ignoring a trailing `Z`: in India a window of 13:00Z-14:00Z found
+    the events at 1-2 pm there rather than at 6:30-7:30 pm, so the sidebar's today, sent as
+    UTC, lost every event after 6:30 pm. A value with no offset is already a clock time and
+    is left as it is.
+    """
+
+    if "conditions" in filter:
+        return {**filter, "conditions": [_on_clock(condition, zone) for condition in filter["conditions"]]}
+
+    return {
+        key: _clock_time(value, zone) if key in ("after", "before") and value else value
+        for key, value in filter.items()
+    }
+
+
+def _clock_time(value: str, zone: ZoneInfo) -> str:
+    instant = datetime.fromisoformat(value)
+    if instant.tzinfo is None:
+        return value
+    return instant.astimezone(zone).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def parse_event_blobs(client: SuiteJMAPClient, blob_ids: list[str]) -> dict:
@@ -426,6 +482,7 @@ def update_instance(
         "links": ("links", links_map),
         "participants": ("participants", participants_map),
         "use_default_alerts": ("useDefaultAlerts", lambda v: bool(v)),
+        "keywords": ("keywords", keywords_map),
     }
 
     out = {}
@@ -626,6 +683,10 @@ def links_map(links: list[dict] | None = None) -> dict[str, dict] | None:
             }
 
         return result
+
+
+def keywords_map(keywords: list[str] | None = None) -> dict[str, bool] | None:
+    return {keyword: True for keyword in keywords} if keywords else None
 
 
 def alerts_map(alerts: list[dict] | None = None) -> dict[str, dict] | None:

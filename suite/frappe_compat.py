@@ -27,6 +27,12 @@ def graft() -> None:
     _graft_database_drop_columns()
     _graft_v2_refusal_envelope()
     _graft_before_login_trigger()
+    _graft_sessions_by_stored_id()
+    _graft_cache_past_the_local_copy()
+    _graft_single_value_for_update()
+    _graft_throw_permission_error()
+    _graft_password_reuse()
+    _graft_file_content_encodings()
 
 
 def _module_exists(name: str) -> bool:
@@ -153,8 +159,9 @@ def _graft_cache_expire_key() -> None:
 
 
 def _graft_logging_connection() -> None:
-    """`frappe.utils.logging.connection_for(doctype)` (v16 keeps the log DocTypes on a connection of their own;
-    only Suite's tests ask for it). On v15 they live in the site's database, so it is that connection. Only
+    """`frappe.utils.logging.connection_for(doctype)` and `log_table(doctype)` (Frappe's `develop` keeps the log DocTypes
+    on a connection of their own; Suite's tests and one patch of Sheets ask for it). On v15 and v16 they live in the site's
+    database, so it is that connection, and the query builder with the table. Only
     `sys.modules` gets the module: setting `frappe.utils.logging` would hide the standard library's `logging`
     that `frappe.utils` itself uses. Remove when Frappe is 16."""
     name = "frappe.utils.logging"
@@ -164,6 +171,7 @@ def _graft_logging_connection() -> None:
 
     module = types.ModuleType(name)
     module.connection_for = lambda doctype: frappe.db
+    module.log_table = lambda doctype: (frappe.qb, frappe.qb.DocType(doctype))
     sys.modules[name] = module
 
 
@@ -377,3 +385,137 @@ def _graft_before_login_trigger() -> None:
 
     login._suite_before_login = True
     LoginManager.login = login
+
+
+def _graft_sessions_by_stored_id() -> None:
+    """`frappe.sessions.hash_sid(sid)` and `delete_session(sid_hash=...)` (v16, whose `tabSessions` keeps a hash of the
+    session id). v15 keeps the id itself, so its stored form is the id: every comparison with `tabSessions.sid` then
+    holds on both. What a page is shown of it is another matter: see `suite.api.sessions`. Remove when Frappe is 16."""
+    from functools import wraps
+
+    from frappe import sessions
+
+    if hasattr(sessions, "hash_sid"):
+        return
+    original = sessions.delete_session
+
+    @wraps(original)
+    def delete_session(sid=None, user=None, reason="Session Expired", *, sid_hash=None):
+        return original(sid=sid_hash or sid, user=user, reason=reason)
+
+    sessions.hash_sid = lambda sid: sid
+    sessions.delete_session = delete_session
+
+
+def shown_session_id(stored: str) -> str:
+    """What a page may be given of a row of `tabSessions`. v16 stores a hash, which opens nothing; v15 stores the id that
+    opens the session, so the page gets a hash of it. Remove when Frappe is 16, for `stored`."""
+    from frappe.sessions import hash_sid
+    from frappe.utils.data import sha256_hash
+
+    return sha256_hash(stored) if hash_sid(stored) == stored else stored
+
+
+def _graft_cache_past_the_local_copy() -> None:
+    """`frappe.cache.get_value(key, use_local_cache=False)` (v16): read Redis, not the copy this request kept. A sign-in
+    challenge, a booking code or an undo must see what another process has just written. Remove when Frappe is 16."""
+    import inspect
+    from functools import wraps
+
+    import frappe
+    from frappe.utils.redis_wrapper import RedisWrapper
+
+    original = RedisWrapper.get_value
+    if "use_local_cache" in inspect.signature(original).parameters:
+        return
+
+    @wraps(original)
+    def get_value(self, key, generator=None, user=None, expires=False, shared=False, *, use_local_cache=True):
+        if not use_local_cache:
+            frappe.local.cache.pop(self.make_key(key, user, shared), None)
+        return original(self, key, generator=generator, user=user, expires=expires, shared=shared)
+
+    RedisWrapper.get_value = get_value
+
+
+def _graft_single_value_for_update() -> None:
+    """`frappe.db.get_single_value(doctype, fieldname, for_update=True)` (v16): the row is locked until the transaction
+    ends, and read past the copy kept in memory. Two people who finish the setup at once must not both do it. Remove when
+    Frappe is 16."""
+    import inspect
+    from functools import wraps
+
+    from frappe.database.database import Database
+
+    original = Database.get_single_value
+    if "for_update" in inspect.signature(original).parameters:
+        return
+
+    @wraps(original)
+    def get_single_value(self, doctype, fieldname, cache=True, *, for_update=False):
+        if for_update:
+            self.sql(
+                "SELECT `value` FROM `tabSingles` WHERE `doctype` = %s AND `field` = %s FOR UPDATE",
+                (doctype, fieldname),
+            )
+        return original(self, doctype, fieldname, cache=cache and not for_update)
+
+    Database.get_single_value = get_single_value
+
+
+def _graft_throw_permission_error() -> None:
+    """`frappe.throw_permission_error()` (v16); v15 has it on `frappe.handler`. Remove when Frappe is 16."""
+    import frappe
+
+    if hasattr(frappe, "throw_permission_error"):
+        return
+
+    def throw_permission_error():
+        from frappe.handler import throw_permission_error as refuse
+
+        refuse()
+
+    frappe.throw_permission_error = throw_permission_error
+
+
+def _graft_password_reuse() -> None:
+    """`frappe.utils.password.is_password_reused(user, password)` (Frappe's `develop`, absent from v15 and from v16.65):
+    whether the new password is the one the account already has. Remove when Frappe carries it."""
+    import frappe
+    from frappe.utils import password
+
+    if hasattr(password, "is_password_reused"):
+        return
+
+    def is_password_reused(user: str, new_password: str) -> bool:
+        try:
+            password.check_password(user, new_password, delete_tracker_cache=False)
+        except frappe.AuthenticationError:
+            return False
+        return True
+
+    password.is_password_reused = is_password_reused
+
+
+def _graft_file_content_encodings() -> None:
+    """`File.get_content(encodings=())` (v16): the bytes of the file, whatever they are. v15 answers a text file as `str`,
+    read as strict UTF-8, so writing it back as UTF-8 gives the very same bytes. Remove when Frappe is 16."""
+    import inspect
+    from functools import wraps
+
+    from frappe.core.doctype.file.file import File
+
+    original = File.get_content
+    if "encodings" in inspect.signature(original).parameters:
+        return
+
+    @wraps(original)
+    def get_content(self, encodings=None):
+        content = original(self)
+        if encodings is None or isinstance(content, bytes):
+            return content
+        if encodings:
+            raise NotImplementedError("Frappe 15 reads a File as UTF-8 only")
+        return content.encode()
+
+    File.get_content = get_content

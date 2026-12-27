@@ -2,6 +2,8 @@ import type { Held } from './types'
 
 const UINT32_BYTES = 4
 const UINT64_BYTES = 8
+const TEXT_DECODER = new TextDecoder()
+const TEXT_ENCODER = new TextEncoder()
 
 export type OpenState = 'live' | 'disabled' | 'unconverted'
 
@@ -11,6 +13,7 @@ export interface Limits {
   state_max: number
   state_bytes: number
   tail_bound: number
+  accepts_gzip?: boolean
 }
 
 export interface RoomKeys {
@@ -28,12 +31,14 @@ interface DocumentHeader {
   rooms?: RoomKeys
   restore_rev?: number
   restoring_ms?: number
+  copied?: number
 }
 
 export interface LiveOpenHeader extends DocumentHeader {
   state: 'live'
   lineage: string
   can_write?: boolean
+  client_id?: number
   pace_ms?: number
   base?: number
 }
@@ -132,7 +137,7 @@ interface DecodedFrame<Header> {
 export function decodeFrame<Header>(bytes: Uint8Array): DecodedFrame<Header> {
   const reader = new FrameReader(bytes)
   const headerBytes = reader.readBytes(reader.readUint32())
-  const headerText = new TextDecoder().decode(headerBytes)
+  const headerText = TEXT_DECODER.decode(headerBytes)
   // SAFETY: Header is the caller's collab endpoint contract; the authenticated collab server owns its fields, while FrameReader checks byte framing bounds.
   const header = JSON.parse(headerText) as Header
 
@@ -158,7 +163,7 @@ export function encodePush(
   header: PushHeader | PieceHeader,
   update: Uint8Array,
 ): Uint8Array<ArrayBuffer> {
-  const headerBytes = new TextEncoder().encode(JSON.stringify(header))
+  const headerBytes = TEXT_ENCODER.encode(JSON.stringify(header))
   const body = new Uint8Array(UINT32_BYTES + headerBytes.byteLength + update.byteLength)
   new DataView(body.buffer).setUint32(0, headerBytes.byteLength)
   body.set(headerBytes, UINT32_BYTES)

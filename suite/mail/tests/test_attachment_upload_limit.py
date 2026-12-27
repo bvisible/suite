@@ -4,6 +4,10 @@ The limit is written here as a number on purpose: 25 MB is the product
 decision, and the test fails if the code drifts from it.
 """
 
+# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
+# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
+from __future__ import annotations
+
 import frappe
 from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from frappe.tests import IntegrationTestCase
@@ -50,6 +54,21 @@ class TestAttachmentUploadLimit(IntegrationTestCase):
         ):
             with self.assertRaises(MaxFileSizeReachedError):
                 upload_file()
+
+    def test_a_chunked_upload_that_understates_its_size_is_refused_once_over_the_limit(self):
+        def send(chunk_index: int):
+            with upload_request(
+                b"x" * 20 * MB,
+                "understated.bin",
+                chunk_index=str(chunk_index),
+                total_chunk_count="3",
+                chunk_byte_offset="0",
+                total_file_size="1",
+            ):
+                return upload_file()
+
+        self.assertIsNone(send(0))
+        self.assertRaises(MaxFileSizeReachedError, send, 1)
 
     def test_compose_is_told_the_limit(self):
         self.assertEqual(get_user_info().max_attachment_size, LIMIT)

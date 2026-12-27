@@ -21,6 +21,9 @@ interface PublishedRow {
   restore?: boolean
 }
 
+const KEY_EPOCH_MS = 150_000
+const START_OF_A_KEY_EPOCH = KEY_EPOCH_MS * 12_000_000
+
 export function reply(status: number, body: unknown): Answer {
   return {
     status,
@@ -126,10 +129,12 @@ export function fakeServer(state = 'live', lineage = 'L') {
   const shas = new Map<string, string>()
   interface ReadableCopyFixture {
     wanted: boolean
+    copied: number
     renders: { rev: number; q_epoch: number; sid: string; lineage: string; html: string }[]
   }
   const copy: ReadableCopyFixture = {
     wanted: false,
+    copied: 0,
     renders: [],
   }
   const renderHeaders = new Map<
@@ -160,6 +165,7 @@ export function fakeServer(state = 'live', lineage = 'L') {
       tail_bound: rows
         .filter((row) => row.rev > checkpoint.base)
         .reduce((sum, row) => sum + row.bytes.byteLength, 0),
+      accepts_gzip: true,
     }
   }
 
@@ -177,10 +183,11 @@ export function fakeServer(state = 'live', lineage = 'L') {
   const realtime: RealtimeFixture = { answers: true, publishing: true, sockets: [] }
   function roomKeys() {
     const now = Date.now() / 1000
-    const at = Math.floor(now / 150)
+    const epochSeconds = KEY_EPOCH_MS / 1000
+    const at = Math.floor(now / epochSeconds)
     const nextAt = at + 1
     const keys = [`sc:${lineage}:${at}`, `sc:${lineage}:${nextAt}`]
-    return { epoch: at, keys, epoch_seconds: 150, server_time: now }
+    return { epoch: at, keys, epoch_seconds: epochSeconds, server_time: now }
   }
 
   function publish(event: string, message: unknown) {
@@ -232,6 +239,7 @@ export function fakeServer(state = 'live', lineage = 'L') {
           rooms: roomKeys(),
           restoring_ms: restoringMs(),
           restore_rev: restore.rev,
+          copied: copy.copied,
         }
         return frame(header, tail, checkpoint.bytes)
       },
@@ -261,6 +269,7 @@ export function fakeServer(state = 'live', lineage = 'L') {
             restoring_ms: restoringMs(),
             restore_rev: restore.rev,
             restored: restore.notice,
+            copied: copy.copied,
           },
           rows.filter((row) => row.rev > since),
         )
@@ -359,6 +368,7 @@ export function fakeServer(state = 'live', lineage = 'L') {
               acked: session.acked,
               head: rows.length,
               copy: copy.wanted,
+              copied: copy.copied,
             })
           }
         }
@@ -434,7 +444,7 @@ export function fakeServer(state = 'live', lineage = 'L') {
         }
 
         const answer = { rev: rows.length, head: rows.length, acked: header.to, pace_ms: pace.ms }
-        return reply(200, { ...answer, copy: copy.wanted })
+        return reply(200, { ...answer, copy: copy.wanted, copied: copy.copied })
       },
       async render(stage) {
         recordCall('render')
@@ -557,6 +567,11 @@ export function fakeServer(state = 'live', lineage = 'L') {
     publish('suite_collab_ctl', { kind: 'threads' })
   }
 
+  function installCopy(rev: number) {
+    copy.copied = rev
+    publish('suite_collab_ctl', { kind: 'copied', rev, q_epoch: epoch.now })
+  }
+
   function hold(why?: string) {
     judge.held = why
     publish('suite_collab_ctl', { kind: why ? 'held' : 'released' })
@@ -585,6 +600,7 @@ export function fakeServer(state = 'live', lineage = 'L') {
     fence,
     landRestore,
     threadsChanged,
+    installCopy,
     realtime,
     socket,
     roomKeys,
@@ -777,6 +793,7 @@ export async function device() {
 
 export function fakeTime() {
   return vi.useFakeTimers({
+    now: START_OF_A_KEY_EPOCH,
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   })
 }

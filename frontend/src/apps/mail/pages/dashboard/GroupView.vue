@@ -46,7 +46,7 @@
         :title="member.data.email || member.data.name || groupId"
         :meta="[member.data.description, memberCountLabel]"
       >
-        <template #icon><Users class="h-5 w-5" /></template>
+        <template #icon><span class="lucide-users h-5 w-5" aria-hidden="true" /></template>
         <template #actions>
           <Button :label="__('Edit')" @click="showEdit = true" />
           <Dropdown
@@ -128,7 +128,7 @@
                         :aria-label="__('Remove {0}', [entry.email])"
                         @click="removeEmail(entry.email)"
                       >
-                        <template #icon><FeatherIcon name="x" class="h-4 w-4" /></template>
+                        <template #icon><NamedIcon name="x" class="h-4 w-4" /></template>
                       </Button>
                     </span>
                   </div>
@@ -150,7 +150,7 @@
             <div class="px-5 py-2.5">
               <FormControl v-model="memberSearch" :placeholder="__('Search by email address')">
                 <template #prefix>
-                  <FeatherIcon name="search" class="text-ink-gray-5 w-4" />
+                  <NamedIcon name="search" class="text-ink-gray-5 w-4" />
                 </template>
               </FormControl>
             </div>
@@ -158,9 +158,10 @@
               <div
                 v-for="m in filteredMembers"
                 :key="m.id"
-                class="group hover:bg-surface-gray-2 flex cursor-pointer items-center border-b px-5 py-3 text-base last:border-b-0"
+                class="group hover:bg-surface-gray-2 flex items-center border-b px-5 py-3 text-base last:border-b-0"
+                :class="{ 'cursor-pointer': m.user }"
                 @click="
-                  m.email && router.push({ name: 'mail-account', params: { accountId: m.email } })
+                  m.user && router.push({ name: 'mail-account', params: { accountId: m.user } })
                 "
               >
                 <span class="flex-1 truncate">{{ m.email || m.name }}</span>
@@ -171,7 +172,7 @@
                   :aria-label="__('Remove {0}', [m.email || m.name || ''])"
                   @click.stop="removeMember(m.id)"
                 >
-                  <template #icon><FeatherIcon name="x" class="h-4 w-4" /></template>
+                  <template #icon><NamedIcon name="x" class="h-4 w-4" /></template>
                 </Button>
               </div>
             </template>
@@ -200,9 +201,9 @@
     :current-ids="currentMemberIds"
     @reload="member.refetch().catch(() => {})"
   />
+  <ConvertGroupToAccountModal v-model="showConvert" :group-id="groupId" />
 </template>
 <script setup lang="ts">
-import Users from '~icons/lucide/users'
 import {
   Button,
   dialog,
@@ -213,7 +214,6 @@ import {
   Tooltip,
   usePageMeta,
 } from 'frappe-ui'
-import { Icon as FeatherIcon } from 'frappe-ui/experimental'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -222,6 +222,7 @@ import DashboardDetailHeader from '@/apps/mail/components/DashboardDetailHeader.
 import DashboardDetailHeaderSkeleton from '@/apps/mail/components/DashboardDetailHeaderSkeleton.vue'
 import AddGroupEmailModal from '@/apps/mail/components/Modals/AddGroupEmailModal.vue'
 import AddGroupMembersModal from '@/apps/mail/components/Modals/AddGroupMembersModal.vue'
+import ConvertGroupToAccountModal from '@/apps/mail/components/Modals/ConvertGroupToAccountModal.vue'
 import EditGroupModal from '@/apps/mail/components/Modals/EditGroupModal.vue'
 import type { QuotaUsage } from '@/apps/mail/types'
 import { raiseError, raiseToast } from '@/apps/mail/utils'
@@ -233,6 +234,7 @@ import {
   DashboardSkeletonText,
   InformationField,
 } from '@/platform/dashboard'
+import { NamedIcon } from '@/platform/named-icon'
 import { appPageMeta } from '@/platform/page-meta'
 import { translate as __ } from '@/platform/translation'
 
@@ -253,6 +255,7 @@ type GroupData = {
     id: string
     name?: string
     email?: string
+    user?: string | null
   }[]
   quota: QuotaUsage
 }
@@ -263,6 +266,7 @@ const router = useRouter()
 const showEdit = ref(false)
 const showAddEmail = ref(false)
 const showAddMembers = ref(false)
+const showConvert = ref(false)
 const memberSearch = ref('')
 
 const deleting = ref(false)
@@ -274,7 +278,7 @@ usePageMeta(() => appPageMeta((member.data as GroupData | undefined)?.email || g
 watch(
   () => member.error,
   (error) => {
-    if (!error || deleting.value) return
+    if (!error || deleting.value || showConvert.value) return
     raiseError(error)
     router.replace({
       name: 'mail-groups',
@@ -393,6 +397,11 @@ const dropdownOptions = computed(() => [
             icon: 'lucide-mail-x',
             onClick: confirmToggleReceiving,
           },
+      {
+        label: __('Convert to account'),
+        icon: 'lucide-user-plus',
+        onClick: () => (showConvert.value = true),
+      },
       {
         label: __('Delete group'),
         icon: 'lucide-trash-2',

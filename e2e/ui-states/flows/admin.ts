@@ -90,7 +90,7 @@ const machine = setupFlow<Event>().createMachine({
 			meta: { description: "The service health check failed: an amber “Could not check service status” alert sits under the KPI, even on a site that has no Suite Cloud to check." },
 		},
 		overviewSuspended: {
-			meta: { description: "Suite Cloud reports the site suspended (response shaped in the test): a red alert under the KPI says to contact the provider." },
+			meta: { description: "Suite Cloud reports the site suspended (response shaped in the test): a red alert under the KPI says to contact support." },
 		},
 		overviewStale: {
 			meta: { description: "Suite Cloud could not be reached (response shaped in the test): an amber alert says files and mail are still available." },
@@ -219,7 +219,7 @@ const machine = setupFlow<Event>().createMachine({
 			meta: { formerly: ["bulkRefused"], description: "Both users disabled: one line per user says Disabled, and only Close is left." },
 		},
 		invite: {
-			meta: { description: "Invite users: the same box as setup, taking addresses separated by commas or new lines, and Send invitations off until a valid address is typed." },
+			meta: { description: "Invite users: an Email addresses box taking addresses separated by commas or new lines, then Invite as with two radio options, Member (selected) and Guest, each with a line saying who it is for. Send invitations is off until a valid address is typed." },
 			on: { TYPE_EMAILS: "inviteFilled", SEND_INVALID: "inviteFailed" },
 		},
 		inviteFilled: {
@@ -227,13 +227,13 @@ const machine = setupFlow<Event>().createMachine({
 			on: { SEND_SLOW: "inviteBusy", SEND: "inviteRefused" },
 		},
 		inviteBusy: {
-			meta: { description: "Send pressed and the invitation still out: the button spins and Cancel is off." },
+			meta: { description: "Send pressed and the invitation still out: the button spins, and the address box, the Invite as options and Cancel are off." },
 		},
 		inviteFailed: {
-			meta: { description: "One address that is not valid among good ones: the box names it under the field before anything is sent, and the dialog stays open." },
+			meta: { description: "One address that is not valid among good ones: a message under the Email addresses box names it before anything is sent, and the dialog stays open." },
 		},
 		inviteRefused: {
-			meta: { description: "A valid address, but the site has no outgoing email account: “Outgoing email is not set up. Ask your system administrator to set it up.” shows under the field." },
+			meta: { description: "A valid address, but the site has no outgoing email account: “Outgoing email is not set up. Ask your system administrator to set it up.” shows under the Invite as options, above the buttons." },
 		},
 		inviteSent: {
 			meta: {
@@ -307,18 +307,18 @@ async function storageRoots(scene: BaseScene): Promise<{ name: string; user: str
 	return (await frappeData<{ roots: { name: string; user: string | null }[] }>(await scene.api.get("/api/suite/storage"))).roots;
 }
 
-async function removeMember(scene: BaseScene, admin: APIRequestContext, email: string, root: string | undefined): Promise<void> {
-	const deleted = await admin.delete(`/api/resource/User/${encodeURIComponent(email)}`);
-	if (!deleted.ok() && deleted.status() !== 404) throw new Error(`admin: could not delete ${email}: ${await deleted.text()}`);
+async function removeMember(scene: BaseScene, admin: APIRequestContext, user: string, root: string | undefined): Promise<void> {
+	const deleted = await admin.delete(`/api/resource/User/${encodeURIComponent(user)}`);
+	if (!deleted.ok() && deleted.status() !== 404) throw new Error(`admin: could not delete ${user}: ${await deleted.text()}`);
 	if (!root) return;
 	const purged = await scene.api.delete(`/api/suite/drive/roots/${root}`);
-	if (!purged.ok() && purged.status() !== 404) throw new Error(`admin: could not purge ${email}'s Drive root: ${await purged.text()}`);
+	if (!purged.ok() && purged.status() !== 404) throw new Error(`admin: could not purge ${user}'s Drive root: ${await purged.text()}`);
 }
 
 async function sweepStaleCast(scene: BaseScene, admin: APIRequestContext): Promise<void> {
 	const roots = await storageRoots(scene);
 	for (const [first] of CAST) {
-		const filters = JSON.stringify([["name", "like", `${first.toLowerCase()}.%@northwind.test`]]);
+		const filters = JSON.stringify([["email", "like", `${first.toLowerCase()}.%@northwind.test`]]);
 		const stale = await frappeData<{ name: string }[]>(await admin.get("/api/resource/User", { params: { filters } }));
 		for (const { name } of stale) await removeMember(scene, admin, name, roots.find((root) => root.user === name)?.name);
 	}
@@ -326,13 +326,13 @@ async function sweepStaleCast(scene: BaseScene, admin: APIRequestContext): Promi
 
 async function castMember(scene: BaseScene, admin: APIRequestContext, first: string, last: string): Promise<Extra> {
 	const email = `${first.toLowerCase()}.${scene.name("x").split(" ")[1]}@northwind.test`;
-	scene.defer(async () => removeMember(scene, admin, email, (await storageRoots(scene)).find((root) => root.user === email)?.name));
-	await frappeData(
+	const { name: user } = await frappeData<{ name: string }>(
 		await admin.post("/api/resource/User", {
 			data: { email, first_name: first, last_name: last, send_welcome_email: 0, new_password: CAST_PASSWORD, roles: [{ role: "Suite User" }] },
 		}),
 	);
-	const root = (await storageRoots(scene)).find((candidate) => candidate.user === email)?.name;
+	scene.defer(async () => removeMember(scene, admin, user, (await storageRoots(scene)).find((root) => root.user === user)?.name));
+	const root = (await storageRoots(scene)).find((candidate) => candidate.user === user)?.name;
 	if (!root) throw new Error(`admin: ${email} has no Drive root`);
 	return { email, password: CAST_PASSWORD, personal_root: root };
 }
@@ -376,7 +376,7 @@ async function shapeHealth(scene: BaseScene, health: { suspended: boolean; stale
 		route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ data: { cloud: false, alerts: [], fetched_at: null, ...health } }),
+			body: JSON.stringify({ data: { has_mail_directory: false, alerts: [], fetched_at: null, ...health } }),
 		}),
 	);
 	await reloadOverview(scene);
@@ -423,11 +423,11 @@ export const admin = defineFlow<Event, BaseScene>({
 		},
 		async SUSPENDED(scene) {
 			await shapeHealth(scene, { suspended: true, stale: false });
-			await expect(scene.page.getByText("This site is suspended by Suite Cloud")).toBeVisible();
+			await expect(scene.page.getByText("This site is suspended")).toBeVisible();
 		},
 		async STALE(scene) {
 			await shapeHealth(scene, { suspended: false, stale: true });
-			await expect(scene.page.getByText("Suite Cloud could not be reached")).toBeVisible();
+			await expect(scene.page.getByText("The latest site status could not be loaded")).toBeVisible();
 		},
 		async USER_COUNT_FAILS(scene) {
 			const hold = await scene.hold(SUITE_USERS);

@@ -16,6 +16,7 @@ export function getPlatform(): Platform {
   return 'unknown'
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 export function isMobileDevice(): boolean {
   return /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent)
 }

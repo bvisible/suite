@@ -24,9 +24,11 @@ export function usePersistence({
   applyViewState,
   currentTitle,
   requestContext,
+  isDayFirst,
 }) {
   const loadError = ref(null)
   const legacyCurrent = ref(null)
+  const importedFrom = ref(null)
   const sideStores = [
     merge,
     comments,
@@ -110,6 +112,8 @@ export function usePersistence({
       engine.syncDefinedNames?.()
     }
     legacyCurrent.value = plan?.current ?? null
+    importedFrom.value =
+      typeof saved.imported_from === 'string' && saved.imported_from ? saved.imported_from : null
   }
 
   async function _startEngine(saved) {
@@ -149,12 +153,14 @@ export function usePersistence({
       namedRanges: namedRanges?.snapshot?.() ?? null,
       view: getViewState?.() ?? null,
     }
+    if (isDayFirst?.()) snapshot.day_first = true
     if (draft) snapshot.draft = draft
     return JSON.stringify(snapshot)
   }
   return {
     loadError,
     legacyCurrent,
+    importedFrom,
     loadSheet,
     loadBody,
     workbookJson,

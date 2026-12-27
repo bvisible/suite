@@ -12,7 +12,19 @@ import frappe
 from frappe.query_builder import Table
 
 TABLE_OPTIONS = "ENGINE=InnoDB ROW_FORMAT=DYNAMIC CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-KINDS = ("doc", "update", "session", "checkpoint", "stage", "recovery", "projection", "copy", "conversion")
+KINDS = (
+    "doc",
+    "update",
+    "session",
+    "checkpoint",
+    "stage",
+    "recovery",
+    "projection",
+    "copy",
+    "conversion",
+    "zipped",
+)
+LOG_KINDS = tuple(kind for kind in KINDS if kind not in {"doc", "conversion"})
 
 
 def table(app: str, kind: str) -> str:
@@ -68,6 +80,8 @@ UPDATE_COLUMNS = (
 SESSION_COLUMNS = (
     "`next_clock` bigint unsigned NULL AFTER `acked_seq`",
     "`closed` tinyint(1) NOT NULL DEFAULT 0",
+    "`agent_via` varchar(20) NULL",
+    "`agent_name` varchar(140) NULL",
 )
 STAGE_COLUMNS = (
     "`rev` bigint unsigned NULL AFTER `seq_to`",
@@ -85,7 +99,8 @@ def _create_table(name: str, columns: str) -> None:
     frappe.db.sql_ddl(f"CREATE TABLE IF NOT EXISTS `{name}` ({columns}) {options}")
 
 
-def _add_columns(name: str, columns: tuple[str, ...]) -> None:
+def add_columns(name: str, columns: tuple[str, ...]) -> None:
+    """Add to the table `name` each column of `columns` it lacks."""
     if frappe.db.db_type == "sqlite":
         existing = frappe.db.get_db_table_columns(name)
         for column in columns:
@@ -121,7 +136,7 @@ def ensure_doc_table(app: str) -> None:
             CONSTRAINT `node` UNIQUE (`node`)
         """,
     )
-    _add_columns(doc_table, DOC_COLUMNS)
+    add_columns(doc_table, DOC_COLUMNS)
 
     _add_index(doc_table, "next_compaction_at", "`next_compaction_at`")
     _add_index(doc_table, "copy_owed", "`copy_owed`")
@@ -150,7 +165,7 @@ def ensure_update_table(app: str) -> None:
             CONSTRAINT `session_seq` UNIQUE (`doc_id`, `sid`, `seq_to`)
         """,
     )
-    _add_columns(update_table, UPDATE_COLUMNS)
+    add_columns(update_table, UPDATE_COLUMNS)
 
 
 def ensure_session_table(app: str) -> None:
@@ -170,7 +185,8 @@ def ensure_session_table(app: str) -> None:
             CONSTRAINT `client` UNIQUE (`doc_id`, `client_id`)
         """,
     )
-    _add_columns(session_table, SESSION_COLUMNS)
+    add_columns(session_table, SESSION_COLUMNS)
+    _add_index(session_table, "recent_push", "`doc_id`, `last_push_at`")
 
 
 def ensure_checkpoint_table(app: str) -> None:
@@ -214,7 +230,7 @@ def ensure_stage_table(app: str) -> None:
             PRIMARY KEY (`doc_id`, `stage_id`, `idx`)
         """,
     )
-    _add_columns(stage_table, STAGE_COLUMNS)
+    add_columns(stage_table, STAGE_COLUMNS)
     _add_index(stage_table, "created", "`created`")
 
 
@@ -295,9 +311,24 @@ def ensure_conversion_table(app: str) -> None:
             PRIMARY KEY (`node`, `fingerprint`, `converter_version`)
         """,
     )
-    _add_columns(
+    add_columns(
         conversion_table,
         ("`failures` int unsigned NOT NULL DEFAULT 0", "`checked` datetime(6) NULL"),
+    )
+
+
+def ensure_zipped_table(app: str) -> None:
+    """Create the table of each document's compressed base."""
+    zipped_table = table(app, "zipped")
+    _create_table(
+        zipped_table,
+        """
+            `doc_id` varchar(20) NOT NULL,
+            `sha256` binary(32) NOT NULL,
+            `deflated` longblob NOT NULL,
+            `created` datetime(6) NOT NULL,
+            PRIMARY KEY (`doc_id`)
+        """,
     )
 
 
@@ -312,3 +343,4 @@ def ensure_tables(app: str) -> None:
     ensure_projection_table(app)
     ensure_copy_table(app)
     ensure_conversion_table(app)
+    ensure_zipped_table(app)

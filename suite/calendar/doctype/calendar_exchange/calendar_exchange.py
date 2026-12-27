@@ -26,6 +26,7 @@ from frappe.utils import (
     get_datetime,
     get_files_path,
     get_url,
+    get_user_display_id,
     now,
     random_string,
     time_diff_in_seconds,
@@ -57,7 +58,7 @@ from suite.mail.utils.user import (
 )
 from suite.suite_core import suite_email
 from suite.utils import log_error, reconnect_on_failure
-from suite.utils.file import compress_directory, extract_compressed_file
+from suite.utils.file import compress_directory, extract_compressed_file, require_readable_file
 from suite.utils.permissions import OwnerFromUser
 from suite.utils.user import is_administrator
 from suite.utils.validation import parse_json
@@ -225,6 +226,8 @@ class CalendarExchange(OwnerFromUser, Document):
 
         if self.operation == "Import":
             self.validate_import()
+            if self.import_file and not self.flags.get("ignore_permissions"):
+                require_readable_file(self.import_file)
         elif self.operation == "Export":
             self.validate_export()
 
@@ -243,7 +246,9 @@ class CalendarExchange(OwnerFromUser, Document):
 
         if not is_jmap_configured(self.user):
             frappe.throw(
-                _("User {0} does not have JMAP settings configured.").format(frappe.bold(self.user)),
+                _("User {0} does not have JMAP settings configured.").format(
+                    frappe.bold(get_user_display_id(self.user))
+                ),
                 frappe.PermissionError,
             )
 

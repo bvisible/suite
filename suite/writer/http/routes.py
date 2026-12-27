@@ -7,23 +7,28 @@ from __future__ import annotations
 import functools
 from collections.abc import Callable
 from datetime import UTC
-from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import get_datetime, get_system_timezone, get_url
+from frappe.utils import get_datetime, get_system_timezone
 from werkzeug.wrappers import Response
 
 from suite import drive
-from suite.composition.http import Route, refuse
+from suite.composition.http import Route, refuse, skill_guide
 from suite.content import log
 from suite.content.conversions import ConversionStatus, conversion_status
 from suite.writer import content as writer_content
 from suite.writer.api.docs import OldBody, VersionConversion, convert_version, old_body
 from suite.writer.content import markdown as markdown_body
+from suite.writer.doctype.writer_document.writer_document import settings_limit
+
+WRITES_A_MINUTE = 30
+write_limit = rate_limit(limit=WRITES_A_MINUTE, seconds=60, ip_based=False, user_based=True)
+READS_A_MINUTE = 300
+read_limit = rate_limit(limit=READS_A_MINUTE, seconds=60, ip_based=False, user_based=True)
 
 
 class WriterRow(TypedDict):
@@ -68,6 +73,7 @@ class ConvertVersion(TypedDict):
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
+@read_limit
 def document(name: str) -> WriterRow:
     doc = frappe.get_doc("Writer Document", name)
     doc.check_permission("read")
@@ -96,6 +102,7 @@ def _may_comment(node: str | None) -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
+@settings_limit
 def document_settings(name: str, data: str) -> None:
     """Save a document's editor settings."""
     frappe.get_doc("Writer Document", name).update_settings(data)
@@ -105,8 +112,6 @@ WRITE_REFUSALS = (markdown_body.MarkdownRefused, markdown_body.WriteRefused, mar
 
 Given = str | int | float | bool | list | dict | None
 MODES: tuple[Literal["replace", "append"], ...] = ("replace", "append")
-WRITES_A_MINUTE = 30
-write_limit = rate_limit(limit=WRITES_A_MINUTE, seconds=60, ip_based=False, user_based=True)
 
 
 def refusing(handler: Callable) -> Callable:
@@ -154,19 +159,15 @@ def document_write(node: str, markdown: Given = None, mode: Given = None) -> Wri
     return {**drive.get_node(node), "rev": rev}
 
 
-AGENT_GUIDE = Path(__file__).parents[1] / "agent-guide.md"
-GUIDE_SITE = "https://suite.example.com"
-
-
 @frappe.whitelist(allow_guest=True, methods=["GET"])
+@read_limit
 def agent_guide() -> Response:
     """Answer the agent guide with this site's address in its calls. It holds no data, so a guest reads it."""
-    return Response(
-        AGENT_GUIDE.read_text(encoding="utf-8").replace(GUIDE_SITE, get_url()), mimetype="text/markdown"
-    )
+    return skill_guide("suite-writer")
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+@read_limit
 def unknown() -> None:
     """Answer an address no route names as not found."""
     raise frappe.DoesNotExistError(_("That Writer address does not exist"))

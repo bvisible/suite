@@ -55,6 +55,7 @@ function connect(nsp, user = "a@example.com", faults = {}) {
 		nsp,
 		heard: [],
 		emit() {},
+		onAnyOutgoing() {},
 		on(event, handler) {
 			handlers.set(event, handler);
 		},
@@ -152,7 +153,8 @@ test("a room set that is too big or names something other than a collab room joi
 	tab.close();
 });
 
-test("with collaboration off every join is refused, and the site is asked once per half minute", async () => {
+test("with collaboration off joins are refused until the site setting is checked again after 30 seconds", async (context) => {
+	context.mock.timers.enable({ apis: ["Date"] });
 	const nsp = fakeSite(false);
 	const tabs = Array.from({ length: 20 }, () => connect(nsp));
 
@@ -161,6 +163,17 @@ test("with collaboration off every join is refused, and the site is asked once p
 	assert.deepEqual(answers, Array(20).fill({ error: "disabled" }));
 	assert.equal(nsp.adapter.rooms.size, 0);
 	assert.equal(nsp.joinableAsks, 1);
+
+	nsp.collabEnabled = true;
+	context.mock.timers.tick(29_999);
+	assert.deepEqual(await tabs[0].joinRooms([roomA]), { error: "disabled" });
+	assert.equal(nsp.joinableAsks, 1);
+
+	context.mock.timers.tick(1);
+	const reply = await tabs[0].joinRooms([roomA]);
+	assert.deepEqual(reply.rooms, [roomA]);
+	assert.equal(nsp.joinableAsks, 2);
+
 	for (const tab of tabs) {
 		tab.close();
 	}
@@ -225,7 +238,9 @@ test("presence carries the user the server verified, never one the tab names", a
 test("a signed-out tab hears the document's changes but no presence, and nobody sees it", async () => {
 	const nsp = fakeSite();
 	const writer = connect(nsp, "writer@example.com");
+	const watcher = connect(nsp, "watcher@example.com");
 	await writer.joinRooms([roomA]);
+	await watcher.joinRooms([roomA]);
 	const guest = connect(nsp, "Guest");
 
 	const reply = await guest.joinRooms([roomA]);
@@ -237,12 +252,13 @@ test("a signed-out tab hears the document's changes but no presence, and nobody 
 
 	assert.deepEqual([reply.roster, reply.count, reply.carets], [[], 0, []]);
 	assert.deepEqual(guest.socket.heard.map(([event]) => event), ["suite_collab_row"]);
-	assert.deepEqual(writer.socket.heard.map(([event]) => event), ["suite_collab_presence", "suite_collab_row"]);
+	assert.deepEqual(writer.socket.heard.map(([event]) => event), ["suite_collab_presence_join", "suite_collab_row"]);
 	assert.deepEqual(
-		writer.heard("suite_collab_presence").flatMap((batch) => batch.states.map((state) => state.user)),
+		watcher.heard("suite_collab_presence").flatMap((batch) => batch.states.map((state) => state.user)),
 		["writer@example.com"],
 	);
 	writer.close();
+	watcher.close();
 });
 
 test("tabs rank by when they first asked for rooms, not when their socket connected", async () => {
@@ -312,7 +328,7 @@ test("a room hears a tab's latest presence once per tick", async () => {
 	watcher.close();
 });
 
-test("a tab's count keeps rising as it moves from one room to the next, so no room hears it go back", async () => {
+test("a tab's presence count keeps rising as it moves between rooms, leaves, and rejoins", async () => {
 	const nsp = fakeSite();
 	const writer = connect(nsp);
 	const watcher = connect(nsp, "watcher@example.com");
@@ -325,48 +341,71 @@ test("a tab's count keeps rising as it moves from one room to the next, so no ro
 		await waitForFlush();
 	}
 
+	const left = await writer.joinRooms([]);
+	assert.deepEqual(left.rooms, []);
+	await writer.joinRooms([roomB]);
+	writer.sendPresence([roomB], { cursor: { at: 4 } });
+	await waitForFlush();
+
 	const heard = watcher
 		.heard("suite_collab_presence")
-		.flatMap((batch) => batch.states.map((state) => [batch.room, state.n]));
+		.flatMap((batch) => batch.states.map((state) => [batch.room, state.n, state.state.cursor.at]));
 	assert.deepEqual(heard, [
-		[roomA, 1],
-		[roomA, 2],
-		[roomA, 3],
-		[roomB, 3],
-		[roomB, 4],
+		[roomA, 1, 0],
+		[roomA, 2, 1],
+		[roomA, 3, 2],
+		[roomB, 3, 2],
+		[roomB, 4, 3],
+		[roomB, 5, 4],
 	]);
 	writer.close();
 	watcher.close();
 });
 
-test("a tab that leaves its rooms and joins them again counts on from where it was", async () => {
+test("separate documents on one socket both deliver carets in the same flush tick", async () => {
 	const nsp = fakeSite();
-	const writer = connect(nsp);
+	const writer = connect(nsp, "writer@example.com");
 	const watcher = connect(nsp, "watcher@example.com");
-	await watcher.joinRooms([roomA]);
-	await writer.joinRooms([roomA]);
+	await writer.joinRooms([roomA, roomB]);
+	await watcher.joinRooms([roomA, roomB]);
 
-	for (const at of [1, 2]) {
-		writer.sendPresence([roomA], { cursor: { at } });
-		await waitForFlush();
-	}
-
-	await writer.joinRooms([]);
-	await writer.joinRooms([roomA]);
-	writer.sendPresence([roomA], { cursor: { at: 3 } });
+	writer.sendPresence([roomA], { cursor: { doc: 1 } });
+	writer.sendPresence([roomB], { cursor: { doc: 2 } });
 	await waitForFlush();
 
-	const heard = watcher.heard("suite_collab_presence").flatMap((batch) => batch.states);
-	assert.deepEqual(
-		heard.map((state) => [state.n, state.state.cursor.at]),
-		[
-			[1, 1],
-			[2, 2],
-			[3, 3],
-		],
-	);
+	const heard = watcher
+		.heard("suite_collab_presence")
+		.flatMap((batch) => batch.states.map((state) => [batch.room, state.state.cursor.doc]));
+	assert.deepEqual(heard, [
+		[roomA, 1],
+		[roomB, 2],
+	]);
 	writer.close();
 	watcher.close();
+});
+
+test("null idleFor and hiddenFor from older clients are omitted from live and late-join carets", async () => {
+	const nsp = fakeSite();
+	const writer = connect(nsp, "writer@example.com");
+	const watcher = connect(nsp, "watcher@example.com");
+	await writer.joinRooms([roomA]);
+	await watcher.joinRooms([roomA]);
+
+	writer.sendPresence([roomA], { cursor: { at: 1 }, idleFor: null, hiddenFor: null });
+	await waitForFlush();
+
+	const [liveState] = watcher.heard("suite_collab_presence").flatMap((batch) => batch.states);
+	assert.equal("idleFor" in liveState.state, false);
+	assert.equal("hiddenFor" in liveState.state, false);
+
+	const late = connect(nsp, "late@example.com");
+	const joinReply = await late.joinRooms([roomA]);
+	assert.equal("idleFor" in joinReply.carets[0].state, false);
+	assert.equal("hiddenFor" in joinReply.carets[0].state, false);
+
+	writer.close();
+	watcher.close();
+	late.close();
 });
 
 test("presence past fifty messages a second, over 2 KiB or for a room not joined is ignored", async () => {
@@ -454,7 +493,65 @@ test("a room shows at most fifty carets", async () => {
 	const carets = states.filter((state) => state.state.cursor);
 	assert.equal(states.length, 70);
 	assert.equal(carets.length, 50);
-	for (const tab of [watcher, ...tabs]) {
+
+	tabs[0].sendPresence([roomA], { cursor: null });
+	tabs[1].close();
+	await tabs[2].joinRooms([]);
+	await waitForFlush();
+	watcher.socket.heard.length = 0;
+
+	const newcomers = Array.from({ length: 4 }, (_, index) => connect(nsp, `new${index}@example.com`));
+	for (const newcomer of newcomers) {
+		await newcomer.joinRooms([roomA]);
+		newcomer.sendPresence([roomA], { cursor: { anchor: 2, head: 2 } });
+	}
+
+	await waitForFlush();
+	const newcomerCarets = watcher
+		.heard("suite_collab_presence")
+		.flatMap((batch) => batch.states)
+		.filter((state) => state.state.cursor);
+	assert.equal(newcomerCarets.length, 3);
+
+	for (const tab of [watcher, ...tabs, ...newcomers]) {
+		tab.close();
+	}
+});
+
+test("past fifty carets a tab still tells the room whom it follows, and a follower with no caret takes no caret slot", async () => {
+	const nsp = fakeSite();
+	const watcher = connect(nsp, "watcher@example.com");
+	await watcher.joinRooms([roomA]);
+	const tabs = Array.from({ length: 50 }, (_, index) => connect(nsp, `user${index}@example.com`));
+	for (const tab of tabs) {
+		await tab.joinRooms([roomA]);
+		tab.sendPresence([roomA], { cursor: { anchor: 1, head: 1 } });
+	}
+
+	const follower = connect(nsp, "follower@example.com");
+	await follower.joinRooms([roomA]);
+	follower.sendPresence([roomA], { cursor: null, following: 7 });
+	const late = connect(nsp, "late@example.com");
+	await late.joinRooms([roomA]);
+	late.sendPresence([roomA], { cursor: { anchor: 2, head: 2 }, following: 7 });
+	await waitForFlush();
+
+	const states = watcher.heard("suite_collab_presence").flatMap((batch) => batch.states);
+	const stateOf = (user) => states.findLast((state) => state.user === user)?.state;
+	assert.deepEqual(stateOf("follower@example.com"), { cursor: null, following: 7 });
+	assert.deepEqual(stateOf("late@example.com"), { cursor: null, following: 7 });
+
+	tabs[0].sendPresence([roomA], { cursor: null });
+	await waitForFlush();
+	late.sendPresence([roomA], { cursor: { anchor: 3, head: 3 }, following: 7 });
+	await waitForFlush();
+	const after = watcher.heard("suite_collab_presence").flatMap((batch) => batch.states);
+	assert.deepEqual(after.findLast((state) => state.user === "late@example.com")?.state, {
+		cursor: { anchor: 3, head: 3 },
+		following: 7,
+	});
+
+	for (const tab of [watcher, follower, late, ...tabs]) {
 		tab.close();
 	}
 });

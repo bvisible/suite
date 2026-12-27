@@ -14,10 +14,15 @@ const mailboxProps = (route: RouteLocationNormalized) => ({
   ),
 })
 
+const encodeParam = (value: string | string[]) =>
+  encodeURIComponent(Array.isArray(value) ? (value[0] ?? '') : value)
+
 const peopleLocation = (list: 'contacts' | 'address-books', params: RouteParamsGeneric) => {
   const item = params.contactName ?? params.addressBookName
-  const path = params.accountId ? `/people/account/${params.accountId}/${list}` : `/people/${list}`
-  return item ? `${path}/${item}` : path
+  const path = params.accountId
+    ? `/contacts/account/${encodeParam(params.accountId)}/${list}`
+    : `/contacts/${list}`
+  return item ? `${path}/${encodeParam(item)}` : path
 }
 
 const ShortcutRedirect = { render: () => null }
@@ -120,6 +125,17 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/apps/mail/pages/ComposeView.vue'),
         props: true,
         meta: { noLayout: true },
+      },
+      {
+        path: 'account/:accountId/print/:threadID',
+        name: 'mail-print',
+        component: () => import('@/apps/mail/pages/PrintConversationView.vue'),
+        props: (route) => ({
+          accountId: route.params.accountId,
+          threadID: route.params.threadID,
+          view: typeof route.query.view === 'string' ? route.query.view : undefined,
+        }),
+        meta: { noLayout: true, frame: 'none' },
       },
       {
         path: 'account/:accountId/profile',

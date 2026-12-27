@@ -24,6 +24,7 @@ import {
   normalizeToLightScheme,
   remapEmailForDarkMode,
 } from '@/apps/mail/utils/darkMail'
+import { listenToFrame } from '@/apps/mail/utils/frameMessages'
 import { highlightBody } from '@/apps/mail/utils/highlightBody'
 import type { NamedDate } from '@/apps/mail/utils/mailDates'
 import { mailDocumentPolicy, scriptNonce } from '@/apps/mail/utils/mailDocumentPolicy'
@@ -130,8 +131,9 @@ const scrollerOf = (from: Element) => {
   return null
 }
 
-onMounted(() => window.addEventListener('message', handleMessage))
-onUnmounted(() => window.removeEventListener('message', handleMessage))
+let stopListening = () => {}
+onMounted(() => (stopListening = listenToFrame(() => frame.value?.contentWindow, handleMessage)))
+onUnmounted(() => stopListening())
 
 const collapseQuotes = (doc: Document) => {
   findQuoteRoots(doc).forEach((quote) => {
@@ -149,6 +151,12 @@ const collapseQuotes = (doc: Document) => {
   })
 }
 
+const keepStylesWhole = (doc: Document) => {
+  doc.querySelectorAll('style').forEach((style) => {
+    style.textContent = (style.textContent ?? '').replaceAll('</', '<\\/')
+  })
+}
+
 const body = computed(() => {
   const waiting = !!sentAt && mailDates.value === undefined
   const doc = new DOMParser().parseFromString(sanitizeEmailHtml(content, blockImages), 'text/html')
@@ -162,6 +170,7 @@ const body = computed(() => {
       : []
   if (doc.body) highlightBody(doc.body, highlight)
   collapseQuotes(doc)
+  keepStylesWhole(doc)
   return { html: doc.documentElement.outerHTML, adapts, remapped, dates, waiting }
 })
 

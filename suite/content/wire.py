@@ -12,12 +12,15 @@ from dataclasses import dataclass
 
 import frappe
 
-from suite.content import capacity, stage
+from suite.content import capacity, scheduling, stage
 from suite.content.log import Refusal
 from suite.content.snapshot import Snapshot
 
 PROTOCOL_VERSION = 1
 PACE_MS = 500
+PACE_FAST_MS = 250
+PACE_MEDIUM_MS = 350
+WRITERS_HIGH = 5
 RESTORE_TOKEN_LENGTH = 32
 PUSH_FIELD_TYPES = {
     "lineage": str,
@@ -53,26 +56,48 @@ def busy_refusal() -> Refusal:
     return Refusal(423, "busy", retry_ms=retry_ms)
 
 
-def encode_frame(
-    header: dict, rows: Sequence[tuple[int, bytes]] = (), checkpoint: bytes | None = None
-) -> bytes:
-    """`u32 hlen | header JSON | u32 checkpoint len | checkpoint | u32 n | (u64 rev | u32 len | bytes)*`"""
+@dataclass(frozen=True)
+class Gzipped:
+    """A frame gzipped whole, to answer as `Content-Encoding: gzip`."""
+
+    body: bytes
+
+
+def frame_head(header: dict, checkpoint_length: int) -> bytes:
+    """`u32 hlen | header JSON | u32 checkpoint len`: what a frame holds before its checkpoint."""
     header_json = json.dumps(header, separators=(",", ":")).encode()
-    checkpoint = checkpoint or b""
-    parts = [
-        struct.pack(">I", len(header_json)),
-        header_json,
-        struct.pack(">I", len(checkpoint)),
-        checkpoint,
-        struct.pack(">I", len(rows)),
-    ]
+    return b"".join((struct.pack(">I", len(header_json)), header_json, struct.pack(">I", checkpoint_length)))
+
+
+def frame_tail(rows: Sequence[tuple[int, bytes]]) -> bytes:
+    """`u32 n | (u64 rev | u32 len | bytes)*`: what a frame holds after its checkpoint."""
+    parts = [struct.pack(">I", len(rows))]
     for rev, payload in rows:
         parts += [struct.pack(">QI", rev, len(payload)), payload]
 
     return b"".join(parts)
 
 
-def open_header(log_read: Snapshot, *, can_write: bool) -> dict:
+def encode_frame(
+    header: dict, rows: Sequence[tuple[int, bytes]] = (), checkpoint: bytes | None = None
+) -> bytes:
+    """`u32 hlen | header JSON | u32 checkpoint len | checkpoint | u32 n | (u64 rev | u32 len | bytes)*`"""
+    checkpoint = checkpoint or b""
+    return b"".join((frame_head(header, len(checkpoint)), checkpoint, frame_tail(rows)))
+
+
+def adaptive_pace_ms(active_writers: int, tail_rows: int) -> int:
+    """Pick the push pace for the document's current contention: 250ms for 1-2 writers, up to `PACE_MS` under load."""
+    if active_writers >= WRITERS_HIGH or tail_rows >= (scheduling.TAIL_ROWS * 3) // 4:
+        return PACE_MS
+
+    if active_writers >= 3 or tail_rows >= scheduling.TAIL_ROWS // 2:
+        return PACE_MEDIUM_MS
+
+    return PACE_FAST_MS
+
+
+def open_header(log_read: Snapshot, *, can_write: bool, pace_ms: int = PACE_MS) -> dict:
     """Build the header of the frame that opens a live document."""
     return {
         "state": "live",
@@ -80,7 +105,7 @@ def open_header(log_read: Snapshot, *, can_write: bool) -> dict:
         "lineage": log_read.lineage,
         "base": log_read.base,
         "can_write": can_write,
-        "pace_ms": PACE_MS,
+        "pace_ms": pace_ms,
         "q_epoch": log_read.q_epoch,
         "schema": log_read.schema,
     }
@@ -94,6 +119,7 @@ def limits(app: str, doc: frappe._dict) -> dict:
         "state_max": capacity.STATE_MAX,
         "state_bytes": int(doc.state_bytes),
         "tail_bound": int(doc.tail_bound),
+        "accepts_gzip": True,
     }
 
 

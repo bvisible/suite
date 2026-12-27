@@ -46,7 +46,6 @@
 
 <script setup>
 import { Combobox, TabButtons } from 'frappe-ui'
-import { Bold, Italic, Strikethrough, Underline } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import ColorPicker from '@/apps/slides/components/controls/ColorPicker.vue'
@@ -79,16 +78,16 @@ const textFonts = [
 ]
 
 const decorOptions = [
-  { value: 'bold', label: 'Bold', icon: Bold },
-  { value: 'italic', label: 'Italic', icon: Italic },
-  { value: 'underline', label: 'Underline', icon: Underline },
-  { value: 'strike', label: 'Strikethrough', icon: Strikethrough },
+  { value: 'bold', label: 'Bold', icon: 'lucide-bold' },
+  { value: 'italic', label: 'Italic', icon: 'lucide-italic' },
+  { value: 'underline', label: 'Underline', icon: 'lucide-underline' },
+  { value: 'strike', label: 'Strikethrough', icon: 'lucide-strikethrough' },
 ]
 
 const caseOptions = [
-  { value: 'none', tooltip: 'As typed', icon: 'lucide-ban' },
-  { value: 'uppercase', tooltip: 'Uppercase', icon: 'lucide-case-upper' },
-  { value: 'lowercase', tooltip: 'Lowercase', icon: 'lucide-case-lower' },
+  { value: 'none', label: 'As typed', icon: 'lucide-ban' },
+  { value: 'uppercase', label: 'Uppercase', icon: 'lucide-case-upper' },
+  { value: 'lowercase', label: 'Lowercase', icon: 'lucide-case-lower' },
 ]
 
 const displayFont = computed(() => editorStyles.fontFamily?.replace(/['"]/g, ''))

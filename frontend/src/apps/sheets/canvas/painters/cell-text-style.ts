@@ -1,11 +1,17 @@
-import { prefersLightInk } from '../../utils/contrast.js'
-import { chipFont } from '../chip-geometry.js'
-import { COLORS } from '../constants.js'
+import { isNearBlack, prefersLightInk } from '../../utils/contrast.js'
+import { applyCellFont } from '../chip-geometry.js'
+import { COLORS, isThemeToken } from '../constants.js'
+import { isDarkTheme } from '../theme-watch.js'
 import type { CellFormat } from '../types.js'
 
+export function vanishesInDark(colour: string, fill: string | undefined): boolean {
+  if (fill && !isThemeToken(fill)) return false
+  return isDarkTheme() && isNearBlack(colour)
+}
+
 export function inkFor(fmt: CellFormat): string {
-  if (fmt.color) return fmt.color
-  if (fmt.hyperlink) return '#007BE0'
+  if (fmt.color) return vanishesInDark(fmt.color, fmt.backgroundColor) ? COLORS.cellText : fmt.color
+  if (fmt.hyperlink) return COLORS.hyperlink
   const light = prefersLightInk(fmt.backgroundColor)
   if (light == null) return COLORS.cellText
   return light ? COLORS.inkOnDark : COLORS.inkOnLight
@@ -21,7 +27,7 @@ export function textAlignOf(align: string | undefined): CanvasTextAlign {
 }
 
 export function setCellFont(ctx: CanvasRenderingContext2D, fmt: CellFormat): void {
-  ctx.font = chipFont(fmt)
+  applyCellFont(ctx, fmt)
   ctx.fillStyle = inkFor(fmt)
   ctx.textAlign = textAlignOf(fmt.align)
 }

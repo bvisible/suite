@@ -18,7 +18,7 @@ import frappe
 import httpx
 from cachetools import TTLCache
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, get_user_display_id
 from frappe.utils.caching import request_cache
 from jmap import AuthenticationError, Id, MethodError, RequestError, SetError, TransportError
 from jmap.auth import BasicAuth
@@ -38,9 +38,10 @@ from jmap.core.session import Session
 from jmap.defaults import default_registry
 from jmap.models.responses import SetResponse
 
-from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
+from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account, holds_account
 from suite.mail.store import Entity, get_data_store
 from suite.mail.utils import get_config, log_mail_error
+from suite.mail.utils.logger import count_jmap_response
 from suite.mail.utils.reaction import GMAIL_REACTION_TYPE, reaction_payload
 from suite.utils.user import is_system_manager
 
@@ -64,6 +65,13 @@ class MailServerUnavailableError(Exception):
     ) -> None:
         super().__init__(message)
         self.not_applied = not_applied
+
+
+class MailAccountRefusedError(frappe.PermissionError):
+    """The mail server refused the account's whole request, as it does for an account that is
+    disabled or whose tenant is suspended. The request was not run."""
+
+    http_status_code = 403
 
 
 def invalidate_jmap_identities_cache(account: str) -> None:
@@ -381,10 +389,12 @@ class SuiteHTTPClient(httpx.Client):
     def send(self, request: httpx.Request, **kwargs) -> httpx.Response:
         self.last_error = None
         try:
-            return super().send(request, **kwargs)
+            response = super().send(request, **kwargs)
         except Exception as e:
             self.last_error = e
             raise
+        count_jmap_response(response)
+        return response
 
 
 @contextmanager
@@ -392,8 +402,9 @@ def translated_errors(http: httpx.Client | None = None) -> Iterator[None]:
     """Translate transport-level failures into MailServerUnavailableError (HTTP 503).
 
     Gateway statuses mean the JMAP server behind a reverse proxy is down, not that the
-    request was bad. AuthenticationError deliberately passes through: bad credentials are
-    a configuration problem, not "the mail server is down".
+    request was bad. A 403 is MailAccountRefusedError: the server turned the account away.
+    AuthenticationError deliberately passes through: bad credentials are a configuration
+    problem, not "the mail server is down".
 
     `http` is the client the requests go through. jmaplib chains the httpx error it wraps on
     the session, upload and download paths but not on an API call; a SuiteHTTPClient supplies
@@ -410,6 +421,10 @@ def translated_errors(http: httpx.Client | None = None) -> Iterator[None]:
     except RequestError as e:
         if e.status in UNAVAILABLE_STATUS_CODES:
             raise MailServerUnavailableError(not_applied=e.status == 429) from e
+        if e.status == 403:
+            raise MailAccountRefusedError(
+                _("Mail is turned off for your account. Contact your administrator.")
+            ) from e
         raise
 
 
@@ -434,7 +449,13 @@ def never_applied(error: Exception) -> bool:
     if isinstance(error, TransportError):
         return True
 
-    refused_unsent = (CapabilityFieldError, CapabilityNotSupportedError, ReadOnlyAccountError, NoAccountError)
+    refused_unsent = (
+        CapabilityFieldError,
+        CapabilityNotSupportedError,
+        ReadOnlyAccountError,
+        NoAccountError,
+        MailAccountRefusedError,
+    )
     return isinstance(error, (AuthenticationError, httpx.InvalidURL, *refused_unsent))
 
 
@@ -571,7 +592,9 @@ def get_jmap_client(
 
     enabled = frappe.get_cached_value("User", user, "enabled")
     if enabled is None or (not enabled and not allow_disabled and not is_provisioning(user)):
-        frappe.throw(_("User {0} does not exist or is disabled.").format(frappe.bold(user)))
+        frappe.throw(
+            _("User {0} does not exist or is disabled.").format(frappe.bold(get_user_display_id(user)))
+        )
 
     return _connect_jmap_client(user, timeout)
 
@@ -584,7 +607,11 @@ def _connect_jmap_client(user: str, timeout: tuple[float, float]) -> SuiteJMAPCl
     # //// the fleet is on v16 and upstream's spelling can be taken back.
     settings = frappe.db.exists("User Settings", {"user": user, "username": ["is", "set"]})
     if not settings:
-        frappe.throw(_("User {0} does not have JMAP settings configured.").format(frappe.bold(user)))
+        frappe.throw(
+            _("User {0} does not have JMAP settings configured.").format(
+                frappe.bold(get_user_display_id(user))
+            )
+        )
 
     user_settings = frappe.get_cached_doc("User Settings", settings)
     server_url, verify_ssl = get_config(("server_url", "verify_ssl"))
@@ -770,32 +797,40 @@ def get_set_error_message(
 
 
 def get_cached_identities(account: str) -> list[dict]:
-    """Raw identity objects for the account, TTL-cached across requests."""
+    """Raw identity objects for the account, TTL-cached across requests for those who hold it."""
 
     client = get_account_client(account)
-    if value := _lookup_cache.get(("identities", account)):
+    holds = holds_account(account, client.user)
+    value = holds and _lookup_cache.get(("identities", account))
+    if value:
         return value
 
     with client.batch() as b:
         h = b.submission.identity.get()
 
     value = [i.to_wire() for i in h.result.items]
-    _lookup_cache[("identities", account)] = value
+    if holds:
+        _lookup_cache[("identities", account)] = value
+
     return value
 
 
 def get_cached_mailboxes(account: str) -> list[dict]:
-    """Raw mailbox objects for the account, TTL-cached across requests."""
+    """Raw mailbox objects for the account, TTL-cached across requests for those who hold it."""
 
     client = get_account_client(account)
-    if value := _lookup_cache.get(("mailboxes", account)):
+    holds = holds_account(account, client.user)
+    value = holds and _lookup_cache.get(("mailboxes", account))
+    if value:
         return value
 
     with client.batch() as b:
         h = b.mail.mailbox.get()
 
     value = [m.to_wire() for m in h.result.items]
-    _lookup_cache[("mailboxes", account)] = value
+    if holds:
+        _lookup_cache[("mailboxes", account)] = value
+
     return value
 
 

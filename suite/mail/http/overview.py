@@ -55,6 +55,7 @@ class AttentionDomain(TypedDict):
 
 class DisabledAccount(TypedDict):
     name: str
+    email: str
     full_name: str
 
 

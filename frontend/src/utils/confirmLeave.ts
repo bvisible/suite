@@ -1,3 +1,4 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 import { dialog } from 'frappe-ui'
 
 import { translate as __ } from '@/platform/translation'

@@ -8,7 +8,9 @@ import { meetArea } from '@/apps/meet'
 import { peopleArea } from '@/apps/people'
 import { adminArea } from '@/composition/admin'
 import { homeArea } from '@/composition/home'
-import type { AreaBadge, AreaDefinition } from '@/platform/contracts'
+import type { FaviconInk } from '@/platform/app-icons'
+import type { AreaBadge, AreaDefinition, RegisteredPaletteSearch } from '@/platform/contracts'
+import type { TabIcon } from '@/platform/page-meta'
 import { hasCapabilities, useSession, type Session } from '@/platform/session'
 import type { AreaProgressSource } from '@/shell/areaProgress'
 
@@ -22,8 +24,24 @@ export const areaDefinitions: readonly AreaDefinition[] = [
   adminArea,
 ]
 
+export const paletteSearchSources: readonly RegisteredPaletteSearch[] = areaDefinitions.flatMap(
+  (area) => (area.paletteSearch ? [{ area: area.id, source: area.paletteSearch }] : []),
+)
+
 export function findArea(id: string): AreaDefinition | undefined {
   return areaDefinitions.find((area) => area.id === id)
+}
+
+const TAB_INK = new Map<string, FaviconInk>([
+  [mailArea.id, 'blue'],
+  [calendarArea.id, 'blue'],
+  [meetArea.id, 'red'],
+])
+
+export function areaTabIcon(id: string | undefined): TabIcon | undefined {
+  const area = id ? findArea(id) : undefined
+  if (!area || area.id === homeArea.id || area.placement === 'workspace') return undefined
+  return { icon: area.icon, ink: TAB_INK.get(area.id) }
 }
 
 export interface AppRegistry {
@@ -70,7 +88,7 @@ interface AreaBadges {
 
 export function deriveAreaBadges(
   inbox: InboxSummary | undefined,
-  upcoming?: { upcoming: number },
+  upcoming?: UpcomingSummary,
 ): AreaBadges {
   const unread = Math.max(0, inbox?.unread ?? 0)
   const accounts = inbox?.accounts ?? []
@@ -84,8 +102,23 @@ export function deriveAreaBadges(
           ? waiting.map((account) => ({ label: account.name, count: account.unread }))
           : undefined,
     },
-    calendar: { count: Math.max(0, upcoming?.upcoming ?? 0), quiet: false },
+    calendar: {
+      count: Math.max(0, upcoming?.upcoming ?? 0),
+      quiet: false,
+      parts: upcomingParts(upcoming?.accounts ?? []),
+    },
   }
+}
+
+interface UpcomingSummary {
+  upcoming: number
+  accounts?: readonly { name: string; upcoming: number; personal: boolean }[]
+}
+
+function upcomingParts(accounts: NonNullable<UpcomingSummary['accounts']>) {
+  const busy = accounts.filter((account) => account.upcoming > 0)
+  if (busy.length === 0 || (busy.length === 1 && busy[0].personal)) return undefined
+  return busy.map((account) => ({ label: account.name, count: account.upcoming }))
 }
 
 export function areaIsAvailable(area: AreaDefinition, session: Session = useSession()): boolean {

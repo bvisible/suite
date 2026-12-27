@@ -6,17 +6,15 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable
-from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import get_url
 from werkzeug.wrappers import Response
 
 from suite import drive
-from suite.composition.http import Route, refuse
+from suite.composition.http import Route, refuse, skill_guide
 from suite.content.conversions import ConversionStatus
 from suite.slides.api.composite import composite_group, composite_manifest
 from suite.slides.api.recovery import recovery_names
@@ -188,6 +186,8 @@ WRITES_A_MINUTE = 30
 write_limit = rate_limit(limit=WRITES_A_MINUTE, seconds=60, ip_based=False, user_based=True)
 READS_A_MINUTE = 60
 read_limit = rate_limit(limit=READS_A_MINUTE, seconds=60, ip_based=False, user_based=True)
+GUIDE_READS_A_MINUTE = 300
+guide_limit = rate_limit(limit=GUIDE_READS_A_MINUTE, seconds=60, ip_based=False, user_based=True)
 
 
 def refusing(handler: Callable) -> Callable:
@@ -256,19 +256,15 @@ def presentation_read(node: str) -> PresentationSlides:
     return agent.read(node)
 
 
-AGENT_GUIDE = Path(__file__).parents[1] / "agent-guide.md"
-GUIDE_SITE = "https://suite.example.com"
-
-
 @frappe.whitelist(allow_guest=True, methods=["GET"])
+@guide_limit
 def agent_guide() -> Response:
     """Answer the agent guide with this site's address in its calls. It holds no data, so a guest reads it."""
-    return Response(
-        AGENT_GUIDE.read_text(encoding="utf-8").replace(GUIDE_SITE, get_url()), mimetype="text/markdown"
-    )
+    return skill_guide("suite-slides")
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+@guide_limit
 def unknown() -> None:
     """Answer an address no route names as not found."""
     raise frappe.DoesNotExistError(_("That Slides address does not exist"))

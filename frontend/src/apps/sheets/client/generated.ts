@@ -9,6 +9,7 @@ export type SpreadsheetCreateInputSheetCells = {
 export type SpreadsheetCreateOutputAccessShape = {
   role?: number
   via_link?: string | null
+  own_role?: number
   source_node?: string | null
   source_principal?: string | null
   can_manage?: boolean
@@ -30,6 +31,8 @@ export type SpreadsheetCreateOutputPerson = {
   id: string
   full_name: string
   user_image: string | null
+  email: string | null
+  is_guest: boolean
 }
 
 export type SpreadsheetCreateOutputPreviewShape = { url: string; expires: number }
@@ -38,6 +41,7 @@ export type SpreadsheetCreateInput = {
   parent: string
   title: string
   sheets: Array<SpreadsheetCreateInputSheetCells>
+  key?: string
 }
 
 export type SpreadsheetCreateOutput = {
@@ -48,6 +52,7 @@ export type SpreadsheetCreateOutput = {
   root: string
   state: string
   trash_root: string | null
+  trashed_at: string | null
   size: number
   mime: string | null
   url: string | null
@@ -113,6 +118,7 @@ const operationSpreadsheetCreate: MutationRef<
 export type SpreadsheetCellsWriteOutputAccessShape = {
   role?: number
   via_link?: string | null
+  own_role?: number
   source_node?: string | null
   source_principal?: string | null
   can_manage?: boolean
@@ -134,6 +140,8 @@ export type SpreadsheetCellsWriteOutputPerson = {
   id: string
   full_name: string
   user_image: string | null
+  email: string | null
+  is_guest: boolean
 }
 
 export type SpreadsheetCellsWriteOutputPreviewShape = { url: string; expires: number }
@@ -142,6 +150,8 @@ export type SpreadsheetCellsWriteInput = {
   sheet: string
   start: string
   rows: Array<Array<string | number | number | boolean | null>>
+  base_rev?: number
+  key?: string
   node: string
 }
 
@@ -153,6 +163,7 @@ export type SpreadsheetCellsWriteOutput = {
   root: string
   state: string
   trash_root: string | null
+  trashed_at: string | null
   size: number
   mime: string | null
   url: string | null
@@ -216,6 +227,7 @@ const operationSpreadsheetCellsWrite: MutationRef<
 export type SpreadsheetRowsAppendOutputAccessShape = {
   role?: number
   via_link?: string | null
+  own_role?: number
   source_node?: string | null
   source_principal?: string | null
   can_manage?: boolean
@@ -237,6 +249,8 @@ export type SpreadsheetRowsAppendOutputPerson = {
   id: string
   full_name: string
   user_image: string | null
+  email: string | null
+  is_guest: boolean
 }
 
 export type SpreadsheetRowsAppendOutputPreviewShape = { url: string; expires: number }
@@ -244,6 +258,7 @@ export type SpreadsheetRowsAppendOutputPreviewShape = { url: string; expires: nu
 export type SpreadsheetRowsAppendInput = {
   sheet: string
   rows: Array<Array<string | number | number | boolean | null>>
+  key?: string
   node: string
 }
 
@@ -255,6 +270,7 @@ export type SpreadsheetRowsAppendOutput = {
   root: string
   state: string
   trash_root: string | null
+  trashed_at: string | null
   size: number
   mime: string | null
   url: string | null
@@ -318,6 +334,7 @@ const operationSpreadsheetRowsAppend: MutationRef<
 export type SpreadsheetSheetAddOutputAccessShape = {
   role?: number
   via_link?: string | null
+  own_role?: number
   source_node?: string | null
   source_principal?: string | null
   can_manage?: boolean
@@ -339,6 +356,8 @@ export type SpreadsheetSheetAddOutputPerson = {
   id: string
   full_name: string
   user_image: string | null
+  email: string | null
+  is_guest: boolean
 }
 
 export type SpreadsheetSheetAddOutputPreviewShape = { url: string; expires: number }
@@ -346,6 +365,7 @@ export type SpreadsheetSheetAddOutputPreviewShape = { url: string; expires: numb
 export type SpreadsheetSheetAddInput = {
   name: string
   rows?: Array<Array<string | number | number | boolean | null>>
+  key?: string
   node: string
 }
 
@@ -357,6 +377,7 @@ export type SpreadsheetSheetAddOutput = {
   root: string
   state: string
   trash_root: string | null
+  trashed_at: string | null
   size: number
   mime: string | null
   url: string | null
@@ -420,6 +441,7 @@ const operationSpreadsheetSheetAdd: MutationRef<
 export type SpreadsheetRowHeightsSetOutputAccessShape = {
   role?: number
   via_link?: string | null
+  own_role?: number
   source_node?: string | null
   source_principal?: string | null
   can_manage?: boolean
@@ -441,6 +463,8 @@ export type SpreadsheetRowHeightsSetOutputPerson = {
   id: string
   full_name: string
   user_image: string | null
+  email: string | null
+  is_guest: boolean
 }
 
 export type SpreadsheetRowHeightsSetOutputPreviewShape = { url: string; expires: number }
@@ -449,6 +473,8 @@ export type SpreadsheetRowHeightsSetInput = {
   sheet: string
   start: number
   heights: Array<number | null>
+  base_rev?: number
+  key?: string
   node: string
 }
 
@@ -460,6 +486,7 @@ export type SpreadsheetRowHeightsSetOutput = {
   root: string
   state: string
   trash_root: string | null
+  trashed_at: string | null
   size: number
   mime: string | null
   url: string | null
@@ -520,11 +547,138 @@ const operationSpreadsheetRowHeightsSet: MutationRef<
   loadValidators: async () => (await import('./validators')).operationSpreadsheetRowHeightsSet,
 }
 
-export type SpreadsheetReadOutputTypedSheet = { name: string; rows: Array<Array<string>> }
+export type SpreadsheetStepsApplyOutputAccessShape = {
+  role?: number
+  via_link?: string | null
+  own_role?: number
+  source_node?: string | null
+  source_principal?: string | null
+  can_manage?: boolean
+}
 
-export type SpreadsheetReadInput = { node: string }
+export type SpreadsheetStepsApplyOutputAudienceShape = {
+  kind: 'public' | 'organization' | 'link' | 'people'
+  people: number
+}
 
-export type SpreadsheetReadOutput = { sheets: Array<SpreadsheetReadOutputTypedSheet> }
+export type SpreadsheetStepsApplyOutputBreadcrumbShape = {
+  name: string
+  title: string
+  kind: string
+  role: number
+}
+
+export type SpreadsheetStepsApplyOutputPerson = {
+  id: string
+  full_name: string
+  user_image: string | null
+  email: string | null
+  is_guest: boolean
+}
+
+export type SpreadsheetStepsApplyOutputPreviewShape = { url: string; expires: number }
+
+export type SpreadsheetStepsApplyInput = {
+  steps: Array<{ [key: string]: unknown }>
+  base_rev?: number
+  key?: string
+  node: string
+}
+
+export type SpreadsheetStepsApplyOutput = {
+  name: string
+  title: string
+  kind: string
+  parent_node: string | null
+  root: string
+  state: string
+  trash_root: string | null
+  trashed_at: string | null
+  size: number
+  mime: string | null
+  url: string | null
+  content_doctype: string | null
+  content_docname: string | null
+  is_template: number
+  owner: SpreadsheetStepsApplyOutputPerson
+  creation: string | null
+  modified: string | null
+  content_modified: string | null
+  access?: SpreadsheetStepsApplyOutputAccessShape
+  audience?: SpreadsheetStepsApplyOutputAudienceShape
+  breadcrumbs?: Array<SpreadsheetStepsApplyOutputBreadcrumbShape>
+  contents_size?: number
+  preview?: SpreadsheetStepsApplyOutputPreviewShape | null
+  opened_at?: string | null
+  favourite?: boolean
+  rev: number
+}
+
+export type SpreadsheetStepsApplyError =
+  | 'DriveError'
+  | 'RateLimitExceededError'
+  | 'DriveNotFound'
+  | 'DriveForbidden'
+  | 'DriveLocked'
+  | 'DriveLinkExpired'
+  | 'SheetsRefused'
+  | 'WriteRefused'
+  | 'WriteBusy'
+
+const operationSpreadsheetStepsApply: MutationRef<
+  SpreadsheetStepsApplyInput,
+  SpreadsheetStepsApplyOutput,
+  SpreadsheetStepsApplyError
+> = {
+  id: 'spreadsheet_steps_apply',
+  owner: 'sheets',
+  kind: 'mutation',
+  publicName: 'spreadsheets.applySteps',
+  method: 'POST',
+  path: 'spreadsheets/{node}/steps',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: [
+    'DriveError',
+    'RateLimitExceededError',
+    'DriveNotFound',
+    'DriveForbidden',
+    'DriveLocked',
+    'DriveLinkExpired',
+    'SheetsRefused',
+    'WriteRefused',
+    'WriteBusy',
+  ],
+  loadValidators: async () => (await import('./validators')).operationSpreadsheetStepsApply,
+}
+
+export type SpreadsheetReadOutputLineSizes = {
+  rows: { [key: string]: { [key: string]: number | boolean } }
+  cols: { [key: string]: { [key: string]: number | boolean } }
+}
+
+export type SpreadsheetReadOutputSheetObject = {
+  id: string
+  type: string
+  range?: string
+  value: { [key: string]: unknown }
+}
+
+export type SpreadsheetReadOutputTypedSheet = {
+  name: string
+  rows: Array<Array<string>>
+  start?: string
+  formats?: { [key: string]: { [key: string]: unknown } }
+  sizes?: SpreadsheetReadOutputLineSizes
+  merges?: Array<string>
+  objects?: Array<SpreadsheetReadOutputSheetObject>
+}
+
+export type SpreadsheetReadInput = { range?: string; include?: string; node: string }
+
+export type SpreadsheetReadOutput = { sheets: Array<SpreadsheetReadOutputTypedSheet>; rev?: number }
 
 export type SpreadsheetReadError =
   | 'DriveError'
@@ -566,11 +720,34 @@ const operationSpreadsheetRead: QueryRef<
   loadValidators: async () => (await import('./validators')).operationSpreadsheetRead,
 }
 
-export type SpreadsheetValuesOutputTypedSheet = { name: string; rows: Array<Array<string>> }
+export type SpreadsheetValuesOutputLineSizes = {
+  rows: { [key: string]: { [key: string]: number | boolean } }
+  cols: { [key: string]: { [key: string]: number | boolean } }
+}
 
-export type SpreadsheetValuesInput = { node: string }
+export type SpreadsheetValuesOutputSheetObject = {
+  id: string
+  type: string
+  range?: string
+  value: { [key: string]: unknown }
+}
 
-export type SpreadsheetValuesOutput = { sheets: Array<SpreadsheetValuesOutputTypedSheet> }
+export type SpreadsheetValuesOutputTypedSheet = {
+  name: string
+  rows: Array<Array<string>>
+  start?: string
+  formats?: { [key: string]: { [key: string]: unknown } }
+  sizes?: SpreadsheetValuesOutputLineSizes
+  merges?: Array<string>
+  objects?: Array<SpreadsheetValuesOutputSheetObject>
+}
+
+export type SpreadsheetValuesInput = { range?: string; include?: string; node: string }
+
+export type SpreadsheetValuesOutput = {
+  sheets: Array<SpreadsheetValuesOutputTypedSheet>
+  rev?: number
+}
 
 export type SpreadsheetValuesError =
   | 'DriveError'
@@ -612,6 +789,211 @@ const operationSpreadsheetValues: QueryRef<
   loadValidators: async () => (await import('./validators')).operationSpreadsheetValues,
 }
 
+export type SpreadsheetDescribeOutputFrozen = { rows: number; cols: number }
+
+export type SpreadsheetDescribeOutputPlacedObject = { id: string; type: string; range?: string }
+
+export type SpreadsheetDescribeOutputSheetOutline = {
+  name: string
+  used: string | null
+  frozen: SpreadsheetDescribeOutputFrozen
+  merges: Array<string>
+  protected: Array<string>
+  locked: boolean
+  objects: Array<SpreadsheetDescribeOutputPlacedObject>
+}
+
+export type SpreadsheetDescribeInput = { node: string }
+
+export type SpreadsheetDescribeOutput = {
+  sheets: Array<SpreadsheetDescribeOutputSheetOutline>
+  rev: number
+}
+
+export type SpreadsheetDescribeError =
+  | 'DriveError'
+  | 'RateLimitExceededError'
+  | 'DriveNotFound'
+  | 'DriveForbidden'
+  | 'DriveLocked'
+  | 'DriveLinkExpired'
+  | 'SheetsRefused'
+  | 'WriteRefused'
+  | 'WriteBusy'
+
+const operationSpreadsheetDescribe: QueryRef<
+  SpreadsheetDescribeInput,
+  SpreadsheetDescribeOutput,
+  SpreadsheetDescribeError
+> = {
+  id: 'spreadsheet_describe',
+  owner: 'sheets',
+  kind: 'query',
+  publicName: 'spreadsheets.describe',
+  method: 'GET',
+  path: 'spreadsheets/{node}/describe',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: [
+    'DriveError',
+    'RateLimitExceededError',
+    'DriveNotFound',
+    'DriveForbidden',
+    'DriveLocked',
+    'DriveLinkExpired',
+    'SheetsRefused',
+    'WriteRefused',
+    'WriteBusy',
+  ],
+  loadValidators: async () => (await import('./validators')).operationSpreadsheetDescribe,
+}
+
+export type SpreadsheetXlsxInput = { node: string }
+
+export type SpreadsheetXlsxOutput = Blob
+
+export type SpreadsheetXlsxError =
+  | 'DriveError'
+  | 'RateLimitExceededError'
+  | 'DriveNotFound'
+  | 'DriveForbidden'
+  | 'DriveLocked'
+  | 'DriveLinkExpired'
+  | 'SheetsRefused'
+  | 'WriteBusy'
+
+const operationSpreadsheetXlsx: QueryRef<
+  SpreadsheetXlsxInput,
+  SpreadsheetXlsxOutput,
+  SpreadsheetXlsxError
+> = {
+  id: 'spreadsheet_xlsx',
+  owner: 'sheets',
+  kind: 'query',
+  publicName: 'spreadsheets.downloadXlsx',
+  bytes: true,
+  method: 'GET',
+  path: 'spreadsheets/{node}/xlsx',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: [
+    'DriveError',
+    'RateLimitExceededError',
+    'DriveNotFound',
+    'DriveForbidden',
+    'DriveLocked',
+    'DriveLinkExpired',
+    'SheetsRefused',
+    'WriteBusy',
+  ],
+  loadValidators: async () => (await import('./validators')).operationSpreadsheetXlsx,
+}
+
+export type SpreadsheetXlsxSaveOutputAccessShape = {
+  role?: number
+  via_link?: string | null
+  own_role?: number
+  source_node?: string | null
+  source_principal?: string | null
+  can_manage?: boolean
+}
+
+export type SpreadsheetXlsxSaveOutputAudienceShape = {
+  kind: 'public' | 'organization' | 'link' | 'people'
+  people: number
+}
+
+export type SpreadsheetXlsxSaveOutputBreadcrumbShape = {
+  name: string
+  title: string
+  kind: string
+  role: number
+}
+
+export type SpreadsheetXlsxSaveOutputPerson = {
+  id: string
+  full_name: string
+  user_image: string | null
+  email: string | null
+  is_guest: boolean
+}
+
+export type SpreadsheetXlsxSaveOutputPreviewShape = { url: string; expires: number }
+
+export type SpreadsheetXlsxSaveInput = { parent?: string; node: string }
+
+export type SpreadsheetXlsxSaveOutput = {
+  name: string
+  title: string
+  kind: string
+  parent_node: string | null
+  root: string
+  state: string
+  trash_root: string | null
+  trashed_at: string | null
+  size: number
+  mime: string | null
+  url: string | null
+  content_doctype: string | null
+  content_docname: string | null
+  is_template: number
+  owner: SpreadsheetXlsxSaveOutputPerson
+  creation: string | null
+  modified: string | null
+  content_modified: string | null
+  access?: SpreadsheetXlsxSaveOutputAccessShape
+  audience?: SpreadsheetXlsxSaveOutputAudienceShape
+  breadcrumbs?: Array<SpreadsheetXlsxSaveOutputBreadcrumbShape>
+  contents_size?: number
+  preview?: SpreadsheetXlsxSaveOutputPreviewShape | null
+  opened_at?: string | null
+  favourite?: boolean
+}
+
+export type SpreadsheetXlsxSaveError =
+  | 'DriveError'
+  | 'RateLimitExceededError'
+  | 'DriveNotFound'
+  | 'DriveForbidden'
+  | 'DriveLocked'
+  | 'DriveLinkExpired'
+  | 'SheetsRefused'
+  | 'WriteBusy'
+  | 'DriveConflict'
+
+const operationSpreadsheetXlsxSave: MutationRef<
+  SpreadsheetXlsxSaveInput,
+  SpreadsheetXlsxSaveOutput,
+  SpreadsheetXlsxSaveError
+> = {
+  id: 'spreadsheet_xlsx_save',
+  owner: 'sheets',
+  kind: 'mutation',
+  publicName: 'spreadsheets.saveXlsx',
+  method: 'POST',
+  path: 'spreadsheets/{node}/xlsx',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: [
+    'DriveError',
+    'RateLimitExceededError',
+    'DriveNotFound',
+    'DriveForbidden',
+    'DriveLocked',
+    'DriveLinkExpired',
+    'SheetsRefused',
+    'WriteBusy',
+    'DriveConflict',
+  ],
+  loadValidators: async () => (await import('./validators')).operationSpreadsheetXlsxSave,
+}
+
 export type AgentGuideInput = Record<string, never>
 
 export type AgentGuideOutput = Blob
@@ -632,6 +1014,237 @@ const operationAgentGuide: QueryRef<AgentGuideInput, AgentGuideOutput, AgentGuid
   entity: null,
   errors: [],
   loadValidators: async () => (await import('./validators')).operationAgentGuide,
+}
+
+export type SyncGetInput = { node: string }
+
+export type SyncGetOutput = Blob
+
+export type SyncGetError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncGet: QueryRef<SyncGetInput, SyncGetOutput, SyncGetError> = {
+  id: 'sync_get',
+  owner: 'sheets',
+  kind: 'query',
+  publicName: 'sync.open',
+  bytes: true,
+  method: 'GET',
+  path: '{node}/sync',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  loadValidators: async () => (await import('./validators')).operationSyncGet,
+}
+
+export type SyncChangesGetInput = { node: string }
+
+export type SyncChangesGetOutput = Blob
+
+export type SyncChangesGetError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncChangesGet: QueryRef<
+  SyncChangesGetInput,
+  SyncChangesGetOutput,
+  SyncChangesGetError
+> = {
+  id: 'sync_changes_get',
+  owner: 'sheets',
+  kind: 'query',
+  publicName: 'sync.pull',
+  bytes: true,
+  method: 'GET',
+  path: '{node}/sync/changes',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  loadValidators: async () => (await import('./validators')).operationSyncChangesGet,
+}
+
+export type SyncChangesPostInput = { node: string; chunk: unknown } & { chunk: Blob }
+
+export type SyncChangesPostOutput = { [key: string]: unknown }
+
+export type SyncChangesPostError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncChangesPost: MutationRef<
+  SyncChangesPostInput,
+  SyncChangesPostOutput,
+  SyncChangesPostError
+> = {
+  id: 'sync_changes_post',
+  owner: 'sheets',
+  kind: 'mutation',
+  publicName: 'sync.push',
+  method: 'POST',
+  path: '{node}/sync/changes',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  body: 'chunk',
+  loadValidators: async () => (await import('./validators')).operationSyncChangesPost,
+}
+
+export type SyncSessionPostInput = { node: string; chunk: unknown } & { chunk: Blob }
+
+export type SyncSessionPostOutput = { [key: string]: number }
+
+export type SyncSessionPostError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncSessionPost: MutationRef<
+  SyncSessionPostInput,
+  SyncSessionPostOutput,
+  SyncSessionPostError
+> = {
+  id: 'sync_session_post',
+  owner: 'sheets',
+  kind: 'mutation',
+  publicName: 'sync.startSession',
+  method: 'POST',
+  path: '{node}/sync/session',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  body: 'chunk',
+  loadValidators: async () => (await import('./validators')).operationSyncSessionPost,
+}
+
+export type SyncCopyGetInput = { node: string; rev: string; file: string }
+
+export type SyncCopyGetOutput = Blob
+
+export type SyncCopyGetError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncCopyGet: QueryRef<SyncCopyGetInput, SyncCopyGetOutput, SyncCopyGetError> = {
+  id: 'sync_copy_get',
+  owner: 'sheets',
+  kind: 'query',
+  publicName: 'sync.copyFile',
+  bytes: true,
+  method: 'GET',
+  path: '{node}/sync/copy/{rev}/{file}',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node', 'rev', 'file'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  loadValidators: async () => (await import('./validators')).operationSyncCopyGet,
+}
+
+export type SyncVersionPostInput = { node: string; seq: string; chunk: unknown } & { chunk: Blob }
+
+export type SyncVersionPostOutput = { [key: string]: number | string | null }
+
+export type SyncVersionPostError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncVersionPost: MutationRef<
+  SyncVersionPostInput,
+  SyncVersionPostOutput,
+  SyncVersionPostError
+> = {
+  id: 'sync_version_post',
+  owner: 'sheets',
+  kind: 'mutation',
+  publicName: 'sync.prepareVersion',
+  method: 'POST',
+  path: '{node}/sync/versions/{seq}',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node', 'seq'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  body: 'chunk',
+  loadValidators: async () => (await import('./validators')).operationSyncVersionPost,
+}
+
+export type SyncCopiedVersionPostInput = {
+  node: string
+  source: string
+  seq: string
+  chunk: unknown
+} & { chunk: Blob }
+
+export type SyncCopiedVersionPostOutput = { [key: string]: boolean }
+
+export type SyncCopiedVersionPostError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncCopiedVersionPost: MutationRef<
+  SyncCopiedVersionPostInput,
+  SyncCopiedVersionPostOutput,
+  SyncCopiedVersionPostError
+> = {
+  id: 'sync_copied_version_post',
+  owner: 'sheets',
+  kind: 'mutation',
+  publicName: 'sync.startFromVersion',
+  method: 'POST',
+  path: '{node}/sync/versions/{source}/{seq}',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node', 'source', 'seq'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  body: 'chunk',
+  loadValidators: async () => (await import('./validators')).operationSyncCopiedVersionPost,
+}
+
+export type SyncImportNotesGetInput = { node: string }
+
+export type SyncImportNotesGetOutput = Blob
+
+export type SyncImportNotesGetError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncImportNotesGet: QueryRef<
+  SyncImportNotesGetInput,
+  SyncImportNotesGetOutput,
+  SyncImportNotesGetError
+> = {
+  id: 'sync_import_notes_get',
+  owner: 'sheets',
+  kind: 'query',
+  publicName: 'sync.importNotes',
+  bytes: true,
+  method: 'GET',
+  path: '{node}/sync/import-notes',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  loadValidators: async () => (await import('./validators')).operationSyncImportNotesGet,
+}
+
+export type SyncPreviewGetInput = { node: string }
+
+export type SyncPreviewGetOutput = Blob
+
+export type SyncPreviewGetError = 'DriveNotFound' | 'DriveForbidden' | 'DriveLocked'
+
+const operationSyncPreviewGet: QueryRef<
+  SyncPreviewGetInput,
+  SyncPreviewGetOutput,
+  SyncPreviewGetError
+> = {
+  id: 'sync_preview_get',
+  owner: 'sheets',
+  kind: 'query',
+  publicName: 'sync.preview',
+  bytes: true,
+  method: 'GET',
+  path: '{node}/sync/preview',
+  prefix: '/api/suite/sheets/',
+  pathParams: ['node'],
+  nodeParams: ['node'],
+  entity: null,
+  errors: ['DriveNotFound', 'DriveForbidden', 'DriveLocked'],
+  loadValidators: async () => (await import('./validators')).operationSyncPreviewGet,
 }
 
 export type GetSheetInput = { name: string; compressed?: 0 | 1 }
@@ -745,7 +1358,13 @@ const operationSaveAiSettings: MutationRef<
   loadValidators: async () => (await import('./validators')).operationSaveAiSettings,
 }
 
-export type AiAssistInput = { name: string; prompt: string; selection: string; cells?: string }
+export type AiAssistInput = {
+  name: string
+  prompt: string
+  selection: string
+  cells?: string
+  date_order?: 'dmy' | 'mdy'
+}
 
 export type AiAssistOutput = {
   actions: Array<{ [key: string]: unknown }>
@@ -813,11 +1432,26 @@ export const api = {
     appendRows: operationSpreadsheetRowsAppend,
     addSheet: operationSpreadsheetSheetAdd,
     setRowHeights: operationSpreadsheetRowHeightsSet,
+    applySteps: operationSpreadsheetStepsApply,
     read: operationSpreadsheetRead,
     readValues: operationSpreadsheetValues,
+    describe: operationSpreadsheetDescribe,
+    downloadXlsx: operationSpreadsheetXlsx,
+    saveXlsx: operationSpreadsheetXlsxSave,
   },
   agentGuide: {
     read: operationAgentGuide,
+  },
+  sync: {
+    open: operationSyncGet,
+    pull: operationSyncChangesGet,
+    push: operationSyncChangesPost,
+    startSession: operationSyncSessionPost,
+    copyFile: operationSyncCopyGet,
+    prepareVersion: operationSyncVersionPost,
+    startFromVersion: operationSyncCopiedVersionPost,
+    importNotes: operationSyncImportNotesGet,
+    preview: operationSyncPreviewGet,
   },
   documents: {
     get: operationGetSheet,

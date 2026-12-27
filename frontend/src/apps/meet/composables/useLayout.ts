@@ -2,6 +2,7 @@ import { computed, shallowRef, watch, watchEffect, type ComputedRef, type Ref } 
 
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { Participant } from '../utils/media/ParticipantManager'
 import type { PinnedTile } from './useGridLayout'
 import { useResponsiveGrid } from './useResponsiveGrid'

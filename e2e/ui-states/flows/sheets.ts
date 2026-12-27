@@ -161,7 +161,7 @@ const machine = setupFlow<Event>().createMachine({
 			meta: { description: "Sort range: the range's address in the title, the column to sort by and the order." },
 		},
 		documentMenu: {
-			meta: { description: "More actions: Comments, then Copy link. The file actions are in the File menu." },
+			meta: { description: "More actions: Comments, Copy link, Keyboard shortcuts, then Version history. The other file actions are in the File menu." },
 		},
 		findReplace: {
 			meta: { description: "Find & Replace opens at the top right: Find, Replace with, Find next, Replace and All." },
@@ -273,7 +273,13 @@ async function gridReady(page: Page): Promise<void> {
 }
 
 async function openMenu(page: Page, name: string, item: string): Promise<void> {
-	await page.getByRole("navigation", { name: "Spreadsheet menus" }).getByRole("menuitem", { name, exact: true }).click();
+	const menus = page.getByRole("navigation", { name: "Spreadsheet menus" });
+	const trigger = menus.getByRole("menuitem", { name, exact: true });
+	if (await trigger.isVisible()) await trigger.click();
+	else {
+		await menus.getByRole("menuitem", { name: "Menu", exact: true }).click();
+		await page.getByRole("menuitem", { name, exact: true }).click();
+	}
 	await expect(page.getByRole("menuitem", { name: item }).first()).toBeVisible();
 }
 
@@ -364,11 +370,11 @@ export const sheets = defineFlow<Event, BaseScene>({
 		},
 		async RIGHT_CLICK_TAB(scene) {
 			await scene.page.getByRole("tab", { name: "Sheet1" }).click({ button: "right" });
-			await expect(scene.page.getByRole("button", { name: "Duplicate" })).toBeVisible();
+			await expect(scene.page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
 		},
 		async RENAME_TAB(scene) {
-			await scene.page.getByRole("button", { name: "Rename" }).click();
-			await expect(scene.page.getByRole("button", { name: "Duplicate" })).toBeHidden();
+			await scene.page.getByRole("menuitem", { name: "Rename" }).click();
+			await expect(scene.page.getByRole("menuitem", { name: "Duplicate" })).toBeHidden();
 			await expect(scene.page.getByRole("textbox", { name: "Sheet name" })).toBeVisible();
 		},
 		async ADD_SHEET(scene) {
@@ -460,16 +466,17 @@ export const sheets = defineFlow<Event, BaseScene>({
 		},
 		async OPEN_COMMENTS(scene) {
 			await scene.page.locator(".sn-toolbar").getByRole("button", { name: "Comment", exact: true }).click();
-			const box = scene.page.getByRole("complementary", { name: "Comments" }).locator("form");
-			await expect(box.getByLabel("Add a comment on the cell", { exact: true })).toBeVisible();
-			await expect(box).toContainText("Sheet1 · A1");
+			const comments = scene.page.getByRole("complementary", { name: "Comments" });
+			await expect(comments.getByLabel("Add a comment on the cell", { exact: true })).toBeVisible();
+			await expect(comments).toContainText("Sheet1 · A1");
 		},
 		async POST_COMMENT(scene) {
 			const comments = scene.page.getByRole("complementary", { name: "Comments" });
 			await comments.getByLabel("Add a comment on the cell", { exact: true }).fill("Leo, can you confirm the North numbers?");
 			await comments.getByRole("button", { name: "Comment", exact: true }).click();
-			const row = comments.locator("li[data-thread]").filter({ hasText: "Leo, can you confirm the North numbers?" });
-			await expect(row).toContainText("Sheet1 · A1");
+			const opened = comments.locator("[data-open-thread]");
+			await expect(opened).toContainText("Sheet1 · A1");
+			await expect(opened).toContainText("Leo, can you confirm the North numbers?");
 		},
 		async OPEN_VERSIONS(scene) {
 			await openMenu(scene.page, "File", "Version history");

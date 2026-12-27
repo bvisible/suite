@@ -1,6 +1,6 @@
 import { toast } from 'frappe-ui'
-import { Check, Minus, X } from 'lucide-vue-next'
 
+import { htmlText } from '@/platform/htmlText'
 import { translate as __ } from '@/platform/translation'
 
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
@@ -8,11 +8,7 @@ export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
 export const raiseToast = (message: string, type = 'success') => {
   if (type === 'success') return toast.success(message)
 
-  const div = document.createElement('div')
-  div.innerHTML = message
-  const text =
-    div.textContent || div.innerText || __('Could not perform the action. Try again later.')
-  toast.error(text)
+  toast.error(htmlText(message) || __('Could not perform the action. Try again later.'))
 }
 
 export const locationUrl = (str: string): string | null => {
@@ -72,20 +68,20 @@ export const getMeetUrl = (url?: string) => {
 export const participationStatusDisplay = (status?: string) => {
   if (status === 'ACCEPTED')
     return {
-      icon: Check,
+      icon: 'lucide-check',
       name: 'lucide-check',
       theme: 'green' as const,
       class: 'bg-surface-green-1 text-ink-green-6',
     }
   if (status === 'TENTATIVE')
     return {
-      icon: Minus,
+      icon: 'lucide-minus',
       name: 'lucide-minus',
       theme: undefined,
       class: 'bg-surface-gray-1 text-ink-gray-6',
     }
   return {
-    icon: X,
+    icon: 'lucide-x',
     name: 'lucide-x',
     theme: 'red' as const,
     class: 'bg-surface-red-1 text-ink-red-6',

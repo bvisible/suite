@@ -1,4 +1,4 @@
-import { alphabeticDetector } from './alphabetic.js'
+import type { DateOrder } from '../../core/date-order.js'
 import { dateDetector } from './date.js'
 import { namedSequenceDetector } from './named-sequence.js'
 import { numericDetector } from './numeric.js'
@@ -13,14 +13,13 @@ const DETECTORS: readonly Detector[] = [
   timeDetector,
   namedSequenceDetector,
   textNumberDetector,
-  alphabeticDetector,
   numericDetector,
 ]
 
-export function detectSeries(values: readonly string[]): Series | null {
+export function detectSeries(values: readonly string[], order: DateOrder = 'mdy'): Series | null {
   if (values.length === 0) return null
   for (const det of DETECTORS) {
-    const result = det.detect(values)
+    const result = det.detect(values, order)
     if (result) return result
   }
   return null

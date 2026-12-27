@@ -1,3 +1,4 @@
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { RecoveryTimelineEntry } from '../../composables/useParticipantConnectionState'
 import type {
   AudioDiagnosticSample,
@@ -6,6 +7,7 @@ import type {
 } from '../SFUMeetingManager'
 import { getConsoleLogLines, getConsoleLogSummary } from './consoleBuffer'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 type TransportStats = {
   sendTransport: { id: string | null; state: string }
   recvTransport: { id: string | null; state: string }
@@ -22,6 +24,7 @@ type BuildProblemReportMailtoOptions = {
   meetingId: string
   networkQuality?: string
   localStream?: MediaStream | null
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   diagnostics?: ConnectionDiagnostics | null
   consoleLogLimit?: number
   recoveryTimeline?: RecoveryTimelineEntry[]
@@ -29,6 +32,7 @@ type BuildProblemReportMailtoOptions = {
 
 const MAX_MAILTO_CHARS = 2000
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 type AudioStream = AudioDiagnosticSample['streams'][number]
 
 function counterChange(
@@ -86,6 +90,7 @@ function audioSummary(samples: AudioDiagnosticSample[] = []): string[] {
       ? `Audio changes over ${elapsed.toFixed(1)}s:`
       : 'Audio (changes unavailable):',
   ]
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   if (latest.error) lines.push('Audio statistics unavailable or timed out')
   if (!latest.streams.length && !latest.error) lines.push('No audio streams sampled')
   const streams = [...latest.streams].sort(
@@ -145,11 +150,13 @@ export async function buildProblemReportMailto(
     meetingId,
     networkQuality,
     localStream = null,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     diagnostics = null,
     consoleLogLimit = 40,
     recoveryTimeline = [],
   } = options
 
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const connectionStatus = diagnostics?.connectionStatus || {
     connected: false,
     socketId: null,
@@ -182,12 +189,14 @@ export async function buildProblemReportMailto(
     '',
     `- Meeting ID: ${meetingId}`,
     `- Timestamp: ${reportTime}`,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     ...audioSummary(diagnostics?.audioSamples),
     '',
     'Diagnostic snapshot:',
     `- URL: ${window.location.href}`,
     `- User agent: ${navigator.userAgent}`,
     `- Online: ${navigator.onLine}`,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     `- Connection status: ${connectionStatus.connected ? 'connected' : 'disconnected'}`,
     `- Socket ID: ${connectionStatus.socketId || 'n/a'}`,
     `- Send transport: ${transportStats.sendTransport.state} (${transportStats.sendTransport.id || 'n/a'})`,
@@ -195,6 +204,7 @@ export async function buildProblemReportMailto(
     `- Meeting network quality: ${networkQuality || 'unknown'}`,
     `- Local audio track: ${localAudioTrack?.readyState || 'none'}`,
     `- Local video track: ${localVideoTrack?.readyState || 'none'}`,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     `- RTT (ms): ${
       networkStats?.isValid && Number.isFinite(networkStats?.rtt)
         ? Math.round(networkStats.rtt ?? 0)

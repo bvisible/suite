@@ -164,7 +164,7 @@ def parse_identity_name(name: str) -> tuple[str, str]:
 
 
 # permission-check: ok get_account_client (via delete_identities) refuses another's account
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def bulk_delete(names: JSONList[str]) -> None:
     """Deletes multiple identities given their names."""
 
@@ -179,7 +179,7 @@ def bulk_delete(names: JSONList[str]) -> None:
     frappe.msgprint(_("Identities deleted successfully."), alert=True)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def add_identity(
     account: str,
     email: str,
@@ -234,7 +234,7 @@ def get_identity(account: str, id: str, raise_exception: bool = True) -> dict | 
         )
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def update_identity(
     account: str,
     id: str,
@@ -267,7 +267,7 @@ def update_identity(
         frappe.throw(_(format_set_error(response.not_updated.get(id))), title=title)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def delete_identities(account: str, ids: list[str]) -> None:
     """Deletes identities for the given account and list of identity IDs."""
 

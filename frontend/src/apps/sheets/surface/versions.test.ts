@@ -1,10 +1,9 @@
-import { gzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
-import * as Y from 'yjs'
 
 import type { DocumentSession, DocumentVersion } from '@/apps/drive'
 
-import { addSheet, axis, cellKey, initDoc, roots } from '../collab/schema'
+import type { CopyFill } from '../sync/editor/versions'
+import { set, TestWorkbook } from '../sync/test-workbook'
 import { copyFromVersion, nextStep, readPreview } from './versions'
 
 const { fromPartial } = await vi.hoisted(() => import('@total-typescript/shoehorn'))
@@ -15,6 +14,12 @@ vi.mock('@/api', () => ({
   client: { mutation: api.mutation },
 }))
 
+const versions = vi.hoisted(() => ({
+  fillCopy: vi.fn(async (): Promise<CopyFill> => 'filled'),
+  changesIn: vi.fn(async () => [{ sheet: 'Main', cell: 'A1' }]),
+}))
+vi.mock('../sync/editor/versions', () => versions)
+
 const version = fromPartial<DocumentVersion>({
   seq: 4,
   kind: 'named',
@@ -23,64 +28,36 @@ const version = fromPartial<DocumentVersion>({
   creation: '2026-10-01 09:00:00',
 })
 
-function sheetDoc(cells: Record<string, string>) {
-  const doc = new Y.Doc()
-  initDoc(doc)
-  const sheetId = addSheet(doc, 'Sheet1')
-  doc.transact(() => {
-    for (const [at, input] of Object.entries(cells)) {
-      const [row, col] = at.split(',').map(Number)
-      if (row === undefined || col === undefined)
-        throw new Error('Expected a row,column cell address')
-      const key = cellKey(
-        sheetId,
-        axis(doc, sheetId, 'rows').ensure(row),
-        axis(doc, sheetId, 'cols').ensure(col),
-      )
-      roots(doc).inputs.set(key, input)
-    }
-  })
-  return { doc, sheetId }
-}
+const encoded = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
 
-function storedBytes(doc: Y.Doc) {
-  const state = gzipSync(Y.encodeStateAsUpdate(doc)).toString('base64')
-  const record = { schema: 'sheets-document/2', codec: 'yjs1', lineage: 'l', state, html: null }
-  return new TextEncoder().encode(JSON.stringify(record))
-}
-
-const oldBytes = new TextEncoder().encode(
-  JSON.stringify({ schema: 'sheet/1', sheets_data: '{"sheet":{}}', head_seq: 1 }),
-)
+const beforeTheMove = encoded({
+  schema: 'sheets-document/2',
+  codec: 'yjs1',
+  lineage: 'l',
+  state: '',
+  html: null,
+})
 
 describe('readPreview', () => {
-  it('lists the cells the version holds differently from the sheet now', async () => {
-    const { doc: then, sheetId } = sheetDoc({ '0,0': 'old', '1,1': 'same' })
-    const now = new Y.Doc()
-    Y.applyUpdate(now, Y.encodeStateAsUpdate(then))
-    now.transact(() => {
-      const key = cellKey(
-        sheetId,
-        axis(now, sheetId, 'rows').idAt(0)!,
-        axis(now, sheetId, 'cols').idAt(0)!,
-      )
-      roots(now).inputs.set(key, 'new')
-    })
+  it('lists the cells a new-sync version holds differently from the sheet now', async () => {
+    const then = new TestWorkbook().do(set({ A1: 'then' }))
+    const bytes = new TextEncoder().encode(
+      `${JSON.stringify({ schema: 'sheets-sync/1' })}\n${JSON.stringify(then.save(0))}`,
+    )
+    const now = encoded(new TestWorkbook().do(set({ A1: 'now' })).save(0))
 
-    const preview = await readPreview(version, storedBytes(then), Y.encodeStateAsUpdate(now))
+    const preview = await readPreview(version, bytes, now)
 
-    expect(preview.changes).toEqual([{ sheet: 'Sheet1', cell: 'A1' }])
     expect(preview.version).toBe(version)
+    expect(preview.changes).toEqual([{ sheet: 'Main', cell: 'A1' }])
+    expect(versions.changesIn).toHaveBeenCalledWith(bytes, now)
   })
 
-  it("shows a version from before editing together, though its changes can't be listed", async () => {
-    const now = Y.encodeStateAsUpdate(sheetDoc({}).doc)
-    expect((await readPreview(version, oldBytes, now)).changes).toBeNull()
-  })
-
-  it('refuses bytes that are no Sheets version', async () => {
-    const other = new TextEncoder().encode(JSON.stringify({ schema: 'writer-document/2' }))
-    await expect(readPreview(version, other, null)).rejects.toThrow("can't be shown")
+  it("shows a version from before the move without reading it, so its changes aren't listed", async () => {
+    versions.changesIn.mockClear()
+    const preview = await readPreview(version, beforeTheMove, encoded({}))
+    expect(preview).toEqual({ version, bytes: beforeTheMove, changes: null })
+    expect(versions.changesIn).not.toHaveBeenCalled()
   })
 })
 
@@ -97,66 +74,61 @@ describe('nextStep', () => {
 describe('copyFromVersion', () => {
   const copied = { name: 'node-copy', title: 'Budget (Before import)' }
   const session = (copy = vi.fn(async () => copied)) => fromPartial<DocumentSession>({ copy })
-
-  it("copies the sheet into the folder and writes the version into the copy's room", async () => {
-    const { doc } = sheetDoc({ '0,0': 'then' })
-    const copy = vi.fn(async () => copied)
-    const write = vi.fn(
-      async (
-        _target: Parameters<NonNullable<Parameters<typeof copyFromVersion>[4]>>[0],
-        _state: Uint8Array,
-      ) => true,
-    )
-
-    const made = await copyFromVersion(
-      session(copy),
-      'folder-1',
-      storedBytes(doc),
-      copied.title,
-      write,
-    )
-
-    expect(made).toEqual(copied)
-    expect(copy).toHaveBeenCalledWith('folder-1', copied.title)
-    const [target, state] = write.mock.calls[0] ?? []
-    if (
-      !target ||
-      typeof target !== 'object' ||
-      !('nodeId' in target) ||
-      !(state instanceof Uint8Array)
-    )
-      throw new Error('Expected a document target and encoded workbook bytes')
-    expect(target.nodeId).toBe('node-copy')
-    const written = new Y.Doc()
-    Y.applyUpdate(written, state)
-    expect([...roots(written).inputs.values()]).toEqual(['then'])
-    expect(api.mutation).not.toHaveBeenCalled()
-  })
-
-  it('trashes a copy that could not take the version, so none is left looking like it', async () => {
-    const { doc } = sheetDoc({ '0,0': 'then' })
-    const write = vi.fn(
-      async (
-        _target: Parameters<NonNullable<Parameters<typeof copyFromVersion>[4]>>[0],
-        _state: Uint8Array,
-      ) => false,
-    )
-
-    await expect(
-      copyFromVersion(session(), 'folder-1', storedBytes(doc), 'Copy', write),
-    ).rejects.toThrow('The copy could not be made')
+  const trashed = () =>
     expect(api.mutation).toHaveBeenCalledWith(
       'drive.nodes.trash',
       { node: 'node-copy', state: 'Trashed' },
       { silent: true },
     )
+
+  it('copies the sheet into the folder and has the server fill the copy from the version', async () => {
+    api.mutation.mockClear()
+    const copy = vi.fn(async () => copied)
+    const sheet = session(copy)
+
+    const made = await copyFromVersion(sheet, 'folder-1', copied.title, 3)
+
+    expect(made).toEqual(copied)
+    expect(copy).toHaveBeenCalledWith('folder-1', copied.title)
+    expect(versions.fillCopy).toHaveBeenCalledWith(sheet, 'node-copy', 3)
+    expect(api.mutation).not.toHaveBeenCalled()
   })
 
-  it('makes no copy of a version from before editing together', async () => {
-    const copy = vi.fn(async () => copied)
-    await expect(copyFromVersion(session(copy), 'folder-1', oldBytes, 'Copy')).rejects.toThrow(
-      'before editing together',
+  it('trashes a copy the server could not fill, so none is left looking like it', async () => {
+    api.mutation.mockClear()
+    versions.fillCopy.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    await expect(copyFromVersion(session(), 'folder-1', 'Copy', 3)).rejects.toThrow(
+      'The copy could not be made',
     )
-    expect(copy).not.toHaveBeenCalled()
+    trashed()
+  })
+
+  it('trashes a copy of a sheet that is still on the old sync', async () => {
+    api.mutation.mockClear()
+    versions.fillCopy.mockResolvedValueOnce('old-sync')
+
+    await expect(copyFromVersion(session(), 'folder-1', 'Copy', 3)).rejects.toThrow(
+      'The copy could not be made',
+    )
+    trashed()
+  })
+
+  it('says a version the server cannot convert cannot be copied', async () => {
+    api.mutation.mockClear()
+    versions.fillCopy.mockResolvedValueOnce({ refused: 'old_version' })
+
+    await expect(copyFromVersion(session(), 'folder-1', 'Copy', 3)).rejects.toThrow(
+      "This version can't be copied.",
+    )
+    trashed()
+  })
+
+  it('asks to try again when the server is too busy to fill the copy', async () => {
+    versions.fillCopy.mockResolvedValueOnce({ refused: 'busy' })
+
+    await expect(copyFromVersion(session(), 'folder-1', 'Copy', 3)).rejects.toThrow(
+      'Try again in a moment.',
+    )
   })
 })

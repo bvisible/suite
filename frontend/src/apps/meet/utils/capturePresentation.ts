@@ -12,6 +12,7 @@ export const defaultCaptureOptions = (): CaptureOptions => ({
   language: 'en',
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 export type TranscriptionCaptureState = 'capturing' | 'complete' | 'partial' | 'failed'
 type CaptureActivity = Partial<CaptureOptions> & {
   transcription_capture_state?: TranscriptionCaptureState | null
@@ -24,6 +25,7 @@ export function captureLabel(options?: CaptureActivity | null) {
 }
 
 function captureActivity(options?: CaptureActivity | null) {
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const video =
     options?.video_enabled !== false &&
     (!options?.video_capture_state || options.video_capture_state === 'capturing')

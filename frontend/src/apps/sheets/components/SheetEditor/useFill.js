@@ -1,7 +1,11 @@
-import { planFill } from '../../engine/fill-series.js'
-import { detectSeries } from '../../engine/patterns/index.js'
+import { translate as __ } from '@/platform/translation'
+
+import { isDateFormat, isDateNumberFmt } from '../../core/date-diff.js'
+import { ctrlFillMode, planFill } from '../../engine/fill-series.js'
+import { inheritFormats, sureLook } from '../../engine/formula-format.js'
 import { numFmtFromEngine } from '../../engine/xlsx-io.js'
 import { cellId } from '../../utils/cells.js'
+import { showFailure } from './feedback'
 
 export function useFill({
   getGrid,
@@ -22,6 +26,9 @@ export function useFill({
   rectBlocked: _rectBlocked,
   refitRowsFor,
   readEngineFormats,
+  hasTypedFormat,
+  readTypedFormats,
+  dateOrder = () => 'mdy',
 }) {
   function _fillValidation(src, total, sn) {
     const srcRows = src.r1 - src.r0 + 1,
@@ -37,17 +44,41 @@ export function useFill({
     }
   }
 
+  function _isDateAt(engineFmts, sn) {
+    return (r, c) => {
+      const id = cellId(r, c)
+      const own = formats.get(id, sn)?.numberFormat
+      if (own) return isDateNumberFmt(own)
+      return !!engineFmts[id] && isDateFormat(engineFmts[id])
+    }
+  }
+
   async function _runFill(src, total, mode) {
     const sheetName = currentSheet.value
     const fillBefore = await _readInputs(total, sheetName)
     const engineFmts = (await readEngineFormats?.(src, sheetName)) ?? {}
+    const isDateAt = _isDateAt(engineFmts, sheetName)
+    const inputAt = (r, c) => fillBefore[cellId(r, c)] ?? ''
+    const fillMode =
+      mode === 'ctrl' ? ctrlFillMode(src, total, inputAt, dateOrder(), isDateAt) : mode
     const beforeFmt = _captureFormatsRange(total, sheetName)
     const beforeVal = _captureValidationRange(total, sheetName)
     const beforeMergeSnap = merge.snapshot?.()
     const cfBefore = condFormat?.getRules?.(sheetName)?.length ?? 0
-    const writes = planFill(src, total, (r, c) => fillBefore[cellId(r, c)] ?? '', mode)
+    const writes = planFill(src, total, inputAt, fillMode, dateOrder(), isDateAt)
+    const numberFormatOf = (id, tab) => formats.get(id, tab)?.numberFormat
+    const look = await sureLook(
+      writes,
+      sheetName,
+      { numberFormatOf, hasTypedFormat },
+      readTypedFormats,
+    )
     _writeInputs(sheetName, writes)
     _fillFormats(src, total, sheetName, engineFmts)
+    inheritFormats(writes, sheetName, {
+      ...look,
+      setNumberFormat: (id, tab, numberFormat) => formats.set(id, { numberFormat }, tab),
+    })
     _fillValidation(src, total, sheetName)
     condFormat.extendRulesToRange(src, total, sheetName)
     _fillMerges(src, total, sheetName)
@@ -164,34 +195,18 @@ export function useFill({
         if (r >= src.r0 && r <= src.r1 && c >= src.c0 && c <= src.c1) continue
         const srcR = src.r0 + ((((r - src.r0) % srcRows) + srcRows) % srcRows)
         const srcC = src.c0 + ((((c - src.c0) % srcCols) + srcCols) % srcCols)
-        let fmt = formats.get(cellId(srcR, srcC), sn)
+        const fmt = { ...formats.get(cellId(srcR, srcC), sn) }
         const engineFmt = numFmtFromEngine(engineFmts[cellId(srcR, srcC)])
-        if (engineFmt && !fmt?.numberFormat) fmt = { ...fmt, numberFormat: engineFmt }
-        if (fmt && Object.keys(fmt).length) formats.set(cellId(r, c), fmt, sn)
-        else formats.clear(cellId(r, c), sn)
+        if (engineFmt && !fmt.numberFormat) fmt.numberFormat = engineFmt
+        const shown = { ...formats.getCol?.(c, sn), ...formats.getRow?.(r, sn) }
+        for (const [key, value] of Object.entries(shown))
+          if (value != null && fmt[key] === undefined) fmt[key] = null
+        formats.replace(cellId(r, c), fmt, sn)
       }
     }
   }
-  async function _previewSeriesKind(src) {
-    const sn = currentSheet.value
-    const sel = getGrid()?.getSelection()
-    const goingDown = sel ? sel.r1 > src.r1 : false
-    const goingRight = sel ? sel.c1 > src.c1 : false
-    const sampleAlongCol = goingDown || !goingRight
-    const inputs = await _readInputs(src, sn)
-    const vals = []
-    if (sampleAlongCol) {
-      for (let r = src.r0; r <= src.r1; r++) vals.push(inputs[cellId(r, src.c0)])
-    } else {
-      for (let c = src.c0; c <= src.c1; c++) vals.push(inputs[cellId(src.r0, c)])
-    }
-    const series = detectSeries(vals.map((v) => (v == null ? '' : String(v))))
-    return series ? series.kind : null
-  }
-
   async function _fillFromHandle(src, total, withModifier) {
-    const mode = withModifier ? ((await _previewSeriesKind(src)) ? 'copy' : 'series') : 'auto'
-    await _runFill(src, total, mode)
+    await _runFill(src, total, withModifier ? 'ctrl' : 'auto')
   }
 
   async function _fillFromEdge(down) {
@@ -205,10 +220,10 @@ export function useFill({
     await _runFill(src, sel, 'copy')
   }
   function fillDown() {
-    _fillFromEdge(true).catch((e) => console.error('[sheets] fill down failed', e))
+    _fillFromEdge(true).catch((e) => showFailure(__("Couldn't fill the cells"), e))
   }
   function fillRight() {
-    _fillFromEdge(false).catch((e) => console.error('[sheets] fill right failed', e))
+    _fillFromEdge(false).catch((e) => showFailure(__("Couldn't fill the cells"), e))
   }
 
   return { fillFromHandle: _fillFromHandle, fillDown, fillRight }

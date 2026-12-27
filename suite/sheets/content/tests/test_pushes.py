@@ -27,6 +27,7 @@ from suite.sheets.content.tests.support import (
     require_converter,
 )
 from suite.sheets.doctype.sheet.storage import encode_sheets_data
+from suite.sheets.sync.tests.support import keep_new_sheets_on_todays_sync
 from suite.tests.utils import ensure_user
 
 OWNER = "sheets-collab-owner@example.com"
@@ -75,6 +76,7 @@ class TestPushes(IntegrationTestCase):
 
     def setUp(self):
         super().setUp()
+        keep_new_sheets_on_todays_sync(self)
         if log.mode(sheets_content.APP) != "on":
             sheets_content.turn_on()
             frappe.db.commit()
@@ -94,7 +96,7 @@ class TestPushes(IntegrationTestCase):
         frappe.set_user("Administrator")
         doc = log.find(sheets_content.APP, node)
         if doc:
-            for kind in ("update", "session", "stage", "checkpoint", "copy", "recovery", "projection"):
+            for kind in tables.LOG_KINDS:
                 frappe.db.sql(f"DELETE FROM `{tables.table('sheets', kind)}` WHERE `doc_id` = %s", doc.id)
 
             frappe.db.sql(f"DELETE FROM `{tables.table('sheets', 'doc')}` WHERE `id` = %s", doc.id)

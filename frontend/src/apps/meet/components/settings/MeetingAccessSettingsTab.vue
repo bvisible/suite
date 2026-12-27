@@ -36,11 +36,13 @@
         />
       </SettingsRow>
 
+      <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
       <E2EESettingsSection
         :meeting-id="props.meetingId"
         :busy="updateSettings.isPending || meetingDoc.isFetching"
         :refresh="meetingDoc.refetch"
         :globally-enabled="globalE2EEEnabled"
+        :enable-for-next-call="enableEncryptionForNextCall"
       />
     </div>
   </AppSettingsBody>
@@ -59,6 +61,8 @@ import { translate as __ } from '@/platform/translation'
 import E2EESettingsSection from './E2EESettingsSection.vue'
 
 const props = defineProps({
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  enableEncryptionForNextCall: Boolean,
   meetingId: {
     type: String,
     required: true,

@@ -10,6 +10,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from suite.api import account
+from suite.suite_core.utils import public_links_allowed
+from suite.tests.utils import ensure_user
 
 
 class AccountTestBase(unittest.TestCase):
@@ -34,6 +36,7 @@ class GuardedEndpoints(AccountTestBase):
             "invite_users": lambda: account.invite_users("bob@example.com"),
             "get_users": lambda: account.get_users(),
             "get_pending_invites": lambda: account.get_pending_invites(),
+            "update_public_links": lambda: account.update_public_links(False),
         }
         for name, call in endpoints.items():
             with self.subTest(endpoint=name):
@@ -77,7 +80,7 @@ class MarkOnboarded(AccountTestBase):
         with (
             mock.patch("suite.suite_core.utils.is_suite_cloud_configured", return_value=True),
             mock.patch(
-                "suite.composition.admin_onboarding.require_readiness", side_effect=RuntimeError("not ready")
+                "suite.composition.admin_onboarding.prepare_completion", side_effect=RuntimeError("not ready")
             ),
         ):
             with self.assertRaises(RuntimeError):
@@ -167,6 +170,7 @@ class GetUsers(AccountTestBase):
                 },
             ],
             ["alice@example.com"],
+            [],
         ]
 
         users = account.get_users()
@@ -179,11 +183,13 @@ class GetUsers(AccountTestBase):
 
 
 class GetUsersOnSite(IntegrationTestCase):
+    # //// Neoffice — a Suite role gives no desk access here (upstream: `desk_access: 1`, make_suite_users_system_users).
     def test_lists_members_who_have_no_desk_access(self):
         member = frappe.new_doc("User")
         member.email = f"member-{uuid4().hex[:8]}@example.com"
         member.first_name = "Member"
         member.insert(ignore_permissions=True)
+        # //// Neoffice — upstream dropped this line with the Desk access it gave the role; ours has none (suite/utils/user.py).
         self.assertEqual(member.user_type, "Website User")
 
         self.assertIn(member.name, [user["name"] for user in account.get_users()])
@@ -216,3 +222,29 @@ class ForgetLoggedInUsers(IntegrationTestCase):
         account.forget_logged_in_users()
 
         self.assertEqual(frappe.cache.get_value(other, user="alice@example.com"), "kept")
+
+
+class UpdatePublicLinksOnSite(IntegrationTestCase):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(frappe.set_user, "Administrator")
+        self.addCleanup(self._set_as_administrator, public_links_allowed())
+
+    def _set_as_administrator(self, allowed: bool) -> None:
+        frappe.set_user("Administrator")
+        account.update_public_links(allowed)
+
+    def test_only_an_admin_turns_public_links_off_and_on(self):
+        member = f"public-links-member-{uuid4().hex[:8]}@example.com"
+        ensure_user(member)
+        self._set_as_administrator(True)
+
+        frappe.set_user(member)
+        with self.assertRaises(frappe.PermissionError):
+            account.update_public_links(False)
+        self.assertTrue(public_links_allowed())
+
+        self._set_as_administrator(False)
+        self.assertFalse(public_links_allowed())
+        self._set_as_administrator(True)
+        self.assertTrue(public_links_allowed())

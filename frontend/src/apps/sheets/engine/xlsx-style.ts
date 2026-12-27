@@ -1,6 +1,8 @@
 import { cellId, parseCellId } from '../utils/cells.js'
-import { FONT_FAMILY_STACK } from '../utils/font-stacks.js'
+import { ptToPx } from '../utils/font-points.js'
+import { FONT_FAMILY_STACK, ownFontName } from '../utils/font-stacks.js'
 import { displayNumber } from '../utils/format-number.js'
+import { isBorderStyle } from './borders.js'
 import type { CfCondition, CfRule } from './cond-format.js'
 import type { Format } from './formats.js'
 import type { Rect } from './types.js'
@@ -124,6 +126,14 @@ function _hex(color: XColor | undefined, theme: string[]): string | null {
   return '#' + ch.join('')
 }
 
+export function tabColorToXlsx(hex: string | undefined): XColor | undefined {
+  const argb = _argb(hex)
+  return argb ? { argb } : undefined
+}
+export function tabColorFromXlsx(color: XColor | undefined, theme = OFFICE_THEME): string | null {
+  return _hex(color, theme)
+}
+
 const STACK_NAME = {
   [FONT_FAMILY_STACK.inter!]: 'Inter',
   [FONT_FAMILY_STACK.serif!]: 'Georgia',
@@ -150,13 +160,7 @@ const VALIGN_FROM = new Map<string, string>(
 function _fontName(stack: unknown): string | null {
   if (typeof stack !== 'string' || !stack) return null
   if (stack in STACK_NAME) return STACK_NAME[stack]!
-  if (stack === FONT_FAMILY_STACK.system) return null
-  return (
-    stack
-      .split(',')[0]!
-      .trim()
-      .replace(/^["']|["']$/g, '') || null
-  )
+  return ownFontName(stack)
 }
 
 function _fontStack(name: string): string {
@@ -213,8 +217,7 @@ export function styleToXlsx(fmt: Format | null | undefined): XStyle {
 
   const al: XAlignment = {}
   if (f.align === 'left' || f.align === 'center' || f.align === 'right') al.horizontal = f.align
-  const valign = VALIGN_TO.get(f.valign ?? '')
-  if (valign) al.vertical = valign
+  al.vertical = VALIGN_TO.get(f.valign ?? '') ?? 'middle'
   if (f.textWrap === 'wrap' || (f.textWrap == null && f.wrapText === true)) al.wrapText = true
   if (Object.keys(al).length) style.alignment = al
 
@@ -222,7 +225,7 @@ export function styleToXlsx(fmt: Format | null | undefined): XStyle {
   for (const [ours, side] of BORDER_SIDES) {
     const b = f[ours]
     if (!b) continue
-    const s = b.style === 'medium' || b.style === 'thick' ? b.style : 'thin'
+    const s = isBorderStyle(b.style) ? b.style : 'thin'
     border[side] = { style: s, color: { argb: _argb(b.color) || 'FF000000' } }
   }
   if (Object.keys(border).length) style.border = border
@@ -257,7 +260,7 @@ export function styleFromXlsx(
     if (font.italic) fmt.italic = true
     if (font.underline && font.underline !== 'none') fmt.underline = true
     if (font.strike) fmt.strikethrough = true
-    if (font.size && font.size !== base.size) fmt.fontSize = Math.round((font.size * 4) / 3)
+    if (font.size && font.size !== base.size) fmt.fontSize = ptToPx(font.size)
     if (font.name && font.name !== base.name) fmt.fontFamily = _fontStack(font.name)
     const ink = _hex(font.color, theme)
     if (ink && ink !== '#000000') fmt.color = ink
@@ -277,11 +280,7 @@ export function styleFromXlsx(
   for (const [ours, side] of BORDER_SIDES) {
     const b = style?.border?.[side]
     if (!b?.style) continue
-    const s = ['medium', 'thick'].includes(b.style)
-      ? b.style
-      : /double|thick/.test(b.style)
-        ? 'thick'
-        : 'thin'
+    const s = isBorderStyle(b.style) ? b.style : /double|thick/.test(b.style) ? 'thick' : 'thin'
     fmt[ours] = { style: s, color: _hex(b.color, theme) || '#000000' }
   }
   return fmt
@@ -312,6 +311,55 @@ export function customHeightRows(sheetXml: string): Set<number> {
 export function customDefaultHeight(sheetXml: string): boolean {
   const tag = sheetXml.match(/<(?:\w+:)?sheetFormatPr\b[^>]*>/)?.[0] ?? ''
   return /\bcustomHeight="(1|true)"/.test(tag)
+}
+
+export function savedTopLeft(sheetXml: string): string | null {
+  const views = sheetXml.match(/<(?:\w+:)?sheetViews\b[\s\S]*?<\/(?:\w+:)?sheetViews>/)?.[0] ?? ''
+  if (/<(?:\w+:)?pane\b[^>]*\bstate="frozen(?:Split)?"/.test(views)) return null
+  const first = views.match(/<(?:\w+:)?sheetView\b[^>]*>/)?.[0] ?? ''
+  const ref = first.match(/\btopLeftCell="\$?([A-Za-z]{1,3})\$?([1-9]\d{0,6})"/)
+  if (!ref) return null
+  const cell = `${ref[1]!.toUpperCase()}${ref[2]}`
+  return cell === 'A1' ? null : cell
+}
+
+export function savedActiveCell(sheetXml: string): string | null {
+  const views = sheetXml.match(/<(?:\w+:)?sheetViews\b[\s\S]*?<\/(?:\w+:)?sheetViews>/)?.[0] ?? ''
+  const first =
+    views.match(/<(?:\w+:)?sheetView\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:\w+:)?sheetView>)/)?.[0] ?? ''
+  const selection = first.match(/<(?:\w+:)?selection\b[^>]*>/)?.[0] ?? ''
+  const ref = selection.match(/\bactiveCell="\$?([A-Za-z]{1,3})\$?([1-9]\d{0,6})"/)
+  return ref ? `${ref[1]!.toUpperCase()}${ref[2]}` : null
+}
+
+export function rowsShownByDefault(
+  sheetXml: string,
+): { shown: Set<number>; listed: number } | null {
+  const tag = sheetXml.match(/<(?:\w+:)?sheetFormatPr\b[^>]*>/)?.[0] ?? ''
+  if (!/\bzeroHeight="(1|true)"/.test(tag)) return null
+  const shown = new Set<number>()
+  let listed = 0
+  let previous = 0
+  for (const [row] of sheetXml.matchAll(/<(?:\w+:)?row\b[^>]*>/g)) {
+    const r = Number(row.match(/\br="(\d+)"/)?.[1]) || previous + 1
+    previous = r
+    listed = Math.max(listed, r)
+    if (!/\bhidden="(1|true)"/.test(row)) shown.add(r - 1)
+  }
+  return { shown, listed }
+}
+
+export function withSheetFormat(
+  sheetXml: string,
+  { zeroHeight, customHeight }: { zeroHeight?: boolean; customHeight?: boolean },
+): string {
+  return sheetXml.replace(/<sheetFormatPr\b[^>]*?(\/?)>/, (tag, end: string) => {
+    const add = [
+      zeroHeight && !/\bzeroHeight=/.test(tag) ? ' zeroHeight="1"' : '',
+      customHeight && !/\bcustomHeight=/.test(tag) ? ' customHeight="1"' : '',
+    ].join('')
+    return `${tag.slice(0, tag.length - end.length - 1)}${add}${end}>`
+  })
 }
 
 const OPERATOR = new Map<string, string>(

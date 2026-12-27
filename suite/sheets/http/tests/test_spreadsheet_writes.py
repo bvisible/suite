@@ -9,6 +9,7 @@ import tempfile
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
@@ -29,6 +30,7 @@ from suite.sheets.content.agent import SheetsRefused, WriteBusy, WriteRefused
 from suite.sheets.content.tests.support import cells_of, require_converter
 from suite.sheets.content.tests.test_pushes import call_route, opened
 from suite.sheets.http import routes as sheets_routes
+from suite.sheets.sync.tests.support import keep_new_sheets_on_todays_sync
 from suite.tests.utils import ensure_user, session_for
 
 OWNER = "sheets-agent-owner@example.com"
@@ -41,7 +43,7 @@ def delete_log(node: str) -> None:
     frappe.set_user("Administrator")
     doc = log.find(sheets_content.APP, node)
     if doc:
-        for kind in ("update", "session", "stage", "checkpoint", "copy", "recovery", "projection"):
+        for kind in tables.LOG_KINDS:
             table = tables.table("sheets", kind)
             frappe.db.sql(f"DELETE FROM `{table}` WHERE `doc_id` = %s", doc.id)
 
@@ -65,8 +67,12 @@ class TestSpreadsheetWrites(IntegrationTestCase):
         logged.ensure_tables()
         frappe.db.commit()
 
+    ON_TODAYS_SYNC = True
+
     def setUp(self):
         super().setUp()
+        if self.ON_TODAYS_SYNC:
+            keep_new_sheets_on_todays_sync(self)
         require_converter(self)
         if log.mode(sheets_content.APP) != "on":
             sheets_content.turn_on()
@@ -89,6 +95,10 @@ class TestSpreadsheetWrites(IntegrationTestCase):
 
     def head(self, node: str) -> int:
         return int(content.find(sheets_content.APP, node).head_rev)
+
+    def read_rev(self, node: str) -> dict:
+        """What a read answers besides its sheets: nothing on today's log."""
+        return {}
 
     def copy_of(self, node: str) -> str:
         docname = frappe.db.get_value("Drive Node", node, "content_docname")
@@ -164,7 +174,7 @@ class TestSpreadsheetWrites(IntegrationTestCase):
         (error,) = response.json["errors"]
         return error
 
-    def test_a_new_spreadsheet_holds_the_sheets_in_order(self):
+    def test_a_new_spreadsheet_holds_the_sheets_in_order(self) -> None:
         title = f"Agent {uuid.uuid4().hex[:8]}"
         rows = [["Item", "Amount"], ["Rent", 1200], ["Paid", True], [None, "=SUM(B2:B2)"]]
         answer = sheets_routes.spreadsheet_create(
@@ -175,8 +185,14 @@ class TestSpreadsheetWrites(IntegrationTestCase):
         self.assertEqual(
             (answer["title"], answer["parent_node"], answer["content_doctype"]), (title, self.folder, "Sheet")
         )
+        _header, state = opened(answer["name"])
+        doc = pycrdt.Doc()
+        doc.apply_update(state)
+        order = doc.get("sheets", type=pycrdt.Array).to_py()
+        meta = doc.get("sheetMeta", type=pycrdt.Map).to_py()
+        self.assertEqual([meta[sheet]["name"] for sheet in order], ["Budget", "Notes"])
         self.assertEqual(
-            self.cells(answer["name"]),
+            cells_of(state),
             {
                 "Budget": {
                     "A1": "Item",
@@ -324,10 +340,17 @@ class TestSpreadsheetWrites(IntegrationTestCase):
 
     def test_a_sheet_added_while_another_write_takes_its_turn_is_busy_and_lands_later(self):
         node = self.create([{"name": "Data"}])
+        other = self.create([{"name": "Data"}])
+        while agent.turn_lock(other) == agent.turn_lock(node):
+            other = self.create([{"name": "Data"}])
         before = self.head(node)
 
-        with filelock(agent.TURN_LOCK), patch.object(agent, "TURN_WAIT_S", 0.1):
+        with filelock(agent.turn_lock(node)), patch.object(agent, "TURN_WAIT_S", 0.1):
             response = self.sent("POST", f"spreadsheets/{node}/sheets", {"name": "Notes"})
+            elsewhere = self.sent("POST", f"spreadsheets/{other}/sheets", {"name": "Notes"})
+
+        self.assertEqual(elsewhere.status_code, 200, elsewhere.get_data(as_text=True))
+        self.assertEqual(list(self.cells(other)), ["Data", "Notes"])
 
         self.assertEqual(response.status_code, 429, response.get_data(as_text=True))
         (error,) = response.json["errors"]
@@ -340,6 +363,35 @@ class TestSpreadsheetWrites(IntegrationTestCase):
 
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
         self.assertEqual(list(self.cells(node)), ["Data", "Notes"])
+
+    def test_new_fields_are_refused_by_their_code_on_a_spreadsheet_on_todays_log(self):
+        node = self.create([{"name": "Data", "rows": [["a"]]}])
+        before = self.head(node)
+
+        for path, body in (
+            (f"spreadsheets/{node}/cells", {"sheet": "Data", "start": "A1", "rows": [["x"]], "base_rev": 1}),
+            (f"spreadsheets/{node}/rows", {"sheet": "Data", "rows": [["x"]], "key": "retry-1"}),
+            (
+                f"spreadsheets/{node}/steps",
+                {"steps": [{"op": "format", "range": "Data!A1", "set": {"bold": True}}]},
+            ),
+        ):
+            with self.subTest(path):
+                response = self.sent("POST", path, body)
+                self.assertEqual(response.status_code, 422, response.get_data(as_text=True))
+                self.assertIn("NEW_SYNC_ONLY", response.json["errors"][0]["message"])
+
+        self.assertEqual(self.head(node), before)
+        for read in (
+            partial(sheets_routes.spreadsheet_read, node, "Data!A1"),
+            partial(sheets_routes.spreadsheet_values, node, None, "formats"),
+            partial(sheets_routes.spreadsheet_describe, node),
+        ):
+            with (
+                self.subTest(read.func.__name__),
+                self.assertRaisesRegex(agent.SheetsRefused, "^NEW_SYNC_ONLY"),
+            ):
+                read()
 
     def test_a_sheet_whose_name_is_taken_or_bad_is_not_added(self):
         node = self.create([{"name": "Data"}])
@@ -416,7 +468,8 @@ class TestSpreadsheetWrites(IntegrationTestCase):
                 "sheets": [
                     {"name": "Budget", "rows": [["Item", "Amount"], [], ["Rent", "=B5*2"]]},
                     {"name": "Empty", "rows": []},
-                ]
+                ],
+                **self.read_rev(node),
             },
         )
         again = self.create(read["sheets"])
@@ -438,7 +491,8 @@ class TestSpreadsheetWrites(IntegrationTestCase):
                     ],
                 },
                 {"name": "Empty", "rows": []},
-            ]
+            ],
+            **self.read_rev(node),
         }
         self.assertEqual(sheets_routes.spreadsheet_read(node), typed)
 
@@ -459,7 +513,8 @@ class TestSpreadsheetWrites(IntegrationTestCase):
                         ],
                     },
                     {"name": "Empty", "rows": []},
-                ]
+                ],
+                **self.read_rev(node),
             },
         )
         self.assertEqual(sheets_routes.spreadsheet_read(node), typed)

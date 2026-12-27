@@ -11,6 +11,7 @@ class Preview(TypedDict):
     title: str
 
 
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 class Access(TypedDict):
     allow_guest: bool
     host_only_chat: NotRequired[bool]
@@ -72,6 +73,7 @@ class RecordingSummary(TypedDict):
     status: Literal["Ready", "Partial"]
 
 
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 class RejectedRecording(TypedDict):
     status: Literal["Rejected"]
 

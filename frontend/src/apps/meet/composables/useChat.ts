@@ -2,12 +2,14 @@ import { toast } from 'frappe-ui'
 
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { ChatQuote } from '../../../../../suite/meet/types'
 import { E2EE_CHAT_PREFIX, MAX_CHAT_TEXT_BYTES } from '../../../../../suite/meet/types/chatLimits'
 import {
   isChatReaction,
   type ChatReactionRequest,
   type ChatReactionsUpdated,
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 } from '../../../../../suite/meet/types/chatReactions'
 import { isUnknownRecord } from '../types'
 import audioNotificationManager from '../utils/audioNotifications'
@@ -16,10 +18,13 @@ import { SFUResponseError, type SFUClient } from '../utils/SFUClient'
 import type { ChatMessage, ChatStore } from './useChatStore'
 import type { CurrentUser } from './useCurrentUser'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 interface ChatAPI {
-  setupChatEvents: (notify: (notification: ChatNotification) => void) => () => void
+  setupChatEvents: (notify?: (notification: ChatNotification) => void) => () => void
+  editMessage: (messageId: string, text: string) => Promise<boolean>
   onSendChat: (text: string, replyToId?: string) => Promise<boolean>
   setReaction: (data: ChatReactionRequest) => Promise<void>
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   toggleRestriction: (enabled: boolean) => void
   pinMessage: (messageId: string, action?: 'pin' | 'unpin') => void
 }
@@ -37,6 +42,7 @@ interface IncomingChatMessage {
   message: string
   timestamp: string
   messageId?: string
+  edited?: boolean
   replyTo?: ChatQuote
 }
 
@@ -57,6 +63,7 @@ function normalizeChatMessage(value: unknown): IncomingChatMessage | null {
       : undefined
   return {
     replyTo,
+    edited: value.edited === true,
     fromUser: value.fromUser,
     fromName: typeof value.fromName === 'string' ? value.fromName : value.fromUser,
     message: value.message,
@@ -88,10 +95,7 @@ function normalizeReactionUpdate(value: unknown): ChatReactionsUpdated | null {
   return { messageId: value.messageId, reactions }
 }
 
-function isEncryptedChatMessage(message: string): boolean {
-  return message.startsWith(E2EE_CHAT_PREFIX)
-}
-
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 async function encryptChatMessage(key: CryptoKey, text: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const encoded = new TextEncoder().encode(text)
@@ -122,21 +126,34 @@ async function decryptChatMessage(key: CryptoKey, encryptedMessage: string): Pro
   return new TextDecoder().decode(decrypted)
 }
 
-function shouldEncryptChat(): boolean {
-  return E2EEMeeting.instance.hasMeetingContext()
-}
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+export type ChatTransport = Pick<
+  SFUClient,
+  | 'on'
+  | 'off'
+  | 'isConnected'
+  | 'sendChatMessage'
+  | 'editChatMessage'
+  | 'setChatReaction'
+  | 'sendChatPin'
+>
 
-function isE2EERequired(sfuClient: SFUClient): boolean {
-  return sfuClient.isE2EERequired?.() ?? false
-}
-
-export function useChat(deps: {
-  chatStore: ChatStore
-  currentUser: CurrentUser
-  sfuClient: SFUClient
-  canPin?: () => boolean
-}): ChatAPI {
+export function useChat(
+  deps: {
+    chatStore: ChatStore
+    currentUser: Pick<CurrentUser, 'currentUser'>
+    canPin?: () => boolean
+  } & (
+    { sfuClient: SFUClient; transport?: never } | { transport: ChatTransport; sfuClient?: never }
+  ),
+): ChatAPI {
   const { chatStore, currentUser, sfuClient, canPin = () => false } = deps
+  const transport: ChatTransport = deps.transport === undefined ? deps.sfuClient : deps.transport
+
+  const shouldEncryptChat = () => Boolean(sfuClient && E2EEMeeting.instance.hasMeetingContext())
+  const isE2EERequired = () => sfuClient?.isE2EERequired?.() ?? false
+  const isEncryptedChatMessage = (message: string) =>
+    Boolean(sfuClient && message.startsWith(E2EE_CHAT_PREFIX))
 
   async function getChatKey(): Promise<CryptoKey | null> {
     return E2EEMeeting.instance.getE2EEChatKey()
@@ -157,7 +174,7 @@ export function useChat(deps: {
         return `[Encrypted: ${errName}]`
       }
     }
-    if (isE2EERequired(sfuClient)) {
+    if (isE2EERequired()) {
       return '[Unencrypted message blocked]'
     }
     return raw
@@ -190,6 +207,7 @@ export function useChat(deps: {
     return { ...quote, message: plaintext ?? __('Earlier encrypted message unavailable') }
   }
 
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   function toChatMessage(
     data: IncomingChatMessage,
     message: string,
@@ -197,23 +215,28 @@ export function useChat(deps: {
   ): ChatMessage {
     return {
       id: Date.now() + Math.random(),
+      edited: data.edited,
       messageId: data.messageId,
       user_id: data.fromUser,
       user_name: data.fromName,
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       message,
       replyTo,
       timestamp: data.timestamp,
     }
   }
 
-  const setupChatEvents = (notify: (notification: ChatNotification) => void) => {
+  const setupChatEvents = (notify?: (notification: ChatNotification) => void) => {
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     let disposed = false
     const subscriptions = new Map<string, (value: unknown) => void>()
     function listen(event: string, handler: (value: unknown) => void) {
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       subscriptions.set(event, handler)
-      sfuClient.on(event, handler)
+      transport.on(event, handler)
     }
 
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     let pendingPinnedMessage: IncomingChatMessage | null = null
     let pinnedMessageUpdate = 0
 
@@ -239,7 +262,7 @@ export function useChat(deps: {
       try {
         for (const [id, data] of messages) {
           if (snapshot !== messages) return
-          if (chatStore.chatMessages.some((item) => item.messageId === id)) {
+          if (!data.edited && chatStore.chatMessages.some((item) => item.messageId === id)) {
             messages.delete(id)
             unavailableSnapshotIds.delete(id)
             continue
@@ -251,7 +274,7 @@ export function useChat(deps: {
             if (!key) continue
             plaintext = await decryptIfAvailable(key, data.message)
           } else {
-            plaintext = isE2EERequired(sfuClient) ? null : data.message
+            plaintext = isE2EERequired() ? null : data.message
           }
           if (snapshot !== messages) return
           if (!messages.has(id)) continue
@@ -289,6 +312,7 @@ export function useChat(deps: {
         if (message?.messageId) messages.set(message.messageId, message)
       }
       const pinnedId = typeof value.pinnedId === 'string' ? value.pinnedId : null
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       snapshot = messages
       unavailableSnapshotIds.clear()
       updateUnavailableHistory()
@@ -304,17 +328,42 @@ export function useChat(deps: {
       }
       chatStore.expiredPinnedMessageId = value.pinnedRetained === false ? pinnedId : null
       chatStore.hostOnlyChat = value.hostOnlyChat === true
-      void hydrateSnapshot()
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+      if (sfuClient) {
+        void hydrateSnapshot()
+      } else {
+        chatStore.hasUnavailableEncryptedHistory = value.unavailable === true
+        for (const data of messages.values()) {
+          chatStore.addMessage(toChatMessage(data, data.message, data.replyTo))
+        }
+      }
     })
 
     listen('chat:message_evicted', (value: unknown) => {
       if (!isUnknownRecord(value) || typeof value.messageId !== 'string') return
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       snapshot?.delete(value.messageId)
       if (unavailableSnapshotIds.delete(value.messageId)) updateUnavailableHistory()
       pendingLiveMessages.delete(value.messageId)
       chatStore.evictMessage(value.messageId)
     })
 
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+    function addLiveMessage(message: ChatMessage, own = false) {
+      chatStore.addMessage(message)
+      if (!own && !chatStore.isChatOpen) {
+        chatStore.hasUnreadMessages = true
+        notify?.({
+          message: message.message,
+          fromUser: message.user_id,
+          fromName: message.user_name,
+          type: 'chat',
+        })
+        audioNotificationManager.playChatNotification()
+      }
+    }
+
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     async function receiveLiveMessage(data: IncomingChatMessage) {
       let plaintext: string
       if (isEncryptedChatMessage(data.message) && data.messageId) {
@@ -335,35 +384,45 @@ export function useChat(deps: {
       }
 
       const message = toChatMessage(data, plaintext, replyTo)
-      chatStore.addMessage(message)
-      if (!chatStore.isChatOpen) {
-        chatStore.hasUnreadMessages = true
-        notify({
-          message: message.message,
-          fromUser: data.fromUser,
-          fromName: data.fromName,
-          type: 'chat',
-        })
-        audioNotificationManager.playChatNotification()
-      }
+      if (data.edited) chatStore.addMessage(message)
+      else addLiveMessage(message)
     }
+
+    listen('chat:edited', (value: unknown) => {
+      const data = normalizeChatMessage(value)
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+      if (!data?.messageId || !data.edited) return
+      snapshot?.delete(data.messageId)
+      pendingLiveMessages.set(data.messageId, data)
+      void receiveLiveMessage(data)
+    })
 
     listen('chat:message', (value: unknown) => {
       const data = normalizeChatMessage(value)
-      if (!data || data.fromUser === currentUser.currentUser.value?.user_id) return
+      if (!data) return
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+      const own = data.fromUser === currentUser.currentUser.value?.user_id
+      if (!sfuClient) {
+        addLiveMessage(toChatMessage(data, data.message, data.replyTo), own)
+        return
+      }
+      if (own) return
       if (data.messageId) pendingLiveMessages.set(data.messageId, data)
       void receiveLiveMessage(data)
     })
 
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     const applyPinnedMessage = async (value: unknown) => {
       const update = ++pinnedMessageUpdate
       if (!isUnknownRecord(value) || value.pinned == null) {
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         pendingPinnedMessage = null
         chatStore.setPinnedMessage(null)
         return
       }
       const data = normalizeChatMessage(value.pinned)
       if (!data) return
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       pendingPinnedMessage = data
       if (isEncryptedChatMessage(data.message) && !(await getChatKey())) return
       const plaintext = await resolvePlaintext(data.message)
@@ -373,18 +432,15 @@ export function useChat(deps: {
       const replyTo = data.replyTo && (await resolveQuote(data.replyTo))
       const message = toChatMessage(data, plaintext, replyTo)
       if (update !== pinnedMessageUpdate) return
-      if (
-        message.messageId &&
-        !chatStore.chatMessages.some((existing) => existing.messageId === message.messageId)
-      ) {
-        chatStore.addMessage(message)
-      }
+      if (message.messageId) chatStore.addMessage(message)
       chatStore.setPinnedMessage(message)
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       pendingPinnedMessage = null
     }
 
     listen('chat:pin_updated', applyPinnedMessage)
     listen('existing_pinned_message', applyPinnedMessage)
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     function onContextReady() {
       void hydrateSnapshot()
       for (const message of pendingLiveMessages.values()) void receiveLiveMessage(message)
@@ -395,7 +451,7 @@ export function useChat(deps: {
         void pinMessage(chatStore.pinnedMessage.messageId)
       }
     }
-    document.addEventListener('meet:e2ee-context-ready', onContextReady)
+    if (sfuClient) document.addEventListener('meet:e2ee-context-ready', onContextReady)
     listen('chat:reactions_updated', (value: unknown) => {
       const update = normalizeReactionUpdate(value)
       if (update) chatStore.setReactions(update)
@@ -407,6 +463,7 @@ export function useChat(deps: {
       }
     })
 
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     listen('sfu_error', (value: unknown) => {
       if (isUnknownRecord(value) && value.code === 'HOST_ONLY_CHAT') {
         toast.error(
@@ -416,6 +473,7 @@ export function useChat(deps: {
       }
     })
     return () => {
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       disposed = true
       snapshot = null
       hydratingSnapshot = null
@@ -423,33 +481,39 @@ export function useChat(deps: {
       pendingPinnedMessage = null
       pendingLiveMessages.clear()
       unavailableSnapshotIds.clear()
-      document.removeEventListener('meet:e2ee-context-ready', onContextReady)
-      for (const [event, handler] of subscriptions) sfuClient.off(event, handler)
+      if (sfuClient) document.removeEventListener('meet:e2ee-context-ready', onContextReady)
+      for (const [event, handler] of subscriptions) transport.off(event, handler)
       subscriptions.clear()
     }
   }
 
   const toggleRestriction = (enabled: boolean) => {
-    if (sfuClient.isConnected()) {
+    if (sfuClient?.isConnected()) {
       sfuClient.sendEvent('chat:toggle_restriction', { enabled })
     }
   }
 
-  const onSendChat = async (text: string, replyToId?: string) => {
+  const onSendChat = async (text: string, replyToId?: string, editId?: string) => {
     if (new TextEncoder().encode(text).length > MAX_CHAT_TEXT_BYTES) {
       toast.error(__('This message is too long. Shorten it and try again.'))
       return false
     }
     const original =
-      replyToId && chatStore.chatMessages.find((message) => message.messageId === replyToId)
+      replyToId &&
+      (chatStore.chatMessages.find((message) => message.messageId === replyToId) ??
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        (!sfuClient && chatStore.pinnedMessage?.messageId === replyToId
+          ? chatStore.pinnedMessage
+          : undefined))
     const replyTo =
       original && original.messageId
         ? { messageId: original.messageId, fromName: original.user_name, message: original.message }
         : undefined
 
     try {
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       let messageToSend = text
-      if (isE2EERequired(sfuClient) || shouldEncryptChat()) {
+      if (isE2EERequired() || shouldEncryptChat()) {
         const key = await getChatKey()
         if (!key) {
           toast.error(
@@ -460,7 +524,14 @@ export function useChat(deps: {
         messageToSend = await encryptChatMessage(key, text)
       }
 
-      const { timestamp, messageId } = await sfuClient.sendChatMessage(messageToSend, {
+      if (editId) {
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        await transport.editChatMessage(editId, messageToSend)
+        return true
+      }
+
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+      const { timestamp, messageId } = await transport.sendChatMessage(messageToSend, {
         clientId: currentUser.currentUser.value?.user_id,
         replyToId,
       })
@@ -483,9 +554,12 @@ export function useChat(deps: {
     } catch (error) {
       console.error('Failed to send chat message:', error)
       toast.error(
-        replyToId && error instanceof SFUResponseError
-          ? error.message
-          : __('Could not send the message'),
+        editId
+          ? __('Could not edit the message')
+          : //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+            replyToId && error instanceof SFUResponseError
+            ? error.message
+            : __('Could not send the message'),
       )
       return false
     }
@@ -497,9 +571,10 @@ export function useChat(deps: {
     if (pendingReactions.has(key)) return
     pendingReactions.add(key)
     try {
-      await sfuClient.setChatReaction(data)
+      await transport.setChatReaction(data)
     } catch (error) {
       toast.error(
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         error instanceof SFUResponseError
           ? error.message
           : __('Failed to update reaction. Try again.'),
@@ -511,7 +586,8 @@ export function useChat(deps: {
 
   const pinMessage = async (messageId: string, action: 'pin' | 'unpin' = 'pin') => {
     try {
-      if (sfuClient.isConnected()) {
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+      if (transport.isConnected()) {
         let encryptedMessage: string | undefined
         if (action === 'pin' && shouldEncryptChat()) {
           const message = chatStore.chatMessages.find((item) => item.messageId === messageId)
@@ -520,7 +596,7 @@ export function useChat(deps: {
             encryptedMessage = await encryptChatMessage(key, message.message)
           }
         }
-        await sfuClient.sendChatPin(messageId, action, encryptedMessage)
+        await transport.sendChatPin(messageId, action, encryptedMessage)
       }
     } catch (error) {
       console.error('Failed to pin chat message:', error)
@@ -530,8 +606,10 @@ export function useChat(deps: {
 
   return {
     setupChatEvents,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     toggleRestriction,
     onSendChat,
+    editMessage: (id, text) => onSendChat(text, undefined, id),
     setReaction,
     pinMessage,
   }

@@ -12,26 +12,25 @@
       v-if="linkFailed"
       theme="red"
       :title="__('This reset link has expired or does not work')"
-      :description="__('Enter your email to get a new one.')"
-      :dismissable="false"
+      :description="__('Enter your email address to get a new one.')"
     />
     <FormControl
       v-model="email"
-      :label="__('Email')"
+      :label="__('Email address')"
       :placeholder="__('johndoe@example.com')"
       autocomplete="email"
       required
     />
     <ErrorMessage :message="sendResetLink.error?.message" />
     <Button variant="solid" :loading="sendResetLink.isPending" type="submit">
-      {{ __('Send Reset Link') }}
+      {{ __('Send reset link') }}
     </Button>
   </form>
 
   <div class="mt-6 text-center">
-    <router-link class="text-center text-base-medium hover:underline" :to="{ name: 'mail-login' }">
+    <a class="text-center text-base-medium hover:underline" href="/login">
       {{ sent ? __('Back to log in') : __('Remember your password? Log in.') }}
-    </router-link>
+    </a>
   </div>
 </template>
 <script setup lang="ts">

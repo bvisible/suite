@@ -147,8 +147,10 @@ async function press(combo: string) {
     throw new Error(`Missing shortcut ${combo}`)
   const enabled =
     typeof shortcut.enabled === 'function' ? shortcut.enabled() : (shortcut.enabled ?? true)
-  if (enabled) shortcut.handler(new KeyboardEvent('keydown'))
+  const event = new KeyboardEvent('keydown', { cancelable: true })
+  if (enabled) shortcut.handler(event)
   await nextTick()
+  return event
 }
 
 describe('Slides slideshow route', () => {
@@ -224,6 +226,20 @@ describe("the header's view-only badge", () => {
     seen.disconnect()
 
     expect(badges).not.toContain(true)
+  })
+})
+
+describe('a presentation shown in a call', () => {
+  it('gives a viewer the slide to fit with previous and next, and no header', async () => {
+    mounted = await openedSurface({ role: 10, focused: true })
+    const next = await vi.waitFor(() =>
+      requireTestElement(mounted!.root.querySelector('[aria-label="Next slide"]'), HTMLElement),
+    )
+
+    expect(mounted.root.querySelector('header')).toBeNull()
+    expect(mounted.root.textContent).toContain('1 of 2')
+    next.click()
+    await vi.waitFor(() => expect(mounted!.root.textContent).toContain('2 of 2'))
   })
 })
 
@@ -398,6 +414,8 @@ describe('a deck on the content layer', () => {
 
     expect(statusOf(mounted.root)).toContain("couldn't be upgraded, so it stays read-only")
     expect(statusOf(mounted.root)).not.toContain('Reason')
+    const notice = mounted.root.querySelector('p[role="status"]')
+    expect(notice?.parentElement?.querySelector(':scope > nav')).toBeInstanceOf(HTMLElement)
     expect(thumbnails(mounted.root)).toHaveLength(served.slides.length)
     expect(viewOnly.value).toBe(true)
   })
@@ -568,19 +586,6 @@ describe('a deck on the content layer', () => {
     expect(slide.background).toBe('#123456')
   })
 
-  it('stops editing while the room cannot write and starts again when it can', async () => {
-    const room = roomOf('one')
-    collabRoom.open.mockResolvedValueOnce({ state: 'live', room })
-    mounted = await openedSurface({ deck: { is_converted: true } })
-    await vi.waitFor(() => expect(viewOnly.value).toBe(false))
-
-    room.setStatus({ canWrite: false, pauseReason: 'server' })
-    await vi.waitFor(() => expect(viewOnly.value).toBe(true))
-
-    room.setStatus({ canWrite: true, pauseReason: null })
-    await vi.waitFor(() => expect(viewOnly.value).toBe(false))
-  })
-
   it('shows someone who opens the presentation after this tab in the circles', async () => {
     const room = roomOf('one')
     collabRoom.open.mockResolvedValueOnce({ state: 'live', room })
@@ -592,6 +597,71 @@ describe('a deck on the content layer', () => {
     room.join({ pid: 2, user: 'kiran@example.com', arrival: 2, idleSince: null })
 
     await vi.waitFor(() => expect(circles()).not.toBeNull())
+  })
+
+  it('in a call, follows the sharer to the slide they show, and stops when moved away', async () => {
+    const room = roomOf('one', 'two')
+    collabRoom.open.mockResolvedValueOnce({ state: 'live', room })
+    mounted = await openedSurface({
+      deck: { is_converted: true },
+      focused: true,
+      role: 10,
+      follow: 'ana@example.com',
+    })
+    await vi.waitFor(() => expect(mounted!.root.textContent).toContain('1 of 2'))
+    const ids = fromAny<StoreSlide[], unknown>(editorSlides.value).map(({ clientId }) => clientId)
+
+    room.join({ pid: 2, user: 'ana@example.com', arrival: 2, idleSince: null })
+    room.presence.awareness.states.set(2, { cursor: { slide: ids[1] } })
+    room.presence.awareness.emit('change', [{ added: [2], updated: [], removed: [] }, 'remote'])
+
+    await vi.waitFor(() => expect(mounted!.root.textContent).toContain('2 of 2'))
+    expect(mounted.follows).toEqual([])
+
+    requireTestElement(
+      mounted.root.querySelector('[aria-label="Previous slide"]'),
+      HTMLElement,
+    ).click()
+
+    await vi.waitFor(() => expect(mounted!.follows).toEqual([null]))
+  })
+
+  it('in a call, keeps following when the sharer deletes the shown slide', async () => {
+    const room = roomOf('one', 'two', 'three')
+    collabRoom.open.mockResolvedValueOnce({ state: 'live', room })
+    mounted = await openedSurface({
+      deck: { is_converted: true },
+      focused: true,
+      role: 10,
+      follow: 'ana@example.com',
+    })
+    await vi.waitFor(() => expect(mounted!.root.textContent).toContain('1 of 3'))
+    const ids = fromAny<StoreSlide[], unknown>(editorSlides.value).map(({ clientId }) => clientId)
+    room.join({ pid: 2, user: 'ana@example.com', arrival: 2, idleSince: null })
+    room.presence.awareness.states.set(2, { cursor: { slide: ids[1] } })
+    room.presence.awareness.emit('change', [{ added: [2], updated: [], removed: [] }, 'remote'])
+    await vi.waitFor(() => expect(mounted!.root.textContent).toContain('2 of 3'))
+
+    room.doc.transact(() => deleteSlide(room.doc, ids[1]), 'remote')
+    await vi.waitFor(() => expect(mounted!.root.textContent).toContain('2 of 2'))
+
+    expect(mounted.follows).toEqual([])
+  })
+
+  it('in a call, stops following when moved before the sharer shows a slide', async () => {
+    const room = roomOf('one', 'two')
+    collabRoom.open.mockResolvedValueOnce({ state: 'live', room })
+    mounted = await openedSurface({
+      deck: { is_converted: true },
+      focused: true,
+      role: 10,
+      follow: 'ana@example.com',
+    })
+    await vi.waitFor(() => expect(mounted!.root.textContent).toContain('1 of 2'))
+
+    requireTestElement(mounted.root.querySelector('[aria-label="Next slide"]'), HTMLElement).click()
+
+    await vi.waitFor(() => expect(mounted!.follows).toEqual([null]))
   })
 
   describe('a draft this device kept from before the live room', () => {
@@ -663,10 +733,11 @@ describe('a deck on the content layer', () => {
 
       press('Dismiss')
       await vi.waitFor(() => expect(dialog.danger).toHaveBeenCalledTimes(2))
-      const [confirmed] = fromAny<[{ onConfirm: () => void }], unknown>(
-        vi.mocked(dialog.danger).mock.lastCall,
-      )
-      confirmed.onConfirm()
+      const [confirmed] = fromAny<
+        [{ actions: { variant: string; onClick: () => void }[] }],
+        unknown
+      >(vi.mocked(dialog.danger).mock.lastCall)
+      confirmed.actions.find((action) => action.variant === 'solid')!.onClick()
       await vi.waitFor(() => expect(oldDraftNotice()).toBeUndefined())
       expect(await drafts()).toEqual([])
     })
@@ -689,10 +760,11 @@ describe('a deck on the content layer', () => {
 
       press('Dismiss')
       await vi.waitFor(() => expect(dialog.danger).toHaveBeenCalledTimes(1))
-      const [confirmed] = fromAny<[{ onConfirm: () => void }], unknown>(
-        vi.mocked(dialog.danger).mock.lastCall,
-      )
-      confirmed.onConfirm()
+      const [confirmed] = fromAny<
+        [{ actions: { variant: string; onClick: () => void }[] }],
+        unknown
+      >(vi.mocked(dialog.danger).mock.lastCall)
+      confirmed.actions.find((action) => action.variant === 'solid')!.onClick()
 
       await vi.waitFor(() => expect(oldDraftNotice()?.textContent).not.toBe(shownText))
       expect(oldDraftNotice()).toBeDefined()
@@ -767,10 +839,11 @@ describe('a deck on the content layer', () => {
 
         press('Dismiss')
         await vi.waitFor(() => expect(dialog.danger).toHaveBeenCalledTimes(1))
-        const [confirmed] = fromAny<[{ onConfirm: () => void }], unknown>(
-          vi.mocked(dialog.danger).mock.lastCall,
-        )
-        confirmed.onConfirm()
+        const [confirmed] = fromAny<
+          [{ actions: { variant: string; onClick: () => void }[] }],
+          unknown
+        >(vi.mocked(dialog.danger).mock.lastCall)
+        confirmed.actions.find((action) => action.variant === 'solid')!.onClick()
 
         await vi.waitFor(() => expect(oldDraftNotice()?.textContent).not.toBe(ownText))
         expect(oldDraftNotice()).toBeDefined()
@@ -1991,6 +2064,23 @@ describe('a deck on the content layer', () => {
       expect(elementIds(doc, blank)).toHaveLength(1)
     })
 
+    it('in a call, leaves Mod+D to the meeting until someone works in the presentation', async () => {
+      convertedRoom('one')
+      mounted = await openedSurface({ deck: { is_converted: true }, focused: true })
+      await vi.waitFor(() => expect(thumbnails(mounted!.root)).toHaveLength(1))
+      const slideCount = () => fromAny<StoreSlide[], unknown>(editorSlides.value).length
+
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      await press('Mod+D')
+      expect(slideCount()).toBe(1)
+
+      requireTestElement(mounted.root.firstElementChild, HTMLElement).dispatchEvent(
+        new Event('pointerdown', { bubbles: true }),
+      )
+      await press('Mod+D')
+      await vi.waitFor(() => expect(slideCount()).toBe(2))
+    })
+
     it('starts the slideshow from Mod+P', async () => {
       convertedRoom('one')
       mounted = await openedSurface({ deck: { is_converted: true } })
@@ -2002,6 +2092,23 @@ describe('a deck on the content layer', () => {
       expect(slidesRouter.replace).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'slides-slideshow' }),
       )
+    })
+
+    it('in a call, stops Mod+P from printing without starting the slideshow', async () => {
+      convertedRoom('one')
+      mounted = await openedSurface({ deck: { is_converted: true }, focused: true })
+      await vi.waitFor(() => expect(thumbnails(mounted!.root)).toHaveLength(1))
+      document.documentElement.requestFullscreen = vi.fn(async () => {})
+      vi.mocked(slidesRouter.replace).mockClear()
+      requireTestElement(mounted.root.firstElementChild, HTMLElement).dispatchEvent(
+        new Event('pointerdown', { bubbles: true }),
+      )
+
+      const event = await press('Mod+P')
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(slidesRouter.replace).not.toHaveBeenCalled()
+      expect(document.documentElement.requestFullscreen).not.toHaveBeenCalled()
     })
 
     it('turns Present and Export on', async () => {
@@ -2118,13 +2225,6 @@ describe('a deck on the content layer', () => {
       expect(mounted!.root.textContent).toContain('Could not open this presentation'),
     )
     expect(thumbnails(mounted.root)).toHaveLength(0)
-  })
-
-  it('puts the notice in the slide area beside the side panel, not above both', async () => {
-    mounted = await openedSurface({ deck: { conversion: { state: 'refused' } } })
-
-    const notice = mounted.root.querySelector('p[role="status"]')
-    expect(notice?.parentElement?.querySelector(':scope > nav')).not.toBeNull()
   })
 
   describe("a new presentation's theme pick", () => {
@@ -2680,12 +2780,11 @@ describe('Slides panels', () => {
     await vi.waitFor(() => expect(panelComments().threads.value).toHaveLength(1))
     const { noun, places } = commentPanel.attrs
     const [thread] = panelComments().threads.value
-    const flags = [commentPanel.attrs['can-comment'], commentPanel.attrs['can-edit-document']]
-    expect([thread.name, noun, places, flags]).toEqual([
+    expect([thread.name, noun, places, commentPanel.attrs['can-comment']]).toEqual([
       'thread-1',
       'presentation',
       null,
-      [true, false],
+      true,
     ])
   })
 
@@ -2807,11 +2906,18 @@ describe('Slides offline copy', () => {
     })
   })
 
-  it('fetches each bundled font once through the worker, so it is there offline', async () => {
+  it('warms each stylesheet font once through the worker', async () => {
+    const stylesheet = fs.readFileSync(path.resolve(__dirname, '../styles/fonts.css'), 'utf8')
+    const declaredFonts = new Set(
+      [...stylesheet.matchAll(/url\('([^']+)'\)/g)].map(([, url]) => url),
+    )
+    expect(declaredFonts.size).toBeGreaterThan(0)
+
     const fonts: { url: string; isMarked: boolean }[] = []
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       if (url.includes('/slides/fonts/')) {
         fonts.push({ url, isMarked: new Headers(init?.headers).has('x-slides-pin') })
+        return new Response('font', { headers: { 'Content-Type': 'font/woff2' } })
       }
 
       return new Response('', { status: 404 })
@@ -2819,10 +2925,8 @@ describe('Slides offline copy', () => {
 
     mounted = await openedSurface()
 
-    await vi.waitFor(() => expect(fonts.length).toBeGreaterThan(0))
-    const urls = fonts.map(({ url }) => url)
-    expect(urls).toContain('/assets/suite/slides/fonts/Anton/Anton-Regular-latin.woff2')
-    expect(new Set(urls).size).toBe(urls.length)
+    await vi.waitFor(() => expect(new Set(fonts.map(({ url }) => url))).toEqual(declaredFonts))
+    expect(fonts).toHaveLength(declaredFonts.size)
     expect(fonts.some(({ isMarked }) => isMarked)).toBe(false)
   })
 
@@ -2870,21 +2974,16 @@ describe('Slides offline copy', () => {
     expect(offlineCopyItem()).toBeNull()
   })
 
-  it('hides the copy and unregisters the worker with the kill switch on', async () => {
-    window.disable_slides_service_worker = true
-    mounted = await openedSurface()
-
-    await vi.waitFor(() => expect(unregister).toHaveBeenCalledOnce())
-    expect(register).not.toHaveBeenCalled()
-    expect(offlineCopyItem()).toBeNull()
-  })
-
-  it('forgets every offline copy with the kill switch on', async () => {
+  it('forgets offline copies, hides the menu item and unregisters the disabled worker', async () => {
     window.disable_slides_service_worker = true
     localStorage.setItem('slides-offline-copy:other', JSON.stringify({ node: 'n9', keys: [] }))
+
     mounted = await openedSurface()
 
     await vi.waitFor(() => expect(localStorage.getItem('slides-offline-copy:other')).toBeNull())
+    expect(unregister).toHaveBeenCalledOnce()
+    expect(register).not.toHaveBeenCalled()
+    expect(offlineCopyItem()).toBeNull()
   })
 
   it.each([

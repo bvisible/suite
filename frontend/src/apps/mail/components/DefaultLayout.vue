@@ -40,6 +40,7 @@
 import { computed, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { eventRoute } from '@/apps/calendar'
 import EventDetail from '@/apps/calendar/components/EventDetail.vue'
 import EventPopover from '@/apps/calendar/components/EventPopover.vue'
 import dayjs from '@/apps/calendar/utils/dayjs'
@@ -47,7 +48,7 @@ import AppSidebar from '@/apps/mail/components/AppSidebar.vue'
 import ComposeHost from '@/apps/mail/components/ComposeHost.vue'
 import { openComposePage } from '@/apps/mail/composables/composeHandoff'
 import { useQuota } from '@/apps/mail/composables/useQuota'
-import { eventDayRoute, useUpcomingEvents } from '@/apps/mail/composables/useUpcomingEvents'
+import { useUpcomingEvents } from '@/apps/mail/composables/useUpcomingEvents'
 import { userStore } from '@/apps/mail/stores/user'
 import type { ComposeMailData, MailRecipient } from '@/apps/mail/types'
 import {
@@ -58,6 +59,7 @@ import {
   useMobileSearch,
   useScreenSize,
 } from '@/apps/mail/utils/composables'
+import { resumeRunningActs } from '@/apps/mail/utils/conversationActs'
 import { resumeRemovals } from '@/apps/mail/utils/pendingRemovals'
 import { useShellPhoneChrome } from '@/platform/phone-chrome'
 
@@ -69,6 +71,7 @@ useQuota()
 const { requestListReload } = useListReload()
 const { holdDraft, releaseDraft } = useDiscardingDrafts()
 void resumeRemovals(requestListReload, { hold: holdDraft, release: releaseDraft })
+resumeRunningActs()
 
 const router = useRouter()
 const route = useRoute()
@@ -88,7 +91,7 @@ watch(isSearchRoute, (active) => {
 provide('$dayjs', dayjs)
 
 const openEventInCalendar = () => {
-  const target = eventDayRoute(selectedEvent.value, store.accountId)
+  const target = eventRoute(selectedEvent.value, store.accountId)
   selectedEvent.value = null
   const { event, recurrence, ...query } = target.query
   router.push({ ...target, query: { ...query, edit: event, editRecurrence: recurrence } })

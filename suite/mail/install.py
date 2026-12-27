@@ -18,7 +18,39 @@ def after_migrate() -> None:
     pass
 
 
+TARGET_RATE_LIMITS = [
+    {
+        "method_path": "suite.mail.api.account.signup",
+        "key": "email",
+        "ip_based": False,
+        "limit": 3,
+        "seconds": 60 * 60,
+    },
+    {
+        "method_path": "suite.mail.api.account.resend_otp",
+        "key": "account_request",
+        "ip_based": False,
+        "limit": 3,
+        "seconds": 60 * 60,
+    },
+    {
+        "method_path": "suite.mail.api.account.verify_otp",
+        "key": "account_request",
+        "ip_based": False,
+        "limit": 5,
+        "seconds": 60 * 60,
+    },
+    {
+        "method_path": "suite.mail.api.account.send_reset_password_link",
+        "key": "user",
+        "ip_based": False,
+        "limit": 3,
+        "seconds": 60 * 60,
+    },
+]
+
 RATE_LIMITS = [
+    *TARGET_RATE_LIMITS,
     {"method_path": "suite.mail.api.account.validate_email_assigned", "limit": 20, "seconds": 60},
     {
         "method_path": "suite.mail.api.account.validate_email_assigned",
@@ -49,6 +81,12 @@ RATE_LIMITS = [
     {"method_path": "suite.mail.api.admin.add_group", "limit": 60, "seconds": 60 * 60},
     {"method_path": "suite.mail.api.admin.add_mailing_list", "limit": 60, "seconds": 60 * 60},
     {"method_path": "suite.mail.api.admin.change_member_password", "limit": 10, "seconds": 60 * 60},
+    {
+        "method_path": "suite.mail.api.jmap.push_notification",
+        "key": "user",
+        "limit": 300,
+        "seconds": 60,
+    },
     {"method_path": "suite.mail.api.inbound.fetch_blob", "limit": 120, "seconds": 60},
     {"method_path": "suite.mail.api.inbound.pull", "limit": 10, "seconds": 60},
     {"method_path": "suite.mail.api.inbound.pull_raw", "limit": 10, "seconds": 60},

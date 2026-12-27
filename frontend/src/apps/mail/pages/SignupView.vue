@@ -1,5 +1,9 @@
 <template>
-  <form class="flex flex-col space-y-4" @submit.prevent="next().catch(() => {})">
+  <LocalSignupForm
+    v-if="settings.data?.has_mail_directory === false"
+    :domains="signupDomains.data ?? []"
+  />
+  <form v-else class="flex flex-col space-y-4" @submit.prevent="next().catch(() => {})">
     <div v-if="route.query.step === '1'" class="flex items-center justify-between">
       <FormControl
         v-model="user.username"
@@ -10,14 +14,14 @@
         required
         @update:model-value="usernameVerified = false"
       />
-      <FeatherIcon class="text-ink-gray-3 mx-2.5 mb-1.5 mt-auto h-4 w-4" name="at-sign" />
+      <NamedIcon class="text-ink-gray-3 mx-2.5 mb-1.5 mt-auto h-4 w-4" name="at-sign" />
       <FormControl
         v-if="signupDomains?.data?.length"
         v-model="user.domain"
         :type="signupDomains?.data?.length === 1 ? 'text' : 'select'"
         :readonly="signupDomains?.data?.length === 1"
         :options="signupDomains?.data"
-        :label="__('Domain Name')"
+        :label="__('Domain name')"
         class="w-full"
         required
         @update:model-value="usernameVerified = false"
@@ -28,7 +32,7 @@
       v-else-if="route.query.step === '2'"
       v-model="user.email"
       type="email"
-      :label="__('Backup Email')"
+      :label="__('Backup email address')"
       :placeholder="__('johndoe@personal.com')"
       autocomplete="email"
       class="w-full"
@@ -49,7 +53,7 @@
     <template v-else-if="route.query.step === '4'">
       <FormControl
         v-model="otp"
-        :label="__('Verification Code')"
+        :label="__('Verification code')"
         :description="__('Enter the code sent to {0}.', [user.email])"
         placeholder="123456"
         autocomplete="one-time-code"
@@ -69,7 +73,7 @@
     <template v-else>
       <FormControl
         v-model="user.first_name"
-        :label="__('First Name')"
+        :label="__('First name')"
         :placeholder="__('John')"
         autocomplete="given-name"
         class="w-full"
@@ -77,7 +81,7 @@
       />
       <FormControl
         v-model="user.last_name"
-        :label="__('Last Name')"
+        :label="__('Last name')"
         :placeholder="__('Doe')"
         autocomplete="family-name"
         class="w-full"
@@ -91,7 +95,7 @@
         route.query.step === '4'
           ? __('Verify')
           : route.query.step === '3'
-            ? __('Sign Up')
+            ? __('Sign up')
             : __('Next')
       "
       :loading="
@@ -110,20 +114,22 @@
     />
   </form>
   <div class="mt-6 text-center">
-    <router-link class="text-center text-base-medium hover:underline" :to="{ name: 'mail-login' }">
+    <a class="text-center text-base-medium hover:underline" href="/login">
       {{ __('Already have an account? Log in.') }}
-    </router-link>
+    </a>
   </div>
 </template>
 
 <script setup lang="ts">
 import { Button, ErrorMessage, FormControl } from 'frappe-ui'
-import { Icon as FeatherIcon } from 'frappe-ui/experimental'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, useMutation, useQuery, type InputOf } from '@/api'
 import { sessionStore } from '@/apps/mail/stores/session'
+import { NamedIcon } from '@/platform/named-icon'
+
+import LocalSignupForm from './LocalSignupForm.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -147,7 +153,7 @@ const settings = useQuery(api.mail.public.signupSettings)
 watch(
   () => settings.data,
   (data) => {
-    if (data && !data.allow_signup) router.replace({ name: 'mail-login' })
+    if (data && !data.allow_signup) window.location.replace('/login')
   },
 )
 const signupDomains = useQuery(api.mail.public.signupDomains)

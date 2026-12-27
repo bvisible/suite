@@ -1,3 +1,11 @@
+import { prefersLightInk } from '../utils/contrast.js'
+import {
+  BOLD_WEIGHT,
+  DEFAULT_FONT_SIZE,
+  FONT_FAMILY,
+  setTracking,
+  TEXT_WEIGHT,
+} from './constants.js'
 import type { CellFormat, ValidationRule } from './types.js'
 
 export const CHIP = {
@@ -9,29 +17,43 @@ export const CHIP = {
 }
 
 const CHIP_PALETTE = [
-  '#FCE8E6',
-  '#FEF7E0',
-  '#E6F4EA',
-  '#E8F0FE',
-  '#F3E8FD',
-  '#FEEFE3',
-  '#E4F7FB',
-  '#FDE7F3',
+  'var(--surface-red-2)',
+  'var(--surface-amber-2)',
+  'var(--surface-green-2)',
+  'var(--surface-blue-2)',
+  'var(--surface-violet-2)',
+  'var(--surface-orange-2)',
+  'var(--surface-cyan-2)',
+  'var(--surface-pink-2)',
 ]
 
 export function chipPaletteColor(i: number): string {
   return (
     CHIP_PALETTE[((i % CHIP_PALETTE.length) + CHIP_PALETTE.length) % CHIP_PALETTE.length] ??
-    '#E8F0FE'
+    'var(--surface-blue-2)'
   )
 }
 
+export function cellFontPx(fmt: CellFormat = {}): number {
+  return Math.max(8, Math.min(72, fmt.fontSize || DEFAULT_FONT_SIZE))
+}
+
+export function cellFontWeight(fmt: CellFormat = {}): number {
+  return fmt.bold ? BOLD_WEIGHT : TEXT_WEIGHT
+}
+
 export function chipFont(fmt: CellFormat = {}): string {
-  const weight = fmt.bold ? 'bold' : 'normal'
   const style = fmt.italic ? 'italic' : 'normal'
-  const px = Math.max(8, Math.min(72, fmt.fontSize || 13))
-  const family = fmt.fontFamily || 'InterVar, Inter, ui-sans-serif, system-ui, sans-serif'
-  return `${style} ${weight} ${px}px ${family}`
+  const family = fmt.fontFamily || FONT_FAMILY
+  return `${style} ${cellFontWeight(fmt)} ${cellFontPx(fmt)}px ${family}`
+}
+
+export function applyCellFont(
+  ctx: { font: string; letterSpacing?: string },
+  fmt: CellFormat = {},
+): void {
+  ctx.font = chipFont(fmt)
+  setTracking(ctx, cellFontPx(fmt))
 }
 
 export function chipColor(
@@ -47,6 +69,15 @@ export function chipColor(
   for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) >>> 0
   return chipPaletteColor(h)
 }
+
+export function chipListInk(
+  value: unknown,
+  rule?: Pick<ValidationRule, 'colors' | 'options'> | null,
+): string | undefined {
+  const light = prefersLightInk(chipColor(value, rule))
+  if (light == null) return undefined
+  return light ? 'var(--gray-50)' : 'var(--gray-950)'
+}
 interface ChipMetricsResult {
   offsetX: number
   chipW: number
@@ -59,7 +90,7 @@ export function chipMetrics(
   cellW: number,
 ): ChipMetricsResult {
   ctx.save()
-  ctx.font = chipFont(fmt ?? {})
+  applyCellFont(ctx, fmt ?? {})
   const tw = ctx.measureText(text).width
   ctx.restore()
   const chipW = Math.min(cellW - CHIP.padX * 2, CHIP.innerPad + tw + CHIP.caretW)

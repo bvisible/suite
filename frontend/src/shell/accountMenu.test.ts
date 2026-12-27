@@ -5,8 +5,9 @@ import { defineComponent, h, ref } from 'vue'
 
 import type { AreaDefinition } from '@/platform/contracts'
 import type { Session } from '@/platform/session'
+import { settingsTab, showSettings } from '@/platform/settings'
 import { shellShortcutsOpen } from '@/platform/shortcuts'
-import { accountAreas, accountSheetAreas, useAccountMenu } from '@/shell/accountMenu'
+import { accountSheetAreas, useAccountMenu } from '@/shell/accountMenu'
 
 vi.mock('frappe-ui', () => ({ ItemListRow: {}, KeyboardShortcut: {} }))
 
@@ -19,9 +20,19 @@ vi.mock('@/platform/session', () => ({
     }),
 }))
 
+const account = vi.hoisted(() => ({ data: { security_enrollment_deadline: '' } }))
+vi.mock('@/api', () => ({ api: { suite: { account: {} } }, useQuery: () => account }))
+
 const icon = defineComponent({ setup: () => () => h('span') })
 const areas: AreaDefinition[] = [
-  { id: 'home', label: () => 'Home', icon, to: '/home', loadRoutes: vi.fn() },
+  {
+    id: 'home',
+    label: () => 'Home',
+    icon,
+    to: '/home',
+    skeleton: { pane: 'page' },
+    loadRoutes: vi.fn(),
+  },
   {
     id: 'mail',
     label: () => 'Mail',
@@ -29,15 +40,17 @@ const areas: AreaDefinition[] = [
     to: '/mail',
     phonePlacement: 'account',
     menuIcon: 'lucide-mail',
+    skeleton: { pane: 'list' },
     loadRoutes: vi.fn(),
   },
   {
     id: 'people',
-    label: () => 'People',
+    label: () => 'Contacts',
     icon,
-    to: '/people',
-    placement: 'account',
-    menuIcon: 'lucide-users',
+    to: '/contacts',
+    placement: 'nested',
+    parent: 'mail',
+    skeleton: { pane: 'list' },
     loadRoutes: vi.fn(),
   },
   {
@@ -46,6 +59,7 @@ const areas: AreaDefinition[] = [
     icon,
     to: '/admin',
     placement: 'workspace',
+    skeleton: { pane: 'list' },
     loadRoutes: vi.fn(),
   },
 ]
@@ -72,25 +86,36 @@ function menuOption(options: DropdownOptions, label: string) {
 afterEach(() => {
   capabilities.value = { jmap: true, systemManager: false }
   shellShortcutsOpen.value = false
+  account.data.security_enrollment_deadline = ''
+  showSettings.value = false
 })
 
 describe('account menu', () => {
-  it('holds who is signed in, People and Keyboard shortcuts, then Log out', () => {
-    const menu = useAccountMenu(() => accountAreas(areas))
+  it('holds who is signed in and Keyboard shortcuts, then Log out', () => {
+    const menu = useAccountMenu()
 
-    expect(rows(menu.value)).toEqual([['Maya Chen'], ['People', 'Keyboard shortcuts'], ['Log out']])
-    expect(menuOption(menu.value, 'People').route).toBe('/people')
+    expect(rows(menu.value)).toEqual([['Maya Chen'], ['Keyboard shortcuts'], ['Log out']])
   })
 
   it('offers no Open Desk, even to a system manager', () => {
     capabilities.value = { jmap: true, systemManager: true }
-    const menu = useAccountMenu(() => accountAreas(areas))
+    const menu = useAccountMenu()
 
     expect(rows(menu.value).flat()).not.toContain('Open Desk')
   })
 
+  it('offers 2FA setup to someone who owes it, and opens it in Settings', () => {
+    account.data.security_enrollment_deadline = '2027-01-10T09:00:00'
+    const menu = useAccountMenu()
+
+    expect(rows(menu.value)[1]).toEqual(['Set up 2FA', 'Keyboard shortcuts'])
+    menuOption(menu.value, 'Set up 2FA').onClick?.(new Event('click'))
+
+    expect([showSettings.value, settingsTab.value]).toEqual([true, 'account.security'])
+  })
+
   it('opens the shortcuts list from Keyboard shortcuts', () => {
-    const menu = useAccountMenu(() => accountAreas(areas))
+    const menu = useAccountMenu()
     const shortcuts = menuOption(menu.value, 'Keyboard shortcuts')
 
     shortcuts.onClick?.(new Event('click'))
@@ -100,7 +125,7 @@ describe('account menu', () => {
 })
 
 describe('phone account sheet', () => {
-  it('lists the rail areas placed there on a phone, then the account areas, in registry order', () => {
-    expect(accountSheetAreas(areas).map((area) => area.label())).toEqual(['Mail', 'People'])
+  it('lists the rail areas placed there on a phone, and leaves out Contacts, which lives in Mail', () => {
+    expect(accountSheetAreas(areas).map((area) => area.label())).toEqual(['Mail'])
   })
 })

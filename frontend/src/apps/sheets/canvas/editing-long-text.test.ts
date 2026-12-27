@@ -48,9 +48,9 @@ function paint(editing: boolean) {
     lastVisRow: () => 6,
     frozenW: () => 0,
     frozenH: () => 0,
-    isFilterHidden: () => false,
     totalRows: () => 1000,
     totalCols: () => 26,
+    hiddenByHandFrom: () => false,
   })
   const values = new Map([
     [cellId(2, 2), 'a long value that spills well past its own column'],
@@ -73,6 +73,8 @@ function paint(editing: boolean) {
       pickerRect: null,
       filterRect: null,
       colDrag: null,
+      rowDrag: null,
+      fillPreview: null,
       zoom: 1,
     }),
   )
@@ -198,6 +200,7 @@ describe('closing the editor on blur', () => {
       },
       autocomplete: { update: () => {}, hide: () => {}, handleKey: () => false },
       activeCell: () => ({ r: 0, c: 0 }),
+      selectMaster: vi.fn(),
       cellRect: () => ({ x: 0, y: 0, w: 100, h: 21 }),
       formatAt: () => ({}),
       getZoom: () => 1,
@@ -208,6 +211,7 @@ describe('closing the editor on blur', () => {
       ensureVisible: () => {},
       onInput: () => {},
       onCommit: (v) => order.push('commit ' + v),
+      hasFinalValue: () => true,
       onCancel: () => {},
       leave: () => {},
       focusGrid: () => {},
@@ -217,6 +221,7 @@ describe('closing the editor on blur', () => {
     el.value = 'new'
     order.length = 0
     el.dispatchEvent(new Event('blur'))
-    expect(order).toEqual(['hide', 'commit new', 'render'])
+    editor.afterRender()
+    expect(order).toEqual(['commit new', 'render', 'hide'])
   })
 })

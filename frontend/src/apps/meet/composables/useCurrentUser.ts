@@ -1,3 +1,4 @@
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { computed, ref, type ComputedRef } from 'vue'
 
 import { session } from '@/boot/session'
@@ -17,6 +18,7 @@ export interface User {
 
 export interface CurrentUser {
   currentUser: ComputedRef<User>
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   userInitials: ComputedRef<string>
   userAvatar: ComputedRef<string>
   setCurrentUser: (user: User) => void

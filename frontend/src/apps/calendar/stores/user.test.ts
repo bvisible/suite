@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 
 import { api } from '@/api' //// Neoffice — see « who may organize ».
 import { userStore } from '@/apps/calendar/stores/user'
@@ -125,13 +125,14 @@ describe('which calendars are drawn', () => {
   const mine = row('mine', { may_write_all: 1, may_delete: 1 })
   const team = row('team')
   const holidays = row('h1', { name: 'external|h1', account: 'external' })
+  const leave = row('leave', { name: 'frappe|leave', account: 'frappe' })
 
   const drawn = () =>
     Object.fromEntries((userStore().calendars.data ?? []).map((cal) => [cal.name, cal.visible]))
 
   beforeEach(() => {
     localStorage.clear()
-    server.calendars.splice(0, Infinity, mine, team, holidays)
+    server.calendars.splice(0, Infinity, mine, team, holidays, leave)
     //// Neoffice — each test counts its own.
     server.update.mockClear()
     setActivePinia(createPinia())
@@ -140,14 +141,20 @@ describe('which calendars are drawn', () => {
   //// Neoffice — upstream starts a shared calendar unticked and keeps its tick in this browser; ours is the server's word,
   //// for every screen of the person (suite/calendar/shown.py).
   it('are the ones the server says, whoever they belong to', () => {
-    server.calendars.splice(0, Infinity, mine, team, { ...holidays, visible: 0 })
-    expect(drawn()).toEqual({ 'acc|mine': 1, 'acc|team': 1, 'external|h1': 0 })
+    server.calendars.splice(0, Infinity, mine, team, { ...holidays, visible: 0 }, leave)
+    expect(drawn()).toEqual({
+      'acc|mine': 1,
+      //// Neoffice — shown: the server's word, see above.
+      'acc|team': 1,
+      'external|h1': 0,
+      'frappe|leave': 1,
+    })
   })
 
   //// Neoffice — the ticks of before 24.12.2026, kept in the browser.
   it('tells the server, once, what this browser had hidden', () => {
     localStorage.setItem('calendar-shared-visibility', '{"acc|team":0,"external|h1":1}')
-    expect(drawn()).toEqual({ 'acc|mine': 1, 'acc|team': 0, 'external|h1': 1 })
+    expect(drawn()).toMatchObject({ 'acc|mine': 1, 'acc|team': 0, 'external|h1': 1 })
     //// Neoffice — what is hidden; a calendar is shown unless the person says otherwise.
     expect(server.update.mock.calls).toEqual([
       [expect.anything(), { account: 'acc', id: 'team', visible: false }],

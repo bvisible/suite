@@ -15,10 +15,18 @@ export interface Claim {
 }
 
 export interface CollabEndpoints {
-  open(): Promise<Answer>
+  open(sid?: string): Promise<Answer>
   pull(sinceRev: number, epoch: number): Promise<Answer>
-  push(body: Uint8Array<ArrayBuffer>, options?: { keepalive?: boolean }): Promise<Answer>
-  stage(stageId: string, pieceIndex: number, body: Uint8Array<ArrayBuffer>): Promise<Answer>
+  push(
+    body: Uint8Array<ArrayBuffer>,
+    options?: { keepalive?: boolean; compress?: boolean },
+  ): Promise<Answer>
+  stage(
+    stageId: string,
+    pieceIndex: number,
+    body: Uint8Array<ArrayBuffer>,
+    options?: { compress?: boolean },
+  ): Promise<Answer>
   session(sid: string, claim?: Claim): Promise<Answer>
   suspect(rev: number): Promise<Answer>
   render(stageId: string): Promise<Answer>
@@ -137,6 +145,7 @@ export interface CollabRoom {
   restoreVersion(version: number, edit: () => void): Promise<RestoreResult>
   loseAccess(lostAccess: LostAccess): Promise<void>
   regainAccess(mayEdit: () => boolean): Promise<void>
+  refreshAccess(mayEdit: () => boolean): Promise<void>
   isCommitted(items: readonly yjs.ID[]): boolean
 }
 

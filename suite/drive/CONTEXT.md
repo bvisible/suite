@@ -278,8 +278,11 @@ _Avoid_: Deletion, Ownership transfer, Handover
   good.
 - Creating a node gives its creator an Edit **Grant** on it, unless
   something higher already reaches them there.
-- The **Grant** nearest a node on its path decides a right. A **Deny** nearer
-  than a grant refuses the right.
+- A person holds the highest **Role** that any **Grant** on the node or on a
+  folder above it gives them, whether it names them, their group, or everyone.
+- A **Deny** cuts off the grants on the folders above it, and the grants beside
+  it that name the same or a wider audience. A grant below it, or a narrower
+  one beside it, still counts (ADR 0003).
 - A **Grant** on a **Root Node** reaches every node in its Drive Root.
 - A **Published** node is read by anyone. Nothing above Read ever reaches
   the **Public**; anything more for a visitor comes through a **Share
@@ -287,6 +290,10 @@ _Avoid_: Deletion, Ownership transfer, Handover
 - A **Share Link** is a **Grant**. There is no link without one, and
   revoking the grant ends the link.
 - A **Share Link** works for whoever holds it, signed in or not.
+- A **Share Link** never reaches a node in Trash, whether the link sits on
+  that node or on a folder above it. Its **Grant** stays, so restoring the
+  node makes the same link work again. Whoever trashed a node through a link
+  can restore it with that link; anyone else restores with their own grants.
 - A **Share Link** never lowers what a person already holds. It can only
   add.
 - A **Deny** naming a person or a group is final. No **Share Link** below
@@ -355,7 +362,8 @@ _Avoid_: Deletion, Ownership transfer, Handover
   as they age, on one ladder for every node kind.
 - A **Satellite** has no rights of its own. The node decides.
 - The Comment **Role** is enough to add a **Comment** or resolve a thread.
-  Editing or deleting one needs Edit, or being its author.
+  Only its author can edit a **Comment**. Its author or someone who can
+  share the node can delete it.
 - A **Grant Root** is where "shared with me" begins. What lies below it
   is reached through it, and never listed on its own.
 - **Content Time** changes when bytes, a body, or a title change. It does

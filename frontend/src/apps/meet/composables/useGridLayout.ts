@@ -1,10 +1,11 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useCurrentUser } from './useCurrentUser'
 import type { DisplayScreenShare, MediaState } from './useMediaState'
 
 export interface PinnedTile {
-  type: 'screenshare' | 'participant'
+  type: 'screenshare' | 'participant' | 'content'
   id: string
 }
 
@@ -13,15 +14,18 @@ export interface GridLayout {
   displayScreenShares: ComputedRef<DisplayScreenShare[]>
   pinTile: (type: PinnedTile['type'], id: string) => void
   unpinTile: (type: PinnedTile['type'], id: string) => void
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   resetGridLayout: () => void
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 let instance: GridLayout | null = null
 
 export function useGridLayout(mediaState?: MediaState): GridLayout {
   if (instance) return instance
 
   const pinnedTiles = ref<PinnedTile[]>([])
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
   const displayScreenShares = computed<DisplayScreenShare[]>(() => {
     if (!mediaState) return []
@@ -63,10 +67,12 @@ export function useGridLayout(mediaState?: MediaState): GridLayout {
   instance = {
     pinnedTiles,
     displayScreenShares,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     pinTile,
     unpinTile,
     resetGridLayout,
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
   return instance
 }

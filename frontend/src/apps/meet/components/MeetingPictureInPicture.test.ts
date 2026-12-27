@@ -1,8 +1,10 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { createApp, defineComponent, h, nextTick, provide, reactive, shallowRef } from 'vue'
 
 import { provideMeetingContext } from '../composables/useMeetingContext'
+import { provideMeetingStage } from '../composables/useMeetingStage'
 import {
   automaticPictureInPicture,
   loadMediaPreferences,
@@ -108,6 +110,7 @@ function mount(
   const mediaState = reactive({
     isCameraOn: !!options.local,
     localStream: options.local ? new TestStream([options.local]) : null,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     processedStream: null,
     screenShareStream: fromPartial<TestStream | null>(null),
     screenShareStreams: fromPartial<Record<string, TestStream>>({}),
@@ -117,6 +120,7 @@ function mount(
     [],
   )
   const remote = shallowRef(options.remote ?? null)
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const manager = {
     getRemoteAudioTrack: vi.fn(() => null),
     getRemoteVideoTrack: vi.fn(() => remote.value),
@@ -134,6 +138,7 @@ function mount(
   document.body.append(root)
   const app = createApp({
     setup() {
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       provideMeetingContext(
         fromPartial({
           participantStore,
@@ -141,6 +146,7 @@ function mount(
           gridLayout: { displayScreenShares, pinnedTiles },
         }),
       )
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       provide('sfuManager', shallowRef(manager))
       return () =>
         h(MeetingPictureInPicture, {
@@ -168,6 +174,7 @@ function mount(
     displayScreenShares,
     pinnedTiles,
     remote,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     manager,
     toggle,
     toggleCamera,
@@ -299,6 +306,7 @@ describe('MeetingPictureInPicture browser behavior', () => {
     expect(
       [...win.document.querySelectorAll('[role=status]')].map((label) => label.textContent?.trim()),
     ).toEqual(['You', 'Remote speaker'])
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     expect(win.document.querySelector('img[alt="You"]')).not.toBeNull()
     const buttons = win.document.querySelectorAll('[role=toolbar] button')
     expect([...buttons].map((button) => button.textContent)).toEqual([
@@ -351,6 +359,7 @@ describe('MeetingPictureInPicture browser behavior', () => {
     ).toEqual(['You', 'Remote speaker'])
     test.pip.close()
     await flush()
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     expect(test.manager.setPictureInPictureParticipant).toHaveBeenLastCalledWith(null)
     expect(remote.stop).not.toHaveBeenCalled()
     expect(local.stop).not.toHaveBeenCalled()
@@ -391,6 +400,7 @@ describe('MeetingPictureInPicture browser behavior', () => {
     await test.pip.open()
     expect(HTMLVideoElement.prototype.requestPictureInPicture).toHaveBeenCalledOnce()
     test.root.querySelector('video')!.dispatchEvent(new Event('leavepictureinpicture'))
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     expect(test.manager.setPictureInPictureParticipant).toHaveBeenLastCalledWith(null)
     await test.pip.open()
     expect(HTMLVideoElement.prototype.requestPictureInPicture).toHaveBeenCalledTimes(2)
@@ -549,6 +559,7 @@ describe('PiP denial and teardown regressions', () => {
     await test.pip.open()
     await flush()
     expect(test.root.textContent).toContain('Could not open picture-in-picture')
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     expect(test.manager.setPictureInPictureParticipant).not.toHaveBeenCalledWith('remote')
     test.state.active = false
     await flush()
@@ -575,9 +586,91 @@ describe('PiP denial and teardown regressions', () => {
     expect(win.close).toHaveBeenCalledOnce()
     expect(handlers.get('enterpictureinpicture')).toBeNull()
     expect(vi.getTimerCount()).toBe(0)
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     expect(test.manager.setPictureInPictureParticipant).toHaveBeenLastCalledWith(null)
     callback()
     await flush()
     expect(requestWindow).toHaveBeenCalledOnce()
+  })
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+
+  it('tracks active and pinned speakers on the Flock MeetingStage path', async () => {
+    const win = fakeWindow()
+    const requestWindow = vi.fn().mockResolvedValue(win)
+    vi.stubGlobal('documentPictureInPicture', { requestWindow })
+    const localVideo = track('local-flock')
+    const remoteVideo = track('remote-flock')
+    const activeSpeakerIds = shallowRef<string[]>(['alice'])
+    const pinnedTiles = shallowRef<{ type: 'participant' | 'screenshare'; id: string }[]>([])
+    const setPipParticipant = vi.fn()
+    let pip!: { open: () => Promise<void>; close: () => void }
+    const root = document.createElement('div')
+    document.body.append(root)
+    const app = createApp({
+      setup() {
+        provideMeetingStage(
+          fromPartial({
+            local: shallowRef({ user_id: 'self', full_name: 'Me' }),
+            cameraOn: shallowRef(true),
+            micOn: shallowRef(true),
+            participants: shallowRef({
+              alice: {
+                user_id: 'alice',
+                user_name: 'Alice',
+                video_enabled: true,
+                audio_enabled: true,
+              },
+              bob: { user_id: 'bob', user_name: 'Bob', video_enabled: false, audio_enabled: false },
+            }),
+            activeSpeakerIds,
+            grid: {
+              pinnedTiles,
+              displayScreenShares: shallowRef([]),
+            },
+            tracks: {
+              localVideo: () => localVideo,
+              localAudio: () => null,
+              remoteVideo: (id: string) => (id === 'alice' ? remoteVideo : null),
+              remoteAudio: () => null,
+              screenVideo: () => null,
+            },
+            setPictureInPictureParticipant: setPipParticipant,
+          }),
+        )
+        return () =>
+          h(MeetingPictureInPicture, {
+            active: true,
+            micOn: true,
+            cameraOn: true,
+            ref: (value: unknown) => {
+              if (value) pip = fromPartial<typeof pip>(value)
+            },
+          })
+      },
+    })
+    app.mount(root)
+    apps.push(app)
+
+    await pip.open()
+    await flush()
+    expect(
+      [...win.document.querySelectorAll('[role=status]')].map((label) => label.textContent?.trim()),
+    ).toEqual(['You', 'Alice'])
+    expect(videoStream(win.document.querySelectorAll('video')[1]).getVideoTracks()).toEqual([
+      remoteVideo,
+    ])
+    expect(setPipParticipant).toHaveBeenLastCalledWith('alice')
+
+    pinnedTiles.value = [{ type: 'participant', id: 'bob' }]
+    await vi.advanceTimersByTimeAsync(500)
+    await flush()
+    expect(
+      [...win.document.querySelectorAll('[role=status]')].map((label) => label.textContent?.trim()),
+    ).toEqual(['You', 'Bob'])
+    expect(setPipParticipant).toHaveBeenLastCalledWith('bob')
+
+    pip.close()
+    await flush()
+    expect(setPipParticipant).toHaveBeenLastCalledWith(null)
   })
 })

@@ -8,25 +8,29 @@
     >
       <FilesPanel :drag="dragOn" />
     </AreaSidebar>
-    <PageHeader>
+    <PageHeader v-if="!locked || (narrow && signedIn)">
       <div class="flex w-full items-center justify-between gap-3">
-        <Breadcrumbs
-          v-if="!narrow"
-          :items="breadcrumbs"
-          :data-drop-crumbs="dragOn ? '' : undefined"
-          :class="
-            dragOn &&
-            '[&_a:has([data-drop-over])]:!bg-surface-blue-2 [&_a:has([data-drop-over])]:ring-1 [&_a:has([data-drop-over])]:ring-inset [&_a:has([data-drop-over])]:ring-outline-blue-3'
-          "
-        >
-          <template v-if="dragOn" #prefix="{ item }">
-            <span
-              v-if="typeof item.node === 'string'"
-              :data-drop-target="item.node"
-              :data-drop-over="dragOn.accepts(item.node) || undefined"
-            />
-          </template>
-        </Breadcrumbs>
+        <div v-if="!narrow" class="flex min-w-0 items-center gap-2">
+          <Breadcrumbs
+            :items="breadcrumbs"
+            :data-drop-crumbs="dragOn ? '' : undefined"
+            :class="
+              dragOn &&
+              '[&_a:has([data-drop-over])]:!bg-surface-blue-2 [&_a:has([data-drop-over])]:ring-1 [&_a:has([data-drop-over])]:ring-inset [&_a:has([data-drop-over])]:ring-outline-blue-3'
+            "
+          >
+            <template v-if="dragOn" #prefix="{ item }">
+              <span
+                v-if="typeof item.node === 'string'"
+                :data-drop-target="item.node"
+                :data-drop-over="dragOn.accepts(item.node) || undefined"
+              />
+            </template>
+          </Breadcrumbs>
+          <span v-if="fromLink" class="shrink-0 text-sm text-ink-gray-5">{{
+            __('Opened from a link')
+          }}</span>
+        </div>
         <div v-else class="flex min-w-0 items-center gap-2">
           <PageHeaderBackButton v-if="folderParent" :route="folderParent" class="shrink-0" />
           <h1 class="min-w-0 truncate">
@@ -42,7 +46,15 @@
             <PageHeaderTitle v-else :title="destinationLabel" />
           </h1>
         </div>
-        <Dropdown v-if="canCreate || newPending" :options="newOptions" align="end">
+        <Button
+          v-if="recentTypeCreator"
+          variant="subtle"
+          :label="__('New')"
+          :loading="recentCreation.isPending"
+          class="shrink-0"
+          @click="createFromRecent"
+        />
+        <Dropdown v-else-if="canCreate || newPending" :options="newOptions" align="end">
           <Button
             variant="subtle"
             :label="__('New')"
@@ -292,7 +304,13 @@ import {
   useQuery,
   type InfiniteQueryState,
 } from '@/api'
-import { driveNodeRoute, newDocumentRoute, useDriveDialogs } from '@/apps/drive'
+import {
+  driveNodeRoute,
+  newDocumentRoute,
+  useDriveDialogs,
+  useDriveDocumentCreation,
+} from '@/apps/drive'
+import { driveLinks } from '@/apps/drive/client/links'
 import {
   createDocument,
   folderOf,
@@ -328,6 +346,7 @@ import { downloadItems } from '../features/downloads'
 import type { DraggedItems } from '../features/dragMove'
 import { emptyState, type FilesDestination } from '../features/emptyState'
 import FilesListing from '../features/FilesListing.vue'
+import { hasFolderToPick } from '../features/folderPicker'
 import FolderPicker from '../features/FolderPicker.vue'
 import { folderTrail, type FolderTrail } from '../features/folderTrail'
 import { heldWhileRearranging, withCreatedRows } from '../features/heldRows'
@@ -369,6 +388,7 @@ import {
 import TemplatePicker from '../features/TemplatePicker.vue'
 import { useTrashActions } from '../features/trash/useTrashActions'
 import {
+  documentDoctypeOf,
   offeredTypes,
   typeNouns,
   typeQuery,
@@ -389,6 +409,7 @@ import {
   LOCATION_LABELS,
   locationLabel,
   locationTitle,
+  openedFromLink,
   rootPath,
   trashLocation,
 } from '../internal/locations'
@@ -396,6 +417,7 @@ import { slugify } from '../internal/slugify'
 //// Neoffice — « Give a task » in a row's menu
 import { tasksDoor } from '../internal/tasksDoor'
 import FilesPanel from './FilesPanel.vue'
+import { missingRootRedirect } from './missingRoot'
 
 type Destination = FilesDestination
 
@@ -409,6 +431,7 @@ const session = useSession()
 const { workspaceName } = useWorkspace()
 const signedIn = computed(() => session.status.value === 'authenticated')
 const discovered = useQuery(api.drive.roots.list, () => (signedIn.value ? {} : false))
+const canPickFolder = computed(() => hasFolderToPick(discovered.data ?? bootRoots()))
 const presentationVersion = ref(0)
 const picked = useListingSelection(() => listing.rows.map((row) => row.name))
 const searchText = ref(String(route.query.q ?? ''))
@@ -458,7 +481,7 @@ const inOwnSpace = computed(() => {
   if (props.destination === 'personal') return true
   if (props.destination !== 'folder') return false
   const root = trail.value?.[0]?.name
-  return !root || root === discovered.data?.personal.node
+  return !root || root === discovered.data?.personal?.node
 })
 const listedSort = computed<FilesSort>(() => {
   const { sort } = userPresentation.value
@@ -483,10 +506,25 @@ const parentId = computed(() =>
     ? String(route.params.node ?? '')
     : (rootLocation.value?.node ?? ''),
 )
+let openedThroughLink = false
+watch(
+  parentId,
+  (node) => {
+    openedThroughLink = !!node && driveLinks.linkFor(node) !== null
+  },
+  { immediate: true },
+)
 const detail = useQuery(api.drive.nodes.get, () =>
   parentId.value && concreteDestination.value
     ? { node: parentId.value, expand: 'access,breadcrumbs' }
     : false,
+)
+const fromLink = computed(
+  () =>
+    signedIn.value &&
+    props.destination === 'folder' &&
+    !!detail.data &&
+    openedFromLink(detail.data, knownRoots.value),
 )
 const locked = computed(
   () => isDriveLocked(detail.error) || (concreteDestination.value && isDriveLocked(listing.error)),
@@ -629,7 +667,7 @@ const trashRoot = computed(() => {
   return (
     (route.query.root === 'organization'
       ? knownRoots.value?.organization?.node
-      : knownRoots.value?.personal.node) ?? null
+      : knownRoots.value?.personal?.node) ?? null
   )
 })
 const childListing = useInfiniteQuery(api.drive.nodes.children, () =>
@@ -747,6 +785,20 @@ const paneDrop = drop.zone(
     },
 )
 const canCreate = computed(() => concreteDestination.value && !!uploadTargetOf(detail.data))
+const recentCreation = useDriveDocumentCreation()
+const recentTypeCreator = computed(() => {
+  if (props.destination !== 'recent' || isSearching.value || !signedIn.value) return null
+  if (listingTypes.value.length !== 1 || !recentCreation.canCreate) return null
+  const doctype = documentDoctypeOf(listingTypes.value[0].value)
+  return documentTypes.find((definition) => definition.contentDoctype === doctype) ?? null
+})
+async function createFromRecent() {
+  const definition = recentTypeCreator.value
+  if (!definition || recentCreation.isPending) return
+  void definition.loadOpeningEditor?.()
+  const node = await recentCreation.run({ content_doctype: definition.contentDoctype })
+  if (node) await router.push(newDocumentRoute(node))
+}
 const newPending = computed(
   () => concreteDestination.value && !detail.data && detail.status === 'pending',
 )
@@ -833,6 +885,16 @@ watch(
   },
 )
 watch(
+  () => [props.destination, discovered.data, route.query.root] as const,
+  ([destination, roots, trashTab]) => {
+    if (destination !== 'personal' && destination !== 'organization' && destination !== 'trash')
+      return
+    const to = missingRootRedirect(destination, roots ?? null, trashTab)
+    if (to) void router.replace(to)
+  },
+  { immediate: true },
+)
+watch(
   () => [props.destination, String(route.params.node ?? ''), discovered.data] as const,
   ([destination, id]) => {
     const root = destination === 'folder' ? rootPath(id, discovered.data) : null
@@ -882,14 +944,19 @@ watch(
         !isDriveLocked(error) &&
         [401, 403, 404, 410].includes(error.status),
     )
-    if (guestFrame && refused) guestFrame.requireSignIn()
+    if (!guestFrame || !refused) return
+    if (openedThroughLink) guestFrame.reportUnavailableLink()
+    else guestFrame.requireSignIn()
   },
 )
 
 const arrangeable = computed(() => concreteDestination.value && !isSearching.value)
-const dateColumn = computed<FilesDateColumn>(() =>
-  props.destination === 'recent' && !isSearching.value ? 'opened' : 'modified',
-)
+const dateColumn = computed<FilesDateColumn>(() => {
+  if (isSearching.value) return 'modified'
+  if (props.destination === 'recent') return 'opened'
+  if (props.destination === 'trash') return 'trashed'
+  return 'modified'
+})
 const offeredColumns = computed(() => FILES_COLUMNS.filter(isOfferedColumn))
 function isOfferedColumn(column: string) {
   if (column === 'owner') return !inOwnSpace.value
@@ -991,7 +1058,12 @@ const moreOptions = computed<DropdownItem[]>(() => [
       ]),
 ])
 const bulkActions = computed(() => {
-  const allow = (action: keyof NodeActions) => allAllow(selectedRows.value, action, signedIn.value)
+  const rows = selectedRows.value
+  const allow = (action: keyof NodeActions) => allAllow(rows, action, signedIn.value)
+  const offered = (action: keyof NodeActions) =>
+    rows.length
+      ? allow(action)
+      : listing.rows.some((row) => nodeActions(row, signedIn.value)[action])
   return trashActions.value
     ? [
         {
@@ -1009,46 +1081,52 @@ const bulkActions = computed(() => {
         },
       ]
     : [
-        {
-          key: 'move',
-          label: 'Move',
-          icon: 'lucide-folder-input',
-          disabled: !allow('move'),
-          onClick: beginBulkMove,
-        },
+        ...(offered('move') && canPickFolder.value
+          ? [
+              {
+                key: 'move',
+                label: 'Move',
+                icon: 'lucide-folder-input',
+                disabled: !allow('move'),
+                onClick: beginBulkMove,
+              },
+            ]
+          : []),
         {
           label: __('Download'),
           icon: 'lucide-download',
           disabled: !allow('download'),
-          onClick: () => downloadItems(selectedRows.value),
+          onClick: () => downloadItems(rows),
         },
         ...(signedIn.value
           ? [
               {
                 label:
-                  selectedRows.value.length && selectedRows.value.every((row) => row.favourite)
-                    ? __('Unstar')
-                    : __('Star'),
+                  rows.length && rows.every((row) => row.favourite) ? __('Unstar') : __('Star'),
                 icon: 'lucide-star',
                 disabled: !allow('star'),
-                onClick: () => starRows(selectedRows.value),
+                onClick: () => starRows(rows),
               },
             ]
           : []),
-        {
-          key: 'trash',
-          label: 'Move to trash',
-          icon: 'lucide-trash-2',
-          disabled: !allow('trash'),
-          onClick: runBulkTrash,
-        },
+        ...(offered('trash')
+          ? [
+              {
+                key: 'trash',
+                label: 'Move to trash',
+                icon: 'lucide-trash-2',
+                disabled: !allow('trash'),
+                onClick: runBulkTrash,
+              },
+            ]
+          : []),
         ...(recentActions.value
           ? [
               {
                 label: 'Remove from Recent',
                 icon: 'lucide-list-x',
-                disabled: clearRecentMutation.isPending || !selectedRows.value.length,
-                onClick: () => removeFromRecent(selectedRows.value),
+                disabled: clearRecentMutation.isPending || !rows.length,
+                onClick: () => removeFromRecent(rows),
               },
             ]
           : []),
@@ -1456,6 +1534,20 @@ function rowMenuOptions(row: DriveNode): DropdownItem[] {
   const can = nodeActions(row, signedIn.value)
   const groups: { group: string; hideLabel: true; options: DropdownActionOption[] }[] = [
     {
+      group: 'Restore',
+      hideLabel: true,
+      options: can.restore
+        ? [
+            {
+              key: 'restore',
+              label: __('Restore'),
+              icon: 'lucide-undo-2',
+              onClick: () => trash.restore([itemOf(row)]),
+            },
+          ]
+        : [],
+    },
+    {
       group: 'Open',
       hideLabel: true,
       options: [
@@ -1534,7 +1626,7 @@ function rowMenuOptions(row: DriveNode): DropdownItem[] {
               },
             ]
           : []),
-        ...(can.move
+        ...(can.move && canPickFolder.value
           ? [
               {
                 label: 'Move',
@@ -1543,7 +1635,7 @@ function rowMenuOptions(row: DriveNode): DropdownItem[] {
               },
             ]
           : []),
-        ...(can.copy
+        ...(can.copy && canPickFolder.value
           ? [{ label: 'Make a copy', icon: 'lucide-copy', onClick: () => beginPicker(row, 'copy') }]
           : []),
         ...(can.star
@@ -1593,16 +1685,6 @@ function rowMenuOptions(row: DriveNode): DropdownItem[] {
                 icon: 'lucide-trash-2',
                 theme: 'red' as const,
                 onClick: () => trashRow(row),
-              },
-            ]
-          : []),
-        ...(can.restore
-          ? [
-              {
-                key: 'restore',
-                label: 'Restore',
-                icon: 'lucide-undo-2',
-                onClick: () => trash.restore([itemOf(row)]),
               },
             ]
           : []),

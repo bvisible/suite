@@ -11,8 +11,13 @@ export function useSheetTabs({
   showInput,
   refreshActiveFormat,
   onSwitch,
+  isLoading,
+  shareCursor,
+  returnTo,
+  settled,
 }) {
   const sheetNames = ref(names())
+  const _added = new Set()
 
   const _viewBySheet = {}
 
@@ -23,24 +28,37 @@ export function useSheetTabs({
     if (snap) _viewBySheet[cs] = snap
   }
 
-  function _applyViewFor(name) {
+  function _applyViewFor(name, opts) {
     const grid = getGrid()
     if (!grid) return
-    grid.viewRestore?.(_viewBySheet[name] || {})
+    grid.viewRestore?.(_viewBySheet[name] || {}, opts)
+  }
+
+  function _selection() {
+    return JSON.stringify(getGrid()?.getSelection?.() ?? null)
+  }
+
+  function _isMoved() {
+    const { r0, c0, r1, c1 } = getGrid()?.getSelection?.() ?? {}
+    return !!(r0 || c0 || r1 || c1)
   }
 
   function switchSheet(name, { preserveEdit = false } = {}) {
     _captureCurrentView()
-    getGrid()?.clearAll()
+    getGrid()?.clearAll({ keepEdit: preserveEdit })
     currentSheet.value = name
-    _applyViewFor(name)
+    const isKeeping = !preserveEdit && !!isLoading?.()
+    const was = _selection()
+    _applyViewFor(name, isKeeping ? { sameSheet: true } : undefined)
     if (!preserveEdit) {
-      activeCell.value = 'A1'
-      showInput('A1')
-      getGrid()?.moveTo(0, 0)
+      const kept = isKeeping ? getGrid()?.getActiveCell() : null
+      activeCell.value = kept || 'A1'
+      showInput(kept || 'A1')
+      if (!kept) getGrid()?.moveTo(0, 0)
     }
     refreshActiveFormat()
     onSwitch?.()
+    if (isKeeping && _selection() === was && _isMoved()) shareCursor?.()
   }
 
   function _freeName(name, from) {
@@ -50,11 +68,21 @@ export function useSheetTabs({
     return name(n)
   }
 
+  function _keepUntilSettled(name) {
+    if (!settled) return
+    _added.add(name)
+    void settled().then(() => {
+      _added.delete(name)
+      syncNames()
+    })
+  }
+
   function addSheet(name) {
     name = name || _freeName((n) => `Sheet${n}`, sheetNames.value.length + 1)
     run('addSheet', { name })
     sheetNames.value = [...sheetNames.value, name]
     switchSheet(name)
+    _keepUntilSettled(name)
     return name
   }
 
@@ -71,7 +99,10 @@ export function useSheetTabs({
     formats?.renameSheet(oldName, newName)
     extras.forEach((e) => e?.renameSheet?.(oldName, newName))
     sheetNames.value = sheetNames.value.map((n) => (n === oldName ? newName : n))
-    if (currentSheet.value === oldName) currentSheet.value = newName
+    if (currentSheet.value === oldName) {
+      currentSheet.value = newName
+      _keepUntilSettled(newName)
+    }
     return true
   }
 
@@ -87,6 +118,7 @@ export function useSheetTabs({
     const at = sheetNames.value.indexOf(srcName) + 1
     sheetNames.value = [...sheetNames.value.slice(0, at), copy, ...sheetNames.value.slice(at)]
     switchSheet(copy)
+    _keepUntilSettled(copy)
     return copy
   }
 
@@ -100,6 +132,13 @@ export function useSheetTabs({
     sheetNames.value = sheetNames.value.filter((n) => n !== name)
     if (wasCurrent) switchSheet(sheetNames.value[0])
     return true
+  }
+
+  function clearLooks(name) {
+    delete _viewBySheet[name]
+    formats?.clearSheet(name)
+    extras.forEach((e) => e?.deleteSheet?.(name))
+    if (name === currentSheet.value) _applyViewFor(name, { sameSheet: true })
   }
 
   function reorderSheets(orderedNames) {
@@ -117,8 +156,13 @@ export function useSheetTabs({
   }
 
   function syncNames() {
-    sheetNames.value = names()
-    if (!sheetNames.value.includes(currentSheet.value)) switchSheet(sheetNames.value[0])
+    const next = names()
+    if (_added.has(currentSheet.value) && !next.includes(currentSheet.value)) return
+    sheetNames.value = next
+    if (!sheetNames.value.includes(currentSheet.value)) {
+      const back = returnTo?.(currentSheet.value)
+      switchSheet(back && sheetNames.value.includes(back) ? back : sheetNames.value[0])
+    } else if (isLoading?.() && _isMoved()) shareCursor?.()
   }
 
   function viewSnapshot() {
@@ -130,7 +174,7 @@ export function useSheetTabs({
     for (const k of Object.keys(_viewBySheet)) delete _viewBySheet[k]
     const active = currentSheet.value
     if (!snap) {
-      _applyViewFor(active)
+      _applyViewFor(active, { sameSheet: true, keepFits: true, keepFilter: true })
       return
     }
     const isLegacy = 'colW' in snap || 'rowH' in snap || 'freezeRows' in snap
@@ -139,7 +183,7 @@ export function useSheetTabs({
     } else {
       Object.assign(_viewBySheet, JSON.parse(JSON.stringify(snap)))
     }
-    _applyViewFor(active)
+    _applyViewFor(active, { sameSheet: true, keepFits: true, keepFilter: true })
   }
 
   return {
@@ -150,6 +194,7 @@ export function useSheetTabs({
     renameSheet,
     duplicateSheet,
     deleteSheet,
+    clearLooks,
     reorderSheets,
     syncNames,
     viewSnapshot,

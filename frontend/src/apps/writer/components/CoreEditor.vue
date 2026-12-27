@@ -8,7 +8,7 @@
         <DocumentTabs v-if="editor && !hasCover()" :editor :editable="!!editable" />
         <div class="relative flex flex-1 min-h-0 min-w-0">
           <div
-            v-show="!hasCover()"
+            v-show="!hasCover() && isEditorSetUp"
             id="editor-scroll-container"
             class="relative flex-1 min-w-0 overflow-y-auto overflow-x-hidden"
           >
@@ -69,6 +69,7 @@ import {
   computed,
   inject,
   onBeforeUnmount,
+  onMounted,
   provide,
   ref,
   useSlots,
@@ -80,6 +81,7 @@ import { hasDefaultDocumentTitle, useDriveDialogs } from '@/apps/drive'
 import { uploadMedia } from '@/apps/writer/drive'
 import { writerEditorExtensions } from '@/apps/writer/editor-extensions'
 import emitter from '@/apps/writer/emitter'
+import { DRIVE_FILE_URL } from '@/apps/writer/extensions/drive-files'
 import { DOCUMENT_MEDIA } from '@/apps/writer/extensions/drive-media'
 import { currentTabHTML } from '@/apps/writer/extensions/tabs'
 import { RENAME_DOCUMENT } from '@/apps/writer/renameDocument'
@@ -135,6 +137,11 @@ function hasCover() {
   return !!slots.cover
 }
 
+const isEditorSetUp = ref(false)
+onMounted(() => {
+  isEditorSetUp.value = true
+})
+
 const localContent = ref(props.rawContent ?? '')
 
 watch(
@@ -148,7 +155,8 @@ watch(
 const textEditor = useTemplateRef('textEditor')
 const editor = computed(() => textEditor.value?.editor)
 provide('editor', editor)
-defineExpose({ editor })
+const uploading = ref(0)
+defineExpose({ editor, uploading })
 
 const anchors = ref<unknown[]>([])
 
@@ -184,6 +192,7 @@ const writerEditorOptions = {
   },
   scrollParent: () => scrollParent.value!,
   media: inject(DOCUMENT_MEDIA, null),
+  driveFileUrl: inject(DRIVE_FILE_URL, null),
   mentionMenu: MentionMenu,
   pickDriveFile: async () => {
     const file = await driveDialogs.pickFile({
@@ -200,8 +209,13 @@ const gridStyle = computed(() => editorColumns())
 
 const editorStyle = computed(() => editorTextStyle(props.settings))
 
-function uploadFunction(file: File, options?: Parameters<typeof uploadMedia>[2]) {
-  return uploadMedia(props.file.doc.name, file, options)
+async function uploadFunction(file: File, options?: Parameters<typeof uploadMedia>[2]) {
+  uploading.value++
+  try {
+    return await uploadMedia(props.file.doc.name, file, options)
+  } finally {
+    setTimeout(() => uploading.value--)
+  }
 }
 
 function onBackgroundClick(event: MouseEvent) {
@@ -243,7 +257,7 @@ function addComment() {
     return props.commentOnSelection()
   }
 
-  toast.warning(__("New comments aren't supported on this doc"), { duration: 1 })
+  toast.warning(__("New comments aren't supported on this doc"), { duration: 1000 })
 }
 
 function manualSave(func?: () => void) {
@@ -282,8 +296,10 @@ onBeforeUnmount(() => {
 
 <style>
 @import url('@/apps/writer/styles/editor.css');
+</style>
 
-iframe {
+<style scoped>
+:deep(.ProseMirror iframe) {
   border: 1px solid var(--surface-gray-4) !important;
 }
 </style>

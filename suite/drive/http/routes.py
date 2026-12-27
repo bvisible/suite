@@ -198,7 +198,7 @@ def node_create(
     return shapes.node_shape(node_core.stored(created))
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_get(node: Given = None, expand: Given = None) -> shapes.NodeShape:
     """Answer one readable node, with the expansions the caller asked for."""
@@ -260,7 +260,7 @@ def node_patch(
     )
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_move_preview(node: Given = None, parent_node: Given = None) -> shapes.MovePreviewShape:
     """Answer who moving one node into `parent_node` would give access to (UF §5.7).
@@ -288,7 +288,7 @@ def node_purge(node: Given = None) -> shapes.Count:
     return {"count": node_core.purge(_principals(), shapes.required_text(node, "node"))}
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_children(
     node: Given = None,
@@ -373,7 +373,7 @@ def download_start(nodes: Given = None) -> shapes.DownloadShape:
     return shapes.download_shape(downloads.start(_principals(), shapes.identifiers(nodes, "nodes")))
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def download_get(download: Given = None) -> shapes.DownloadShape:
     """Answer one of the caller's downloads, for the page that polls a Page download."""
@@ -544,7 +544,7 @@ def node_get_content(node: Given = None, format: Given = None, download: Given =
     raise DriveConflict(_("This Drive node has no content to send"))
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_content_url(node: Given = None, download: Given = None) -> shapes.ContentUrl:
     """Answer the signed URL `node_get_content` would redirect to, for one readable file.
@@ -579,7 +579,7 @@ def _disposition_names(filename: str) -> dict:
     return {"filename": cleaned}
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_media(node: Given = None) -> dict:
     """List one readable document's media with signed 15-minute URLs (§6.8)."""
@@ -672,6 +672,19 @@ def upload_finish(
     return shapes.node_shape(node_core.stored(node))
 
 
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=300, seconds=60, user_based=True)
+@_route
+def upload_from_file(parent_node: Given = None, file: Given = None) -> dict:
+    """Move one private File the caller uploaded into a new file below `parent_node`."""
+    node = upload_core.from_file(
+        _principals(),
+        shapes.required_text(parent_node, "parent_node"),
+        shapes.required_text(file, "file"),
+    )
+    return shapes.node_shape(node_core.stored(node))
+
+
 def _chunk_bytes() -> bytes:
     """Read one chunk body without buffering more than Drive allows.
 
@@ -746,8 +759,10 @@ def node_grants(node: Given = None, principal: Given = None, inherited: Given = 
     """Answer one node's local grants, and optionally one explanation (§11.2).
 
     `?inherited=1` adds every live grant on an ancestor, each with the node it
-    sits on and that node's title, nearest ancestor first. The share dialog
-    shows them under "From <folder>" (issue 44, D19).
+    sits on and that node's title, nearest ancestor first. `access` comes with
+    it: the role each person, group and `$` principal in the two lists really
+    holds here, and where it comes from. The share dialog shows that role
+    (issue 44, D19).
 
     `owner` is the person whose Personal root holds the node, or null in the
     Shared root. The dialog lists them first, as Owner, with nothing to
@@ -887,7 +902,7 @@ def node_delete_grant(node: Given = None, principal: Given = None, below: Given 
 
     `?below=1` is `revoke_below`, the eviction the creator grant makes
     necessary (§4.5): a creator grant sits under the folder being revoked at,
-    and nearest-wins would keep it alive. The count is the rows removed, the
+    and would keep giving access there. The count is the rows removed, the
     row here included.
     """
     principals = _principals()
@@ -1046,7 +1061,7 @@ def view_clear_recents(nodes: Given = None) -> shapes.Count:
     return {"count": activity_core.clear_recents(_principals(), named)}
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_versions(node: Given = None, limit: Given = None, cursor: Given = None) -> dict:
     """Page one readable node's version history, newest sequence first."""
@@ -1125,7 +1140,7 @@ def node_version_delete(node: Given = None, seq: Given = None) -> shapes.Count:
     return {"count": 1}
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_version_content(node: Given = None, seq: Given = None) -> Response:
     """Redirect to one version's bytes behind a short-lived signature (§6.8).
@@ -1164,7 +1179,7 @@ def node_version_restore(node: Given = None, seq: Given = None) -> shapes.Versio
     return shapes.version_shape(versions.get_version(principals, wanted, captured))
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_threads(node: Given = None, resolved: Given = None) -> dict:
     """List one readable document's comment threads and their comments."""
@@ -1265,7 +1280,7 @@ def thread_comment_create(
 @rate_limit(limit=120, seconds=60, user_based=True)
 @_route
 def comment_patch(comment: Given = None, text: Given = None) -> shapes.CommentShape:
-    """Rewrite one comment's body. EDIT on the node, or being its author."""
+    """Rewrite one comment's body as its author."""
     return shapes.comment_shape(
         comments.edit_comment(
             _principals(),
@@ -1279,12 +1294,12 @@ def comment_patch(comment: Given = None, text: Given = None) -> shapes.CommentSh
 @rate_limit(limit=120, seconds=60, user_based=True)
 @_route
 def comment_delete(comment: Given = None) -> shapes.Count:
-    """Delete one comment. EDIT on the node, or being its author."""
+    """Delete one comment as its author or someone who may share the document."""
     comments.delete_comment(_principals(), shapes.required_text(comment, "comment"))
     return {"count": 1}
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 @_route
 def node_activity(node: Given = None, limit: Given = None, cursor: Given = None) -> dict:
     """Page one readable node's history, newest first (§9.4). A Guest is refused with a Drive error."""
@@ -1417,7 +1432,9 @@ def webdav_get() -> shapes.WebdavHidden | shapes.WebdavOff | shapes.WebdavConnec
     return webdav_settings.webdav_access()
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+@frappe.whitelist(
+    allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], rate_limit=None
+)
 @_route
 def unknown() -> None:
     """Answer any unclaimed address under the prefix in the envelope it expects.

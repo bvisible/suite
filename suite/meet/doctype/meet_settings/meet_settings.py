@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from frappe.model.document import Document
 
+from suite.meet import flock
+
 
 class MeetSettings(Document):
     # begin: auto-generated types
@@ -18,8 +20,15 @@ class MeetSettings(Document):
         from frappe.types import DF
 
         allow_guest: DF.Check
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         codec_strategy: DF.Literal["svc", "simulcast"]
         enable_recording: DF.Check
+        flock_connection_source: DF.Data | None
+        flock_project: DF.Data | None
+        flock_secret: DF.Password | None
+        flock_url: DF.Data | None
+        flock_webhook_secret: DF.Password | None
     # end: auto-generated types
 
-    pass
+    def validate(self) -> None:
+        flock.keep_connection(self)

@@ -1,6 +1,15 @@
 import { getTextWrap, lineHeightFor, wrapLines } from '../utils/text-wrap.js'
-import { chipFont } from './chip-geometry.js'
-import { COLORS, FRAME_W, GRID_LINE, ROW_HEADER_W } from './constants.js'
+import { applyCellFont, cellFontPx, cellFontWeight, chipFont } from './chip-geometry.js'
+import {
+  ACTIVE_W,
+  COLORS,
+  DEFAULT_FONT_SIZE,
+  FONT_FAMILY,
+  GRID_LINE,
+  OUTLINE_W,
+  ROW_HEADER_W,
+  trackingPx,
+} from './constants.js'
 import type { EditorFormat, EditorOverlay } from './input/editor.js'
 import { inkFor, textAlignOf } from './painters/cell-text-style.js'
 import { cellMidY, centredBaseline, firstLineMid } from './painters/text-anchor.js'
@@ -36,11 +45,11 @@ export function createOverlay(parent: HTMLElement): Overlay {
     'position:absolute',
     'display:none',
     'box-sizing:border-box',
-    `border:${FRAME_W}px solid ${COLORS.selBorder}`,
+    `border:${ACTIVE_W}px solid ${COLORS.selBorder}`,
     'background:var(--surface-base, #FFFFFF)',
     'padding:0 4px',
-    'font-size:13px',
-    'font-family:InterVar,Inter,ui-sans-serif,system-ui,sans-serif',
+    `font-size:${DEFAULT_FONT_SIZE}px`,
+    `font-family:${FONT_FAMILY}`,
     'font-feature-settings:inherit',
     'font-optical-sizing:inherit',
     'letter-spacing:0',
@@ -52,13 +61,14 @@ export function createOverlay(parent: HTMLElement): Overlay {
     'overflow:hidden',
     '-webkit-appearance:none',
     'appearance:none',
-    'z-index:10',
+    'z-index:var(--sn-z-grid-editor)',
   ].join(';')
   parent.appendChild(el)
 
   let baseH = 0
-  let borderW = FRAME_W
-  let usedBorder = FRAME_W
+  let borderW = ACTIVE_W
+  let usedBorder = ACTIVE_W
+  let span = OUTLINE_W
   let measureCtx: OffscreenCanvasRenderingContext2D | null | undefined
   let box: Box | null = null
   let openLines = 1
@@ -79,27 +89,32 @@ export function createOverlay(parent: HTMLElement): Overlay {
   }
 
   function _layout({ x, y, w, h, fmt, zoom }: Box): void {
-    borderW = FRAME_W * zoom
-    const outer = GRID_LINE * zoom - borderW / 2
+    borderW = ACTIVE_W * zoom
+    span = OUTLINE_W * zoom
+    const outer = (GRID_LINE - OUTLINE_W / 2) * zoom
     el.style.left = x * zoom + outer + 'px'
     el.style.top = y * zoom + outer + 'px'
-    el.style.width = w * zoom + borderW + 'px'
-    el.style.height = h * zoom + borderW + 'px'
+    el.style.width = w * zoom + span + 'px'
+    el.style.height = h * zoom + span + 'px'
     el.style.borderWidth = borderW + 'px'
     usedBorder = parseFloat(getComputedStyle(el).borderTopWidth) || borderW
     const inner = outer + usedBorder
-    const innerRight = -outer - borderW + usedBorder
-    el.style.paddingLeft = (4 + (fmt.insetLeft || 0)) * zoom - inner + 'px'
-    el.style.paddingRight = (4 + (fmt.insetRight || 0)) * zoom - innerRight + 'px'
-    el.style.fontWeight = fmt.bold ? 'bold' : 'normal'
+    const innerRight = -outer - span + usedBorder
+    el.style.paddingLeft = (4 + (fmt.iconInset || 0)) * zoom - inner + 'px'
+    el.style.paddingRight = (4 + (fmt.rightInset || 0)) * zoom - innerRight + 'px'
+    el.style.fontWeight = String(cellFontWeight(fmt))
     el.style.fontStyle = fmt.italic ? 'italic' : 'normal'
-    const size0 = Math.max(8, Math.min(72, fmt.fontSize || 13))
+    const size0 = cellFontPx(fmt)
     const size = size0 * zoom
     el.style.fontSize = size + 'px'
-    el.style.fontFamily = fmt.fontFamily || 'InterVar, Inter, ui-sans-serif, system-ui, sans-serif'
+    el.style.letterSpacing = trackingPx(size0) * zoom + 'px'
+    el.style.fontFamily = fmt.fontFamily || FONT_FAMILY
     el.style.setProperty('font-variation-settings', `"opsz" ${size0}`)
     el.style.textAlign = textAlignOf(fmt.align)
-    const deco = [fmt.underline && 'underline', fmt.strikethrough && 'line-through']
+    const deco = [
+      (fmt.underline || fmt.hyperlink) && 'underline',
+      fmt.strikethrough && 'line-through',
+    ]
       .filter(Boolean)
       .join(' ')
     el.style.textDecoration = deco || 'none'
@@ -113,37 +128,56 @@ export function createOverlay(parent: HTMLElement): Overlay {
     const css = _metrics(_font(size), size)
     const multi = wrap || openLines > 1
     const baseline0 = _canvasBaseline(h, fmt, multi, drawn)
+    if (fmt.underline || fmt.hyperlink) {
+      const mid = y + _canvasMid(h, fmt, multi)
+      el.style.textUnderlineOffset = (Math.floor(mid + 8) - y - baseline0) * zoom + 'px'
+      el.style.textDecorationThickness = zoom + 'px'
+    } else {
+      el.style.textUnderlineOffset = ''
+      el.style.textDecorationThickness = ''
+    }
     let baseline = baseline0 * zoom
     const baselineInLine = (lh: number) =>
       _layoutBaseline(lh) ?? (lh - css.ascent - css.descent) / 2 + css.ascent
     const dpr = globalThis.devicePixelRatio || 1
     if (_layoutBaseline(lineH) !== null) {
       const top = parent.getBoundingClientRect().top
-      const row = Math.round(top * dpr) + canvasRow(dpr * zoom, y + baseline0)
-      baseline = (row + 0.25) / dpr - top - y * zoom
+      const k = dpr * zoom
+      const first = canvasRow(k, y + baseline0)
+      const pitch = lineHeightFor(fmt)
+      let lo = -0.5
+      let hi = 0.5
+      for (let i = 1; i < (multi ? openLines : 1); i++) {
+        const off = canvasRow(k, y + baseline0 + i * pitch) - first - i * pitch * k
+        lo = Math.max(lo, off - 0.5)
+        hi = Math.min(hi, off + 0.5)
+      }
+      const margin = Math.min(0.125, (hi - lo) / 2)
+      const nudge = Math.min(Math.max(0.25, lo + margin), hi - margin)
+      baseline = (Math.round(top * dpr) + first + nudge) / dpr - top - y * zoom
     }
     let padTop = baseline - inner - baselineInLine(lineH)
-    for (let pass = 0; padTop < 0 && !multi && pass < 4; pass++) {
-      lineH += pass === 0 ? 2 * padTop : Math.min(2 * padTop, -1 / dpr)
+    for (let pass = 0; padTop < 0 && !multi && lineH > 0 && pass < 4; pass++) {
+      lineH = Math.max(0, lineH + (pass === 0 ? 2 * padTop : Math.min(2 * padTop, -1 / dpr)))
       padTop = baseline - inner - baselineInLine(lineH)
     }
     el.style.lineHeight = lineH + 'px'
     el.style.paddingTop = Math.max(0, padTop) + 'px'
-    baseH = h * zoom + borderW
+    baseH = h * zoom + span
     _fitWidth()
   }
 
   function _fitWidth(): void {
     if (!box) return
     const { x, w, fmt, zoom } = box
-    const left = x * zoom + GRID_LINE * zoom - borderW / 2
-    const width = w * zoom + borderW
+    const left = x * zoom + (GRID_LINE - OUTLINE_W / 2) * zoom
+    const width = w * zoom + span
     let growLeft = 0
     let growRight = 0
     const ctx = _measure()
     if (ctx && getTextWrap(fmt) !== 'wrap' && !el.value.includes('\n')) {
-      ctx.font = chipFont(fmt)
-      const inset = (fmt.insetLeft || 0) + (fmt.insetRight || 0)
+      applyCellFont(ctx, fmt)
+      const inset = (fmt.iconInset || 0) + (fmt.rightInset || 0)
       const extra = (ctx.measureText(el.value).width + 8 + inset + CARET_ROOM - w) * zoom
       if (extra > 0) {
         const align = textAlignOf(fmt.align)
@@ -220,6 +254,13 @@ export function createOverlay(parent: HTMLElement): Overlay {
     return centredBaseline(cellMidY(0, h), m.cap)
   }
 
+  function _canvasMid(h: number, fmt: EditorFormat, multi: boolean): number {
+    if (multi) return firstLineMid(0, h, fmt.valign, openLines, lineHeightFor(fmt))
+    if (fmt.valign === 'top') return 11
+    if (fmt.valign === 'bottom') return h - 11
+    return cellMidY(0, h)
+  }
+
   function _measure(): OffscreenCanvasRenderingContext2D | null {
     if (measureCtx === undefined)
       measureCtx =
@@ -257,8 +298,8 @@ export function createOverlay(parent: HTMLElement): Overlay {
     const ctx = _measure()
     if (!box || !ctx || getTextWrap(box.fmt) !== 'wrap') return el.value.split('\n').length
     const { w, fmt } = box
-    ctx.font = chipFont(fmt)
-    const maxW = w - (fmt.insetLeft || 0) - (fmt.insetRight || 0) - 8
+    applyCellFont(ctx, fmt)
+    const maxW = w - (fmt.iconInset || 0) - (fmt.rightInset || 0) - 8
     return wrapLines(el.value, maxW, (t) => ctx.measureText(t).width).length
   }
 

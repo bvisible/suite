@@ -8,6 +8,7 @@ import {
 	editorBlocks,
 	expectConverged,
 	expectSaved,
+	MAX_BACKOFF_MS,
 	openForCollab,
 	pasteHtml,
 	serverBlocks,
@@ -32,7 +33,11 @@ test.describe("Writer collaboration", () => {
 		await discardNode(owner.context.request, node);
 	});
 
-	test("two people typing at once end with the same document", async ({ owner, collaborator, testApi }) => {
+	test("two people typing at once end with the same document even after reloading", async ({
+		owner,
+		collaborator,
+		testApi,
+	}) => {
 		await openWriterDocument(owner.page, node);
 		await openWriterDocument(collaborator.page, node);
 
@@ -43,12 +48,16 @@ test.describe("Writer collaboration", () => {
 		await expectSaved(owner.page);
 		await expectSaved(collaborator.page);
 
-		await expectConverged(
+		const convergedBlocks = await expectConverged(
 			testApi,
 			node,
 			[owner.page, collaborator.page],
 			["Owner wrote this line", "Collaborator wrote this line"],
 		);
+
+		await owner.page.reload();
+		await expect(writerEditor(owner.page)).toBeVisible();
+		await expect.poll(() => editorBlocks(owner.page)).toEqual(convergedBlocks);
 	});
 
 	test("text that is both code and bold keeps both through an edit", async ({ owner, testApi }) => {
@@ -67,26 +76,6 @@ test.describe("Writer collaboration", () => {
 		]);
 	});
 
-	test("reloading a tab keeps every edit", async ({ owner, collaborator, testApi }) => {
-		await openWriterDocument(owner.page, node);
-		await openWriterDocument(collaborator.page, node);
-		await typeParagraph(owner.page, "Kept across a reload");
-		await typeParagraph(collaborator.page, "Also kept across a reload");
-		await expectSaved(owner.page);
-		await expectSaved(collaborator.page);
-		const convergedBlocks = await expectConverged(
-			testApi,
-			node,
-			[owner.page, collaborator.page],
-			["Kept across a reload", "Also kept across a reload"],
-		);
-
-		await owner.page.reload();
-		await openWriterDocument(owner.page, node);
-
-		await expect.poll(() => editorBlocks(owner.page)).toEqual(convergedBlocks);
-	});
-
 	test("bold over a mention shows in the other tab and after a reload", async ({ owner, collaborator }) => {
 		const mentionLine =
 			'<p>a<span class="mention" data-type="mention" data-id="ann" data-label="Ann">@Ann</span>b</p>';
@@ -96,7 +85,7 @@ test.describe("Writer collaboration", () => {
 		await expect(writerEditor(owner.page).getByText("Ann")).toBeVisible();
 
 		await owner.page.keyboard.press("Shift+Home");
-		await owner.page.getByRole("button", { name: "Bold" }).click();
+		await owner.page.getByRole("button", { name: "Bold" }).first().click();
 		await expectSaved(owner.page);
 
 		await expect(boldMention(owner.page)).toBeVisible();
@@ -351,6 +340,7 @@ test.describe("Writer collaboration", () => {
 
 	test("a second tab says Saving… for the first tab's unsent edit and Saved once it is sent", async ({ owner }) => {
 		test.setTimeout(120_000);
+		await owner.page.clock.install();
 		await owner.page.route(PUSHES, dropPushes);
 		await openWriterDocument(owner.page, node);
 		await typeParagraph(owner.page, "Held in the first tab");
@@ -363,6 +353,7 @@ test.describe("Writer collaboration", () => {
 		expect(await editorBlocks(second)).not.toContain("Held in the first tab");
 
 		await owner.page.unroute(PUSHES, dropPushes);
+		await owner.page.clock.fastForward(MAX_BACKOFF_MS);
 		await expect(second.locator('[data-save-state="clean"]')).toBeVisible({ timeout: 60_000 });
 		await expectSaved(owner.page);
 	});

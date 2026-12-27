@@ -17,13 +17,13 @@ const SETTINGS_SECTION = "section[aria-label]:has(> div > button)";
 
 const FULL_ACCOUNT = {
 	is_jmap_configured: true,
-	roles: { system_manager: true, suite_admin: true },
+	roles: { system_manager: true, suite_admin: true, suite_guest: false },
 	capabilities: { jmap: true, systemManager: true },
 };
 
 const PLAIN_ACCOUNT = {
 	is_jmap_configured: false,
-	roles: { system_manager: false, suite_admin: false },
+	roles: { system_manager: false, suite_admin: false, suite_guest: false },
 	//// Neoffice — an account with no mailbox and no desk seat: the Calendar is not its own either (maintenance#1387).
 	can_use_calendar: false,
 	capabilities: { jmap: false, calendar: false, systemManager: false },
@@ -198,6 +198,7 @@ for (const phone of [false, true]) {
 			await expect(failure.getByRole("button", { name: "Retry" })).toBeVisible();
 			await expect(panel.getByRole("heading", { name: "By type", exact: true })).toHaveCount(0);
 
+			await page.goto("about:blank");
 			await page.unroute(USAGE);
 			const release = await holdUsage(page, FILLED);
 			panel = await openStatistics(page);

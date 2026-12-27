@@ -1,12 +1,13 @@
 import { colLabel, parseCellId } from '../utils/cells.js'
 import { getTextWrap, isWrapText, lineHeightFor, wrapLines } from '../utils/text-wrap.js'
-import { chipFont } from './chip-geometry.js'
+import { applyCellFont } from './chip-geometry.js'
 import type { CellFormat, CellValue } from './types.js'
 
 export type MeasureContext = Pick<
   CanvasRenderingContext2D,
   'save' | 'restore' | 'measureText' | 'font'
->
+> &
+  Partial<Pick<CanvasRenderingContext2D, 'letterSpacing'>>
 
 export interface AutofitOptions {
   ctx: MeasureContext
@@ -19,10 +20,15 @@ export interface AutofitOptions {
 export type PendingWrites = Readonly<{ [id: string]: CellValue }>
 
 export interface Autofit {
-  fitColWidth(c: number): number
+  fitColWidths(
+    match: (col: number) => boolean,
+    valueAt?: AutofitOptions['valueAt'],
+  ): Map<number, number>
   measureRows(
     match: (row: number) => boolean,
     writes?: PendingWrites,
+    valueAt?: AutofitOptions['valueAt'],
+    ids?: Iterable<string>,
   ): Map<number, { height: number; tall: boolean }>
   wrappedRows(cols: ReadonlySet<number>): number[]
 }
@@ -32,10 +38,9 @@ type RowCell = { id: string; row: number; col: number; value: CellValue }
 const CELL_PAD = 12
 const HEADER_PAD = 16
 const MIN_COL_W = 40
-const MAX_COL_W = 600
+const MAX_COL_W = 5000
 const ROW_PAD = 6
 const MAX_ROW_H = 400
-const BASE_FONT = '13px InterVar, Inter, ui-sans-serif, system-ui, sans-serif'
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v))
 
@@ -45,8 +50,9 @@ export function createAutofit(o: AutofitOptions, minRowH: number | (() => number
 
   function measureWidth(text: CellValue, fmt: CellFormat): number {
     ctx.save()
-    ctx.font = `${fmt.italic ? 'italic' : 'normal'} ${fmt.bold ? 'bold' : 'normal'} ${BASE_FONT}`
-    const w = ctx.measureText(String(text)).width
+    applyCellFont(ctx, fmt)
+    let w = 0
+    for (const line of String(text).split(/\r?\n/)) w = Math.max(w, ctx.measureText(line).width)
     ctx.restore()
     return w
   }
@@ -54,31 +60,37 @@ export function createAutofit(o: AutofitOptions, minRowH: number | (() => number
   function visualLines(value: CellValue, c: number, fmt: CellFormat): number {
     if (getTextWrap(fmt) !== 'wrap') return String(value).split('\n').length
     ctx.save()
-    ctx.font = chipFont(fmt)
+    applyCellFont(ctx, fmt)
     const maxW = Math.max(1, o.colWidth(c) - 8)
     const n = wrapLines(value, maxW, (t) => ctx.measureText(t).width).length
     ctx.restore()
     return n
   }
 
-  function* cellsWhere(match: (row: number, col: number) => boolean): Generator<RowCell> {
-    for (const id of o.cellIds()) {
+  function* cellsWhere(
+    match: (row: number, col: number) => boolean,
+    valueAt = o.valueAt,
+    ids = o.cellIds(),
+  ): Generator<RowCell> {
+    for (const id of ids) {
       const p = parseCellId(id)
       if (!p || !match(p.row, p.col)) continue
-      const value = o.valueAt(id)
+      const value = valueAt(id)
       if (value == null || value === '') continue
       yield { id, row: p.row, col: p.col, value }
     }
   }
 
-  function fitColWidth(c: number): number {
-    let widest = measureWidth(colLabel(c), { bold: true }) + HEADER_PAD
-    for (const cell of cellsWhere((_, col) => col === c)) {
-      const fmt = o.formatAt(cell.id)
+  function fitColWidths(match: (col: number) => boolean, valueAt = o.valueAt): Map<number, number> {
+    const widths = new Map<number, number>()
+    for (const { id, col, value } of cellsWhere((_, c) => match(c), valueAt)) {
+      const fmt = o.formatAt(id)
       if (isWrapText(fmt)) continue
-      widest = Math.max(widest, measureWidth(cell.value, fmt) + CELL_PAD)
+      const widest = widths.get(col) ?? measureWidth(colLabel(col), { bold: true }) + HEADER_PAD
+      widths.set(col, Math.max(widest, measureWidth(value, fmt) + CELL_PAD))
     }
-    return clamp(Math.ceil(widest), MIN_COL_W, MAX_COL_W)
+    for (const [col, w] of widths) widths.set(col, clamp(Math.ceil(w), MIN_COL_W, MAX_COL_W))
+    return widths
   }
 
   function heightOf(cells: readonly RowCell[]): number {
@@ -103,7 +115,12 @@ export function createAutofit(o: AutofitOptions, minRowH: number | (() => number
   const isFormula = (v: CellValue) => typeof v === 'string' && v.startsWith('=')
   const blank = (v: CellValue) => v == null || v === ''
 
-  function measureRows(match: (row: number) => boolean, writes: PendingWrites = {}) {
+  function measureRows(
+    match: (row: number) => boolean,
+    writes: PendingWrites = {},
+    valueAt = o.valueAt,
+    ids?: Iterable<string>,
+  ) {
     const byRow = new Map<number, RowCell[]>()
     const add = (cell: RowCell) => {
       const list = byRow.get(cell.row)
@@ -112,7 +129,7 @@ export function createAutofit(o: AutofitOptions, minRowH: number | (() => number
     }
     const written = new Map<string, CellValue>()
     for (const [id, value] of Object.entries(writes)) if (!isFormula(value)) written.set(id, value)
-    for (const cell of cellsWhere((row) => match(row))) {
+    for (const cell of cellsWhere((row) => match(row), valueAt, ids)) {
       if (!written.has(cell.id)) add(cell)
     }
     for (const [id, value] of written) {
@@ -133,5 +150,5 @@ export function createAutofit(o: AutofitOptions, minRowH: number | (() => number
     return [...rows]
   }
 
-  return { fitColWidth, measureRows, wrappedRows }
+  return { fitColWidths, measureRows, wrappedRows }
 }

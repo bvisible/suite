@@ -1,4 +1,5 @@
 import { DRIVE_ROLES, formatDriveBytes, type DriveNotification } from '@/apps/drive'
+import { agentAuthor } from '@/platform/collab/agentMark'
 import { userTimeZone } from '@/platform/time-zone'
 import { translate as __ } from '@/platform/translation'
 
@@ -62,7 +63,8 @@ export function notificationParts(
   notification: DriveNotification,
   reader?: string,
 ): SentencePart[] {
-  if ('message' in notification) return [{ text: notification.message.subject, strong: false }]
+  if ('message' in notification)
+    return parts(notification.message.subject, notification.message.names)
   if ('download' in notification) {
     const { title, status } = notification.download
     if (status === 'Failed') return parts(__('Could not prepare {0}'), [title])
@@ -71,7 +73,8 @@ export function notificationParts(
     return parts(__('{0} is ready to download'), [title])
   }
   const sentence = SENTENCES[notification.activity.action]
-  return sentence(notification.actor.full_name, notification.node_title, notification, reader)
+  const actor = agentAuthor(notification.actor.full_name, notification.activity.agent)
+  return sentence(actor, notification.node_title, notification, reader)
 }
 
 export function notificationSentence(notification: DriveNotification, reader?: string): string {
@@ -136,7 +139,7 @@ function removed(actor: string, title: string): SentencePart[] {
   return parts(__('{0} removed your access to {1}'), [actor, title])
 }
 
-function parts(sentence: string, names: string[]): SentencePart[] {
+function parts(sentence: string, names: readonly string[]): SentencePart[] {
   return sentence
     .split(/(\{\d+\})/)
     .filter(Boolean)

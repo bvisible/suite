@@ -27,6 +27,7 @@ def add_rate_limits() -> None:
     rate_limits = [
         {"method_path": "suite.meet.api.meeting.create", "limit": 10, "seconds": 60 * 60},
         {"method_path": "suite.meet.api.meeting.get_public_meeting_preview", "limit": 10, "seconds": 60},
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         {"method_path": "suite.meet.api.meeting.join_meeting_as_guest", "limit": 10, "seconds": 60 * 60},
         {
             "method_path": "suite.meet.api.meeting.get_approved_guest_connection_details",

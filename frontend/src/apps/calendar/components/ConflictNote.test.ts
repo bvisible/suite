@@ -1,39 +1,101 @@
-//// Neoffice — added file (no upstream equivalent): what the event window says of an overlap. French has another word for
-//// one more event than for several (« et un autre », « et 2 autres »), so each has its own sentence.
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createApp, h } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick } from 'vue'
 
-import ConflictNote from './ConflictNote.vue'
+import ConflictNote from '@/apps/calendar/components/ConflictNote.vue'
 
-vi.mock('@/apps/calendar/composables/useAvailability', () => ({ conflictWhen: () => '10:00' }))
+vi.stubGlobal('__', (text: string, args: unknown[] = []) =>
+  text.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)])),
+)
 
-const FRENCH = new Map([
-  ['Overlaps {0}, {1}', 'Chevauche {0}, {1}'],
-  ['Overlaps {0}, {1}, and one more', 'Chevauche {0}, {1} et un autre'],
-  ['Overlaps {0}, {1}, and {2} more', 'Chevauche {0}, {1} et {2} autres'],
-])
-let app: ReturnType<typeof createApp>
+let cleanup: (() => void) | undefined
+afterEach(() => cleanup?.())
 
-beforeEach(() => {
-  window.__ = (text: string, values?: unknown) =>
-    (FRENCH.get(text) ?? text).replace(/\{(\d+)\}/g, (_, index) =>
-      String([values].flat()[Number(index)]),
-    )
+const day = (calendar: string, title: string, status = 'Confirmed') => ({
+  account: 'frappe',
+  title,
+  status,
+  start: '2026-10-02T00:00:00',
+  duration: 'P1D',
+  show_without_time: 1,
+  calendars: [{ calendar: `frappe|${calendar}` }],
 })
-afterEach(() => app.unmount())
 
-it.each([
-  [1, 'Chevauche Séance, 10:00'],
-  [2, 'Chevauche Séance, 10:00 et un autre'],
-  [3, 'Chevauche Séance, 10:00 et 2 autres'],
-])('names the first overlap and counts the others: %i', (count, said) => {
+function mount(conflicts: object[], dated = false) {
   const root = document.createElement('div')
-  const conflicts = Array.from({ length: count }, () => ({
-    title: 'Séance',
-    account: 'mine',
-    start: '2026-12-24T10:00:00',
-  }))
-  app = createApp({ setup: () => () => h(ConflictNote, { conflicts }) })
+  const app = createApp({ setup: () => () => h(ConflictNote, { conflicts, dated }) })
   app.mount(root)
-  expect(root.textContent?.trim()).toBe(said)
+  cleanup = () => app.unmount()
+  return root
+}
+const read = (root: HTMLElement) =>
+  [...root.querySelectorAll('p, button')].map((line) => line.textContent?.trim())
+const lines = (conflicts: object[], dated = false) => read(mount(conflicts, dated))
+
+describe('ConflictNote', () => {
+  const standup = {
+    account: 'a1',
+    title: 'Standup',
+    start: '2026-10-02T10:00:00',
+    duration: 'PT30M',
+    time_zone: 'UTC',
+  }
+
+  it('says a holiday and leave as days the writer is away, not as events they overlap', () => {
+    expect(
+      lines([day('holidays', 'Gandhi Jayanti'), day('leave', 'Casual Leave'), standup]),
+    ).toEqual([
+      "You're off",
+      'Gandhi Jayanti',
+      'Casual Leave',
+      'Overlaps',
+      expect.stringMatching(/^Standup, \d/),
+    ])
+    expect(lines([day('leave', 'Privilege Leave')])).toEqual(["You're on Privilege Leave"])
+    const more = ['Review', 'Retro', 'Demo'].map((title) => ({ ...standup, title }))
+    expect(lines([standup, ...more])).toEqual([
+      'Overlaps',
+      expect.stringMatching(/^Standup, \d/),
+      expect.stringMatching(/^Review, \d/),
+      'and 2 more',
+    ])
+  })
+
+  it('opens a cut list in place, and folds it again', async () => {
+    const titles = ['Standup', 'Review', 'Retro', 'Demo']
+    const root = mount(titles.map((title) => ({ ...standup, title })))
+    const toggle = () => root.querySelector('button')!
+    toggle().click()
+    await nextTick()
+    expect(read(root)).toEqual([
+      'Overlaps',
+      ...titles.map((title) => expect.stringMatching(new RegExp(`^${title}, \\d`))),
+      'Show less',
+    ])
+    toggle().click()
+    await nextTick()
+    expect(read(root).at(-1)).toBe('and 2 more')
+  })
+
+  it('names the day of each clash when the form spans several days', () => {
+    expect(
+      lines([day('holidays', 'Gandhi Jayanti'), day('leave', 'Casual Leave'), standup], true),
+    ).toEqual([
+      "You're off",
+      'Gandhi Jayanti, Fri 2 Oct',
+      'Casual Leave, Fri 2 Oct',
+      'Overlaps',
+      'Standup, Fri 2 Oct',
+    ])
+    expect(lines([standup], true)).toEqual([
+      expect.stringMatching(/^Overlaps Standup, Fri 2 Oct, \d+:\d\d–\d+:\d\d [AP]M$/),
+    ])
+    expect(lines([day('holidays', 'Gandhi Jayanti')], true)).toEqual([
+      "You're off on Fri 2 Oct for Gandhi Jayanti",
+    ])
+    expect(lines([standup, { ...standup, title: 'Review' }], true)).toEqual([
+      'Overlaps',
+      'Standup, Fri 2 Oct',
+      'Review, Fri 2 Oct',
+    ])
+  })
 })

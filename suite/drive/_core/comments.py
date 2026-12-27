@@ -21,8 +21,8 @@ from suite.drive._core import content
 from suite.drive._core.access import (
     _principal_kind,
     _tree,
+    can_share,
     check,
-    effective_role,
     grant,
     is_blocked,
     mentionable_on,
@@ -38,8 +38,8 @@ from suite.drive._core.errors import (
 )
 from suite.drive._core.nodes import MAX_PAGE_SIZE, node_owner
 from suite.drive._core.people import MAX_MENTIONS, people
-from suite.drive._core.principals import Principals
-from suite.drive._core.roles import COMMENT, EDIT, MANAGE, READ
+from suite.drive._core.principals import Principals, agent_columns
+from suite.drive._core.roles import COMMENT, EDIT, READ
 from suite.drive._core.roots import lock_trees
 
 _BRACKET_MENTION = re.compile(r"@\[([^\]\r\n]{1,140})\]")
@@ -487,7 +487,7 @@ def write_comment_edit(
 
 
 def edit_comment(principals: Principals, comment: str, text: str) -> frappe._dict:
-    """Edit a comment as an editor or as its attributed author; answer the comment row."""
+    """Edit a comment as its attributed author; answer the comment row."""
     _validate_text(text)
     savepoint = f"drive_comment_edit_{uuid4().hex[:12]}"
     frappe.db.savepoint(savepoint)
@@ -497,7 +497,7 @@ def edit_comment(principals: Principals, comment: str, text: str) -> frappe._dic
         via_link = require(node, READ, principals)
         _require_document(node)
         _require_active(node)
-        _require_editor_or_author(principals, node, comment_row, via_link)
+        _require_author(principals, comment_row, via_link)
         write_comment_edit(principals, comment_row, node, text, via_link)
     except Exception as exc:
         rollback_savepoint(savepoint, exc)
@@ -535,7 +535,7 @@ def delete_comment_row(
 
 
 def delete_comment(principals: Principals, comment: str) -> None:
-    """Delete a comment as an editor or as its attributed author.
+    """Delete a comment as its attributed author or someone who may share the document.
 
     A thread is a group of comments (`CONTEXT.md`, Comment), so one that loses
     its last comment goes with it: `threads` never lists an empty thread, and
@@ -548,7 +548,8 @@ def delete_comment(principals: Principals, comment: str) -> None:
         via_link = require(node, READ, principals)
         _require_document(node)
         _require_active(node)
-        _require_editor_or_author(principals, node, comment_row, via_link)
+        if not can_share(node, principals):
+            _require_author(principals, comment_row, via_link)
         delete_comment_row(principals, comment_row, node, via_link)
     except Exception as exc:
         rollback_savepoint(savepoint, exc)
@@ -608,6 +609,8 @@ def _thread_views(filters: dict) -> list[frappe._dict]:
             "content",
             "author",
             "author_name",
+            "agent_via",
+            "agent_name",
             "mentions",
             "creation",
             "modified",
@@ -625,7 +628,19 @@ def _comment_view(comment: str) -> frappe._dict:
     row = frappe.db.get_value(
         "Drive Comment",
         comment,
-        ["name", "thread", "node", "content", "author", "author_name", "mentions", "creation", "modified"],
+        [
+            "name",
+            "thread",
+            "node",
+            "content",
+            "author",
+            "author_name",
+            "agent_via",
+            "agent_name",
+            "mentions",
+            "creation",
+            "modified",
+        ],
         as_dict=True,
     )
     if not row:
@@ -699,7 +714,7 @@ def _locked_comment(comment: str) -> tuple[frappe._dict, frappe._dict]:
 def lock_tree_to_share(principals: Principals, node: str, text: str) -> None:
     """A manager's `@[…]` may grant, and a grant takes the tree lock before any row of the tree."""
     row = _comment_node(node)
-    if _BRACKET_MENTION.search(text) and check(row, MANAGE, principals):
+    if _BRACKET_MENTION.search(text) and can_share(row, principals):
         lock_trees(_tree(row))
 
 
@@ -716,8 +731,8 @@ def reach_mentioned(
     """
     from suite.drive.framework import principals_for
 
-    may_reach_outsiders = bool(users) and has_own_comment_access(node, principals)
-    manages = may_reach_outsiders and check(node, MANAGE, principals)
+    may_reach_outsiders = bool(users) and not principals.is_guest and has_own_comment_access(node, principals)
+    manages = may_reach_outsiders and can_share(node, principals)
     reached: dict[str, str | None] = {}
     told = 0
     for user in users:
@@ -769,6 +784,7 @@ def _insert_comment(
             "content": text,
             "author": principals.user,
             "author_name": guest_name,
+            **agent_columns(principals.agent),
             "mentions": frappe.as_json(mentions),
             "client_id": client_id,
         }
@@ -804,16 +820,9 @@ def announce_threads(node: frappe._dict) -> None:
         content.call_app_after_commit(spec.threads_changed, node.name, "threads")
 
 
-def _require_editor_or_author(
-    principals: Principals,
-    node: frappe._dict,
-    comment: frappe._dict,
-    via_link: str | None,
-) -> None:
-    if effective_role(node, principals) >= EDIT:
-        return
+def _require_author(principals: Principals, comment: frappe._dict, via_link: str | None) -> None:
     if comment.author != principals.user:
-        raise DriveForbidden(_("Only a Drive comment author or editor can modify it"))
+        raise DriveForbidden(_("Only a Drive comment's author can modify it"))
     if principals.user != "Guest":
         return
     if not via_link or not _guest_comment_link(comment, via_link):
@@ -934,7 +943,12 @@ def excerpt(text: str, mentions: list[str]) -> str:
     Any other id stays as it was typed, so typing one can't reveal whose it is.
     """
     plain = html.unescape(strip_html_tags(text))
-    named = {user.casefold(): person for user, person in people(mentions).items()}
+    named = {
+        key.casefold(): person
+        for user, person in people(mentions).items()
+        for key in (user, person.get("email"))
+        if key
+    }
 
     def name_of(match: re.Match[str]) -> str:
         person = named.get(match.group(1).casefold())
@@ -952,6 +966,18 @@ def _written_mentions(text: str) -> list[str]:
     return [*_BRACKET_MENTION.findall(text), *_EMAIL_MENTION.findall(text), *_DATA_MENTION.findall(text)]
 
 
+def _users_by_email(emails: list[str]) -> dict[str, str]:
+    """The user id behind each email, in one query. An email never names a standard user."""
+    if not emails:
+        return {}
+    rows = frappe.get_all(
+        "User",
+        filters={"email": ("in", list(set(emails))), "name": ("not in", frappe.STANDARD_USERS)},
+        fields=["email", "name"],
+    )
+    return {row.email.casefold(): row.name for row in rows}
+
+
 def _mentions_by(
     principals: Principals, node: frappe._dict, text: str, via_link: str | None
 ) -> tuple[list[str], set[str]]:
@@ -964,7 +990,8 @@ def _mentions_by(
     """
     from suite.drive.framework import principals_for
 
-    written = _written_mentions(text)
+    by_email = _users_by_email(_EMAIL_MENTION.findall(text))
+    written = [by_email.get(user.casefold(), user) for user in _written_mentions(text)]
     known = {user.casefold(): user for user in mentionable_on(node, written)}
     named = list(dict.fromkeys(filter(None, (known.get(user.casefold()) for user in written))))
     picked = {known[user.casefold()] for user in _BRACKET_MENTION.findall(text) if user.casefold() in known}

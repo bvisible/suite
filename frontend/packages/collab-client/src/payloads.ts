@@ -16,6 +16,7 @@ interface RowContent {
 export interface HeardRow {
   rev: number
   content: RowContent | null
+  compressed: RowContent | null
 }
 
 export interface HeardMember {
@@ -35,6 +36,7 @@ export interface HeardCaret {
   clock: number
   cursor: unknown
   typed: number
+  following: number | null
   at: number | null
   idleFor: number | null
   hiddenFor: number | null
@@ -90,20 +92,25 @@ export function parseJoinAnswer(heard: unknown): JoinAnswer | null {
 }
 
 export function parseRow(heard: unknown, lineage: string): HeardRow | null {
-  const { lineage: rowLineage, rev, schema, u } = fieldsOf(heard)
+  const { lineage: rowLineage, rev, schema, u, z } = fieldsOf(heard)
   if (rowLineage !== lineage || typeof rev !== 'number') {
     return null
   }
 
   let content: RowContent | null = null
+  let compressed: RowContent | null = null
   if (typeof u === 'string' && typeof schema === 'number') {
     const bytes = decodedOrNull(u)
     content = bytes && { bytes, schema }
+  } else if (typeof z === 'string' && typeof schema === 'number') {
+    const bytes = decodedOrNull(z)
+    compressed = bytes && { bytes, schema }
   }
 
   return {
     rev,
     content,
+    compressed,
   }
 }
 
@@ -139,12 +146,13 @@ export function parseCaret(heard: unknown): HeardCaret | null {
     return null
   }
 
-  const { cursor, typed, at, idleFor, hiddenFor } = fieldsOf(state)
+  const { cursor, typed, following, at, idleFor, hiddenFor } = fieldsOf(state)
   return {
     pid,
     clock,
     cursor,
     typed: Number(typed) || 0,
+    following: Number.isSafeInteger(following) ? Number(following) : null,
     at: typeof at === 'number' ? at : null,
     idleFor: durationOf(idleFor),
     hiddenFor: durationOf(hiddenFor),

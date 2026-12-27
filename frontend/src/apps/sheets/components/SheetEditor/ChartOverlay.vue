@@ -17,24 +17,33 @@
         :config="chart"
         :matrix="_sourceFor(chart).matrix"
         :num-fmts="_sourceFor(chart).numFmts"
-        :width="chart.position?.width || 480"
-        :height="chart.position?.height || 320"
+        :width="chartBox(chart.position).width"
+        :height="chartBox(chart.position).height"
       />
 
       <div v-if="selectedId === chart.id" class="co-actions" @mousedown.stop>
-        <button class="co-action" :title="__('Edit chart')" @click="$emit('edit', chart.id)">
-          <FeatherIcon name="pencil" class="co-action-icon" />
-        </button>
-        <button class="co-action" :title="__('Refresh data')" @click="$emit('refresh', chart.id)">
-          <FeatherIcon name="refresh-cw" class="co-action-icon" />
-        </button>
-        <button
-          class="co-action co-action--danger"
-          :title="__('Delete chart')"
+        <Button
+          variant="ghost"
+          icon="lucide-pencil"
+          :aria-label="__('Edit chart')"
+          :tooltip="__('Edit chart')"
+          @click="$emit('edit', chart.id)"
+        />
+        <Button
+          variant="ghost"
+          icon="lucide-refresh-cw"
+          :aria-label="__('Refresh data')"
+          :tooltip="__('Refresh data')"
+          @click="$emit('refresh', chart.id)"
+        />
+        <Button
+          variant="ghost"
+          theme="red"
+          icon="lucide-trash-2"
+          :aria-label="__('Delete chart')"
+          :tooltip="__('Delete chart')"
           @click="$emit('delete', chart.id)"
-        >
-          <FeatherIcon name="trash-2" class="co-action-icon" />
-        </button>
+        />
       </div>
 
       <div
@@ -47,8 +56,10 @@
 </template>
 
 <script setup>
-import { Icon as FeatherIcon } from 'frappe-ui/experimental'
+import { Button } from 'frappe-ui'
 import { computed, defineAsyncComponent, ref } from 'vue'
+
+import { chartBox } from '../../engine/charts.js'
 
 const ChartView = defineAsyncComponent(() => import('./ChartView.vue'))
 
@@ -67,21 +78,20 @@ const chartsForSheet = computed(() =>
 )
 
 function _hostStyle(chart) {
-  const p = chart.position || {}
+  const p = chartBox(chart.position)
   return {
-    transform: `translate(${p.x || 0}px, ${p.y || 0}px)`,
-    width: (p.width || 480) + 'px',
-    height: (p.height || 320) + 'px',
+    transform: `translate(${p.x}px, ${p.y}px)`,
+    width: p.width + 'px',
+    height: p.height + 'px',
   }
 }
 
 const _sourceCache = new Map()
 function _sourceFor(chart) {
-  const numFmts = chart.chartType === 'scatter'
-  const key = `${chart.sourceSheet}\x00${chart.sourceRange}\x00${numFmts}\x00${props.dataVersion}`
+  const key = `${chart.sourceSheet}\x00${chart.sourceRange}\x00${props.dataVersion}`
   const hit = _sourceCache.get(chart.id)
   if (hit && hit.key === key) return hit.source
-  const source = props.getSource(chart.sourceSheet, chart.sourceRange, { numFmts })
+  const source = props.getSource(chart.sourceSheet, chart.sourceRange)
   _sourceCache.set(chart.id, { key, source })
   return source
 }
@@ -122,8 +132,8 @@ function _startResize(chart, e) {
     id: chart.id,
     startX: e.clientX,
     startY: e.clientY,
-    origW: chart.position?.width || 480,
-    origH: chart.position?.height || 320,
+    origW: chartBox(chart.position).width,
+    origH: chartBox(chart.position).height,
   }
   document.addEventListener('mousemove', _onResizeMove)
   document.addEventListener('mouseup', _onResizeEnd)
@@ -153,82 +163,45 @@ function _onLayerMousedown(e) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 25;
+  z-index: var(--sn-z-grid-charts);
 }
 .co-host {
+  @apply rounded-5 shadow-sm;
   position: absolute;
   top: 0;
   left: 0;
   pointer-events: auto;
   cursor: move;
-  background: var(--surface-base, #ffffff);
-  border-radius: 10px;
-  border: 1px solid var(--outline-gray-2, #e5e5e5);
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.02),
-    0 4px 12px -4px rgba(0, 0, 0, 0.08);
+  background: var(--surface-base);
+  @apply border border-outline-gray-2;
   transition:
     border-color 0.12s,
     box-shadow 0.12s;
 }
 .co-host:hover {
-  border-color: var(--outline-gray-3, #d4d4d4);
+  border-color: var(--outline-gray-3);
 }
 .co-host--selected {
-  border-color: var(--ink-cyan-6, #0891b2);
-  box-shadow:
-    0 0 0 2px rgba(8, 145, 178, 0.18),
-    0 6px 16px -4px rgba(0, 0, 0, 0.12);
+  @apply shadow-md ring-2;
+  --tw-ring-color: color-mix(in srgb, var(--ink-cyan-6) 18%, transparent);
+  border-color: var(--ink-cyan-6);
 }
 
 .co-actions {
+  @apply rounded-4 shadow-md;
   position: absolute;
-  top: -36px;
+  @apply -top-9;
   right: 0;
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  @apply gap-1 p-1;
   background: var(--surface-base);
-  border: 1px solid var(--outline-gray-2);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.12);
+  @apply border border-outline-gray-2;
 }
-.co-action {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-  color: var(--ink-gray-7);
-  cursor: pointer;
-  transition:
-    background-color 0.1s,
-    color 0.1s;
-}
-.co-action:hover {
-  background: var(--surface-gray-2);
-  color: var(--ink-gray-9);
-}
-.co-action--danger:hover {
-  background: var(--surface-red-1, #fee2e2);
-  color: var(--ink-red-6, #dc2626);
-}
-.co-action-icon {
-  width: 14px;
-  height: 14px;
-}
-
 .co-resize {
+  @apply rounded-full;
   position: absolute;
-  bottom: -4px;
-  right: -4px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--ink-cyan-6, #0891b2);
+  @apply -bottom-1 -right-1 size-3;
+  background: var(--ink-cyan-6);
   border: 2px solid var(--surface-base);
   cursor: nwse-resize;
 }

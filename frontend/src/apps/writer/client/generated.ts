@@ -74,6 +74,7 @@ const operationDocumentSettings: MutationRef<
 export type DocumentCreateOutputAccessShape = {
   role?: number
   via_link?: string | null
+  own_role?: number
   source_node?: string | null
   source_principal?: string | null
   can_manage?: boolean
@@ -95,6 +96,8 @@ export type DocumentCreateOutputPerson = {
   id: string
   full_name: string
   user_image: string | null
+  email: string | null
+  is_guest: boolean
 }
 
 export type DocumentCreateOutputPreviewShape = { url: string; expires: number }
@@ -109,6 +112,7 @@ export type DocumentCreateOutput = {
   root: string
   state: string
   trash_root: string | null
+  trashed_at: string | null
   size: number
   mime: string | null
   url: string | null
@@ -174,6 +178,7 @@ const operationDocumentCreate: MutationRef<
 export type DocumentWriteOutputAccessShape = {
   role?: number
   via_link?: string | null
+  own_role?: number
   source_node?: string | null
   source_principal?: string | null
   can_manage?: boolean
@@ -191,7 +196,13 @@ export type DocumentWriteOutputBreadcrumbShape = {
   role: number
 }
 
-export type DocumentWriteOutputPerson = { id: string; full_name: string; user_image: string | null }
+export type DocumentWriteOutputPerson = {
+  id: string
+  full_name: string
+  user_image: string | null
+  email: string | null
+  is_guest: boolean
+}
 
 export type DocumentWriteOutputPreviewShape = { url: string; expires: number }
 
@@ -205,6 +216,7 @@ export type DocumentWriteOutput = {
   root: string
   state: string
   trash_root: string | null
+  trashed_at: string | null
   size: number
   mime: string | null
   url: string | null

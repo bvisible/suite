@@ -2,7 +2,7 @@
   <Tooltip v-if="severity" :text="message" class="contents">
     <div
       v-bind="$attrs"
-      class="bg-gray-700 rounded-full p-1.5 ring-1 ring-gray-800"
+      class="bg-black/60 rounded-full p-1.5"
       role="img"
       :aria-label="message"
       :data-network-status="severity"
@@ -14,14 +14,17 @@
 
 <script setup lang="ts">
 import { Tooltip } from 'frappe-ui'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
 import WifiAlertIcon from '../icons/WifiAlertIcon.vue'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { MediaHealthState } from '../utils/media/MediaHealthMonitor'
 
 defineOptions({ inheritAttrs: false })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const props = withDefaults(
   defineProps<{
     health?: MediaHealthState
@@ -32,6 +35,7 @@ const props = withDefaults(
   }>(),
   { participantName: __('This participant'), isLocal: false },
 )
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {

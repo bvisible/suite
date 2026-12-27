@@ -1,12 +1,12 @@
 <template>
-  <div ref="panelRef" class="fr-panel">
+  <FloatingPanel ref="panelRef" class="fr-panel">
     <div class="fr-header">
-      <span class="fr-title">{{ __('Find & Replace') }}</span>
+      <span class="fr-title">{{ canReplace ? __('Find & Replace') : __('Find') }}</span>
       <Button
         variant="ghost"
         size="sm"
         icon="lucide-x"
-        :aria-label="__('Close find and replace')"
+        :aria-label="canReplace ? __('Close find and replace') : __('Close find')"
         @click="emit('close')"
       />
     </div>
@@ -20,6 +20,7 @@
       @keydown.escape="emit('close')"
     />
     <FormControl
+      v-if="canReplace"
       v-model="replaceQuery"
       type="text"
       size="sm"
@@ -35,21 +36,34 @@
         @click="findNext"
       />
       <Button
+        v-if="canReplace"
         class="fr-grow"
         variant="outline"
         size="sm"
         :label="__('Replace')"
         @click="replaceCurrent"
       />
-      <Button class="fr-grow" variant="outline" size="sm" :label="__('All')" @click="replaceAll" />
+      <Button
+        v-if="canReplace"
+        class="fr-grow"
+        variant="outline"
+        size="sm"
+        :label="__('Replace all')"
+        @click="replaceAll"
+      />
     </div>
     <div v-if="status" class="fr-status">{{ status }}</div>
-  </div>
+  </FloatingPanel>
 </template>
 
 <script setup>
 import { Button, FormControl } from 'frappe-ui'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+import { translate as __ } from '@/platform/translation'
+
+import { cellId } from '../../utils/cells'
+import FloatingPanel from './FloatingPanel.vue'
 
 const props = defineProps({
   sheet: { type: String, required: true },
@@ -57,6 +71,8 @@ const props = defineProps({
   read: { type: Function, required: true },
   write: { type: Function, required: true },
   isProtected: { type: Function, default: null },
+  canReplace: { type: Boolean, default: true },
+  refused: { type: Object, default: null },
 })
 const emit = defineEmits(['close', 'navigateTo'])
 
@@ -69,7 +85,7 @@ const panelRef = ref(null)
 
 function focusInput() {
   const doFocus = () => {
-    const input = panelRef.value?.querySelector('input')
+    const input = panelRef.value?.$el?.querySelector('input')
     if (input && typeof input.focus === 'function') {
       input.focus()
       if (typeof input.select === 'function') {
@@ -92,6 +108,23 @@ defineExpose({
 
 let _search = 0
 onBeforeUnmount(() => _search++)
+
+let _lastReplace = null
+const NOT_SAVED = () => __("The replacements weren't saved")
+
+watch(
+  () => props.refused,
+  (refused) => {
+    const replaced = _lastReplace
+    if (!refused || !replaced) return
+    const isHit = refused.cells.some(
+      ({ sheet, row, col }) => sheet === replaced.sheet && replaced.ids.has(cellId(row, col)),
+    )
+    if (!isHit) return
+    replaced.isRefused = true
+    if (replaced.shown !== null && status.value === replaced.shown) status.value = NOT_SAVED()
+  },
+)
 
 async function _buildMatches() {
   const q = findQuery.value
@@ -147,16 +180,17 @@ async function replaceCurrent() {
     status.value = 'Cell is protected'
     return
   }
-  props.write({ [m.id]: input }, { [m.id]: _replaced(input) }, sheet)
+  await props.write({ [m.id]: input }, { [m.id]: _replaced(input) }, sheet)
   await _buildMatches()
 }
 
 async function replaceAll() {
-  if (!findQuery.value) return
-  if (!(await _buildMatches())) return
+  const q = findQuery.value
+  if (!q) return
   const sheet = props.sheet
-  const mine = _search
-  const found = matches.value
+  const mine = ++_search
+  const found = await props.find(q, sheet, { all: true })
+  if (mine !== _search) return
   const inputs = await props.read(
     found.map((m) => m.id),
     sheet,
@@ -176,31 +210,26 @@ async function replaceAll() {
     after[m.id] = _replaced(input)
   }
   const count = Object.keys(after).length
-  if (count) props.write(before, after, sheet)
+  const replaced = { sheet, ids: new Set(Object.keys(after)), isRefused: false, shown: null }
+  _lastReplace = count ? replaced : null
+  if (count) await props.write(before, after, sheet)
   if (!(await _buildMatches())) return
+  if (replaced.isRefused) {
+    status.value = NOT_SAVED()
+    return
+  }
   status.value = skipped
     ? `Replaced ${count} cell(s), skipped ${skipped} protected`
     : `Replaced ${count} cell(s)`
+  replaced.shown = status.value
 }
 </script>
 
 <style scoped>
 .fr-panel {
-  position: fixed;
-  top: 60px;
-  right: 16px;
-  z-index: 200;
-  background: var(--surface-elevation-2);
-  border: 1px solid var(--outline-elevation-2);
-  border-radius: 10px;
-  box-shadow:
-    0 0 1px rgba(0, 0, 0, 0.35),
-    0 6px 8px -4px rgba(0, 0, 0, 0.1);
-  padding: 12px;
-  width: 280px;
+  @apply right-4 p-3 gap-2 top-15 w-70;
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 .fr-header {
   display: flex;
@@ -208,24 +237,22 @@ async function replaceAll() {
   align-items: center;
 }
 .fr-title {
-  font-size: 13px;
+  @apply text-sm;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--ink-gray-9);
 }
 .fr-actions {
+  @apply gap-1 pt-0.5;
   display: flex;
-  gap: 4px;
-  padding-top: 2px;
 }
 .fr-grow {
   flex: 1;
 }
 .fr-status {
-  font-size: 11px;
+  @apply text-2xs pt-0.5;
   letter-spacing: 0.02em;
   color: var(--ink-gray-5);
   text-align: center;
-  padding-top: 2px;
 }
 </style>

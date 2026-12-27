@@ -21,7 +21,9 @@ best-effort with the admin connection, exposing only messages matching the accou
 submissions; without it rows just lack the retry detail. A delivery report mailed back to the
 account settles a recipient the server still calls undecided: Stalwart v0.16 never updates
 deliveryStatus after a delivery fails, so the bounce, matched by the same ENVID, is the only
-record of it (see suite.mail.bounces).
+record of it (see suite.mail.bounces). A recipient the server refused while taking the
+submission, such as an address suppressed after a hard bounce, is the exception: it is "no" in
+deliveryStatus from the start, held or not, and no bounce follows.
 
 The referenced Email may have been deleted after scheduling (EmailSubmission/get then returns a
 dangling emailId): such a delivery can still be cancelled — there is just no message to move
@@ -75,6 +77,7 @@ from suite.mail.jmap import (
     omit_none,
 )
 from suite.mail.utils import log_mail_error
+from suite.mail.utils.delivery_status import is_suppressed_reply
 from suite.mail.utils.dt import from_utc_z, normalize_utc_z, to_utc_z
 from suite.mail.utils.validation import JMAPId, UtcZ
 from suite.utils.validation import parse, without_blanks
@@ -233,7 +236,7 @@ def get_scheduled_mail(account: str, id: str) -> dict:
     return row
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def reschedule_mail(account: str, id: str, send_at: str) -> dict:
     """Moves a held submission's delivery time. `send_at` is UTC `...Z`."""
 
@@ -248,7 +251,7 @@ def reschedule_mail(account: str, id: str, send_at: str) -> dict:
     return {"id": created["id"], "send_at": to_utc_z(send_at)}
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def send_scheduled_mail_now(account: str, id: str) -> dict:
     """Delivers a held submission immediately."""
 
@@ -262,7 +265,7 @@ def send_scheduled_mail_now(account: str, id: str) -> dict:
     return {"id": created["id"], "thread_id": submission.get("threadId")}
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def cancel_scheduled_mail(account: str, id: str) -> dict:
     """Cancels a held submission's delivery and moves the message back to Drafts."""
 
@@ -282,7 +285,7 @@ def cancel_scheduled_mail(account: str, id: str) -> dict:
     return {"id": email_id}
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def retry_failed_mail(account: str, id: str) -> dict:
     """Resubmits a finalized submission's email for immediate delivery, replacing the failed
     record so the listing shows only the live attempt. A record that was already retried - by
@@ -307,7 +310,7 @@ def retry_failed_mail(account: str, id: str) -> dict:
     return {"id": created["id"]}
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def dismiss_failed_mail(account: str, id: str) -> None:
     """Drops a finalized submission's record from the Outbox listing."""
 
@@ -418,6 +421,7 @@ def _recipient_states(submission: dict, queue_message: dict | None, reports: lis
                 or report.get("status")
                 or status.get("smtpReply"),
                 "smtp_reply": status.get("smtpReply"),
+                "suppressed": is_suppressed_reply(status.get("smtpReply")),
                 "delivered": status.get("delivered"),
                 "displayed": status.get("displayed"),
                 "retries": queued.get("retryCount"),
@@ -434,7 +438,12 @@ def _recipient_status(
     """One recipient's latest place in the lifecycle, computed from the submission's
     DeliveryStatus (delivered: queued/yes/no/unknown, displayed: unknown/yes). The MTA
     queue's live state only refines what "queued" currently means — a first attempt in
-    flight or a failed one waiting to retry."""
+    flight or a failed one waiting to retry. A recipient the server refused while taking a held
+    submission has failed already."""
+
+    delivered = delivery.get("delivered")
+    if delivered == "no":
+        return "failed"
 
     if held:
         return "scheduled"
@@ -442,9 +451,6 @@ def _recipient_status(
     if delivery.get("displayed") == "yes":
         return "displayed"
 
-    delivered = delivery.get("delivered")
-    if delivered == "no":
-        return "failed"
     if delivered == "yes":
         return "delivered"
     if delivered == "queued" or (delivered is None and queue_status):
@@ -815,7 +821,7 @@ def _get_pending_submission(client: SuiteJMAPClient, id: str) -> dict:
 
     undo_status = submission.get("undoStatus")
     if undo_status == "canceled":
-        frappe.throw(_("This scheduled delivery has been cancelled."))
+        frappe.throw(_("This scheduled delivery has been canceled."))
     if undo_status != "pending":
         frappe.throw(_("This delivery has already finished and can no longer be changed."))
 
@@ -891,7 +897,7 @@ def _replace_submission(
         _move_email_to_drafts(client, account, args["email_id"])
         frappe.throw(
             _(
-                "The email could not be resubmitted; its delivery was cancelled and the message "
+                "The email could not be resubmitted; its delivery was canceled and the message "
                 "moved back to Drafts."
             )
         )

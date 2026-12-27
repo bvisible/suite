@@ -26,6 +26,9 @@ suite.mail.patches.rebuild_rate_limit_unique_constraint
 suite.mail.patches.rename_account_settings_to_jmap_account
 # --- suite_core ---
 suite.suite_core.patches.move_rate_limit_to_suite_core
+suite.suite_core.patches.move_signup_settings_to_suite_settings
+suite.suite_core.patches.move_suite_cloud_credentials_to_site_config
+suite.mail.patches.move_mailroom_connection_to_mail_settings
 [post_model_sync]
 # --- slides ---
 suite.slides.doctype.presentation.patches.sanitize_attachment_urls
@@ -37,8 +40,6 @@ suite.slides.doctype.presentation.patches.set_default_theme
 # T3-21: media uploaded as Files after Build. It only reads decks already linked to nodes;
 # on a site Build has not reached, none are, and Build converts their media itself.
 suite.slides.patches.move_file_media_to_drive
-# --- sheets ---
-suite.sheets.patches.v0_1.migrate_blob_to_cells
 # --- drive (legacy tree, before Build) ---
 # Build walks the legacy `File` tree by `folder`, which core leaves unindexed.
 suite.drive.patches.index_file_folder
@@ -53,15 +54,25 @@ suite.meet.patches.add_meet_rate_limits
 suite.meet.patches.remove_guest_session_validation_rate_limit
 suite.meet.patches.backfill_recording_finalization
 suite.meet.patches.migrate_document_method_rate_limits
+suite.meet.patches.drop_meet_flock_room
+# //// Neoffice — `suite.meet.patches.remove_old_call_service` is not played: it removes what the calls on our own call
+# //// server still use (E2EE Device Key, rate limits, unfinished recordings). See suite/meet/utils/sfu_config.py.
 # --- writer ---
 # After model sync, which makes the Suite Collab Settings tables on an old site
 suite.writer.patches.turn_collaboration_on
 # --- sheets ---
 # After Writer's, for the same reason
 suite.sheets.patches.turn_collaboration_on
+suite.sheets.patches.create_sync_tables
+suite.sheets.patches.add_agent_to_sync_changes
+suite.sheets.patches.convert_sheets_to_new_sync
 # --- slides ---
 # After Sheets', for the same reason
 suite.slides.patches.turn_collaboration_on
+# --- draw ---
+# After Slides', for the same reason as theirs. The first turn-on pauses the
+# background conversion, so nothing converts before the pictures move below.
+suite.draw.patches.turn_collaboration_on
 # --- content ---
 # After every app's turn-on, which makes its conversion table
 suite.content.patches.retry_over_quota_conversions
@@ -112,8 +123,12 @@ suite.mail.patches.set_default_message_cache_quota
 # //// mailbox for the users that already existed when mail was rolled out.
 # //// Runs after the mail patches above so it sees the migrated schema.
 suite.mail.patches.provision_existing_mail_accounts
+# The auto-reply moves into the automation Sieve script, so turning it on no longer stops the rules.
+suite.mail.patches.move_vacation_into_automation_sieve
 # --- calendar ---
 suite.calendar.patches.add_booking_page_rate_limits
+suite.calendar.patches.add_booking_page_rate_limits #2026-12-02 booking, codes and the booker's link
+suite.calendar.patches.add_participant_availability_rate_limit
 # --- suite_core ---
 # Existing, already-set-up sites shouldn't be sent through Suite's onboarding.
 suite.suite_core.patches.grant_suite_admin_to_system_managers
@@ -121,15 +136,16 @@ suite.composition.patches.initialize_account_states
 execute:frappe.db.set_single_value("Suite Settings", "is_onboarded", 1) if frappe.is_setup_complete() else None
 suite.suite_core.patches.move_blob_store_out_of_private
 suite.suite_core.patches.align_owner_with_user
-# //// Neoffice — added patch (no upstream equivalent). Runs after every role patch above and BEFORE upstream's
+# //// Neoffice — added patch (no upstream equivalent). Runs after every role patch above and BEFORE
 # //// remove_desk_access_from_suite_roles. 8b911806e folded the desk-less "Drive User"/"Meet User" roles into
 # //// "Suite User" and renamed "Mail Admin" (desk-less on this fleet) to "Suite Admin", which silently turned portal
-# //// accounts into System Users or handed them an administrator role. Upstream's 81975f23f (07.10.2026) now takes
-# //// desk access off both roles itself; this patch stays as the backstop that no portal account ends the migration
-# //// holding "Suite Admin" (a Drive super-reader). It is ahead of upstream's patch so that it only meets the portal
-# //// accounts: the staff whose only desk role was a Suite role are still System Users at that point, and are
-# //// demoted afterwards WITH their role.
+# //// accounts into System Users or handed them an administrator role. This patch stays as the backstop that no portal
+# //// account ends the migration holding "Suite Admin" (a Drive super-reader). It is ahead of the next patch so that it
+# //// only meets the portal accounts: the staff whose only desk role was a Suite role are still System Users at that
+# //// point, and are demoted afterwards WITH their role.
 suite.suite_core.patches.keep_portal_accounts_off_the_desk
+# //// Neoffice — upstream wrote this patch (81975f23f, 07.10.2026) and dropped it with bf44ba605 (17.12.2026), when it
+# //// chose Desk for every Suite user. We keep it: see `make_suite_users_system_users` below.
 suite.suite_core.patches.remove_desk_access_from_suite_roles
 # Frappe's 25 MB per-file default is too small for Drive. Leaves a site's own value alone.
 suite.suite_core.patches.set_default_max_file_size
@@ -170,6 +186,13 @@ suite.drive.patches.unlink_content_files_outside_the_tree
 suite.drive.patches.build
 suite.drive.patches.adopt_drawings
 suite.drive.patches.cleanup
+# Draw: pictures a scene embeds become Drive files, once adoption has bound each
+# drawing to its node, and before any drawing converts.
+suite.draw.patches.store_pictures_in_drive
+# Draw: the same move again, for drawings the first run skipped or could not move.
+suite.draw.patches.store_remaining_pictures
+# The old Sheets tables go once Build has read them; refused, and tried again, until it has.
+suite.sheets.patches.drop_dead_doctypes
 # ADR 0001: a Suite Admin edits only with a grant; gives them the creator grants the override skipped.
 suite.drive.patches.grant_admin_creators_edit
 # //// Neoffice — added patch: an account older than Suite Drive has no folder of its own, and /drive then shows
@@ -182,3 +205,25 @@ suite.mail.patches.screen_every_personal_account
 # //// Neoffice — added patch (no upstream equivalent): the SHA-256 our first Drive left in `File.content_hash` becomes the
 # //// MD5 Frappe compares there (neoffice-maintenance#3870). Idempotent; a long site ends it in a background job.
 suite.suite_core.patches.restore_md5_content_hash
+# The site config no longer names the JMAP server.
+suite.mail.patches.keep_jmap_url_from_site_config
+# Sign-up codes and reset links are also counted per address or request, not only per IP.
+suite.mail.patches.add_signup_target_rate_limits
+# Push is counted per user and address, and the site's push URL carries a per-user token the endpoint checks.
+suite.mail.patches.add_push_notification_rate_limit
+suite.mail.patches.heal_push_subscriptions_for_url_token
+# Your own mail is always read: mark read the copies delivered back to you that arrived unread.
+suite.mail.patches.mark_own_mail_read
+# A trusted or blocked '@domain' covers its subdomains too: rebuild the scripts that screen a domain.
+suite.mail.patches.screen_subdomains_of_screened_domains
+# Allow Public Links is new and on by default; a Check with no stored value would read as off.
+suite.suite_core.patches.store_public_links_default
+# Sheets: give back the convert tries an out-of-date converter bundle used up, and queue those sheets again.
+suite.sheets.patches.retry_sheets_a_stale_converter_left
+# //// Neoffice — upstream's `suite.suite_core.patches.make_suite_users_system_users` is NOT run: it gives both Suite
+# //// roles Desk access and turns every Website User who holds one into a System User. On this fleet a shop's customers
+# //// and a club's members sign up on the same site as the staff, and an account made without a type would open the
+# //// desk. The roles stay at `desk_access = 0` (suite/fixtures/role.json, suite/utils/user.py; contracts in the
+# //// manifest): Desk comes from a role that grants it itself. Drop when upstream lets a site choose.
+# Sheets: imports wait in their own table, not in sheets_data and a moved content log.
+suite.sheets.patches.move_waiting_imports

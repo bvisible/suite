@@ -33,7 +33,12 @@
         <CockpitFrame :area="cockpitAreaId" />
       </template>
       <template v-else-if="railShown" #rail>
-        <Rail :areas="areas" :badges="badges">
+        <Rail
+          :areas="areas"
+          :active-area="activeArea?.id"
+          :badges="badges"
+          :preload-area="preloadArea"
+        >
           <template #bell><slot name="bell" /></template>
         </Rail>
       </template>
@@ -73,11 +78,16 @@
           <AccountSheet
             v-model:open="accountSheetOpen"
             :areas="accountSheetAreas(areas)"
+            :active-area="activeNavArea"
             :badges="badges"
           />
-          <template v-if="!pageOwnsPhoneChrome" #nav>
+          <!-- //// Neoffice — upstream's phone shell, one level deeper: see above. -->
+          <template v-if="!pageOwnsPhoneChrome && !shellPhoneNavHidden" #nav>
             <div ref="phoneNav">
-              <component :is="activeArea.phoneNav" v-if="activeArea?.phoneNav && !unavailable" />
+              <component
+                :is="activeArea.phoneNav"
+                v-if="activeArea?.phoneNav && activeArea.id === route.meta.area && !unavailable"
+              />
               <MobileNav
                 v-else
                 :areas="areas"
@@ -96,14 +106,11 @@
   <slot v-else-if="resolvedFrame === 'none'" />
 
   <SuiteSettingsDialog
-    v-if="session.status.value === 'authenticated' && !route.meta.onboarding"
+    v-if="showsAccountTools"
     v-model:open="showSettings"
     v-model:tab="settingsTab"
   />
-  <SuiteCommandPalette
-    v-if="session.status.value === 'authenticated' && !route.meta.onboarding"
-    :areas="areas"
-  />
+  <SuiteCommandPalette v-if="showsAccountTools" :areas="areas" />
   <ShortcutsDialog v-model:open="shellShortcutsOpen" />
 </template>
 
@@ -119,8 +126,14 @@ import CockpitFrame from '@/neoffice/CockpitFrame.vue'
 //// Neoffice — an address opens a page of the settings (?settings=).
 import { useSettingsLink } from '@/neoffice/settingsLink'
 import { areaSidebarFramed, AreaSidebarTarget } from '@/platform/area-sidebar'
-import type { AreaBadge, AreaDefinition, ScrollOwner, ShellFrame } from '@/platform/contracts'
-import { shellPhoneChromeRequested } from '@/platform/phone-chrome'
+import {
+  owningAreaId,
+  type AreaBadge,
+  type AreaDefinition,
+  type ScrollOwner,
+  type ShellFrame,
+} from '@/platform/contracts'
+import { shellPhoneChromeRequested, shellPhoneNavHidden } from '@/platform/phone-chrome'
 import { railHidden } from '@/platform/rail'
 import { missingCapabilities, useSession } from '@/platform/session'
 import { shellShortcutsOpen, ShortcutsDialog, useShortcutsKey } from '@/platform/shortcuts'
@@ -133,7 +146,9 @@ import ContentPane from '@/shell/ContentPane.vue'
 import GuestSurface from '@/shell/GuestSurface.vue'
 import MobileNav from '@/shell/MobileNav.vue'
 import Rail from '@/shell/Rail.vue'
+import { useReturnToSecurity } from '@/shell/settings/useReturnToSecurity'
 import { settingsTab, showSettings } from '@/shell/settings/useSettingsDialog'
+import { useTwoFactorReminder } from '@/shell/twoFactorReminder'
 import { describeUnavailable } from '@/shell/unavailable'
 import UnavailableSurface from '@/shell/UnavailableSurface.vue'
 import { isMobile } from '@/shell/useIsMobile'
@@ -142,6 +157,7 @@ const props = defineProps<{
   areas: readonly AreaDefinition[]
   activeArea?: AreaDefinition
   badges: Readonly<Record<string, AreaBadge | undefined>>
+  preloadArea?: (area: AreaDefinition) => void
 }>()
 
 defineSlots<{
@@ -158,12 +174,19 @@ const SuiteSettingsDialog = defineAsyncComponent(
 )
 const SuiteCommandPalette = defineAsyncComponent(() => import('@/shell/SuiteCommandPalette.vue'))
 const session = useSession()
+const showsAccountTools = computed(
+  () =>
+    session.status.value === 'authenticated' && !route.meta.onboarding && route.path !== '/login',
+)
+useReturnToSecurity(showsAccountTools)
 const activeArea = computed(() => props.activeArea)
+const activeNavArea = computed(() => owningAreaId(props.areas, activeArea.value?.id))
 const railShown = computed(() => !railHidden.value)
 useShortcutsKey()
 const unavailable = computed(() => {
   const area = activeArea.value
   if (!area || session.status.value !== 'authenticated') return null
+  if (route.meta.allowGuest === true) return null
   const missing = missingCapabilities(area.requires, session)
   return missing.length
     ? describeUnavailable(area.label(), missing, !!session.user.value?.is_mail_server_configured)
@@ -208,6 +231,7 @@ const resolvedFrame = computed<ShellFrame | null>(() => {
   if (session.status.value === 'guest' && route.meta.allowGuest !== true) return null
   return route.meta.frame ?? 'none'
 })
+useTwoFactorReminder(() => resolvedFrame.value === 'shell')
 const scrollOwner = computed<ScrollOwner>(() =>
   route.meta.scroll === 'content' ? 'content' : 'shell',
 )

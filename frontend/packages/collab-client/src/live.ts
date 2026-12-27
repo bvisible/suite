@@ -1,3 +1,4 @@
+import { inflateRaw } from './bytes'
 import type { RoomKeys, Row } from './frames'
 import { Hub, type HubMember } from './hub'
 import { lineageOf, parseRow, type JoinAnswer } from './payloads'
@@ -25,7 +26,7 @@ export interface LiveHooks {
   appliedThrough(): number
   showsCaret(): boolean
   position(raw: unknown): object | null
-  controlHeard(heard: Record<string, unknown>): void
+  controlHeard(heard: Record<string, unknown>): { pull: boolean }
   reconnected(): void
 }
 
@@ -264,6 +265,19 @@ export class Live implements HubMember {
 
     if (row.content) {
       this.hooks.heardRows([{ rev, bytes: row.content.bytes }], row.content.schema)
+    } else if (row.compressed) {
+      void this.inflateAndHear(rev, row.compressed.bytes, row.compressed.schema)
+    } else {
+      this.repair()
+    }
+  }
+
+  private async inflateAndHear(rev: number, compressed: Uint8Array, schema: number) {
+    const bytes = await inflateRaw(compressed)
+    if (this.closed) return
+
+    if (bytes) {
+      this.hooks.heardRows([{ rev, bytes }], schema)
     } else {
       this.repair()
     }
@@ -272,8 +286,9 @@ export class Live implements HubMember {
   private onControl = (heard: unknown) => {
     if (this.closed || !controlRecord(heard) || lineageOf(heard) !== this.lineage) return
 
-    this.hooks.controlHeard(heard)
-    this.repair()
+    if (this.hooks.controlHeard(heard).pull) {
+      this.repair()
+    }
   }
 
   private onPeerAhead(peerAppliedThrough: number) {

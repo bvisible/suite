@@ -1,6 +1,8 @@
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { MediaHealthState } from '../utils/media/MediaHealthMonitor'
 import NetworkIndicator from './NetworkIndicator.vue'
 
@@ -11,15 +13,18 @@ vi.mock('frappe-ui', () => ({
     },
   }),
 }))
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 afterEach(() => vi.useRealTimers())
 
 function mount(health: MediaHealthState) {
   const root = document.createElement('div')
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const state = reactive(health)
   const app = createApp({
     render: () => h(NetworkIndicator, { health: state, isLocal: true }),
   })
   app.mount(root)
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   return { root, state, app }
 }
 
@@ -75,6 +80,7 @@ describe('NetworkIndicator', () => {
       issue: null,
     })
     expect(root.querySelector('[data-network-status="critical"]')).not.toBeNull()
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     app.unmount()
   })
 

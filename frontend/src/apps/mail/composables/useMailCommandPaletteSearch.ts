@@ -155,8 +155,20 @@ export function useMailCommandPaletteSearch(query: Ref<string>, active: Ref<bool
         searchResource.isFetching ||
         searchResource.status === 'pending'),
   )
+  const failed = computed(
+    () => searchInput.value !== false && !pending.value && searchResource.status === 'error',
+  )
+  const retry = () => searchResource.refetch()
   const total = computed(() =>
     searchInput.value === false ? 0 : (searchResource.data?.total ?? 0),
+  )
+  const junkAndTrashResource = useQuery(api.mail.messages.junkAndTrashCount, () => {
+    const input = debouncedSearch.value
+    if (searchInput.value === false || !input) return false
+    return { account: input.account, filter: input.filter, all_accounts: input.all_accounts }
+  })
+  const junkAndTrash = computed(() =>
+    searchInput.value === false ? null : (junkAndTrashResource.data ?? null),
   )
   const results = computed<MailSearchResult[]>(() =>
     searchInput.value === false
@@ -427,11 +439,14 @@ export function useMailCommandPaletteSearch(query: Ref<string>, active: Ref<bool
     filter,
     filterValues,
     pending,
+    failed,
+    retry,
     hasMultipleAccounts,
     operatorContext,
     results,
     suggestions,
     total,
+    junkAndTrash,
     absorbQueryFilters,
     applyFilter,
     canInvert,

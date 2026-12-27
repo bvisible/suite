@@ -5,8 +5,8 @@
 Adoption was an expand phase. Sheets declared its `ContentTypeSpec` at ticket
 19 and `Sheet` gained the `node` Link; ticket 28 linked every row, and ticket
 29 made the registry entry and the hook changes together. So `suite/hooks.py`
-now names `suite.sheets.drive.SPEC` and points `Sheet`, `Sheet Op Log`, and
-`Sheet Collab State` at `suite.drive.framework`. A sheet's history is
+now names `suite.sheets.drive.SPEC` and points `Sheet` at
+`suite.drive.framework`. A sheet's history is
 `Drive Node Version`; the legacy snapshot doctype is gone.
 
 The classes here:
@@ -17,8 +17,8 @@ The classes here:
                           scan, exercised as the pure functions they are.
 `TestSheetsAfterActivation`
                           what activation settled: a sheet needs its node.
-`TestSheetsInDrive`       the Drive-native lifecycle, versions, purge, media,
-                          and satellites.
+`TestSheetsInDrive`       the Drive-native lifecycle, versions, purge and
+                          media.
 
 **A sheet with no node cannot exist any more.** `require_node` holds §5.13 for
 a registered doctype (`content.py:757-770`), so the legacy-sheet cases this
@@ -38,6 +38,8 @@ import inspect
 import io
 import json
 import pathlib
+import random
+import time
 import unittest
 import zipfile
 from contextlib import contextmanager
@@ -52,22 +54,25 @@ from suite.content import log, tables
 from suite.drive._core.access import grant
 from suite.drive._core.content import clear_registry_cache, governs, spec_for
 from suite.drive._core.errors import DriveConflict, DriveForbidden, DriveNotFound
-from suite.drive._core.nodes import create_file, create_folder, purge, update
+from suite.drive._core.nodes import create_file, create_folder, purge, purge_expired_trash_root, update
 from suite.drive._core.principals import Principals
 from suite.drive._core.roots import create_root, purge_root, update_root
 from suite.drive._core.versions import restore_version
 from suite.drive.framework import satellite_has_permission, satellite_query_conditions
 from suite.sheets import content as sheets_content
 from suite.sheets import drive as sheets
+from suite.sheets import xlsx_style
 from suite.sheets.doctype.sheet.storage import decode_sheets_data, encode_sheets_data
+from suite.sheets.sync import imports
+from suite.sheets.sync.tests.support import back_on_the_new_sync, keep_new_sheets_on_todays_sync
+from suite.sheets.tests.old_tables import drop_old_tables, make_old_tables, point_old_rows_at
+from suite.sheets.time_zone import user_time_zone
 from suite.tests.utils import delete_error_logs, ensure_user
 
 USER = "sheets-adoption-user@example.com"
 OTHER = "sheets-adoption-other@example.com"
 
 DOCTYPE = "Sheet"
-OP_LOG = "Sheet Op Log"
-COLLAB_STATE = "Sheet Collab State"
 
 
 @contextmanager
@@ -121,6 +126,12 @@ def simple_workbook() -> bytes:
         sheet["B3"] = "=SUM(B2:B2)"
 
     return workbook_bytes(build)
+
+
+def engine_fixture(name: str) -> dict:
+    """A JSON fixture the editor's xlsx tests also read, from frontend/src/apps/sheets/engine."""
+    root = pathlib.Path(__file__).resolve().parents[3]
+    return json.loads((root / "frontend/src/apps/sheets/engine" / name).read_text())
 
 
 def respliced_workbook(**parts: bytes) -> bytes:
@@ -221,20 +232,6 @@ class TestSheetsDeclaration(unittest.TestCase):
             suite_hooks.permission_query_conditions[DOCTYPE],
             "suite.drive.framework.doc_query_conditions",
         )
-
-    def test_both_satellites_take_the_framework_s_satellite_hooks(self):
-        """`Sheet Collab State` had no entry at all before ticket 29, so it
-        gains both rather than moving them."""
-        for doctype in (OP_LOG, COLLAB_STATE):
-            with self.subTest(doctype=doctype):
-                self.assertEqual(
-                    suite_hooks.has_permission[doctype],
-                    "suite.drive.framework.satellite_has_permission",
-                )
-                self.assertEqual(
-                    suite_hooks.permission_query_conditions[doctype],
-                    "suite.drive.framework.satellite_query_conditions",
-                )
 
     def test_the_registry_answers_with_exactly_this_declaration(self):
         with activated():
@@ -463,7 +460,7 @@ class TestSheetsWorkbook(unittest.TestCase):
         self.assertEqual(cells["A3"], {"numberFormat": "text"})
 
     def test_a_general_format_is_not_recorded_at_all(self):
-        self.assertNotIn("Data", self._import(simple_workbook()).get("formats", {}))
+        self.assertEqual(self._import(simple_workbook())["formats"]["Data"]["cells"], {})
 
     def test_an_unknown_format_code_is_preserved_verbatim(self):
         def build(book):
@@ -502,11 +499,11 @@ class TestSheetsWorkbook(unittest.TestCase):
         }
         for code, expected in cases.items():
             with self.subTest(code=code):
-                self.assertEqual(sheets._number_format(code), expected)
+                self.assertEqual(xlsx_style.number_format(code), expected)
 
     def test_a_quoted_or_escaped_percent_does_not_scale_the_value(self):
-        self.assertTrue(sheets._number_format('#,##0"%"').startswith("custom:"))
-        self.assertTrue(sheets._number_format("#,##0\\%").startswith("custom:"))
+        self.assertTrue(xlsx_style.number_format('#,##0"%"').startswith("custom:"))
+        self.assertTrue(xlsx_style.number_format("#,##0\\%").startswith("custom:"))
 
     def test_one_merge_range_cannot_expand_into_the_whole_grid(self):
         """`A1:XFD1048576` is legal, is 4 KB on the wire, and covers 17e9 cells.
@@ -528,18 +525,6 @@ class TestSheetsWorkbook(unittest.TestCase):
             sheets._workbook_from_xlsx(evil)
         self.assertIn("merges more than", str(refusal.exception))
 
-    def test_an_ordinary_merge_still_comes_across(self):
-        """The bound must refuse the bomb and nothing a person would send."""
-
-        def build(book):
-            book.active.title = "Data"
-            book.active["A1"] = "x"
-            book.active.merge_cells("A1:C3")
-
-        merge = self._import(workbook_bytes(build))["merge"]["Data"]
-        self.assertEqual(merge["masterMap"]["A1"]["rowSpan"], 3)
-        self.assertEqual(merge["slaveMap"]["C3"], "A1")
-
     def test_a_sparse_row_cannot_allocate_the_columns_it_skips(self):
         """A row is a dense list, so one cell at XFD costs 16384 slots.
 
@@ -548,6 +533,19 @@ class TestSheetsWorkbook(unittest.TestCase):
         """
         rows = "".join(
             f'<row r="{r}"><c r="XFD{r}" t="inlineStr"><is><t>v</t></is></c></row>' for r in range(1, 501)
+        )
+        evil = respliced_workbook(
+            **{"xl/worksheets/sheet1.xml": worksheet_xml(f"<sheetData>{rows}</sheetData>")}
+        )
+        self._frappe()
+        with self.assertRaises(ValueError) as refusal:
+            sheets._workbook_from_xlsx(evil)
+        self.assertIn("too sparse", str(refusal.exception))
+
+    def test_a_sparse_row_of_data_tables_cannot_allocate_the_columns_it_skips(self):
+        rows = "".join(
+            f'<row r="{r}"><c r="XFD{r}"><f t="dataTable" ref="XFD{r}" r1="A1"/><v>1</v></c></row>'
+            for r in range(1, 501)
         )
         evil = respliced_workbook(
             **{"xl/worksheets/sheet1.xml": worksheet_xml(f"<sheetData>{rows}</sheetData>")}
@@ -676,10 +674,10 @@ class TestSheetsWorkbook(unittest.TestCase):
                     '<col min="6" max="6" style="0"/>'
                     '<col min="7" max="7" width="1" hidden="1"/>'
                     '<col min="8" max="8" width="2"/>'
-                    '<col min="9" max="9" width="16.43"/>'
+                    '<col min="9" max="9" width="13.57"/>'
                     "</cols>"
                     "<sheetData>"
-                    '<row r="1" ht="21"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row>'
+                    '<row r="1" ht="19.5"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row>'
                     '<row r="2" ht="30"/>'
                     '<row r="3" ht="5" hidden="1" customHeight="1"/>'
                     '<row r="4" ht="6" customHeight="true"/>'
@@ -790,10 +788,47 @@ class TestSheetsWorkbook(unittest.TestCase):
         )["Sheet"]
         self.assertEqual((frozen["freezeRows"], frozen["freezeCols"]), (2, 0))
 
+    def test_the_cell_a_sheet_was_saved_scrolled_to_comes_beside_its_view(self):
+        cell = '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row></sheetData>'
+
+        def imported(views: str) -> dict:
+            return self._import(
+                respliced_workbook(**{"xl/worksheets/sheet1.xml": worksheet_xml(views + cell)})
+            )
+
+        def viewed(attrs: str, inner: str = "") -> str:
+            return f'<sheetViews><sheetView workbookViewId="0"{attrs}>{inner}</sheetView></sheetViews>'
+
+        scrolled = imported(viewed(' topLeftCell="A50"', '<selection activeCell="B52"/>'))
+        self.assertEqual(scrolled["openAt"], {"Sheet": "A50"})
+        self.assertEqual(scrolled["activeAt"], {"Sheet": "B52"})
+        self.assertEqual(scrolled["view"], {})
+        self.assertEqual(imported(viewed(' topLeftCell="$c$7"'))["openAt"], {"Sheet": "C7"})
+        self.assertNotIn("activeAt", imported(viewed(' topLeftCell="$c$7"')))
+        two = (
+            '<sheetViews><sheetView workbookViewId="0" topLeftCell="A50"/>'
+            '<sheetView workbookViewId="1"><selection activeCell="B52"/></sheetView></sheetViews>'
+        )
+        self.assertNotIn("activeAt", imported(two))
+
+        frozen = imported(viewed(' topLeftCell="A50"', '<pane ySplit="2" topLeftCell="A60" state="frozen"/>'))
+        self.assertEqual(frozen["view"]["Sheet"]["freezeRows"], 2)
+        second = '<sheetViews><sheetView workbookViewId="0"/><sheetView workbookViewId="1" topLeftCell="A50"/></sheetViews>'
+        for workbook in (
+            frozen,
+            imported(""),
+            imported(viewed(' topLeftCell="A1"')),
+            imported(viewed(' topLeftCell="nowhere"')),
+            imported(second),
+            imported(viewed("", '<selection activeCell="B52"/>')),
+        ):
+            self.assertNotIn("openAt", workbook)
+            self.assertNotIn("activeAt", workbook)
+
     def test_a_default_row_height_counts_only_when_excel_marks_it_changed(self):
         cell = '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row></sheetData>'
         self.assertEqual(self._layout('<sheetFormatPr defaultRowHeight="30"/>' + cell), {})
-        self.assertEqual(self._layout('<sheetFormatPr defaultRowHeight="21" customHeight="1"/>' + cell), {})
+        self.assertEqual(self._layout('<sheetFormatPr defaultRowHeight="19.5" customHeight="1"/>' + cell), {})
         view = self._layout('<sheetFormatPr defaultRowHeight="30" customHeight="1"/>' + cell)["Sheet"]
         self.assertEqual(view, {"defaultRowH": 40})
 
@@ -801,27 +836,260 @@ class TestSheetsWorkbook(unittest.TestCase):
         cell = '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row></sheetData>'
         self.assertEqual(self._layout('<sheetFormatPr defaultRowHeight="15"/>' + cell), {})
         self.assertEqual(
-            self._layout('<sheetFormatPr defaultRowHeight="15" defaultColWidth="16.43"/>' + cell), {}
+            self._layout('<sheetFormatPr defaultRowHeight="15" defaultColWidth="13.57"/>' + cell), {}
         )
         view = self._layout('<sheetFormatPr defaultRowHeight="15" defaultColWidth="2"/>' + cell)["Sheet"]
         self.assertEqual(view, {"defaultColW": 30})
 
+    def test_rows_hidden_by_default_hide_every_row_the_file_does_not_list(self):
+        view = self._layout(
+            '<sheetFormatPr defaultRowHeight="15" zeroHeight="1"/>'
+            '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row>'
+            '<row r="3" ht="30" customHeight="1"/><row r="4" hidden="1"/><row r="6"/></sheetData>'
+        )["Sheet"]
+        self.assertEqual(view["hiddenRows"], [r for r in range(1000) if r not in (0, 2, 5)])
+        self.assertEqual(view["rowH"], {"2": 40})
+
+    def test_rows_hidden_by_default_reach_the_last_row_the_file_lists(self):
+        view = self._layout(
+            '<sheetFormatPr defaultRowHeight="15" zeroHeight="true"/>'
+            '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row>'
+            '<row r="1500"/></sheetData>'
+        )["Sheet"]
+        self.assertEqual(view["hiddenRows"], [r for r in range(1500) if r not in (0, 1499)])
+
     def test_the_layout_fixture_imports_as_the_editor_imports_it(self):
-        fixture = json.loads(
-            (
-                pathlib.Path(__file__).resolve().parents[3]
-                / "frontend/src/apps/sheets/engine/xlsx-layout.fixture.json"
-            ).read_text()
-        )
+        fixture = engine_fixture("xlsx-layout.fixture.json")
         self.assertEqual(self._layout(fixture["worksheet"])["Sheet"], fixture["view"])
+
+    def test_the_style_fixture_imports_as_the_editor_imports_it(self):
+        fixture = engine_fixture("xlsx-style.fixture.json")
+        imported = self._import(self._style_fixture_workbook())
+        self.assertEqual(
+            {
+                "formats": imported["formats"]["Sheet"],
+                "hiddenGridlines": imported.get("hiddenGridlines"),
+                "tabColors": imported.get("tabColors"),
+            },
+            fixture["imported"],
+        )
+
+    def _style_fixture_workbook(self) -> bytes:
+        fixture = engine_fixture("xlsx-style.fixture.json")
+        return respliced_workbook(
+            **{
+                "xl/styles.xml": fixture["styles"].encode(),
+                "xl/theme/theme1.xml": fixture["theme"].encode(),
+                "xl/worksheets/sheet1.xml": worksheet_xml(fixture["worksheet"]),
+            }
+        )
+
+    def test_a_file_with_no_styles_imports_only_excels_bottom_alignment(self):
+        imported = self._import(simple_workbook())
+        self.assertNotIn("hiddenGridlines", imported)
+        self.assertNotIn("tabColors", imported)
+        self.assertEqual(
+            imported["formats"],
+            {
+                "Data": {
+                    "cells": {},
+                    "cols": {"0": {"valign": "bottom"}, "1": {"valign": "bottom"}},
+                    "rows": {},
+                }
+            },
+        )
+
+    def test_a_cell_with_no_vertical_alignment_sits_at_the_bottom(self):
+        formats = self._styled_sheet(
+            '<cols><col min="2" max="3" width="9" style="4"/></cols>'
+            '<sheetData><row r="1"><c r="A1" s="1"><v>1</v></c><c r="B1"><v>1</v></c>'
+            '<c r="C1" s="5"><v>1</v></c><c r="D1" s="4"><v>1</v></c><c r="E1"><v>1</v></c></row></sheetData>'
+        )
+        self.assertEqual(
+            formats["cols"],
+            {
+                "0": {"valign": "bottom"},
+                "1": {"align": "center", "valign": "middle", "textWrap": "wrap"},
+                "2": {"align": "center", "valign": "middle", "textWrap": "wrap"},
+                "3": {"valign": "bottom"},
+                "4": {"valign": "bottom"},
+            },
+        )
+        self.assertNotIn("valign", formats["cells"]["A1"])
+        self.assertEqual(formats["cells"]["C1"]["valign"], "top")
+        self.assertEqual(formats["cells"]["D1"]["valign"], "middle")
+
+    def test_styles_that_put_the_workbook_over_the_limit_are_dropped(self):
+        styled = sheets._workbook_from_xlsx(self._style_fixture_workbook())
+        with mock.patch.object(sheets, "MAX_SHEETS_DATA_BYTES", len(styled.encode()) - 1):
+            imported = self._import(self._style_fixture_workbook())
+        self.assertEqual(
+            imported["formats"]["Sheet"],
+            {"cells": {"C2": {"numberFormat": "percentage:1"}}, "cols": {}, "rows": {}},
+        )
+        self.assertEqual(imported["hiddenGridlines"], {"Sheet": True})
+        self.assertEqual(imported["tabColors"], {"Sheet": "#00b050"})
+
+    def test_styles_past_the_cell_bound_are_dropped(self):
+        with mock.patch.object(sheets, "MAX_IMPORT_CELLS", 10):
+            imported = self._import(self._style_fixture_workbook())
+        self.assertEqual(
+            imported["formats"]["Sheet"],
+            {"cells": {"C2": {"numberFormat": "percentage:1"}}, "cols": {}, "rows": {}},
+        )
+
+    def test_styles_whose_json_would_not_fit_are_never_built(self):
+        """A styled row reaches every column up to its last cell, so a small file can style many cells."""
+        rows = "".join(
+            f'<row r="{r}" s="7" customFormat="1"><c r="CV{r}" t="inlineStr"><is><t>v</t></is></c></row>'
+            for r in range(1, 1001)
+        )
+        raw = respliced_workbook(
+            **{
+                "xl/styles.xml": engine_fixture("xlsx-style.fixture.json")["styles"].encode(),
+                "xl/worksheets/sheet1.xml": worksheet_xml(f"<sheetData>{rows}</sheetData>"),
+            }
+        )
+        with (
+            mock.patch.object(sheets, "MAX_SHEETS_DATA_BYTES", 2_000_000),
+            mock.patch.object(sheets, "_workbook_json", wraps=sheets._workbook_json) as written,
+        ):
+            imported = self._import(raw)
+        self.assertEqual(written.call_count, 1)
+        self.assertEqual(imported["formats"], {})
+
+    def test_row_styles_whose_json_would_not_fit_are_never_built(self):
+        """A styled row with no cells costs nothing in the cell bound, but its row format still takes JSON."""
+        rows = "".join(f'<row r="{r}" s="7" customFormat="1"/>' for r in range(1, 2001))
+        raw = respliced_workbook(
+            **{
+                "xl/styles.xml": engine_fixture("xlsx-style.fixture.json")["styles"].encode(),
+                "xl/worksheets/sheet1.xml": worksheet_xml(f"<sheetData>{rows}</sheetData>"),
+            }
+        )
+        with (
+            mock.patch.object(sheets, "MAX_SHEETS_DATA_BYTES", 20_000),
+            mock.patch.object(sheets, "_workbook_json", wraps=sheets._workbook_json) as written,
+        ):
+            imported = self._import(raw)
+        self.assertEqual(written.call_count, 1)
+        self.assertEqual(imported["formats"], {})
+
+    def test_a_styled_sheet_with_a_merge_per_column_imports_quickly(self):
+        """Each cell's merge check costs a log of the row's merges, not a scan of all 16,384."""
+        merges = "".join(
+            f'<mergeCell ref="{xlsx_style.column_label(c)}1:{xlsx_style.column_label(c)}30"/>'
+            for c in range(xlsx_style.MAX_COLUMN)
+        )
+        raw = respliced_workbook(
+            **{
+                "xl/styles.xml": engine_fixture("xlsx-style.fixture.json")["styles"].encode(),
+                "xl/worksheets/sheet1.xml": worksheet_xml(
+                    '<cols><col min="1" max="16384" width="9" style="8"/></cols>'
+                    '<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>'
+                    f'<mergeCells count="{xlsx_style.MAX_COLUMN}">{merges}</mergeCells>'
+                ),
+            }
+        )
+        started = time.perf_counter()
+        cells = self._import(raw)["formats"]["Sheet"]["cells"]
+        self.assertLess(time.perf_counter() - started, 30)
+        self.assertIn("XFD1", cells)
+        self.assertEqual({ref.lstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for ref in cells}, {"1"})
+
+    def test_the_merge_sweep_agrees_with_a_scan_of_every_merge(self):
+        chance = random.Random(101)
+        for _ in range(300):
+            row = chance.randint(1, 4)
+            spans = []
+            for _ in range(chance.randint(0, 6)):
+                left = chance.randint(1, 12)
+                spans.append((left, chance.randint(left, 14), chance.randint(1, 4)))
+            is_slave = xlsx_style._slave_check(spans, row)
+            for column in range(1, 16):
+                expected = any(
+                    left <= column <= right and (row, column) != (top, left) for left, right, top in spans
+                )
+                with self.subTest(spans=spans, row=row, column=column):
+                    self.assertEqual(is_slave(column), expected)
+
+    def _styled_sheet(self, body: str) -> dict | None:
+        raw = respliced_workbook(
+            **{
+                "xl/styles.xml": engine_fixture("xlsx-style.fixture.json")["styles"].encode(),
+                "xl/worksheets/sheet1.xml": worksheet_xml(body),
+            }
+        )
+        return self._import(raw)["formats"].get("Sheet")
+
+    def test_an_empty_unstyled_cell_is_not_a_cell(self):
+        """ExcelJS drops a `<c>` with no value, no formula and style 0, so its row ends earlier."""
+        formats = self._styled_sheet(
+            '<sheetData><row r="2" s="7" customFormat="1">'
+            '<c r="A2"><v>1</v></c><c r="D2"/><c r="E2"><v/></c>'
+            "</row></sheetData>"
+        )
+        self.assertEqual(formats["cells"], {})
+
+    def test_a_column_style_reaches_an_empty_unstyled_cell(self):
+        formats = self._styled_sheet(
+            '<cols><col min="2" max="2" width="9" style="8"/></cols>'
+            '<sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1" s="0"/><c r="C1"><v>2</v></c></row>'
+            "</sheetData>"
+        )
+        self.assertIn("B1", formats["cells"])
+
+    def test_a_cell_with_only_a_formula_is_still_a_cell(self):
+        formats = self._styled_sheet(
+            '<cols><col min="2" max="2" width="9" style="8"/></cols>'
+            '<sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1"><f>A1</f></c></row></sheetData>'
+        )
+        self.assertNotIn("B1", formats["cells"])
+
+    def test_a_row_numbered_zero_keeps_no_styles(self):
+        formats = self._styled_sheet(
+            '<sheetData><row r="0" s="7" customFormat="1"><c r="A0" s="1"/></row></sheetData>'
+        )
+        self.assertIsNone(formats)
+
+    def test_a_style_id_past_32_bits_imports_as_an_unknown_style(self):
+        formats = self._styled_sheet(
+            '<cols><col min="2" max="2" width="9" style="-99999999999"/></cols>'
+            '<sheetData><row r="1" s="99999999999" customFormat="1">'
+            '<c r="A1"><v>1</v></c><c r="C1" s="1"><v>2</v></c>'
+            "</row></sheetData>"
+        )
+        self.assertEqual(sorted(formats["cells"]), ["C1"])
+
+    def test_an_empty_rich_text_run_is_still_a_cell(self):
+        formats = self._styled_sheet(
+            '<sheetData><row r="1" s="7" customFormat="1">'
+            '<c r="A1"><v>1</v></c><c r="D1" t="inlineStr"><is><r><rPr><b/></rPr></r></is></c>'
+            "</row></sheetData>"
+        )
+        self.assertEqual(sorted(formats["cells"]), ["B1", "C1"])
+
+    def test_a_styles_part_past_its_bound_keeps_gridlines_and_tab_colour(self):
+        with mock.patch.object(xlsx_style, "MAX_STYLES_BYTES", 10):
+            imported = self._import(self._style_fixture_workbook())
+        self.assertEqual(
+            imported["formats"]["Sheet"],
+            {
+                "cells": {"C2": {"numberFormat": "percentage:1"}},
+                "cols": {str(column): {"valign": "bottom"} for column in range(6)},
+                "rows": {},
+            },
+        )
+        self.assertEqual(imported["hiddenGridlines"], {"Sheet": True})
+        self.assertEqual(imported["tabColors"], {"Sheet": "#00b050"})
 
     def test_column_labels_match_the_client_and_the_cell_codec(self):
         from suite.sheets.doctype.sheet.cell_codec import _col_label
 
         for index in (0, 1, 25, 26, 27, 51, 52, 701, 702):
             with self.subTest(index=index):
-                self.assertEqual(sheets._column_label(index), _col_label(index))
-                self.assertEqual(sheets._column_index(sheets._column_label(index)), index)
+                self.assertEqual(xlsx_style.column_label(index), _col_label(index))
+                self.assertEqual(xlsx_style.column_index(xlsx_style.column_label(index)), index)
 
 
 class TestSheetsAfterActivation(IntegrationTestCase):
@@ -866,14 +1134,8 @@ class TestSheetsAfterActivation(IntegrationTestCase):
             frappe.get_doc({"doctype": DOCTYPE, "sheets_data": "{}"}).insert()
 
 
-def _old_op_row(docname: str) -> str:
-    """An op row as the old save path left one: nothing writes them now."""
-    row = {"doctype": OP_LOG, "sheet": docname, "seq": 1, "op_type": "save", "summary": "Saved"}
-    return frappe.get_doc(row).insert(ignore_permissions=True).name
-
-
 class TestSheetsInDrive(IntegrationTestCase):
-    """Create, copy, import, version, restore, purge, media, and satellites.
+    """Create, copy, import, version, restore, purge and media.
 
     Every test runs under `activated()`, which is now the registry cache drop
     alone: ticket 29 registered the declaration these workflows read.
@@ -892,6 +1154,7 @@ class TestSheetsInDrive(IntegrationTestCase):
         super().setUp()
         frappe.set_user("Administrator")
         self._blobs_before = set(frappe.get_all("File Blob", pluck="name"))
+        keep_new_sheets_on_todays_sync(self)
         activation = activated()
         activation.__enter__()
         self.addCleanup(activation.__exit__, None, None, None)
@@ -915,13 +1178,13 @@ class TestSheetsInDrive(IntegrationTestCase):
         return frappe.db.get_value("Drive Node", node, "content_docname")
 
     def _body(self, node: str) -> str:
+        if imports.is_waiting(node):
+            return imports.waited_workbook(node) or ""
+
         return decode_sheets_data(frappe.db.get_value(DOCTYPE, self._docname(node), "sheets_data"))
 
     def _write_body(self, node: str, body: dict) -> None:
         frappe.db.set_value(DOCTYPE, self._docname(node), "sheets_data", encode_sheets_data(json.dumps(body)))
-
-    def _old_op(self, node: str) -> str:
-        return _old_op_row(self._docname(node))
 
     def _unconverted(self, node: str) -> str:
         """The sheet as one made before collaboration: its old body and no log.
@@ -935,14 +1198,6 @@ class TestSheetsInDrive(IntegrationTestCase):
                 frappe.db.sql(f"DELETE FROM `{tables.table('sheets', kind)}` WHERE `doc_id` = %s", doc.id)
             frappe.db.sql(f"DELETE FROM `{tables.table('sheets', 'doc')}` WHERE `id` = %s", doc.id)
         return node
-
-    def _ops(self, node: str) -> list[dict]:
-        return frappe.get_all(
-            OP_LOG,
-            filters={"sheet": self._docname(node)},
-            fields=["seq", "op_type", "summary"],
-            order_by="seq asc",
-        )
 
     def _xlsx_node(self, raw: bytes, title="book.xlsx") -> str:
         from frappe.storage.blob import put_blob
@@ -973,12 +1228,6 @@ class TestSheetsInDrive(IntegrationTestCase):
         self.assertEqual(sheet.node_title, "Budget")
         self.assertEqual(decode_sheets_data(sheet.sheets_data), "{}")
 
-    def test_a_new_sheet_writes_no_op_log_and_takes_no_seq(self):
-        """The content layer keeps a sheet's history now."""
-        node = self._sheet()
-        self.assertEqual(self._ops(node), [])
-        self.assertFalse(frappe.db.exists("Sheet Seq", self._docname(node)))
-
     def test_a_sheet_cannot_be_repointed_at_another_node(self):
         first = self._sheet(title="One")
         second = self._sheet(title="Two")
@@ -988,58 +1237,49 @@ class TestSheetsInDrive(IntegrationTestCase):
             sheet.save(ignore_permissions=True)
 
     def test_a_copy_carries_the_body(self):
-        node = self._sheet(title="Source")
-        self._write_body(node, {"sheet": {"v": 2, "current": "Data", "sheets": {}}})
+        back_on_the_new_sync(self)
+        node = drive.import_document(
+            self.root.node, "Source", content_doctype=DOCTYPE, from_node=self._xlsx_node(simple_workbook())
+        )
         copy = drive.copy(node, self.root.node, title="Copy")
-        self.assertEqual(json.loads(self._body(copy))["sheet"]["current"], "Data")
-
-    def test_a_copy_does_not_inherit_the_source_s_old_ops(self):
-        """§8.9: a copy starts clean."""
-        node = self._sheet(title="Source")
-        self._old_op(node)
-        copy = drive.copy(node, self.root.node, title="Copy")
-        self.assertEqual(self._ops(copy), [])
-
-    def test_a_copy_gets_its_own_collaborative_document(self):
-        """Inheriting the source's Y.Doc would rebase every editor onto the copy."""
-        node = self._sheet(title="Source")
-        frappe.get_doc(
-            {"doctype": COLLAB_STATE, "sheet": self._docname(node), "ydoc_state": "AAA", "byte_size": 3}
-        ).insert(ignore_permissions=True)
-        copy = drive.copy(node, self.root.node, title="Copy")
-        self.assertFalse(frappe.db.exists(COLLAB_STATE, self._docname(copy)))
+        self.assertEqual(
+            json.loads(self._body(copy))["sheet"]["sheets"]["Data"]["rows"]["0"], ["Name", "Amount"]
+        )
 
     def test_a_copy_has_a_title_only_on_its_node(self):
+        back_on_the_new_sync(self)
         node = self._sheet(title="Source")
         copy = drive.copy(node, self.root.node, title="Copy")
         self.assertEqual(frappe.db.get_value("Drive Node", copy, "title"), "Copy")
 
-    def test_an_xlsx_becomes_a_sheet_under_the_folder_the_caller_chose(self):
+    def test_an_xlsx_becomes_a_sheet_under_the_folder_the_caller_chose(self) -> None:
         source = self._xlsx_node(simple_workbook())
-        node = drive.import_document(self.root.node, "Imported", content_doctype=DOCTYPE, from_node=source)
-        row = frappe.db.get_value("Drive Node", node, ("kind", "mime", "title"), as_dict=True)
+        source_fields = ("parent_node", "state", "blob")
+        before = frappe.db.get_value("Drive Node", source, source_fields, as_dict=True)
+        folder = create_folder(self.admin, self.root.node, "Imports")
+
+        node = drive.import_document(folder, "Imported", content_doctype=DOCTYPE, from_node=source)
+
+        row = frappe.db.get_value("Drive Node", node, ("parent_node", "kind", "mime", "title"), as_dict=True)
+        self.assertEqual(row.parent_node, folder)
         self.assertEqual(row.kind, "document")
         self.assertEqual(row.mime, "frappe/sheet")
         self.assertEqual(row.title, "Imported")
-
-    def test_an_import_carries_the_workbook_the_file_held(self):
-        source = self._xlsx_node(simple_workbook())
-        node = drive.import_document(self.root.node, "Imported", content_doctype=DOCTYPE, from_node=source)
         rows = json.loads(self._body(node))["sheet"]["sheets"]["Data"]["rows"]
         self.assertEqual(rows["0"], ["Name", "Amount"])
+        self.assertEqual(frappe.db.get_value("Drive Node", source, source_fields, as_dict=True), before)
 
-    def test_an_import_writes_no_op_log(self):
+    def test_an_import_waits_for_the_new_sync_in_its_own_table(self):
+        back_on_the_new_sync(self)
         source = self._xlsx_node(simple_workbook())
-        node = drive.import_document(self.root.node, "Imported", content_doctype=DOCTYPE, from_node=source)
-        self.assertEqual(self._ops(node), [])
+        node = drive.import_document(self.root.node, "Waits", content_doctype=DOCTYPE, from_node=source)
 
-    def test_an_import_leaves_the_source_file_exactly_as_it_was(self):
-        """An import is neither a move nor a copy."""
-        source = self._xlsx_node(simple_workbook())
-        before = frappe.db.get_value("Drive Node", source, ("parent_node", "state", "blob"), as_dict=True)
-        drive.import_document(self.root.node, "Imported", content_doctype=DOCTYPE, from_node=source)
-        after = frappe.db.get_value("Drive Node", source, ("parent_node", "state", "blob"), as_dict=True)
-        self.assertEqual(before, after)
+        self.assertTrue(imports.is_waiting(node))
+        self.assertIsNone(frappe.db.get_value(DOCTYPE, {"node": node}, "sheets_data"))
+        self.assertEqual(
+            json.loads(imports.waited_workbook(node))["sheet"]["sheets"]["Data"]["rows"]["0"],
+            ["Name", "Amount"],
+        )
 
     def test_a_caller_who_cannot_read_the_file_cannot_import_it(self):
         source = self._xlsx_node(simple_workbook())
@@ -1053,6 +1293,7 @@ class TestSheetsInDrive(IntegrationTestCase):
         body = json.loads(self._body(node))
         sheet = body["sheet"]
         self.assertEqual(body["imported_from"], "q4.csv")
+        self.assertEqual(body["time_zone"], user_time_zone())
         self.assertEqual(sheet["current"], "Sheet1")
         self.assertEqual(
             sheet["sheets"]["Sheet1"]["rows"],
@@ -1139,46 +1380,51 @@ class TestSheetsInDrive(IntegrationTestCase):
             "the body itself costs the root nothing",
         )
 
-    def test_a_restore_puts_the_body_back(self):
+    def test_a_restore_puts_the_body_back_and_versions_what_it_replaces(self) -> None:
         node = self._unconverted(self._sheet())
-        self._write_body(node, {"sheet": {"v": 2, "current": "First", "sheets": {}}})
+        first = {"sheet": {"v": 2, "current": "First", "sheets": {}}}
+        second = {"sheet": {"v": 2, "current": "Second", "sheets": {}}}
+        self._write_body(node, first)
         seq = drive.take_version(node, kind="named", label="First")
-        self._write_body(node, {"sheet": {"v": 2, "current": "Second", "sheets": {}}})
+        self._write_body(node, second)
 
-        restore_version(self.admin, node, seq)
-        self.assertEqual(json.loads(self._body(node))["sheet"]["current"], "First")
+        captured = restore_version(self.admin, node, seq)
 
-    def test_a_restore_writes_no_op_log(self):
-        node = self._unconverted(self._sheet())
-        seq = drive.take_version(node, kind="named", label="First")
+        self.assertEqual(json.loads(self._body(node)), first)
+        with drive.read_version(node, captured) as stream:
+            version = json.load(stream)
+        self.assertEqual(json.loads(version["sheets_data"]), second)
 
-        restore_version(self.admin, node, seq)
-        self.assertEqual(self._ops(node), [])
-
-    def test_a_restore_takes_a_version_of_what_it_replaces(self):
-        node = self._unconverted(self._sheet())
-        self._write_body(node, {"sheet": {"v": 2, "current": "First", "sheets": {}}})
-        seq = drive.take_version(node, kind="named", label="First")
-        self._write_body(node, {"sheet": {"v": 2, "current": "Second", "sheets": {}}})
-
-        restore_version(self.admin, node, seq)
-        self.assertGreater(frappe.db.count("Drive Node Version", {"node": node}), 1)
-
-    def test_a_purge_takes_the_sheet_and_every_app_owned_row_with_it(self):
+    def test_a_sheet_with_rows_in_the_old_tables_is_trashed_restored_and_purged(self):
+        """A site that has not dropped the old tables yet still has rows pointing at its sheets."""
+        self.addCleanup(drop_old_tables)
+        drop_old_tables()
+        make_old_tables()
         node = self._sheet()
         docname = self._docname(node)
-        self._old_op(node)
-        frappe.get_doc(
-            {"doctype": COLLAB_STATE, "sheet": docname, "ydoc_state": "AAA", "byte_size": 3}
-        ).insert(ignore_permissions=True)
+        point_old_rows_at(docname)
 
+        update(self.admin, node, state="Trashed")
+        update(self.admin, node, state="Active")
+        self.assertEqual(frappe.db.get_value("Drive Node", node, "state"), "Active")
         update(self.admin, node, state="Trashed")
         purge(self.admin, node)
 
         self.assertFalse(frappe.db.exists(DOCTYPE, docname))
-        self.assertFalse(frappe.db.exists(OP_LOG, {"sheet": docname}))
-        self.assertFalse(frappe.db.exists(COLLAB_STATE, docname))
-        self.assertFalse(frappe.db.exists("Sheet Seq", docname))
+
+    def test_the_nightly_purge_takes_a_sheet_with_rows_in_the_old_tables(self):
+        self.addCleanup(drop_old_tables)
+        drop_old_tables()
+        make_old_tables()
+        node = self._sheet()
+        docname = self._docname(node)
+        point_old_rows_at(docname)
+        update(self.admin, node, state="Trashed")
+
+        purged = purge_expired_trash_root(node, frappe.utils.add_days(frappe.utils.now_datetime(), 1))
+
+        self.assertEqual(purged, 1)
+        self.assertFalse(frappe.db.exists(DOCTYPE, docname))
 
     def test_a_purge_leaves_no_copy_of_the_workbook_behind(self):
         """`delete_permanently` is what makes a purge a purge."""
@@ -1203,70 +1449,12 @@ class TestSheetsInDrive(IntegrationTestCase):
                 self.admin, self.root.node, title, blob=blob.name, size=blob.file_size, mime="image/png"
             )
 
-    def test_the_op_log_takes_its_rights_from_the_sheet_s_node(self):
-        node = self._sheet()
-        op = self._old_op(node)
-
-        self._as(OTHER)
-        self.assertFalse(satellite_has_permission(frappe.get_doc(OP_LOG, op), "read", OTHER))
-
-    def test_a_reader_of_the_sheet_may_read_its_op_log(self):
-        node = self._sheet()
-        op = self._old_op(node)
-        grant(node, OTHER, drive.READ, self.admin)
-
-        self._as(OTHER)
-        self.assertTrue(satellite_has_permission(frappe.get_doc(OP_LOG, op), "read", OTHER))
-
-    def test_the_op_log_list_is_scoped_to_readable_sheets(self):
-        mine = self._sheet(title="Mine")
-        theirs = self._sheet(title="Theirs")
-        self._old_op(mine)
-        self._old_op(theirs)
-        grant(mine, OTHER, drive.READ, self.admin)
-
-        self._as(OTHER)
-        condition = satellite_query_conditions(OTHER, OP_LOG)
-        listed = frappe.get_list(OP_LOG, pluck="sheet", limit_page_length=0)
-        self.assertTrue(condition, "a non-admin gets a predicate")
-        self.assertIn(self._docname(mine), listed)
-        self.assertNotIn(self._docname(theirs), listed)
-        self.assertEqual(self._ops_matching(condition), set(listed))
-
-    def _ops_matching(self, predicate: str) -> set[str]:
-        """The sheets the raw predicate admits, as `get_list` would apply it."""
-        rows = frappe.db.sql(f"SELECT `sheet` FROM `tabSheet Op Log` WHERE {predicate}")
-        return {row[0] for row in rows}
-
-    def test_the_collaborative_document_takes_the_same_rights(self):
-        node = self._sheet()
-        state = frappe.get_doc(
-            {"doctype": COLLAB_STATE, "sheet": self._docname(node), "ydoc_state": "AAA", "byte_size": 3}
-        ).insert(ignore_permissions=True)
-
-        self._as(OTHER)
-        self.assertFalse(satellite_has_permission(state, "read", OTHER))
-
-    def test_edit_is_what_changes_a_satellite_not_read(self):
-        node = self._sheet()
-        op = self._old_op(node)
-        grant(node, OTHER, drive.READ, self.admin)
-
-        self._as(OTHER)
-        document = frappe.get_doc(OP_LOG, op)
-        self.assertTrue(satellite_has_permission(document, "read", OTHER))
-        self.assertFalse(satellite_has_permission(document, "write", OTHER))
-
 
 GATE_OWNER = "sheets-gate-owner@example.com"
 GATE_VICTIM = "sheets-gate-victim@example.com"
 GATE_USERS = (GATE_OWNER, GATE_VICTIM)
 
 _GATE_ADDED = (
-    OP_LOG,
-    "Sheet Seq",
-    COLLAB_STATE,
-    "Sheet Cell",
     "DocShare",
     "Notification Log",
     "Email Queue",
@@ -1439,21 +1627,6 @@ class TestTheGateProbes(IntegrationTestCase):
         with self.assertRaises(DriveForbidden):
             _listed(DOCTYPE)
 
-    def test_a_named_share_does_not_widen_the_op_log_list(self):
-        """The share is on the sheet, so the child list has nothing to OR.
-
-        It answers rather than refusing, and what it answers must not name the
-        linked sheet. The row count below is the control: it proves an empty
-        answer is the guard, not an empty table.
-        """
-        _node, docname = self._linked_sheet()
-        _old_op_row(docname)
-        self._share(DOCTYPE, docname, GATE_VICTIM, read=1)
-        self.assertTrue(frappe.get_all(OP_LOG, filters={"sheet": docname}, pluck="name"))
-
-        self._as(GATE_VICTIM)
-        self.assertNotIn(docname, _listed(OP_LOG, "sheet"))
-
     def test_an_everyone_share_cannot_open_a_linked_sheet(self):
         """`get_shared` answers an `everyone` row for every user but a Guest
         (`frappe/share.py:188-190`), so it widens exactly as a named row does."""
@@ -1475,28 +1648,6 @@ class TestTheGateProbes(IntegrationTestCase):
         self._as(GATE_VICTIM)
         with self.assertRaises(DriveForbidden):
             _listed(DOCTYPE)
-
-    def test_an_everyone_share_does_not_widen_the_op_log_list(self):
-        _node, docname = self._linked_sheet()
-        self._share(DOCTYPE, docname, None, read=1, everyone=1)
-
-        self._as(GATE_VICTIM)
-        self.assertNotIn(docname, _listed(OP_LOG, "sheet"))
-
-    def test_a_share_on_one_op_log_row_refuses_the_whole_op_log_list(self):
-        """The one link no node column can scope: the share is on the child.
-
-        `DriveForbidden`, not `frappe.PermissionError`: the guard is
-        `drive.refuse_shared_child_rows`, and `frappe.desk.notifications` and
-        `frappe.desk.desktop` swallow a `PermissionError`.
-        """
-        _node, docname = self._linked_sheet()
-        op = _old_op_row(docname)
-        self._share(OP_LOG, op, GATE_VICTIM, read=1)
-
-        self._as(GATE_VICTIM)
-        with self.assertRaises(DriveForbidden):
-            _listed(OP_LOG, "sheet")
 
     def test_a_new_share_on_a_linked_sheet_is_refused_outright(self):
         """`refuse_governed_share` is why a share on a linked sheet can only be

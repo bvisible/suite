@@ -9,19 +9,15 @@ from typing import Any
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils.caching import request_cache
 
 SUITE_CLOUD_CONFIG_KEYS = ("suite_cloud_url", "suite_cloud_tenant", "suite_cloud_secret")
 
 
-@request_cache
 def get_suite_cloud_config(key: str | tuple[str, ...] | None = None) -> dict[str, Any] | tuple | Any:
     """Where this site's Suite Cloud is and how the site authenticates to it.
 
-    Suite Settings wins; a value it leaves blank falls back to the site config key of the same
-    name, where Frappe Cloud writes it when it registers the site. The secret is read only when
-    asked for, and comes back empty if it can't be read. Cached per request: the returned dict
-    is shared, so callers must treat it as read-only.
+    The site config holds the three values, under the keys of the same names: whoever runs the
+    site sets them there, as Frappe Cloud does when it registers the site.
     """
 
     keys = key or SUITE_CLOUD_CONFIG_KEYS
@@ -32,15 +28,7 @@ def get_suite_cloud_config(key: str | tuple[str, ...] | None = None) -> dict[str
         if field not in SUITE_CLOUD_CONFIG_KEYS:
             frappe.throw(_("Suite Cloud config key '{0}' not found").format(field))
 
-    settings = frappe.get_cached_doc("Suite Settings")
-    config = {}
-    for field in keys:
-        value = settings.get(field)
-        if value and field == "suite_cloud_secret":
-            value = read_stored_secret(settings, field)
-
-        config[field] = value or frappe.conf.get(field)
-
+    config = {field: frappe.conf.get(field) for field in keys}
     if not key:
         return config
 
@@ -78,15 +66,47 @@ def uses_suite_cloud_fake() -> bool:
     return bool(frappe.conf.get("suite_cloud_fake")) and bool(frappe.conf.get("developer_mode"))
 
 
+def has_suite_cloud_config() -> bool:
+    """Whether the site config holds any Suite Cloud value, complete or not.
+
+    Suite Cloud then gives the site its mail connection; without one, an admin enters it.
+    """
+
+    return uses_suite_cloud_fake() or any(frappe.conf.get(field) for field in SUITE_CLOUD_CONFIG_KEYS)
+
+
 def is_suite_cloud_configured(raise_exception: bool = False) -> bool:
-    """Whether the site has a Suite Cloud: every value is set, whether or not the secret can be read."""
+    """Whether the site has a Suite Cloud: the site config holds every value."""
 
-    if uses_suite_cloud_fake():
-        return True
-
-    settings = frappe.get_cached_doc("Suite Settings")
-    if all(settings.get(field) or frappe.conf.get(field) for field in SUITE_CLOUD_CONFIG_KEYS):
+    if uses_suite_cloud_fake() or all(frappe.conf.get(field) for field in SUITE_CLOUD_CONFIG_KEYS):
         return True
     if raise_exception:
-        frappe.throw(_("Suite Cloud is not configured. Please check your Suite Settings."))
+        frappe.throw(_("Suite Cloud is not configured. Please check the site config."))
     return False
+
+
+def public_links_allowed() -> bool:
+    """Whether people may share by link or publish to the web: Suite Settings' Allow Public Links.
+
+    Off pauses every `$PUBLIC` and `$LINK:` grant without deleting it, so turning it back on restores
+    them as they were. Reads through `get_single_value` so the value is cached only within this
+    request or transaction (`frappe.db.value_cache`), never in the shared document cache where a
+    concurrent reader could repopulate a stale On after disable commits. Without a database there is
+    no setting to read, and links stay allowed.
+    """
+
+    if not frappe.db:
+        return True
+    return bool(frappe.db.get_single_value("Suite Settings", "allow_public_links"))
+
+
+def store_public_links_default() -> None:
+    """Store Allow Public Links as on where the site has no value for it yet.
+
+    A Check with no stored value reads as off, and Frappe writes a single's defaults only when it is
+    first saved, so a new or upgraded site would otherwise pause every public link it has.
+    """
+
+    stored = frappe.db.get_singles_dict("Suite Settings", cast=False)
+    if stored.get("allow_public_links") is None:
+        frappe.db.set_single_value("Suite Settings", "allow_public_links", 1, update_modified=False)

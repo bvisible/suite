@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, createApp, defineComponent, h, nextTick, onUnmounted, ref, watch } from 'vue'
 
 import type { DocumentSession } from '@/apps/drive'
+import { shellPhoneNavHidden } from '@/platform/phone-chrome'
 import { railHidden } from '@/platform/rail'
+import { shellShortcutsOpen } from '@/platform/shortcuts'
 
 import { readRecovery } from './recovery'
 import SheetsSurface from './SheetsSurface.vue'
@@ -27,6 +29,7 @@ const shown = vi.hoisted(() => ({
   copy: vi.fn(),
   trash: vi.fn(),
   star: vi.fn(),
+  phoneMenu: [{ label: 'Download' }, { label: 'Print' }, { label: 'Find' }],
 }))
 vi.mock('@/apps/drive', async () => {
   const { computed } = await import('vue')
@@ -51,14 +54,20 @@ vi.mock('@/apps/drive', async () => {
       },
     }),
     DriveDocumentMenu: defineComponent({
-      props: { panels: { type: Array, default: () => [] } },
+      props: {
+        panels: { type: Array, default: () => [] },
+        settings: { type: Array<FileItem>, default: () => [] },
+      },
       emits: ['togglePanel'],
       setup: (props, { emit, attrs }) => {
         return () => {
           shown.menu = attrs
-          return props.panels.map((name) =>
-            h('button', { 'data-toggle': name, onClick: () => emit('togglePanel', name) }),
-          )
+          return [
+            ...props.panels.map((name) =>
+              h('button', { 'data-toggle': name, onClick: () => emit('togglePanel', name) }),
+            ),
+            ...props.settings.map(({ label, onClick }) => h('button', { onClick }, label)),
+          ]
         }
       },
     }),
@@ -72,6 +81,8 @@ vi.mock('./SheetSidePanel.vue', () => ({
   }),
 }))
 vi.mock('./navigation', () => ({ useDocumentLeaveGuard: vi.fn() }))
+const router = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock('vue-router', () => ({ useRouter: () => router }))
 
 type Draft = { sheet: string; cell: string; value: string }
 
@@ -92,7 +103,8 @@ vi.mock('@/apps/sheets/components/SheetEditor/index.vue', () => ({
       openComments: { type: Function, default: null },
       fileActions: { type: Object, default: null },
     },
-    setup(props, { expose, slots }) {
+    emits: ['close'],
+    setup(props, { emit, expose, slots }) {
       watch(
         () => props.fileActions,
         (file) => {
@@ -145,7 +157,14 @@ vi.mock('@/apps/sheets/components/SheetEditor/index.vue', () => ({
 
         return h('button', { 'data-comment-menu': '', onClick: props.openComments })
       }
-      return () => [slots.header?.({ menus }), slots.aside?.()]
+      return () => [
+        slots.header?.({ phoneMenu: shown.phoneMenu }),
+        h('output', { 'data-writable': '' }, String(props.writable)),
+        h('button', { 'data-back-home': '', onClick: () => emit('close') }),
+        menus(),
+        slots.banner?.(),
+        slots.aside?.(),
+      ]
     },
   }),
 }))
@@ -178,10 +197,10 @@ beforeEach(() => {
 })
 afterEach(() => unmount?.())
 
-async function mountSurface() {
+async function mountSurface(focused = false) {
   const root = document.createElement('div')
   document.body.append(root)
-  const app = createApp(SheetsSurface, { session })
+  const app = createApp(SheetsSurface, { session, focused })
   app.mount(root)
   unmount = () => {
     app.unmount()
@@ -218,22 +237,47 @@ it('hides the rail while the spreadsheet is open', async () => {
   expect(railHidden.value).toBe(false)
 })
 
-it('keeps the rail on the load-error page', async () => {
+it('in a call, keeps the rail and shows no Drive header or Drive file actions', async () => {
+  await mountSurface(true)
+
+  expect(railHidden.value).toBe(false)
+  expect(document.querySelector('header')).toBeNull()
+  expect(fileLabels('document')).toEqual([])
+  expect(fileLabels('remove')).toEqual([])
+})
+
+it('keeps the rail and the phone nav on the load-error page', async () => {
   await mountSurface()
 
   editor.hasLoadError = true
   await nextTick()
 
-  expect(railHidden.value).toBe(false)
+  expect({ rail: railHidden.value, phoneNav: shellPhoneNavHidden.value }).toEqual({
+    rail: false,
+    phoneNav: false,
+  })
 })
 
-it('keeps the rail on the no-permission page', async () => {
+it('goes home from the load-error page', async () => {
+  await mountSurface()
+  editor.hasLoadError = true
+  await nextTick()
+
+  document.querySelector<HTMLButtonElement>('[data-back-home]')!.click()
+
+  expect(router.push).toHaveBeenCalledWith({ name: 'home' })
+})
+
+it('keeps the rail and the phone nav on the no-permission page', async () => {
   await mountSurface()
 
   role.value = 0
   await settle()
 
-  expect(railHidden.value).toBe(false)
+  expect({ rail: railHidden.value, phoneNav: shellPhoneNavHidden.value }).toEqual({
+    rail: false,
+    phoneNav: false,
+  })
 })
 
 it('offers a signed-out reader of a public spreadsheet no comments or versions', async () => {
@@ -270,18 +314,29 @@ it('keeps Comments out of the header row, in the ⋯ menu', async () => {
   expect(document.querySelector('[data-comments]')).toBeNull()
 })
 
-it('leaves the ⋯ menu only Comments and Copy link, and moves the file actions to File', async () => {
+it('leaves the ⋯ menu only Comments, Copy link and shortcuts, and moves the file actions to File', async () => {
   await mountSurface()
 
   expect(shown.menu.file).toEqual([])
   expect(shown.menu.remove).toEqual([])
-  for (const prop of ['transfer', 'settings', 'review', 'link', 'discard'])
-    expect(shown.menu[prop]).toBeUndefined()
+  for (const prop of ['transfer', 'review', 'link']) expect(shown.menu[prop]).toBeUndefined()
   expect(toggles()).toEqual(['comments'])
 
   expect(fileLabels('copy')).toEqual(['Make a copy'])
   expect(fileLabels('document')).toEqual(['Rename', 'Star', 'Version history'])
   expect(fileLabels('remove')).toEqual(['Move to trash'])
+})
+
+it('opens the keyboard shortcuts from the ⋯ menu', async () => {
+  await mountSurface()
+
+  const option = [...document.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Keyboard shortcuts',
+  )
+  option?.click()
+
+  expect(shellShortcutsOpen.value).toBe(true)
+  shellShortcutsOpen.value = false
 })
 
 it("runs File's Drive actions as the ⋯ menu ran them", async () => {
@@ -307,10 +362,11 @@ it('offers Rename only to people who may edit the spreadsheet', async () => {
   expect(fileLabels('document')).toEqual(['Rename', 'Star', 'Version history'])
 })
 
-it('puts the spreadsheet menus in the shared header, not in a row under it', async () => {
+it('leaves the spreadsheet menus to the editor, out of the shared header', async () => {
   await mountSurface()
 
-  expect(document.querySelector('header [data-comment-menu]')).not.toBeNull()
+  expect(document.querySelector('[data-comment-menu]')).not.toBeNull()
+  expect(document.querySelector('header [data-comment-menu]')).toBeNull()
 })
 
 it("starts a comment on the cursor cell from the editor's Comment, for a commenter only", async () => {
@@ -328,6 +384,89 @@ it("starts a comment on the cursor cell from the editor's Comment, for a comment
   await nextTick()
   expect(drafted).toEqual(['sheets:cell:A1!Sheet1'])
   expect(document.querySelector('[data-comments]')).not.toBeNull()
+})
+
+function screenIs(phone: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: phone,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+}
+
+describe('SheetsSurface on a phone', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const writable = () => document.querySelector('[data-writable]')?.textContent
+  const notice = () => document.querySelector('[data-phone-notice]')?.textContent?.trim() ?? null
+
+  it('opens a sheet the person may edit as view only, with a quiet line that editing is on desktop', async () => {
+    screenIs(true)
+    await mountSurface()
+
+    expect({ writable: writable(), notice: notice() }).toEqual({
+      writable: 'false',
+      notice: 'Editing is available on desktop',
+    })
+  })
+
+  it('keeps the sheet editable and shows no notice off a phone', async () => {
+    screenIs(false)
+    await mountSurface()
+
+    expect({ writable: writable(), notice: notice() }).toEqual({ writable: 'true', notice: null })
+  })
+
+  it("hides the shell's phone nav off a phone and keeps it on a phone", async () => {
+    screenIs(false)
+    await mountSurface()
+    const offPhone = shellPhoneNavHidden.value
+    unmount?.()
+
+    screenIs(true)
+    await mountSurface()
+
+    expect({ offPhone, onPhone: shellPhoneNavHidden.value }).toEqual({
+      offPhone: true,
+      onPhone: false,
+    })
+  })
+
+  it("adds the editor's Download, Print and Find, then Version history, to the ⋯ menu", async () => {
+    screenIs(true)
+    await mountSurface()
+
+    const added: unknown = shown.menu.discard
+    if (!Array.isArray(added)) throw new Error('the ⋯ menu got no phone items')
+    expect(added.map((item: FileItem) => item.label)).toEqual([
+      'Download',
+      'Print',
+      'Find',
+      'Version history',
+    ])
+    expect(added.slice(0, 3)).toEqual(shown.phoneMenu)
+    added.slice(0, 3).forEach((item, i) => expect(item).toBe(shown.phoneMenu[i]))
+    expect(added[3]).toBe(fileItem('document', 'Version history'))
+  })
+
+  it('adds only Version history, the File menu item itself, to the ⋯ menu off a phone', async () => {
+    screenIs(false)
+    await mountSurface()
+
+    const added: unknown = shown.menu.discard
+    if (!Array.isArray(added)) throw new Error('the ⋯ menu got no Version history')
+    expect(added.map((item: FileItem) => item.label)).toEqual(['Version history'])
+    expect(added[0]).toBe(fileItem('document', 'Version history'))
+  })
+
+  it('tells a viewer nothing about desktop, whose sheet stays view only there too', async () => {
+    screenIs(true)
+    role.value = 10
+    await mountSurface()
+
+    expect({ writable: writable(), notice: notice() }).toEqual({ writable: 'false', notice: null })
+  })
 })
 
 describe('SheetsSurface losing edit access in the live room', () => {

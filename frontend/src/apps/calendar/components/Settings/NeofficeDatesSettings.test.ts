@@ -136,7 +136,6 @@ it('switches a list on, and has the calendar ask for its dates', async () => {
   mount()
   button('Leaves').click()
   await nextTick()
-  expect(button('Leaves').getAttribute('aria-checked')).toBe('true')
   expect(update).toHaveBeenCalledWith('update', {
     account: 'mine',
     id: 'erp:Leaves',

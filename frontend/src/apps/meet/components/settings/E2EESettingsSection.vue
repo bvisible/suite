@@ -7,51 +7,62 @@
 
 <script setup lang="ts">
 import { SettingsRow, Switch, toast } from 'frappe-ui'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { computed, onMounted, ref, watch } from 'vue'
 
-import { api, useMutation } from '@/api'
+import { api, client, useMutation } from '@/api'
+import { confirm } from '@/platform/feedback'
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useDeviceIdentity } from '../../composables/useDeviceIdentity'
 import { getE2EETransformCapability } from '../../utils/media/e2ee'
 
 interface E2EESettingsSectionProps {
   meetingId: string
   busy: boolean
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   refresh: () => Promise<unknown>
   globallyEnabled: boolean
+  enableForNextCall?: boolean
 }
 
 const props = defineProps<E2EESettingsSectionProps>()
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const { getIdentity } = useDeviceIdentity()
-const enableEncryption = useMutation(api.meet.rooms.enableEncryption, { silent: true })
 const registerE2EEDeviceCall = useMutation(api.meet.devices.register, { silent: true })
 
 const e2eeEnabled = ref<boolean>(props.globallyEnabled)
 const isConvertingToE2EE = ref(false)
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const isE2EEMediaSupported = ref<boolean | null>(null)
 
 let syncingFromDocument = false
 
 const e2eeDescription = computed(() => {
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   if (isE2EEMediaSupported.value === false) {
     return __('E2EE requires encoded media transform support. Update your browser to enable it.')
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  if (props.enableForNextCall)
+    return __('Restarts the call encrypted. Captions and recording are off in encrypted calls.')
   return __(
     'Converts this meeting to E2EE for extra privacy. Only participants can access the meeting content.',
   )
 })
 
 const isToggleDisabled = computed(
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   () =>
     isConvertingToE2EE.value ||
     props.busy ||
-    enableEncryption.isPending ||
     e2eeEnabled.value ||
     isE2EEMediaSupported.value !== true,
 )
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 onMounted(() => {
   isE2EEMediaSupported.value = getE2EETransformCapability() !== 'none'
 })
@@ -72,6 +83,7 @@ watch(
     if (syncingFromDocument) return
     if (!val || oldVal) return
     if (isConvertingToE2EE.value) return
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     if (getE2EETransformCapability() === 'none') {
       e2eeEnabled.value = false
       isE2EEMediaSupported.value = false
@@ -85,15 +97,36 @@ watch(
 
     isConvertingToE2EE.value = true
     try {
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+      if (
+        props.enableForNextCall &&
+        !(await confirm({
+          title: __('Restart the call with encryption?'),
+          message: __(
+            'Everyone rejoins automatically in a few seconds. Captions, recording, and transcripts are not available in this meeting afterwards, and encryption cannot be turned off again.',
+          ),
+          confirmLabel: __('Restart call'),
+          cancelLabel: __('Cancel'),
+        }))
+      ) {
+        e2eeEnabled.value = false
+        return
+      }
       const identity = await getIdentity()
       await registerE2EEDeviceCall.run({
         device_id: identity.deviceId,
         ed25519_public_key: identity.authPublicKey,
       })
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
-      await enableEncryption.run({ name: props.meetingId })
+      await client.mutation(
+        api.meet.rooms.enableEncryption,
+        { name: props.meetingId },
+        { silent: true },
+      )
       e2eeEnabled.value = true
 
+      if (props.enableForNextCall) return
       document.dispatchEvent(
         new CustomEvent('meet:e2ee-host-enabled', {
           detail: {

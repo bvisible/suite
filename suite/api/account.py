@@ -4,14 +4,20 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
+from frappe.utils import validate_email_address
 from frappe.utils.caching import redis_cache
 
 from suite import mail
 from suite.mail.utils.user import can_use_mail
 from suite.suite_core.administration import require_admin
 from suite.suite_core.setup import build_setup_args, uses_suite_setup_wizard
+from suite.utils import user_context
+from suite.utils.user import GUEST_ROLE
 
 ALLOWED_LOGO_EXTENSIONS = ("png", "jpg", "jpeg", "webp")
+WEEKDAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+SIGNUP_ROLES = ["Suite User"]
 
 
 @frappe.whitelist()
@@ -25,18 +31,26 @@ def get_onboarding_state() -> dict[str, bool]:
 
 @frappe.whitelist(methods=["POST"])
 def mark_onboarded(timezone: str | None = None) -> None:
+    """Finish the site's setup as a Suite Admin.
+
+    Frappe lets only a System Manager run its setup engine, which a site's owner is not, so that
+    call alone runs as Administrator.
+    """
     require_admin()
-    from suite.suite_core.utils import is_suite_cloud_configured
+    from suite import mail
 
-    if is_suite_cloud_configured():
-        from suite.composition.admin_onboarding import require_readiness
+    if mail.is_directory_configured():
+        from suite.composition.admin_onboarding import prepare_completion
 
-        require_readiness()
+        if not prepare_completion():
+            return
 
     if not frappe.is_setup_complete() and uses_suite_setup_wizard():
         from frappe.desk.page.setup_wizard.setup_wizard import complete_app_setup
 
-        complete_app_setup(**build_setup_args(timezone))
+        setup_args = build_setup_args(timezone)
+        with user_context("Administrator"):
+            complete_app_setup(**setup_args)
 
     frappe.db.set_single_value("Suite Settings", "is_onboarded", 1)
 
@@ -71,6 +85,32 @@ def update_workspace(workspace_name: str, workspace_logo: str = "") -> None:
 
     if old_logo and old_logo != workspace_logo:
         delete_logo_file(old_logo)
+
+
+def update_public_links(allow_public_links: bool) -> None:
+    """Turn public links on or off for the whole workspace.
+
+    Off pauses existing public and link grants rather than deleting them, so turning it back on restores
+    every one of them.
+    """
+    require_admin()
+    settings = frappe.get_single("Suite Settings")
+    settings.allow_public_links = 1 if allow_public_links else 0
+    settings.save(ignore_permissions=True)
+
+
+def get_week_start() -> str:
+    """The weekday every calendar in the workspace starts its week on: System Settings' First Day of the Week."""
+    return frappe.db.get_single_value("System Settings", "first_day_of_the_week") or "Sunday"
+
+
+def update_week_start(first_day_of_the_week: str) -> None:
+    require_admin()
+    if first_day_of_the_week not in WEEKDAYS:
+        frappe.throw(_("Choose a day of the week"))
+    settings = frappe.get_single("System Settings")
+    settings.first_day_of_the_week = first_day_of_the_week
+    settings.save(ignore_permissions=True)
 
 
 def validate_workspace_logo(workspace_logo: str) -> None:
@@ -136,6 +176,32 @@ def invite_users(emails: str) -> dict[str, list[str]]:
     )
 
 
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=5, seconds=60 * 60)
+def request_signup(email: str) -> None:
+    """Self-signup on a site without a mail directory: an invitation to the visitor's own email.
+
+    Its link proves the address is theirs, and they choose a password on accepting. Someone who has
+    an account or a pending invitation gets the same answer and no email, so the answer does not
+    tell whose address is known here.
+    """
+    if mail.is_directory_configured() or not frappe.db.get_single_value("Suite Settings", "allow_signup"):
+        frappe.throw(_("Signup is disabled."))
+    email = email.strip().lower()
+    validate_email_address(email, throw=True)
+    domains = (frappe.db.get_single_value("Suite Settings", "signup_domains") or "").split("\n")
+    if email.rsplit("@", 1)[-1] not in domains:
+        frappe.throw(_("Signup is not open to this email address."))
+    invited = {"email": email, "status": "Pending", "app_name": "suite"}
+    if frappe.db.exists("User", {"email": email}) or frappe.db.exists("User Invitation", invited):
+        return
+
+    from frappe.core.api.user_invitation import invite_by_email
+
+    with user_context("Administrator"):
+        invite_by_email(emails=email, roles=SIGNUP_ROLES, redirect_to_path="/suite", app_name="suite")
+
+
 def get_invite_roles() -> list[str]:
     hook = frappe.get_hooks("user_invitation", app_name="suite")
     allowed_roles = (hook if isinstance(hook, dict) else {}).get("allowed_roles") or {}
@@ -144,6 +210,7 @@ def get_invite_roles() -> list[str]:
     for role, granted in allowed_roles.items():
         if role in user_roles:
             roles.update(granted)
+    roles.discard(GUEST_ROLE)
     return list(roles)
 
 
@@ -172,8 +239,8 @@ def get_pending_invites() -> list[dict]:
 def forget_logged_in_users() -> None:
     """Drops what get_logged_in_user remembers, for every user.
 
-    Which apps it offers depends on the site as well as on the user, so a change to the site's
-    JMAP server must not wait out the hour the answer is kept for.
+    Which apps and settings it offers depends on the site as well as on the user, so a change to the
+    site's JMAP server or Mailroom connection must not wait out the hour the answer is kept for.
     """
 
     key = f"{get_logged_in_user.__module__}.{get_logged_in_user.__qualname__}"
@@ -210,4 +277,5 @@ def get_logged_in_user() -> dict | None:
         # //// Neoffice — whether the person may create a meeting. Upstream offers « New meeting » to everyone who
         # //// reaches Meet; a portal account joins by link and is refused at creation, so Meet hides those actions.
         "can_create_meetings": bool(frappe.has_permission("Meet Room", "create")),
+        "is_mail_directory_configured": mail.is_directory_configured(),
     }

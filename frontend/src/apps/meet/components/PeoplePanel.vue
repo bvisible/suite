@@ -13,9 +13,19 @@
         data-testid="people-panel"
       >
         <div class="flex items-center justify-between gap-3 px-4 py-5 shrink-0">
-          <div class="min-w-0 truncate text-sm-medium text-ink-gray-8 tracking-[0.21px]">
-            {{ __('People') }}
-          </div>
+          <h2
+            class="flex min-w-0 items-center gap-2 text-sm-medium text-ink-gray-8 tracking-[0.21px]"
+          >
+            <span class="truncate">{{ __('People') }}</span>
+            <span
+              class="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-surface-gray-3 px-1.5 text-xs-medium tabular-nums text-ink-gray-6"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <span aria-hidden="true">{{ totalParticipantCount }}</span>
+              <span class="sr-only">{{ __('{0} in call', [totalParticipantCount]) }}</span>
+            </span>
+          </h2>
           <Button variant="ghost" icon="lucide-x" @click="$emit('close')" />
         </div>
 
@@ -28,7 +38,7 @@
             data-testid="people-search"
           >
             <template #prefix>
-              <lucide-search class="w-4 h-4 text-ink-gray-5" />
+              <span class="lucide-search w-4 h-4 text-ink-gray-5" aria-hidden="true" />
             </template>
           </FormControl>
         </div>
@@ -82,13 +92,17 @@ import { computed, ref } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useMeetingContext } from '../composables/useMeetingContext'
+import { useMeetingStage } from '../composables/useMeetingStage'
 import type { Participant } from '../utils/media/ParticipantManager'
 import { getInitials } from '../utils/text'
 import PeopleParticipantTile from './PeopleParticipantTile.vue'
 import PeopleWaitingSection from './PeopleWaitingSection.vue'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const meetingCtx = useMeetingContext()
+const stage = useMeetingStage()
 
 interface LobbyUser {
   userId: string
@@ -114,6 +128,7 @@ interface Props {
   isCameraOn: boolean
   creatorUserId: string
   coHosts: string[]
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   lobbyUsers?: LobbyUser[]
 }
 
@@ -125,6 +140,7 @@ const props = withDefaults(defineProps<Props>(), {
   isCameraOn: false,
   creatorUserId: '',
   coHosts: () => [],
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   lobbyUsers: undefined,
 })
 
@@ -152,6 +168,7 @@ const isHost = computed(() => {
   return props.currentUser.user_id === props.creatorUserId
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const lobbyUsers = computed(() => {
   if (props.lobbyUsers !== undefined) {
     return props.lobbyUsers
@@ -161,10 +178,12 @@ const lobbyUsers = computed(() => {
 
 const filteredLobbyUsers = computed(() => {
   if (!searchQuery.value.trim()) {
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     return lobbyUsers.value
   }
 
   const query = searchQuery.value.toLowerCase().trim()
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   return lobbyUsers.value.filter((user) => {
     const name = (user.name || user.userId || '').toLowerCase()
     return name.includes(query)
@@ -172,7 +191,9 @@ const filteredLobbyUsers = computed(() => {
 })
 
 const participantsList = computed(() => {
-  const raisedHands = meetingCtx?.raiseHandStore.raisedHands || {}
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  const raisedHands =
+    stage?.activity?.raisedHands.value ?? meetingCtx?.raiseHandStore.raisedHands ?? {}
 
   return Object.values(props.participants).sort((a, b) => {
     const aRaised = raisedHands[a.user_id]
@@ -286,6 +307,7 @@ const handleRejectLobbyUser = (participantId: string) => {
 const handleApproveAllLobbyUsers = () => {
   emit(
     'approveAllLobbyUsers',
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     lobbyUsers.value.map((user) => user.userId),
   )
 }

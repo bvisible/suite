@@ -4,6 +4,8 @@
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import base64
+import json
 import time
 from collections.abc import Mapping
 from contextlib import closing
@@ -37,7 +39,7 @@ from suite.drive._core.nodes import (
     page_of,
     require_replaceable,
 )
-from suite.drive._core.principals import Principals
+from suite.drive._core.principals import Agent, Principals, agent_columns
 from suite.drive._core.quota import admit, release
 from suite.drive._core.roles import EDIT, MANAGE, READ
 from suite.drive._core.roots import reject_illegal_root_operation
@@ -50,6 +52,8 @@ VERSION_FIELDS = (
     "label",
     "pinned",
     "actor",
+    "agent_via",
+    "agent_name",
     "owner",
     "size",
     "blob",
@@ -58,6 +62,8 @@ VERSION_FIELDS = (
 VERSION_KINDS = ("auto", "named", "milestone")
 
 KEEP = object()
+
+WRITER_VERSION_SCHEMA = "writer-document/1"
 
 DEFAULT_LADDER = {
     "keep_all_hours": 24,
@@ -74,6 +80,7 @@ def take_version(
     kind: str = "auto",
     label: str | None = None,
     actor: str | None = None,
+    agent: Agent | None = None,
     activity: bool = True,
     site_limit_only: bool = False,
 ) -> int:
@@ -96,6 +103,7 @@ def take_version(
             kind=kind,
             label=label,
             actor=actor,
+            agent=agent,
         )
         if activity:
             _record_activity(
@@ -415,6 +423,73 @@ def restore_version(principals: Principals, node: str, seq: int) -> int:
     return captured_seq
 
 
+def version_identities(node: str) -> frozenset[tuple[str, str]]:
+    """Answer the `(name, blob)` of every stored version of `node`.
+
+    Both fields are fixed when a version is inserted, so the answer changes
+    whenever a version is added or removed, even when a new version reuses a
+    removed one's `seq`, and stays the same when only a label or pin changes.
+    """
+    rows = frappe.db.get_values("Drive Node Version", {"node": node}, ["name", "blob"], order_by=None)
+    return frozenset((name, blob) for name, blob in rows)
+
+
+def media_named_by_versions(node: str, candidates: Mapping[str, set[bytes]]) -> set[str]:
+    """Answer which candidate media nodes any stored version of `node` names.
+
+    `candidates` maps each media node to the byte strings that name it: its
+    node id, its blob name, and every old file address that serves that blob.
+    Drive reads the version bytes itself rather than asking each app to parse
+    its own history. Most stored formats carry those strings as plain text:
+    the legacy Writer HTML Build copied, the `presentation/1` and `sheet/1`
+    JSON bodies, a `Slide.thumbnail` address, and the `media` list of the
+    content layer's `{app}-document/2` record. The one exception is
+    `writer-document/1`, whose `content` is the Yjs body in base64 and whose
+    `html` mirror can be empty or stale, so that body is decoded and searched
+    too. Every token is an opaque hash or a hashed file address, so a match
+    anywhere is a reference, and a false match only keeps a picture.
+
+    A version whose blob cannot be read, or whose Yjs body will not decode,
+    raises, so the caller skips the whole document and removes nothing.
+    """
+    named: set[str] = set()
+    versions = frappe.get_all(
+        "Drive Node Version",
+        filters={"node": node},
+        fields=["name", "blob", "size"],
+        order_by="seq desc",
+    )
+    for version in versions:
+        if len(named) == len(candidates):
+            break
+        blob = _validated_version_blob(version)
+        with get_driver(blob.driver).read(blob.key, is_private=bool(blob.is_private)) as stream:
+            raw = stream.read()
+        searched = (raw, *_embedded_bodies(raw))
+        named |= {
+            candidate
+            for candidate, tokens in candidates.items()
+            if candidate not in named and any(token in body for token in tokens for body in searched)
+        }
+    return named
+
+
+def _embedded_bodies(raw: bytes) -> tuple[bytes, ...]:
+    """Decode the Yjs body a `writer-document/1` envelope carries in base64; nothing for any other format."""
+    if not raw.startswith(b"{"):
+        return ()
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        return ()
+    if not isinstance(payload, dict) or payload.get("schema") != WRITER_VERSION_SCHEMA:
+        return ()
+    content = payload.get("content")
+    if not isinstance(content, str):
+        return ()
+    return (base64.b64decode(content, validate=True),)
+
+
 def thin(ladder: dict | None = None) -> dict:
     """Remove eligible automatic history and release every removed charge.
 
@@ -552,7 +627,12 @@ def _insert_version(
     kind: str,
     label: str | None,
     actor: str | None = None,
+    agent: Agent | None = None,
 ) -> int:
+    if not actor:
+        actor = principals.user
+        agent = principals.agent
+
     seq = int(
         frappe.db.sql(
             "SELECT COALESCE(MAX(seq), 0) + 1 FROM `tabDrive Node Version` WHERE node = %s FOR UPDATE",
@@ -566,7 +646,8 @@ def _insert_version(
             "seq": seq,
             "kind": kind,
             "label": label,
-            "actor": actor or principals.user,
+            "actor": actor,
+            **agent_columns(agent),
             "size": size,
             "blob": blob,
         }

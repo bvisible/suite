@@ -15,7 +15,8 @@ from suite.mail.suite_cloud import (
     SuiteCloudCredentialsError,
     SuiteCloudUnavailableError,
 )
-from suite.mail.tenant_client import verb_for
+from suite.mail.tenant_client import ServiceSuspendedError, verb_for
+from suite.mail.utils import log_mail_error
 
 BASE = "https://cloud.frappemail.com/api/v2/method/suite_cloud.api."
 
@@ -96,11 +97,15 @@ class TestSuiteCloudClient(UnitTestCase):
         self.assertEqual(result, {"limits": {"max_disk_gb": 50}})
         clear.assert_called_once_with("suite:provider_suspended")
 
-    def test_a_tenant_suspension_is_recorded_before_the_refusal(self) -> None:
+    def test_a_tenant_suspension_is_recorded_and_refused_without_naming_the_tenant(self) -> None:
+        refusal = _frappe_error(
+            403, "TenantSuspendedError", "Tenant key is suspended and cannot use the API."
+        )
         with patch.object(frappe.cache, "set_value") as record:
-            with self.assertRaises(frappe.PermissionError):
-                self._call(_frappe_error(403, "TenantSuspendedError", "Suspended"))
+            with self.assertRaises(ServiceSuspendedError) as refused:
+                self._call(refusal)
         record.assert_called_once_with("suite:provider_suspended", True)
+        self.assertEqual(str(refused.exception), "This site is suspended. Contact your administrator.")
 
     def test_a_delete_answers_nothing(self) -> None:
         self.assertIsNone(
@@ -116,7 +121,7 @@ class TestSuiteCloudClient(UnitTestCase):
             (422, "ClusterRejectedError", frappe.ValidationError),
             (422, "ValidationError", frappe.ValidationError),
             (400, "InvalidInputError", frappe.ValidationError),
-            (403, "TenantSuspendedError", frappe.PermissionError),
+            (403, "HostedObjectError", frappe.PermissionError),
         ]
         for status, exc_type, expected in cases:
             with self.subTest(exc_type=exc_type), self.assertRaisesRegex(expected, "^Refused by the cloud$"):
@@ -130,8 +135,9 @@ class TestSuiteCloudClient(UnitTestCase):
             (400, frappe.ValidationError),
         ]
         for status, expected in cases:
-            with self.subTest(status=status), self.assertRaises(expected):
+            with self.subTest(status=status), self.assertRaises(expected) as refused:
                 self._call(_response(status, text="not json"))
+            self.assertNotIn("Suite Cloud", str(refused.exception))
 
     def test_malformed_errors_fall_back_to_the_status_code(self) -> None:
         for errors in ({"type": "DuplicateEntryError"}, "DuplicateEntryError", 409):
@@ -143,7 +149,7 @@ class TestSuiteCloudClient(UnitTestCase):
             _frappe_error(401, "TenantAuthError", "Tenant authentication failed."),
             _response(403),
         ):
-            with self.assertRaisesRegex(SuiteCloudCredentialsError, "check Suite Settings"):
+            with self.assertRaisesRegex(SuiteCloudCredentialsError, "check the site config"):
                 self._call(response)
 
     def test_address_refusals_point_at_the_allowed_list(self) -> None:
@@ -162,8 +168,9 @@ class TestSuiteCloudClient(UnitTestCase):
             (503, "ClusterUnavailableError"),
             (503, "StalwartUnavailableError"),
         ):
-            with self.subTest(exc_type), self.assertRaises(SuiteCloudUnavailableError):
+            with self.subTest(exc_type), self.assertRaises(SuiteCloudUnavailableError) as failed:
                 self._call(_frappe_error(status, exc_type, "The mail server is not reachable right now."))
+            self.assertNotIn("Suite Cloud", str(failed.exception))
 
     def test_a_mail_server_failure_type_wins_over_its_status(self) -> None:
         for exc_type in ("ClusterFailedError", "ClusterUnavailableError", "ClusterMisconfiguredError"):
@@ -172,7 +179,18 @@ class TestSuiteCloudClient(UnitTestCase):
 
     def test_unreachable_is_unavailable(self) -> None:
         with (
+            patch("suite.mail.tenant_client.log_mail_error", log_mail_error),
             patch.object(self.client.session, "request", side_effect=requests.ConnectionError("down")),
-            self.assertRaises(SuiteCloudUnavailableError),
+            self.assertRaises(SuiteCloudUnavailableError) as unreachable,
         ):
             self.client.call("tenant.ping")
+        self.assertNotIn("Suite Cloud", str(unreachable.exception))
+        logged = frappe.get_all(
+            "Error Log",
+            filters={"method": ["like", "%Suite Cloud unreachable (tenant.ping)%"]},
+            fields=["name", "error"],
+            order_by="creation desc",
+            limit=1,
+        )
+        self.addCleanup(frappe.delete_doc, "Error Log", logged[0].name, ignore_permissions=True)
+        self.assertIn("ConnectionError: down", logged[0].error)

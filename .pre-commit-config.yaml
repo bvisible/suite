@@ -1,4 +1,4 @@
-exclude: "node_modules|.git"
+exclude: '(^|/)(node_modules|\.git)(/|$)'
 default_language_version:
   python: python3.14
 default_stages: [pre-commit]
@@ -56,13 +56,13 @@ repos:
         language: system
         types_or: [javascript, jsx, ts, tsx, vue]
         files: \.(js|mjs|cjs|jsx|ts|mts|cts|tsx|vue)$
-        exclude: ^(frontend/src/.*/generated\.ts|tools/oxlint/anti-slop/.*|frappe-ui/.*|frontend/public/.*|frontend/packages/collab-prosemirror/.*|frontend/(auto-imports|components)\.d\.ts)$
+        exclude: ^(frontend/src/.*/generated\.ts|tools/oxlint/anti-slop/.*|frappe-ui/.*|flock/.*|frontend/public/.*|frontend/packages/collab-prosemirror/.*|frontend/(auto-imports|components)\.d\.ts)$
 
       # A policy change must be checked against the whole tree, even when no
       # frontend source file is staged.
       - id: oxlint-policy
         name: oxlint + anti-slop (policy changes)
-        entry: node_modules/.bin/oxlint --quiet .
+        entry: node_modules/.bin/oxlint --quiet --disable-nested-config .
         language: system
         pass_filenames: false
         files: ^(tools/oxlint/.*|\.oxlintrc\.json|package\.json|pnpm-lock\.yaml|\.pre-commit-config\.yaml)$
@@ -102,31 +102,6 @@ repos:
               pnpm-lock\.yaml
           )$
 
-      - id: knip-sfu-server
-        name: Knip (SFU Server)
-        entry: pnpm knip:sfu-server
-        language: system
-        pass_filenames: false
-        files: |
-          (?x)^(
-              suite/meet/sfu-server/.*|
-              knip\.json|
-              package\.json|
-              pnpm-lock\.yaml
-          )$
-
-      - id: biome-sfu-server
-        name: Biome Check (SFU Server)
-        entry: bash -c 'cd suite/meet/sfu-server && node_modules/.bin/biome check --write --config-path biome.json "${@/#suite\/meet\/sfu-server\//}"' --
-        language: system
-        files: "suite/meet/sfu-server/.*\\.(js|ts|json)$"
-        exclude: |
-          (?x)^(
-              .*node_modules.*|
-              suite/meet/sfu-server/dist/.*|
-              suite/meet/sfu-server/tsconfig\.json
-          )$
-
       - id: meet-type-policy
         name: Meet Type Policy
         entry: pnpm check:meet-types
@@ -135,13 +110,17 @@ repos:
         files: |
           (?x)^(
               frontend/src/apps/meet/.*\.(ts|tsx|vue)|
-              frontend/recorder/.*\.(ts|tsx|vue)|
-              suite/meet/(types|sfu-server/src|recorder-server/src)/.*\.(ts|tsx)|
               suite/meet/type-policy/.*|
               e2e/meet/.*\.(ts|tsx)|
               package\.json|
               pnpm-lock\.yaml
           )$
+
+      - id: comment-policy
+        name: Comment policy
+        entry: node .github/scripts/comment-policy.mjs check
+        language: system
+        files: \.(js|jsx|mjs|cjs|ts|tsx|mts|cts|py|vue|html|css)$
 
 ci:
   autoupdate_schedule: weekly

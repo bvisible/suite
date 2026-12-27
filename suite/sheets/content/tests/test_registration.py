@@ -36,7 +36,7 @@ class TestRegistration(IntegrationTestCase):
         self.assertEqual(len(schema_roots()), 18)
         self.assertIs(sheets_content.PART_MAP["sheets"], pycrdt.Array)
         declared = set(sheets_content.SCHEMA.features)
-        self.assertEqual(declared, {*schema_roots(), "schemaVersion"})
+        self.assertEqual(declared, {*schema_roots(), "schemaVersion", "dateOrder"})
 
     def test_is_always_on(self):
         self.assertTrue(sheets_content.EDITOR.always_on)
@@ -99,6 +99,12 @@ class TestSchema(IntegrationTestCase):
             doc.get("charts", type=pycrdt.Map)["k3j9x0a1bq"] = {"type": "bar"}
 
         update = self.edit(type_below)
+
+        self.assertTrue(sheets_content.SCHEMA.allows(update, 1))
+        self.assertTrue(sheets_content.SCHEMA.could_write(update))
+
+    def test_a_tab_changing_the_date_order_passes_the_push_checks(self):
+        update = self.edit(lambda doc: doc.get("meta", type=pycrdt.Map).__setitem__("dateOrder", "dmy"))
 
         self.assertTrue(sheets_content.SCHEMA.allows(update, 1))
         self.assertTrue(sheets_content.SCHEMA.could_write(update))

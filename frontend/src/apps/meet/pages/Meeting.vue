@@ -1,52 +1,35 @@
 <template>
-  <div
-    class="fixed inset-0 h-[100dvh] flex flex-col overflow-hidden bg-surface-base text-ink-gray-9"
-    data-meeting-component
-    data-theme="dark"
+  <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
+  <MeetingShell
+    v-model:header-held="isHeaderHeld"
+    :meeting-id="meetingId"
+    :meeting-title="meetingTitle"
+    :preview="showPreview"
+    :hide-header="hasConnectionError || connectionState.connectionMoved"
+    :header-visible="headerVisible"
   >
-    <div
-      v-if="!hasConnectionError && !connectionState.connectionMoved"
-      class="shrink-0 overflow-hidden transition-[height] duration-500 ease-in-out"
-      :class="headerVisible ? 'h-11' : 'h-0'"
-    >
-      <MeetingHeader :meeting-id="meetingId" :meeting-title="meetingTitle">
-        <template #right>
-          <RecordingIndicator
-            v-if="!showPreview && recording.isCapturing.value && recording.state.value"
-            :recording="recording.state.value"
-            :can-stop="isCurrentUserHost || isCurrentUserCohost"
-            @click="handleRecordingAction"
-          />
-          <!-- //// Neoffice — the notes of the call (a "séance"): a calm pill for everybody in it -->
-          <SeanceIndicator
-            v-if="!showPreview && seanceStore.active"
-            :started-at="seanceStore.startedAt"
-            :you="seanceStore.you"
-            :can-end="isCurrentUserHost || isCurrentUserCohost"
-            :busy="seanceStore.busy"
-            @agree="seance.agree()"
-            @withdraw="seance.withdraw($event)"
-            @end="seanceStopDialogOpen = true"
-          />
-          <Button
-            v-if="showPreview"
-            size="sm"
-            icon-left="lucide-link-2"
-            :label="__('Copy link')"
-            @click="copyMeetingLink"
-          />
-          <Button
-            v-if="showPreview && !session.isLoggedIn"
-            variant="ghost"
-            size="sm"
-            @click="redirectToLogin"
-          >
-            {{ __('Sign in') }}
-          </Button>
-        </template>
-      </MeetingHeader>
-    </div>
+    <template #header>
+      <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
+      <RecordingIndicator
+        v-if="!showPreview && recording.isCapturing.value && recording.state.value"
+        :recording="recording.state.value"
+        :can-stop="isCurrentUserHost || isCurrentUserCohost"
+        @click="handleRecordingAction"
+      />
+      <!-- //// Neoffice — the notes of the call (a "séance"): a calm pill for everybody in it -->
+      <SeanceIndicator
+        v-if="!showPreview && seanceStore.active"
+        :started-at="seanceStore.startedAt"
+        :you="seanceStore.you"
+        :can-end="isCurrentUserHost || isCurrentUserCohost"
+        :busy="seanceStore.busy"
+        @agree="seance.agree()"
+        @withdraw="seance.withdraw($event)"
+        @end="seanceStopDialogOpen = true"
+      />
+    </template>
 
+    <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     <MeetStatusScreen
       v-if="connectionState.connectionMoved"
       icon="lucide-monitor-smartphone"
@@ -59,6 +42,7 @@
       @action="router.push('/meet')"
     />
 
+    <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     <MeetStatusScreen
       v-else-if="hasConnectionError"
       icon="lucide-circle-alert"
@@ -70,6 +54,7 @@
     />
 
     <template v-else>
+      <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
       <MeetingPreview
         v-if="showPreview"
         :meeting-id="meetingId"
@@ -234,6 +219,9 @@
               "
               :recording-status="recording.state.value?.status"
               :recording-loading="recording.startLoading.value || recording.stopLoading.value"
+              :can-share-document="contentShare.canShare.value"
+              :focused="!!contentShare.share.value"
+              :header-held="isHeaderHeld"
               :can-take-notes="canManageNotes"
               :notes-active="seanceStore.active"
               :notes-busy="seanceStore.busy"
@@ -254,6 +242,12 @@
               @device-changed="handleDeviceChanged"
               @visibility-change="isToolbarVisible = $event"
               @manage-recording="handleRecordingAction"
+              @share-document="isShareDocumentOpen = true"
+            />
+            <ShareDocumentDialog
+              v-if="contentShare.canShare.value"
+              v-model:open="isShareDocumentOpen"
+              :controller="contentShare"
             />
           </div>
         </div>
@@ -267,6 +261,7 @@
 
         <RejectionOverlay v-if="isRejected && isGuestSession" @leave="goHome" />
       </template>
+      <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     </template>
 
     <MeetingPictureInPicture
@@ -284,10 +279,25 @@
       @leave="confirmAndEndCall"
     />
 
+    <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     <JoinRequestNotifications
       :waiting-users="lobbyUsersForNotifications"
       @approve-user="lobby.approveUser"
       @reject-user="lobby.rejectUser"
+    />
+
+    <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
+    <Dialog
+      :open="aloneCallReminder.open.value"
+      :title="__('You’re the only one here')"
+      :message="__('Do you want to stay in the meeting?')"
+      size="sm"
+      :dismissible="false"
+      :show-close-button="false"
+      :actions="[
+        { label: __('Stay'), onClick: aloneCallReminder.stay },
+        { label: __('Leave'), theme: 'red', variant: 'solid', onClick: endCall },
+      ]"
     />
 
     <RecordingPreflightDialog
@@ -318,41 +328,48 @@
     </Teleport>
     <SeanceStartDialog v-model:open="seanceStartDialogOpen" :confirm="() => seance.start()" />
     <SeanceStopDialog v-model:open="seanceStopDialogOpen" :confirm="() => seance.stop()" />
-  </div>
+  </MeetingShell>
 </template>
 
 <script setup lang="ts">
-import { Badge, Button, toast, usePageMeta } from 'frappe-ui'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+import { Badge, Dialog, toast, usePageMeta } from 'frappe-ui'
 import {
   computed,
-  h,
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   onMounted,
   onScopeDispose,
   onUnmounted,
   provide,
   ref,
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   toRef,
   watch,
   watchEffect,
 } from 'vue'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 
 import { api, client, useQuery } from '@/api'
 import { session, userResource } from '@/boot/session'
 import { appPageMeta } from '@/platform/page-meta'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+import { getCookieSessionUser } from '@/platform/session'
 import { translate as __ } from '@/platform/translation'
 import { useRootStore } from '@/stores/root'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { confirmLeave } from '@/utils/confirmLeave'
 
 import CaptionOverlay from '../components/CaptionOverlay.vue'
 import ChatPanel from '../components/ChatPanel.vue'
 import JoinRequestNotifications from '../components/JoinRequestNotifications.vue'
 import LobbyOverlay from '../components/LobbyOverlay.vue'
-import MeetAvatar from '../components/MeetAvatar.vue'
-import MeetingHeader from '../components/MeetingHeader.vue'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import MeetingLayout from '../components/MeetingLayout.vue'
 import MeetingPictureInPicture from '../components/MeetingPictureInPicture.vue'
 import MeetingPreview from '../components/MeetingPreview.vue'
+import MeetingShell from '../components/MeetingShell.vue'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import MeetingToolbar from '../components/MeetingToolbar.vue'
 import MeetStatusScreen from '../components/MeetStatusScreen.vue'
 import PeoplePanel from '../components/PeoplePanel.vue'
@@ -364,15 +381,26 @@ import SeanceConsentCard from '../components/SeanceConsentCard.vue' //// Neoffic
 import SeanceIndicator from '../components/SeanceIndicator.vue' //// Neoffice — the notes of the call
 import SeanceStartDialog from '../components/SeanceStartDialog.vue' //// Neoffice — the notes of the call
 import SeanceStopDialog from '../components/SeanceStopDialog.vue' //// Neoffice — the notes of the call
-
+import ShareDocumentDialog from '../components/ShareDocumentDialog.vue'
 import StatsForNerdsOverlay from '../components/StatsForNerdsOverlay.vue'
+import { useAloneCallReminder } from '../composables/useAloneCallReminder'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useBackgroundEffects } from '../composables/useBackgroundEffects'
 import { useCaptions } from '../composables/useCaptions'
 import { useChat } from '../composables/useChat'
 import { useChatStore } from '../composables/useChatStore'
-import { readGuestSession, useConnectionState } from '../composables/useConnectionState' //// Neoffice — the guest's proof, for the notes of the call
+//// Neoffice — `readGuestSession`: the guest's proof, for the notes of the call.
+import {
+  readActiveGuestSession,
+  readGuestSession,
+  useConnectionState,
+} from '../composables/useConnectionState'
+import { provideContentShare } from '../composables/useContentShare'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useCurrentUser } from '../composables/useCurrentUser'
 import { useE2EEState } from '../composables/useE2EEState'
+import { useForcedDarkTheme } from '../composables/useForcedDarkTheme'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useGridLayout } from '../composables/useGridLayout'
 import { meetingControls } from '../composables/useKeyboardShortcuts'
 import { useLobby } from '../composables/useLobby'
@@ -385,6 +413,8 @@ import {
 } from '../composables/useMediaState'
 import { provideMeetingContext } from '../composables/useMeetingContext'
 import { useMeetingHandlers } from '../composables/useMeetingHandlers'
+import { useMeetingNotifications } from '../composables/useMeetingNotifications'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useNetworkQuality } from '../composables/useNetworkQuality'
 import { useNoiseCancellation } from '../composables/useNoiseCancellation'
 import { useParticipantStore } from '../composables/useParticipantStore'
@@ -402,10 +432,13 @@ import { useSFUConnection, type SFUScreenShareData } from '../composables/useSFU
 import { autoHideToolbar, selectedSpeakerId } from '../data/mediaPreferences'
 import { setShowStatsForNerds, showStatsForNerds } from '../data/statsPreferences'
 import { useSocket } from '../socket'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { refusalOr } from '../utils/error'
 import { deviceManager } from '../utils/media/DeviceManager'
 import type { Participant } from '../utils/media/ParticipantManager'
+import { copyMeetingLink } from '../utils/meetingLink'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const route = useRoute()
 const router = useRouter()
 const meetingId = computed(() =>
@@ -413,20 +446,7 @@ const meetingId = computed(() =>
     ? (route.params.meetingId[0] ?? '')
     : route.params.meetingId,
 )
-function redirectToLogin() {
-  const path = window.location.pathname.startsWith('/meet')
-    ? window.location.pathname
-    : `/meet${window.location.pathname}`
-  window.location.href = `/login?redirect-to=${encodeURIComponent(path)}`
-}
-async function copyMeetingLink() {
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    toast.success(__('Meeting link copied'))
-  } catch {
-    toast.error(__('Could not copy meeting link'))
-  }
-}
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const unregisterPaletteGroups = useRootStore().registerPaletteGroups('meet-meeting', [
   {
     commands: [
@@ -443,8 +463,11 @@ const unregisterPaletteGroups = useRootStore().registerPaletteGroups('meet-meeti
 ])
 onScopeDispose(unregisterPaletteGroups)
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const connectionState = useConnectionState()
-const isPreparingAutoJoin = ref(session.isLoggedIn && connectionState.justCreated)
+const isPreparingAutoJoin = ref(
+  session.isLoggedIn && connectionState.justCreated === meetingId.value,
+)
 const currentUser = useCurrentUser()
 const mediaState = useMediaState()
 const participantStore = useParticipantStore()
@@ -475,6 +498,7 @@ function handleRecordingAction() {
   } catch (error) {
     toast.error(refusalOr(error, __('Could not manage capture')))
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 }
 async function confirmRecordingStop() {
   try {
@@ -498,6 +522,7 @@ const lobbyUsersForNotifications = computed(() => {
       user_image: user.avatar,
     }))
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const e2eeJoinPendingMessage = ref('')
 const e2eeJoinStatus = ref<'pending' | 'failed' | ''>('')
 const e2eeJoinReason = ref('')
@@ -560,6 +585,7 @@ const isGuestSession = computed(
       lobbyStore.isWaitingForApproval ||
       currentUser.currentUser.value?.is_guest === true),
 )
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
 const sfuConnection = useSFUConnection({
   connectionState,
@@ -575,6 +601,7 @@ const sfuConnection = useSFUConnection({
       mediaControls.toggleMicrophone()
     }
   },
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   onHostKickedYou: () => sfuConnection.endCall(),
   onParticipantConnectionReplaced: () => mediaControls.cleanupLocalMedia(),
   onScreenShareStarted: (data: SFUScreenShareData) => {
@@ -605,6 +632,7 @@ const sfuConnection = useSFUConnection({
       }
     }
   },
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   onScreenShareStopped: (data: SFUScreenShareData) => {
     const pid = data.participantId
     const producerId = data.producerId ?? data.consumer?.producerId
@@ -639,12 +667,14 @@ const sfuConnection = useSFUConnection({
   onCohostPromoted: () => {
     isCurrentUserCohost.value = true
   },
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 })
 
 const backgroundEffects = useBackgroundEffects({
   autoCleanupOnUnmount: false,
   mediaAttachments: sfuConnection,
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const noiseCancellation = useNoiseCancellation()
 const { health: networkHealth, networkQuality } = useNetworkQuality(sfuConnection.sfuManager)
 const localNetworkQuality = computed(() => {
@@ -676,11 +706,13 @@ const mediaControls = useMediaControls({
 meetingControls.toggleMicrophone = () => mediaControls.toggleMicrophone()
 meetingControls.toggleCamera = () => mediaControls.toggleCamera()
 watch(
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   () => mediaState.isMicOn,
   (val) => (meetingControls.isMicOn = val),
   {
     immediate: true,
   },
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 )
 
 const chat = useChat({
@@ -689,22 +721,26 @@ const chat = useChat({
   sfuClient: sfuConnection.sfuClient,
   canPin: () => isCurrentUserHost.value || isCurrentUserCohost.value,
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 function unpinChatMessage() {
   const messageId = chatStore.pinnedMessage?.messageId
   if (messageId) chat.pinMessage(messageId, 'unpin')
 }
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
 const poll = usePoll({
   pollStore,
   currentUser,
   sfuClient: sfuConnection.sfuClient,
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
 const reactions = useReactions({
   reactionStore,
   currentUser,
   sfuClient: sfuConnection.sfuClient,
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
 const raiseHand = useRaiseHand({
   raiseHandStore,
@@ -742,6 +778,7 @@ const canManageNotes = computed(
     (seanceStore.active && (isCurrentUserHost.value || isCurrentUserCohost.value)),
 )
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 function handleNotesAction() {
   if (seanceStore.busy) return
   if (seanceStore.active) seanceStopDialogOpen.value = true
@@ -758,6 +795,7 @@ watch(
   },
   { immediate: true },
 )
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 watch([isCurrentUserHost, isCurrentUserCohost], () => {
   if (sfuConnection.isSetupComplete.value) void seance.loadCapabilities()
 })
@@ -806,6 +844,7 @@ provide(
   'meetingTitle',
   computed(() => meetingTitle.value),
 )
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 provide(pollKey, poll)
 
 const isConnecting = sfuConnection.isConnecting
@@ -825,6 +864,7 @@ const showPreview = computed(() => {
   if (isUnauthenticatedGuest) {
     return true
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   if (lobbyStore.isInLobby) {
     return false
   }
@@ -836,18 +876,44 @@ const showPreview = computed(() => {
   return inPreview || joinRequestRejected
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const isInCall = computed(
   () => !showPreview.value && !connectionState.connectionMoved && !hasConnectionError.value,
 )
 watchEffect(() => document.documentElement.classList.toggle('meet-in-call', isInCall.value))
+const contentShare = provideContentShare({
+  meetingId: meetingId.value,
+  socket: useSocket(),
+  grid: gridLayout,
+  localUserId: getCookieSessionUser,
+  canModerate: () => isCurrentUserHost.value || isCurrentUserCohost.value,
+  isJoined: () =>
+    isInCall.value && sfuConnection.isSetupComplete.value && !lobbyStore.isWaitingForApproval,
+  guestProof: () => {
+    const guest = session.isLoggedIn ? null : readActiveGuestSession(meetingId.value)
+    return guest ? { guest_id: guest.guestId, guest_session_token: guest.guestSessionToken } : null
+  },
+})
+const isShareDocumentOpen = ref(false)
 onUnmounted(() => document.documentElement.classList.remove('meet-in-call'))
 const canLeaveMeeting = ref(false)
+const aloneCallReminder = useAloneCallReminder(() => {
+  if (!isInCall.value || canLeaveMeeting.value || !sfuConnection.isSetupComplete.value) {
+    return 'inactive'
+  }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  const recoveryState = sfuConnection.recoveryTimeline.value.at(-1)?.state
+  if (recoveryState === 'reconnecting' || recoveryState === 'rejoining') return 'reconnecting'
+  return Object.keys(participantStore.participants).length ? 'shared' : 'alone'
+})
 let pendingLeaveConfirmation: Promise<boolean> | null = null
 async function confirmMeetingLeave() {
   if (
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     canLeaveMeeting.value ||
     (!sfuConnection.isSetupComplete.value && !sfuConnection.isConnecting.value)
   )
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     return true
   if (pendingLeaveConfirmation) return pendingLeaveConfirmation
   pendingLeaveConfirmation = confirmLeave({
@@ -863,10 +929,14 @@ async function confirmMeetingLeave() {
   }
 }
 async function confirmAndEndCall() {
-  if (!(await confirmMeetingLeave())) return
+  if (await confirmMeetingLeave()) await endCall()
+}
+async function endCall() {
+  if (canLeaveMeeting.value) return
   canLeaveMeeting.value = true
   const leftMeetingId = meetingId.value
   const canRejoin = session.isLoggedIn
+  await contentShare.leave()
   await sfuConnection.endCall()
   toast.dismiss()
   if (!canRejoin) return
@@ -879,6 +949,7 @@ async function confirmAndEndCall() {
     },
   })
 }
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 onBeforeRouteLeave(confirmMeetingLeave)
 onBeforeRouteUpdate((to, from) => {
   if (to.params.meetingId === from.params.meetingId) return true
@@ -887,6 +958,7 @@ onBeforeRouteUpdate((to, from) => {
 
 const CONNECTING_TOAST_ID = 'meet-connecting'
 const CONNECTING_TOAST_DELAY_MS = 5000
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 let connectingToastTimer: ReturnType<typeof setTimeout> | null = null
 const clearConnectingToast = () => {
   if (connectingToastTimer) {
@@ -896,6 +968,7 @@ const clearConnectingToast = () => {
   toast.dismiss(CONNECTING_TOAST_ID)
 }
 watch(
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   [
     isConnecting,
     showPreview,
@@ -931,6 +1004,7 @@ watch(
       })
     }, CONNECTING_TOAST_DELAY_MS)
   },
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 )
 const isPeopleOpen = ref(false)
 const activePanel = computed(() => {
@@ -938,6 +1012,7 @@ const activePanel = computed(() => {
   if (isPeopleOpen.value) return 'people'
   return null
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const moderationRoom = useQuery(api.meet.rooms.get, () =>
   activePanel.value === 'people' && (isCurrentUserHost.value || isCurrentUserCohost.value)
     ? { name: meetingId.value }
@@ -965,25 +1040,38 @@ const participantNames = computed(() =>
   ),
 )
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const { isMobile } = useResponsiveGrid()
 const panelWidth = computed(() => {
   if (!activePanel.value) return '0rem'
   if (isMobile.value) return '0rem'
   return '24rem'
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const isHandRaised = computed(() => {
   const currentUserId = currentUser.currentUser.value?.user_id ?? ''
   return currentUserId ? !!raiseHandStore.raisedHands?.[currentUserId] : false
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const isInitializingPreview = ref(true)
 const isReactionPickerOpen = ref(false)
 const isFullscreen = ref(false)
 const isToolbarVisible = ref(true)
+const isHeaderHeld = ref(false)
 const headerVisible = computed(
-  () => showPreview.value || isConnecting.value || !autoHideToolbar.value || isToolbarVisible.value,
+  () =>
+    showPreview.value ||
+    isConnecting.value ||
+    (!autoHideToolbar.value && !contentShare.share.value) ||
+    isToolbarVisible.value,
 )
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+watch(isInCall, (inCall) => {
+  if (!inCall) isToolbarVisible.value = true
+})
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const handlers = useMeetingHandlers({
   connectionState,
   mediaState,
@@ -1023,83 +1111,11 @@ const {
   handleReportProblem,
   handleDeviceChanged,
 } = handlers
-const showMeetingNotification = (notification: {
-  message: string
-  fromUser: string
-  fromName: string
-  type: 'chat' | 'poll'
-}) => {
-  const participant = participantStore.participants[notification.fromUser]
-  const openChat = () => {
-    if (!chatStore.isChatOpen) toggleChat()
-  }
-  let toastId: string | number
-  const removeToastId = () => meetingNotificationIds.delete(toastId)
-  const handleClick = () => {
-    toast.dismiss(toastId)
-    openChat()
-  }
-  toastId = toast.custom(
-    () =>
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'flex w-full min-w-0 items-center gap-3 text-left focus-visible:outline-none',
-          onClick: handleClick,
-        },
-        [
-          h(MeetAvatar, {
-            image: participant?.avatar,
-            label: notification.fromName,
-            size: 'lg',
-          }),
-          h(
-            'span',
-            {
-              class: 'min-w-0 flex-1',
-            },
-            [
-              h(
-                'span',
-                {
-                  class: 'block truncate text-p-base font-medium text-ink-base',
-                },
-                notification.type === 'poll'
-                  ? __('{0} started a poll', [notification.fromName])
-                  : notification.fromName,
-              ),
-              h(
-                'span',
-                {
-                  class: 'block truncate text-p-base text-ink-base',
-                },
-                notification.message,
-              ),
-            ],
-          ),
-        ],
-      ),
-    {
-      position: 'top-right',
-      duration: 5000,
-      onDismiss: removeToastId,
-      onAutoClose: removeToastId,
-    },
-  )
-  meetingNotificationIds.add(toastId)
-}
-const meetingNotificationIds = new Set<string | number>()
-const clearMeetingNotifications = () => {
-  for (const id of meetingNotificationIds) toast.dismiss(id)
-  meetingNotificationIds.clear()
-}
-watch(
-  () => chatStore.isChatOpen,
-  (isOpen) => {
-    if (isOpen) clearMeetingNotifications()
-  },
-)
+const { showMeetingNotification, clearMeetingNotifications } = useMeetingNotifications({
+  chatOpen: () => chatStore.isChatOpen,
+  toggleChat,
+  avatarFor: (id) => participantStore.participants[id]?.avatar,
+})
 
 const togglePeople = () => {
   isPeopleOpen.value = !isPeopleOpen.value
@@ -1109,14 +1125,17 @@ const togglePeople = () => {
       void sfuConnection.fetchExistingWaitingRoomUsers()
     }
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 }
 const toggleReactions = (payload: string) => {
   reactions.onSendReaction(payload)
   isReactionPickerOpen.value = false
 }
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const toggleStatsForNerds = () => {
   setShowStatsForNerds(!showStatsForNerds.value)
 }
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const syncFullscreenState = () => {
   isFullscreen.value = !!document.fullscreenElement
 }
@@ -1130,6 +1149,7 @@ const handleE2EENeedsMediaRepublish = async (event: Event) => {
     if ('needsMicrophone' in payload && typeof payload.needsMicrophone === 'boolean')
       detail.needsMicrophone = payload.needsMicrophone
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   try {
     await mediaControls.republishMediaAfterE2EE(detail)
   } catch (error) {
@@ -1161,9 +1181,11 @@ onMounted(async () => {
 
   if (!session.isLoggedIn) {
     try {
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       const accessData = await client.query(api.meet.rooms.access, {
         meeting_id: meetingId.value,
       })
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       if (accessData?.host_only_chat !== undefined) {
         chatStore.hostOnlyChat = !!accessData.host_only_chat
       }
@@ -1177,6 +1199,7 @@ onMounted(async () => {
       isInitializingPreview.value = false
       return
     }
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   }
 
   reactions.setupReactionEvents()
@@ -1189,9 +1212,11 @@ onMounted(async () => {
     if (selectedSpeakerId.value) {
       await mediaControls.applySpeakerDevice()
     }
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     isInitializingPreview.value = false
     return
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   if (!userResource.fetched) {
     try {
       await userResource.fetch()
@@ -1199,6 +1224,7 @@ onMounted(async () => {
       console.warn('Failed to load current user profile:', error)
     }
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
   await mediaControls.initializeCamera()
   if (selectedSpeakerId.value) {
@@ -1206,6 +1232,7 @@ onMounted(async () => {
   }
   isInitializingPreview.value = false
 
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   if (isPreparingAutoJoin.value) {
     const joining = joinMeetingFromPreview()
     isPreparingAutoJoin.value = false
@@ -1222,10 +1249,12 @@ onUnmounted(() => {
   document.removeEventListener('meet:e2ee-needs-media-republish', handleE2EENeedsMediaRepublish)
   document.removeEventListener('meet:e2ee-join-status', handleE2EEJoinStatus)
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 watch(selectedSpeakerId, async (newSpeakerId) => {
   if (newSpeakerId && deviceManager.isDeviceAvailable(newSpeakerId, 'speaker')) {
     await mediaControls.applySpeakerDevice()
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 })
 
 watch(
@@ -1257,84 +1286,9 @@ watch(
     }
   },
 )
-let previousTheme: string | null = null
-let previousThemeMode: string | null = null
-let previousBodyTheme: string | null = null
-let previousBodyThemeMode: string | null = null
-let themeObserver: MutationObserver | null = null
-let userChangedTheme = false
-const forceDarkTheme = () => {
-  if (document.documentElement.getAttribute('data-theme') !== 'dark') {
-    document.documentElement.setAttribute('data-theme', 'dark')
-  }
-  if (document.body.getAttribute('data-theme') !== 'dark') {
-    document.body.setAttribute('data-theme', 'dark')
-  }
-}
-onMounted(() => {
-  previousTheme = document.documentElement.getAttribute('data-theme')
-  previousThemeMode = document.documentElement.getAttribute('data-theme-mode')
-  previousBodyTheme = document.body.getAttribute('data-theme')
-  previousBodyThemeMode = document.body.getAttribute('data-theme-mode')
-  forceDarkTheme()
-  document.documentElement.setAttribute('data-theme-mode', 'dark')
-  document.body.setAttribute('data-theme-mode', 'dark')
-  themeObserver = new MutationObserver(forceDarkTheme)
-  themeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme'],
-  })
-  themeObserver.observe(document.body, {
-    attributes: true,
-    attributeFilter: ['data-theme'],
-  })
-  const modeObserver = new MutationObserver(() => {
-    userChangedTheme = true
-  })
-  modeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme-mode'],
-  })
-})
-onUnmounted(() => {
-  themeObserver?.disconnect()
-  themeObserver = null
-  if (userChangedTheme) {
-    const mode = document.documentElement.getAttribute('data-theme-mode') || 'light'
-    const resolved =
-      mode === 'automatic'
-        ? window.matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light'
-        : mode
-    document.documentElement.setAttribute('data-theme', resolved)
-    document.documentElement.setAttribute('data-theme-mode', mode)
-    document.body.setAttribute('data-theme', resolved)
-    document.body.setAttribute('data-theme-mode', mode)
-  } else {
-    if (previousTheme) {
-      document.documentElement.setAttribute('data-theme', previousTheme)
-    } else {
-      document.documentElement.removeAttribute('data-theme')
-    }
-    if (previousThemeMode) {
-      document.documentElement.setAttribute('data-theme-mode', previousThemeMode)
-    } else {
-      document.documentElement.removeAttribute('data-theme-mode')
-    }
-    if (previousBodyTheme) {
-      document.body.setAttribute('data-theme', previousBodyTheme)
-    } else {
-      document.body.removeAttribute('data-theme')
-    }
-    if (previousBodyThemeMode) {
-      document.body.setAttribute('data-theme-mode', previousBodyThemeMode)
-    } else {
-      document.body.removeAttribute('data-theme-mode')
-    }
-  }
-})
+useForcedDarkTheme()
 </script>
+<!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
 
 <style>
 html.meet-in-call [data-sonner-toaster][data-y-position='bottom'] {

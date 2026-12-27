@@ -5,6 +5,7 @@ anything else as a status and a JSON body, and a refusal raises `Refusal`."""
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import uuid
@@ -17,6 +18,7 @@ from frappe import _
 from frappe.query_builder import Table
 from frappe.query_builder.functions import Coalesce
 
+from suite import drive
 from suite.content import (
     copies,
     jobs,
@@ -29,6 +31,7 @@ from suite.content import (
     stage,
     suspect,
     touches,
+    zipped,
 )
 from suite.content.editors import spec_of
 from suite.content.pushes import push, put_piece
@@ -36,8 +39,12 @@ from suite.content.snapshot import Snapshot, read, rows_after, with_tombstones
 from suite.content.tables import table
 from suite.content.wire import (
     PROTOCOL_VERSION,
+    Gzipped,
     PushHeader,
+    adaptive_pace_ms,
     encode_frame,
+    frame_head,
+    frame_tail,
     limits,
     open_header,
     parse_piece,
@@ -45,8 +52,13 @@ from suite.content.wire import (
 )
 
 
-def open_document(app: str, node: str, *, can_write: bool) -> bytes:
-    """Open the document as one frame: its base and every row after it, or the state it is in."""
+def open_document(
+    app: str, node: str, *, can_write: bool, accepts_gzip: bool = False, sid: str | None = None
+) -> bytes | Gzipped:
+    """Open the document as one frame: its base and every row after it, or the state it is in.
+
+    With `accepts_gzip`, a base with a stored compressed copy answers the frame gzipped around that copy.
+    """
     if not log.enabled(app):
         return state_frame("disabled")
 
@@ -54,6 +66,9 @@ def open_document(app: str, node: str, *, can_write: bool) -> bytes:
     if doc is None:
         jobs.request_conversion(app, node)
         return state_frame("unconverted")
+
+    if doc.mode == "moved":
+        raise log.Refusal(409, "moved")
 
     try:
         snapshot = read(app, doc.id)
@@ -65,8 +80,37 @@ def open_document(app: str, node: str, *, can_write: bool) -> bytes:
         return state_frame("unconverted")
 
     scheduling.request_if_due(app, doc.id, jobs.COMPACT)
-    header = {**open_header(snapshot, can_write=can_write), **live_fields(app, doc)}
-    return encode_frame(header, with_tombstones(snapshot), snapshot.checkpoint)
+    pace_ms = adaptive_pace_ms(1, int(doc.tail_rows))
+    header = {**open_header(snapshot, can_write=can_write, pace_ms=pace_ms), **live_fields(app, doc)}
+    if can_write and stage.valid_id(sid):
+        with contextlib.suppress(Exception):
+            header["client_id"] = sessions.issue_session(
+                app, doc.id, sid, frappe.session.user, drive.agent_for_request()
+            )
+
+    rows = with_tombstones(snapshot)
+    if accepts_gzip:
+        gzipped = gzipped_frame(app, doc.id, header, rows, snapshot)
+        if gzipped is not None:
+            return gzipped
+
+    return encode_frame(header, rows, snapshot.checkpoint)
+
+
+def gzipped_frame(
+    app: str, doc_id: str, header: dict, rows: list[tuple[int, bytes]], snapshot: Snapshot
+) -> Gzipped | None:
+    """Gzip the open frame around its base's stored copy; None, asking for a copy, when the base has none."""
+    if not snapshot.checkpoint or snapshot.checkpoint_sha is None:
+        return None
+
+    stored = zipped.load(app, doc_id, snapshot.checkpoint_sha)
+    if stored is None:
+        jobs.request_zipped_base(app, doc_id)
+        return None
+
+    head = frame_head(header, len(snapshot.checkpoint))
+    return Gzipped(zipped.joined(head, snapshot.checkpoint, stored, frame_tail(rows)))
 
 
 def parsed_cursor(since_rev: str | None, q_epoch: str | None) -> tuple[int, int | None]:
@@ -107,7 +151,7 @@ def pull_rows(app: str, node: str, since_rev: str | None, q_epoch: str | None) -
     doc = logged_doc(app, node)
     after_rev, seen_epoch = parsed_cursor(since_rev, q_epoch)
     epoch = int(doc.q_epoch)
-    if seen_epoch is not None and seen_epoch < epoch:
+    if doc.mode == "moved" or (seen_epoch is not None and seen_epoch < epoch):
         return state_frame("rebuild", q_epoch=epoch)
 
     if after_rev < int(doc.trimmed_rev):
@@ -134,7 +178,7 @@ def write(app: str, node: str, change: Callable[[pycrdt.Doc], None]) -> int:
         raise log.Refusal(404, "not_found")
 
     sid = uuid.uuid4().hex
-    client_id = sessions.issue_session(app, doc.id, sid, frappe.session.user)
+    client_id = sessions.issue_session(app, doc.id, sid, frappe.session.user, drive.agent_for_request())
     payload = own_update(log_read, client_id, change)
     header = PushHeader(
         lineage=log_read.lineage,
@@ -190,6 +234,8 @@ def push_and_follow(app: str, doc: frappe._dict, header: PushHeader, payload: by
     answer["copy"] = bool(pushed) and copies.wanted_on(app, pushed)
     if not pushed:
         return answer
+
+    answer["copied"] = int(pushed.projected_rev)
 
     for follower in (touches.TOUCH, touches.VERSION):
         if touches.due(pushed, follower):
@@ -307,11 +353,12 @@ def start_session(app: str, node: str, body: dict) -> tuple[int, dict]:
     if not isinstance(sid, str) or len(sid) != stage.ID_LENGTH or not sid.isalnum():
         raise log.Refusal(400, "malformed")
 
+    agent = drive.agent_for_request()
     if claim is not None:
-        claimed = sessions.claim_session(app, doc, sid, claim, frappe.session.user)
+        claimed = sessions.claim_session(app, doc, sid, claim, frappe.session.user, agent)
         return 200, {"claim": claimed}
 
-    client_id = sessions.issue_session(app, doc.id, sid, frappe.session.user)
+    client_id = sessions.issue_session(app, doc.id, sid, frappe.session.user, agent)
     return 200, {"client_id": client_id}
 
 
@@ -320,6 +367,7 @@ def live_fields(app: str, doc: frappe._dict) -> dict:
     return {
         "limits": limits(app, doc),
         "rooms": live.rooms(app, doc.id, doc.lineage),
+        "copied": copies.copied_rev(app, doc.id),
         **restores.header_fields(app, doc.id),
     }
 

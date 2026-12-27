@@ -5,7 +5,8 @@
 `/d/<node>` opens a sheet with the access the Drive session has, and that
 includes a Guest who holds a share link, whom the live room does not take.
 So `get_sheet` must read the request's `X-Drive-Links` header the way Drive
-does, and a trashed sheet must open read-only rather than not at all.
+does. A trashed sheet opens read-only for its owner, and not at all through a
+share link until it is restored (Drive spec §6.10).
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from werkzeug.wrappers import Request
 
 from suite import drive
 from suite.sheets import api
+from suite.sheets.sync.tests.support import keep_new_sheets_on_todays_sync
 from suite.tests.utils import ensure_user
 
 OWNER = "sheets-link-owner@example.com"
@@ -57,6 +59,7 @@ class TestSheetBodyThroughDrive(IntegrationTestCase):
     def setUp(self):
         super().setUp()
         frappe.set_user(OWNER)
+        keep_new_sheets_on_todays_sync(self)
         self.addCleanup(frappe.set_user, "Administrator")
         self.name = api.create_sheet(title=f"Linked {frappe.generate_hash(6)}")
         self.node = frappe.db.get_value("Sheet", self.name, "node")
@@ -126,6 +129,20 @@ class TestSheetBodyThroughDrive(IntegrationTestCase):
         self.assertEqual(sheet["name"], self.name)
         self.assertFalse(sheet["can_write"])
 
+    def test_a_guest_with_a_read_link_reads_the_sheet_by_get_and_not_by_post(self):
+        code = self._link(drive.READ)
+        frappe.db.commit()
+        headers = {"X-Drive-Links": code}
+
+        def ask(method: str, endpoint: str) -> int:
+            path = f"/api/method/suite.sheets.api.{endpoint}?name={self.name}"
+            kwargs = {"method": method, "headers": headers}
+            return make_request(target=self.CLIENT.open, args=(path,), kwargs=kwargs).status_code
+
+        for endpoint in ("get_sheet", "get_conversion"):
+            with self.subTest(endpoint):
+                self.assertEqual((ask("GET", endpoint), ask("POST", endpoint)), (200, 403))
+
     def test_a_guest_without_a_link_is_refused(self):
         self._link(drive.READ)
         frappe.set_user("Guest")
@@ -152,6 +169,19 @@ class TestSheetBodyThroughDrive(IntegrationTestCase):
         frappe.set_user(OWNER)
         sheet = api.get_sheet(self.name)
         self.assertFalse(sheet["can_write"])
+
+    def test_a_guest_link_stops_while_the_sheet_is_in_trash_and_works_again_after_restore(self):
+        code = self._link(drive.READ)
+        self._trash()
+        frappe.set_user("Guest")
+        with link_header(code), self.assertRaises(REFUSED):
+            api.get_sheet(self.name)
+
+        frappe.set_user(OWNER)
+        self._drive("PATCH", f"nodes/{self.node}", {"state": "Active"})
+        frappe.set_user("Guest")
+        with link_header(code):
+            self.assertEqual(api.get_sheet(self.name)["name"], self.name)
 
     def test_only_a_caller_with_drive_access_joins_the_sheet_room(self):
         """The socket server asks `frappe.realtime.has_permission` before a

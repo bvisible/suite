@@ -9,6 +9,7 @@ const boot = vi.hoisted(() => {
     translations,
     release: () => release(),
     installEventReminders: vi.fn(),
+    preloadAvailableAreas: vi.fn(),
     preloadPage: vi.fn(),
     rendered: vi.fn(),
   }
@@ -28,6 +29,7 @@ vi.mock('@/apps/mail', () => ({ installMailReminders: vi.fn() }))
 vi.mock('@/apps/slides/utils/serviceWorker', () => ({ clearSlidesUserData: vi.fn() }))
 vi.mock('@/boot/sentry', () => ({ initSentry: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/boot/config', () => ({}))
+vi.mock('@/boot/resourceFetcher', () => ({})) //// Neoffice — see main.ts.
 vi.mock('@/composition/documentRegistry', () => ({ documentTypes: [] }))
 vi.mock('@/platform/build', () => ({ watchBuild: vi.fn() }))
 vi.mock('@/platform/cursor', () => ({ initializeCursor: vi.fn() }))
@@ -42,6 +44,7 @@ vi.mock('@/platform/translation', async () => ({
 }))
 vi.mock('@/router', () => ({
   default: { install: vi.fn(), isReady: () => Promise.resolve(), push: vi.fn() },
+  preloadAvailableAreas: boot.preloadAvailableAreas,
   preloadPage: boot.preloadPage,
 }))
 vi.mock('@/shell/ShellLayout.vue', () => ({ default: {} }))
@@ -71,5 +74,6 @@ it(
 
     expect(seen).toEqual(['function'])
     await vi.waitFor(() => expect(boot.rendered).toHaveBeenCalled(), { timeout: 25_000 })
+    expect(boot.preloadAvailableAreas).toHaveBeenCalledTimes(1)
   },
 )

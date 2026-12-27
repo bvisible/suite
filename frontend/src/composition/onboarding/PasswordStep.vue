@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ErrorMessage, FormControl } from 'frappe-ui'
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
-import { api, client, useMutation } from '@/api'
+import { api, client, useMutation, useQuery } from '@/api'
 import { toast } from '@/platform/feedback'
 import { useSession } from '@/platform/session'
+import ReauthDialog from '@/platform/settings/ReauthDialog.vue'
 import { translate as __ } from '@/platform/translation'
+import { TransportError } from '@/platform/transport'
 
 import { isEmail } from './onboarding'
 
@@ -13,6 +15,7 @@ const { temporaryPassword } = defineProps<{ temporaryPassword: string }>()
 const emit = defineEmits<{ saved: [] }>()
 
 const session = useSession()
+const hasMail = computed(() => session.capabilities.value.jmap)
 const passwordForm = reactive({ temporary: '', password: '', backupEmail: '' })
 const needsTemporary = computed(() => !temporaryPassword)
 const canSubmit = computed(
@@ -24,11 +27,20 @@ const canSubmit = computed(
 const changePassword = useMutation(api.suite.account.changePassword, { silent: true })
 const saveCredentials = useMutation(api.mail.settings.updateCredentials, { silent: true })
 
+const security = useQuery(api.suite.security.getStatus)
+const reauthOpen = ref(false)
+
 async function submit(): Promise<void> {
-  await changePassword.run({
-    old_password: temporaryPassword || passwordForm.temporary,
-    new_password: passwordForm.password,
-  })
+  try {
+    await changePassword.run({
+      old_password: temporaryPassword || passwordForm.temporary,
+      new_password: passwordForm.password,
+    })
+  } catch (error) {
+    if (!(error instanceof TransportError && error.type === 'FreshProofRequired')) throw error
+    reauthOpen.value = true
+    return
+  }
   passwordForm.temporary = passwordForm.password = ''
   await session.refresh()
   const backupEmail = passwordForm.backupEmail.trim()
@@ -70,6 +82,7 @@ defineExpose({
       :description="__('At least 8 characters. Your temporary password stops working.')"
     />
     <FormControl
+      v-if="hasMail"
       v-model="passwordForm.backupEmail"
       type="email"
       variant="outline"
@@ -81,7 +94,15 @@ defineExpose({
         )
       "
     />
-    <ErrorMessage :message="changePassword.error?.message" />
+    <ErrorMessage :message="reauthOpen ? undefined : changePassword.error?.message" />
     <button type="submit" class="hidden" tabindex="-1" aria-hidden="true" />
   </form>
+  <ReauthDialog
+    v-model:open="reauthOpen"
+    enrolled
+    keeps-page
+    :has-passkey="!!security.data?.passkey_supported && !!security.data.credentials.length"
+    :has-authenticator="!!security.data?.totp_enabled"
+    @verified="submit"
+  />
 </template>

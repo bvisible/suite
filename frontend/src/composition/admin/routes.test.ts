@@ -27,6 +27,7 @@ describe('Suite Admin routes', () => {
       'users',
       'users/invitations',
       'storage',
+      //// Neoffice — no 'security': see AdminLayout.vue.
       'settings',
       'mail',
     ])

@@ -22,7 +22,7 @@
         :aria-label="menuLabel ?? __('{0} options', [title], 'Menu of a row')"
       >
         <template #icon>
-          <Ellipsis class="text-ink-gray-5 h-4 w-4" />
+          <span class="lucide-ellipsis text-ink-gray-5 h-4 w-4" aria-hidden="true" />
         </template>
       </Button>
     </AdaptiveDropdown>
@@ -31,7 +31,6 @@
 
 <script setup lang="ts">
 import { Button } from 'frappe-ui'
-import { Ellipsis } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import AdaptiveDropdown from '@/platform/feedback/AdaptiveDropdown.vue'

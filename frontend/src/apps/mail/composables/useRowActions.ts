@@ -1,9 +1,7 @@
-import { Archive, ArchiveRestore, Mail, MailOpen, Trash2 } from 'lucide-vue-next'
-import { computed, type Component } from 'vue'
+import { computed } from 'vue'
 
 import { userStore } from '@/apps/mail/stores/user'
 import type { Thread } from '@/apps/mail/types'
-import { archivable, unarchivable } from '@/apps/mail/utils/receivedMail'
 import { translate as __ } from '@/platform/translation'
 
 export type RowActionKey = 'unread' | 'read' | 'archive' | 'unarchive' | 'trash' | 'delete'
@@ -11,7 +9,7 @@ export type RowActionKey = 'unread' | 'read' | 'archive' | 'unarchive' | 'trash'
 export interface RowAction {
   key: RowActionKey
   label: string
-  icon: Component
+  icon: string
 }
 
 export function useRowActions(
@@ -34,60 +32,50 @@ export function useRowActions(
       threads.some((t) => t.mailboxes.some((m) => m.mailbox_id === mailboxId))
     const everyIn = (mailboxId: string) =>
       threads.every((t) => t.mailboxes.some((m) => m.mailbox_id === mailboxId))
-    const folders = (t: Thread) => ({
-      sent: t.sent ?? user.mailboxIds.sent,
-      archive: archiveId,
-      inbox: t.inbox ?? user.mailboxIds.inbox,
-    })
-    const messagesOf = (t: Thread) => (t.messages?.length ? t.messages : [t])
     const someUnread = threads.some((t) => !t.seen)
 
     const actions: (RowAction & { offered: boolean })[] = [
       {
         key: 'unread',
-        label: many ? __('Mark {0} conversations as Unread', [count]) : __('Mark as Unread'),
-        icon: Mail,
+        label: many ? __('Mark {0} conversations as Unread', [count]) : __('Mark as unread'),
+        icon: 'lucide-mail',
         offered: !drafts && !someUnread,
       },
       {
         key: 'read',
-        label: many ? __('Mark {0} conversations as Read', [count]) : __('Mark as Read'),
-        icon: MailOpen,
+        label: many ? __('Mark {0} conversations as Read', [count]) : __('Mark as read'),
+        icon: 'lucide-mail-open',
         offered: !drafts && someUnread,
       },
       {
         key: 'archive',
         label: many ? __('Archive {0} conversations', [count]) : __('Archive'),
-        icon: Archive,
+        icon: 'lucide-archive',
         offered:
-          !drafts &&
-          (unarchive
-            ? threads.some((t) => archivable(messagesOf(t), folders(t)))
-            : !everyIn(archiveId)),
+          !drafts && (unarchive ? threads.some((t) => !!t.can_archive) : !everyIn(archiveId)),
       },
       {
         key: 'unarchive',
         label: many ? __('Unarchive {0} conversations', [count]) : __('Unarchive'),
-        icon: ArchiveRestore,
-        offered:
-          unarchive && !drafts && threads.some((t) => unarchivable(messagesOf(t), folders(t))),
+        icon: 'lucide-archive-restore',
+        offered: unarchive && !drafts && threads.some((t) => !!t.can_unarchive),
       },
       {
         key: 'trash',
         label: many ? __('Move {0} conversations to Trash', [count]) : __('Move to Trash'),
-        icon: Trash2,
+        icon: 'lucide-trash-2',
         offered: !drafts && !someIn(trashId),
       },
       {
         key: 'delete',
-        label: many ? __('Delete {0} conversations', [count]) : __('Delete Conversation'),
-        icon: Trash2,
+        label: many ? __('Delete {0} conversations', [count]) : __('Delete conversation'),
+        icon: 'lucide-trash-2',
         offered: !drafts && everyIn(trashId),
       },
       {
         key: 'delete',
         label: many ? __('Discard {0} drafts', [count]) : __('Discard'),
-        icon: Trash2,
+        icon: 'lucide-trash-2',
         offered: drafts,
       },
     ]

@@ -38,6 +38,7 @@ import { computed } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { RecordingState } from '../composables/useRecording'
 import { captureLabel } from '../utils/capturePresentation'
 

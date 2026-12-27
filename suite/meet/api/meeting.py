@@ -8,13 +8,21 @@ from __future__ import annotations
 import base64
 import binascii
 import secrets
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import time
 
 import frappe
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import jwt
 from frappe import _
+from frappe.utils import get_email_address
 
-from suite.meet import guest_access
+from suite import drive
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+from suite.meet import guest_access, media_route
 from suite.meet.api.recording import get_active_recording_state
 from suite.meet.doctype.meet_room.meet_room import MeetRoom
 
@@ -24,6 +32,9 @@ from suite.meet.doctype.meet_room.meet_room import MeetRoom
 from suite.meet.utils.sfu_config import get_sfu_config, get_tenant
 from suite.meet.utils.user import validate_guest_name
 from suite.utils.rate_limiter import dynamic_rate_limit
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+from suite.utils.user import is_suite_guest
 
 _GUEST_PROOF_FIELD = "guest_session_token"
 _REDACTED_PROOF = "[REDACTED]"
@@ -133,6 +144,7 @@ def _user_payload(meeting, user) -> tuple[str, str | None, bool, bool]:
     return fullname, avatar, is_host, is_cohost
 
 
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 def _build_sfu_connection_details(meeting: MeetRoom, user: str) -> dict:
     """SFU JWT + endpoint payload for a signed-in user.
 
@@ -173,7 +185,7 @@ def _build_sfu_connection_details(meeting: MeetRoom, user: str) -> dict:
         "e2ee_required": e2ee_required,
         "user_data": {
             "name": user_fullname,
-            "email": user,
+            "email": get_email_address(user),
             "avatar": user_avatar,
         },
         "expires_in": 3600,
@@ -260,12 +272,12 @@ def create(
         if link is not None:
             refuse_link("taken")
         raise
-    except Exception:
-        frappe.db.rollback(save_point="meet_create")
+    except Exception as error:
+        drive.rollback_savepoint("meet_create", error)
         raise
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
 @dynamic_rate_limit()
 def get_public_meeting_preview(meeting_id: str) -> dict:
     """Return title-only data for the meeting preview."""
@@ -279,12 +291,14 @@ def get_public_meeting_preview(meeting_id: str) -> dict:
     return {"title": meeting.title or meeting_id}
 
 
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 @frappe.whitelist()
 def get_sfu_connection_details(meeting_id: str) -> dict:
     """
     Get SFU connection details for direct client-to-SFU communication
     """
     meeting: MeetRoom = frappe.get_doc("Meet Room", meeting_id)
+    media_route.require_meet(meeting)
     user = frappe.session.user
 
     if meeting.is_user_banned(user):
@@ -308,16 +322,28 @@ def join_meeting(meeting_id: str) -> dict:
         frappe.throw(_("You are banned from this meeting"), frappe.PermissionError)
 
     if meeting.can_join(frappe.session.user):
+        media_route.require_meet_to_join(meeting)
         result = meeting.join(frappe.session.user)
 
         if isinstance(result, dict):
             if result.get("status") == "waiting_for_approval":
-                sfu_config = get_sfu_config()
-
                 user_fullname, user_avatar = frappe.db.get_value(
                     "User", frappe.session.user, ["full_name", "user_image"]
                 ) or (frappe.session.user, None)
 
+                waiting = {
+                    "status": "waiting_for_approval",
+                    "meeting_id": meeting_id,
+                    "message": result.get("message", "Waiting for host approval"),
+                    "user_data": {
+                        "name": user_fullname,
+                        "avatar": user_avatar,
+                    },
+                }
+                if is_suite_guest(frappe.session.user):
+                    return waiting
+
+                sfu_config = get_sfu_config()
                 lobby_token = _generate_sfu_token(
                     user_id=frappe.session.user,
                     meeting_id=meeting_id,
@@ -327,18 +353,11 @@ def join_meeting(meeting_id: str) -> dict:
                     is_host=False,
                     is_guest=False,
                 )
-
                 return {
-                    "status": "waiting_for_approval",
-                    "meeting_id": meeting_id,
-                    "message": result.get("message", "Waiting for host approval"),
+                    **waiting,
                     "lobby_token": lobby_token,
                     "sfu_url": sfu_config["sfu_server_url"],
                     "sfu_port": sfu_config["sfu_server_port"],
-                    "user_data": {
-                        "name": user_fullname,
-                        "avatar": user_avatar,
-                    },
                 }
             elif result.get("status") == "joined":
                 user = frappe.session.user
@@ -361,6 +380,7 @@ def refresh_sfu_token(meeting_id: str) -> dict:
     Refresh SFU authentication token for ongoing meetings
     """
     meeting: MeetRoom = frappe.get_doc("Meet Room", meeting_id)
+    media_route.require_meet(meeting)
 
     if meeting.is_user_banned(frappe.session.user):
         frappe.throw(_("You are banned from this meeting"), frappe.PermissionError)
@@ -411,8 +431,11 @@ def get_sfu_presence_preview_token(meeting_id: str) -> dict:
 
     if not meeting.can_join(frappe.session.user):
         frappe.throw(_("Access denied"), frappe.PermissionError)
+    media_route.require_meet_to_join(meeting)
 
-    if meeting.meeting_type == "restricted" and not meeting.is_user_approved(frappe.session.user):
+    if is_suite_guest(frappe.session.user) or (
+        meeting.meeting_type == "restricted" and not meeting.is_user_approved(frappe.session.user)
+    ):
         return {"restricted_preview": True}
 
     sfu_config = get_sfu_config()
@@ -442,7 +465,7 @@ def get_sfu_presence_preview_token(meeting_id: str) -> dict:
     }
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+@frappe.whitelist(allow_guest=True, methods=["POST"], rate_limit=None)
 @dynamic_rate_limit()
 def join_meeting_as_guest(
     meeting_id: str,
@@ -454,6 +477,28 @@ def join_meeting_as_guest(
     Allow guest users to join a meeting without authentication.
     Generates a guest session and JWT token for SFU access.
     """
+    lease = guest_join_identity(meeting_id, guest_name, guest_id, guest_session_token)
+    if not frappe.db.exists("Meet Room", meeting_id):
+        frappe.throw(_("Meeting not found"))
+    meeting = frappe.get_doc("Meet Room", meeting_id)
+    if meeting.allows_guests():
+        media_route.require_meet_to_join(meeting)
+    lease, guest_session_token = complete_guest_join(meeting, guest_name, lease, guest_session_token)
+    if lease.status == "pending":
+        return {
+            "status": "waiting_for_approval",
+            "meeting_id": meeting_id,
+            "guest_id": lease.guest_id,
+            "guest_name": lease.guest_name,
+            "guest_session_token": guest_session_token,
+            "message": "Waiting for host approval",
+            "host_only_chat": bool(meeting.host_only_chat),
+        }
+
+    return _build_guest_connection_details(meeting, lease, guest_session_token)
+
+
+def guest_join_identity(meeting_id, guest_name, guest_id, guest_session_token):
     _redact_guest_proof_from_request()
     is_valid, error_message = validate_guest_name(guest_name)
     if not is_valid:
@@ -471,40 +516,27 @@ def join_meeting_as_guest(
             str(getattr(frappe.local, "request_ip", None) or "unknown")
         )
 
-    if not frappe.db.exists("Meet Room", meeting_id):
-        frappe.throw(_("Meeting not found"))
+    return lease
 
-    meeting = frappe.get_doc("Meet Room", meeting_id)
 
-    global_settings = frappe.get_cached_doc("Meet Settings")
-    if not global_settings.allow_guest or not meeting.allow_guest:
+def complete_guest_join(meeting, guest_name, lease, guest_session_token):
+    if not frappe.get_cached_doc("Meet Settings").allow_guest or not meeting.allow_guest:
         frappe.throw(_("Guests are not allowed in this meeting"))
-    created = lease is None
-    if created:
+
+    if lease is None:
         lease, guest_session_token = guest_access.create_lease(
-            meeting_id,
-            guest_name.strip(),
-            admitted=meeting.meeting_type != "restricted",
+            meeting.name, guest_name.strip(), admitted=meeting.meeting_type != "restricted"
         )
-
-    if lease.status == "pending":
-        if created:
-            waiting_count = len(meeting.get_waiting_room()) + len(guest_access.list_pending(meeting_id))
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        if lease.status == "pending":
+            waiting_count = len(meeting.get_waiting_room()) + len(guest_access.list_pending(meeting.name))
             meeting.publish_waiting_room_request(lease.guest_id, waiting_count)
-        return {
-            "status": "waiting_for_approval",
-            "meeting_id": meeting_id,
-            "guest_id": lease.guest_id,
-            "guest_name": lease.guest_name,
-            "guest_session_token": guest_session_token,
-            "message": "Waiting for host approval",
-            "host_only_chat": bool(meeting.host_only_chat),
-        }
 
-    return _build_guest_connection_details(meeting, lease, guest_session_token)
+    return lease, guest_session_token
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+@frappe.whitelist(allow_guest=True, methods=["POST"], rate_limit=None)
 @dynamic_rate_limit()
 def get_approved_guest_connection_details(
     meeting_id: str,
@@ -520,6 +552,7 @@ def get_approved_guest_connection_details(
         frappe.throw(_("Meeting not found"))
 
     meeting = frappe.get_doc("Meet Room", meeting_id)
+    media_route.require_meet_to_join(meeting)
     lease = guest_access.authorize(
         meeting_id,
         guest_id,
@@ -529,7 +562,7 @@ def get_approved_guest_connection_details(
     return _build_guest_connection_details(meeting, lease, guest_session_token)
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+@frappe.whitelist(allow_guest=True, methods=["POST"], rate_limit=None)
 @dynamic_rate_limit()
 def refresh_guest_sfu_token(
     meeting_id: str,
@@ -545,14 +578,16 @@ def refresh_guest_sfu_token(
         guest_session_token,
         statuses={"admitted"},
     )
+    meeting = frappe.get_doc("Meet Room", meeting_id)
+    media_route.require_meet(meeting)
     return _build_guest_connection_details(
-        frappe.get_doc("Meet Room", meeting_id),
+        meeting,
         lease,
         guest_session_token,
     )
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+@frappe.whitelist(allow_guest=True, methods=["POST"], rate_limit=None)
 def validate_guest_session(
     meeting_id: str,
     guest_id: str,
@@ -568,7 +603,10 @@ def validate_guest_session(
     return result
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
 @dynamic_rate_limit()
 def check_meeting_access(meeting_id: str) -> dict:
     """

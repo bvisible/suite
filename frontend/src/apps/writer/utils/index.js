@@ -6,8 +6,13 @@ import ExtendedParagraph from '@/apps/writer/extensions/extended-paragraph'
 import FontFamily from '@/apps/writer/extensions/font-family'
 import { FontSize } from '@/apps/writer/extensions/font-size'
 import editorStyle from '@/apps/writer/styles/editor.css?inline'
-import globalStyle from '@/apps/writer/styles/index.css?inline'
 import { cssLineHeight } from '@/apps/writer/utils/typography'
+
+function documentStylesHtml() {
+  return Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+    .map((node) => node.outerHTML)
+    .join('\n')
+}
 
 function highlightCodeBlocks(html) {
   const lowlight = createLowlight(common)
@@ -18,6 +23,26 @@ function highlightCodeBlocks(html) {
   })
 
   return doc.body.innerHTML
+}
+
+const HEX = 16
+const DEFAULT_FONT_SIZE_PX = 15
+
+function cssEscape(char) {
+  const code = char.charCodeAt(0).toString(HEX)
+  return `\\${code} `
+}
+
+function cssString(value) {
+  const text = String(value || '')
+    .replace(/[\\"]/g, '\\$&')
+    .replace(/[\n\r\f<>]/g, cssEscape)
+  return `"${text}"`
+}
+
+function finiteOr(value, fallback) {
+  const number = Number(value)
+  return Number.isFinite(number) && number ? number : fallback
 }
 
 export function printDoc(html, settings = {}) {
@@ -37,24 +62,34 @@ export function printDoc(html, settings = {}) {
     nunito: 'var(--font-nunito)',
   }
   const fontFamily = fontMap[settings?.font_family]
+  const fontSize = finiteOr(settings?.font_size, DEFAULT_FONT_SIZE_PX)
+  const lineHeight = cssLineHeight(settings?.line_height)
+  const spacingBefore = finiteOr(settings?.paragraph_spacing_before, 0)
+  const spacingAfter = finiteOr(settings?.paragraph_spacing_after, 0)
   const editorVars = [
-    `--editor-font-size: ${settings?.font_size || 15}px`,
-    `--editor-line-height: ${cssLineHeight(settings?.line_height)}`,
-    `--paragraph-spacing-before: ${settings?.paragraph_spacing_before || 0}px`,
-    `--paragraph-spacing-after: ${settings?.paragraph_spacing_after || 0}px`,
+    `--editor-font-size: ${fontSize}px`,
+    `--editor-line-height: ${lineHeight}`,
+    `--paragraph-spacing-before: ${spacingBefore}px`,
+    `--paragraph-spacing-after: ${spacingAfter}px`,
   ].join('; ')
+  const headerLeft = cssString(settings?.print_header_left)
+  const headerRight = cssString(settings?.print_header_right)
+  const footerLeft = cssString(settings?.print_footer_left)
+  const footerText = cssString(settings?.print_footer_right)
+  const pageCount = '"Page " counter(page) " of " counter(pages)'
+  const footerRight = settings?.print_show_pages ? pageCount : footerText
   const content = `
             <!DOCTYPE html>
             <html>
               <head>
-              <style>${globalStyle}</style>
+              ${documentStylesHtml()}
               <style>${editorStyle}</style>
               <style>
               @page {
                 margin: 1.25cm 2.5cm;
 
                 @top-left {
-                  content: "${settings?.print_header_left || ''}";  
+                  content: ${headerLeft};  
                   font-family: ${fontFamily};
                   font-size: 10px;  
                   line-height: 1;
@@ -62,7 +97,7 @@ export function printDoc(html, settings = {}) {
                   ${settings?.print_header_separator ? ' border-bottom: 0.25pt solid var(--ink-gray-4); margin-bottom: 10px;' : ''}
                 }
                 @top-right {
-                  content: "${settings?.print_header_right || ''}";  
+                  content: ${headerRight};  
                   font-family: ${fontFamily};
                   font-size: 10px;  
                   line-height: 1;
@@ -70,7 +105,7 @@ export function printDoc(html, settings = {}) {
                   ${settings?.print_header_separator ? ' border-bottom: 0.25pt solid var(--ink-gray-4); margin-bottom: 10px;' : ''}
                 }
                 @bottom-left {  
-                  content: "${settings?.print_footer_left || ''}";  
+                  content: ${footerLeft};  
                   font-family: ${fontFamily};
                   font-size: 10px;  
                   line-height: 1;
@@ -78,7 +113,7 @@ export function printDoc(html, settings = {}) {
                   ${settings?.print_footer_separator ? 'border-top: 0.25pt solid var(--ink-gray-6); margin-top: 2px;' : ''}
                 }
                 @bottom-right {  
-                  content: ${settings?.print_show_pages ? '"Page " counter(page) " of " counter(pages)' : `"${settings?.print_footer_right || ''}"`};
+                  content: ${footerRight};
                   font-family: var(--font-inter);
                   font-size: 10px;
                   line-height: 1;
@@ -98,7 +133,7 @@ export function printDoc(html, settings = {}) {
               </style>
               </head>
               <body>
-                <div class="ProseMirror prose prose-sm prose-v3" style='max-width: 48rem; margin: 0 auto; padding-top: 20px; padding-bottom: 20px; ${editorVars}'>
+                <div class="writer-text ProseMirror prose prose-sm prose-v3" style='max-width: 48rem; margin: 0 auto; padding-top: 20px; padding-bottom: 20px; ${editorVars}'>
                   ${highlightedHtml}
                 </div>
               </body>

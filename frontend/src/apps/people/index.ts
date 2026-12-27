@@ -1,14 +1,17 @@
 import PeopleIcon from '@/apps/people/AreaIcon.vue'
+import { peoplePaletteSearch } from '@/apps/people/paletteSearch'
 import type { AreaDefinition } from '@/platform/contracts'
 import { translate as __ } from '@/platform/translation'
 
 export const peopleArea: AreaDefinition = {
   id: 'people',
-  label: () => __('People'),
+  label: () => __('Contacts'),
   icon: PeopleIcon,
-  to: '/people',
-  placement: 'account',
-  menuIcon: 'lucide-users',
+  to: '/contacts',
+  skeleton: { sidebarTitle: () => __('Contacts'), pane: 'list' },
+  placement: 'nested',
+  parent: 'mail',
   requires: ['jmap'],
   loadRoutes: () => import('@/apps/people/routes'),
+  paletteSearch: peoplePaletteSearch,
 }

@@ -10,17 +10,17 @@ from frappe.core.doctype.user.user import _get_user_for_update_password
 from frappe.core.doctype.user.user import update_password as update_frappe_password
 from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
+from frappe.utils import cint
 from frappe.utils.data import sha256_hash
 
+from suite.mail import mailroom
 from suite.mail.directory import delete_account as delete_mail_account
 from suite.mail.directory import set_account_enabled
-from suite.mail.directory import update_password as update_mail_password
 
 # //// Neoffice — our own way into Stalwart's management API, for the mailbox of a new desk user: upstream's
-# //// directory now goes through Suite Cloud, which a self-hosted fleet has not (suite/mail/neoffice_stalwart.py).
+# //// directory goes through Mailroom, which a self-hosted fleet has not (suite/mail/neoffice_stalwart.py).
 from suite.mail.neoffice_stalwart import is_stalwart_configured
 from suite.mail.utils.user import is_jmap_configured
-from suite.suite_core.utils import is_suite_cloud_configured
 from suite.utils import execute_with_logging
 
 
@@ -432,25 +432,29 @@ def delete_user_settings(doc: Document, method: str | None = None) -> None:
         frappe.delete_doc("User Settings", settings, ignore_permissions=True, delete_permanently=True)
 
 
+def _apply_new_password_proof(user: str) -> None:
+    """Let a non-enrolled user's recent password check count for follow-up settings."""
+
+    from suite.suite_core import security
+    from suite.suite_core.security import challenges
+
+    if user and frappe.session.user == user and not security.is_enrolled(user):
+        challenges.grant_fresh_proof(user, method="password")
+
+
 # permission-check: ok frappe's reset: the reset key or the old password is the right
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=10, seconds=600, user_based=True)
 def update_password(
     new_password: str, logout_all_sessions: int = 0, key: str | None = None, old_password: str | None = None
 ) -> Any:
-    """Override the default update_password whitelisted method to update the password on Stalwart server when the user updates their password."""
+    """Frappe's update_password, except that the user's own password ends a temporary one.
 
-    previous = frappe.flags.in_update_password
-    frappe.flags.in_update_password = True
-    try:
-        return _update_password(new_password, logout_all_sessions, key, old_password)
-    finally:
-        frappe.flags.in_update_password = previous
+    Frappe signs the user in again after a change. An enrolled user has just proven their second
+    factor by then, so that sign-in counts as verified.
 
+    The new password stays in Suite: the mail server never takes it."""
 
-def _update_password(
-    new_password: str, logout_all_sessions: int, key: str | None, old_password: str | None
-) -> Any:
     try:
         from frappe.utils.password import MAX_PASSWORD_SIZE
     except ImportError:
@@ -459,92 +463,131 @@ def _update_password(
     if len(new_password) > MAX_PASSWORD_SIZE:
         frappe.throw(_("Password size exceeded the maximum allowed size."))
 
-    if not is_suite_cloud_configured():
-        return update_frappe_password(
+    from suite.suite_core import security
+    from suite.suite_core.account_state import read
+    from suite.suite_core.security import notifications
+
+    user = (
+        frappe.db.get_value("User", {"reset_password_key": sha256_hash(key)}) if key else frappe.session.user
+    )
+    if user and read(user).get("must_change_password"):
+        return _replace_temporary_password(user, new_password, key, old_password)
+
+    if user and key and security.is_enrolled(user):
+        return _reset_password_without_login(user, new_password, key, logout_all_sessions)
+
+    if not key and user and user != "Guest" and security.is_enrolled(user):
+        security.require_fresh_proof(user)
+        frappe.flags.suite_mfa_verified = True
+    try:
+        if not key and user and user != "Guest":
+            _check_current_password(user, old_password)
+        result = update_frappe_password(
             new_password=new_password,
             logout_all_sessions=logout_all_sessions,
             key=key,
             old_password=old_password,
         )
-
-    user = (
-        frappe.db.get_value("User", {"reset_password_key": sha256_hash(key)}) if key else frappe.session.user
-    )
-    if user:
-        from frappe.utils.password import check_password
-
-        from suite.suite_core.account_state import read
-
-        if read(user).get("must_change_password"):
-            result = _get_user_for_update_password(key, old_password)
-            if result.get("message"):
-                frappe.local.response.http_status_code = 410
-                return result.message
-            try:
-                unchanged = check_password(user, new_password) == user
-            except frappe.AuthenticationError:
-                unchanged = False
-            if unchanged:
-                frappe.throw(_("Choose a password different from your temporary password"))
-            from frappe.core.doctype.user.user import handle_password_test_fail, test_password_strength
-            from frappe.utils import today
-            from frappe.utils.password import update_password as set_local_password
-
-            from suite.mail.account_lifecycle import complete_password_change
-
-            strength = test_password_strength(new_password)
-            feedback = strength.get("feedback")
-            if feedback and not feedback.get("password_policy_validation_passed", False):
-                handle_password_test_fail(feedback)
-            set_local_password(user, new_password)
-            frappe.db.set_value("User", user, {"reset_password_key": "", "last_password_reset_date": today()})
-            complete_password_change(user, new_password, allow_expired=bool(key))
-            if frappe.session.user == "Guest":
-                frappe.local.login_manager.login_as(user)
-            # //// Neoffice — Suite's home is /suite/home; /home is the reader's own home (the desk).
-            return "/suite/home"
-
-    result = update_frappe_password(
-        new_password=new_password, logout_all_sessions=logout_all_sessions, key=key, old_password=old_password
-    )
-
-    if frappe.local.response.get("http_status_code") == 410:
-        return result
-
-    if user and is_jmap_configured(user):
-        from suite.mail.account_lifecycle import complete_password_change
-
-        complete_password_change(user, new_password, allow_expired=bool(key))
-
+    finally:
+        frappe.flags.suite_mfa_verified = False
+    if user and user != "Guest" and frappe.local.response.get("http_status_code") != 410:
+        _apply_new_password_proof(user)
+        # //// Neoffice — upstream mails « Your password was changed » here, on a card that carries Suite's name and mark.
+        # //// This method answers for every account of the site, a shop's customers included, and none of them signs in
+        # //// to « Suite »: no notice. To put back with a notice in the site's own e-mail design.
     return result
 
 
-def keep_new_password(doc: Document, method: str | None = None) -> None:
-    """Frappe's User clears the new password before app ``on_update`` hooks run; kept here for
-    ``update_account_password``."""
+def _check_current_password(user: str, old_password: str | None) -> None:
+    """Refuse a wrong one without Frappe's AuthenticationError, which ends the session."""
+    from suite.suite_core.security.errors import SecurityError
 
-    doc.flags.new_password = doc.new_password
+    try:
+        frappe.local.login_manager.check_password(user, old_password or "")
+    except frappe.AuthenticationError:
+        frappe.throw(_("Incorrect password."), SecurityError)
 
 
-def update_account_password(doc: Document, method: str | None = None) -> None:
-    """Updates the password on Stalwart server when the user updates their password."""
+def _reset_password_without_login(
+    user: str, new_password: str, key: str, logout_all_sessions: int = 0
+) -> str:
+    """Apply a password reset for an MFA-enrolled user without auto-signing them in."""
+    from frappe.core.doctype.user.user import handle_password_test_fail, test_password_strength
+    from frappe.utils import today
+    from frappe.utils.password import is_password_reused
+    from frappe.utils.password import update_password as set_local_password
 
-    if (
-        frappe.flags.in_update_password
-        or doc.flags.in_insert
-        or not doc.enabled
-        or not is_suite_cloud_configured()
-        or not is_jmap_configured(doc.name)
-    ):
-        return
+    from suite.suite_core.security import notifications
 
-    user = doc.name
-    new_password = doc.flags.new_password
+    result = _get_user_for_update_password(key, None)
+    if result.get("message"):
+        frappe.local.response.http_status_code = 410
+        return result.message
+    feedback = test_password_strength(new_password).get("feedback")
+    if feedback and not feedback.get("password_policy_validation_passed", False):
+        handle_password_test_fail(feedback)
+    if is_password_reused(user, new_password):
+        frappe.throw(
+            _("New password cannot be the same as your current password. Please choose a different password.")
+        )
+    frappe.get_doc("User", user).validate_reset_password()
+    logout = cint(logout_all_sessions) or cint(frappe.get_system_settings("logout_on_password_reset"))
+    set_local_password(user, new_password, logout_all_sessions=bool(logout))
+    frappe.db.set_value("User", user, {"reset_password_key": "", "last_password_reset_date": today()})
+    notifications.record_event("password_reset", user, "ok")
+    notifications.notify_password_changed(user)
+    return "/login"
 
-    if not new_password:
-        return
 
-    update_mail_password(user, new_password=new_password)
+def _replace_temporary_password(
+    user: str, new_password: str, key: str | None, old_password: str | None
+) -> Any:
+    """The user's own password ends the temporary one. With a mail directory, the Mail account is
+    unlocked last."""
+
+    from frappe.core.doctype.user.user import handle_password_test_fail, test_password_strength
+    from frappe.utils import today
+    from frappe.utils.password import check_password
+    from frappe.utils.password import update_password as set_local_password
+
+    from suite.suite_core import security
+    from suite.suite_core.security import notifications
+
+    if not key and security.is_enrolled(user):
+        security.require_fresh_proof(user)
+    if not key and user != "Guest":
+        _check_current_password(user, old_password)
+    result = _get_user_for_update_password(key, old_password)
+    if result.get("message"):
+        frappe.local.response.http_status_code = 410
+        return result.message
+    try:
+        unchanged = check_password(user, new_password) == user
+    except frappe.AuthenticationError:
+        unchanged = False
+    if unchanged:
+        frappe.throw(_("Choose a password different from your temporary password"))
+    feedback = test_password_strength(new_password).get("feedback")
+    if feedback and not feedback.get("password_policy_validation_passed", False):
+        handle_password_test_fail(feedback)
+    set_local_password(user, new_password)
+    frappe.db.set_value("User", user, {"reset_password_key": "", "last_password_reset_date": today()})
+    if mailroom.is_configured():
+        from suite.mail.account_lifecycle import complete_password_change
+
+        complete_password_change(user, allow_expired=bool(key))
+    else:
+        from suite.suite_core.account_state import end_temporary_password
+
+        end_temporary_password(user, allow_expired=bool(key))
+    notifications.notify_password_changed(user)
+    if frappe.session.user == "Guest":
+        if security.is_enrolled(user) or security.requires_frappe_2fa(user):
+            return "/login"
+        frappe.local.login_manager.login_as(user)
+    _apply_new_password_proof(user)
+    # //// Neoffice — Suite's home is /suite/home; /home is the reader's own home (the desk).
+    return "/suite/home"
 
 
 def delete_push_subscriptions_on_disable(doc: Document, method: str | None = None) -> None:
@@ -598,9 +641,9 @@ def apply_disabled_account_role(doc: Document, method: str | None = None) -> Non
 
     if doc.flags.in_insert or doc.enabled or not doc.has_value_changed("enabled"):
         return
-    # //// Neoffice — Suite Cloud locks the account of a disabled user; a self-hosted fleet has none, and the mailbox
+    # //// Neoffice — Mailroom locks the account of a disabled user; a self-hosted fleet has none, and the mailbox
     # //// stayed open. Ours is locked the same way as a deleted user's, its mail kept (lock_own_mailbox; #1743).
-    if not is_suite_cloud_configured():
+    if not mailroom.is_configured():
         lock_own_mailbox(doc.name)
         return
     if not is_jmap_configured(doc.name):
@@ -616,23 +659,20 @@ def remove_disabled_account_role(doc: Document, method: str | None = None) -> No
         return
     # //// Neoffice — the other half of the lock above on our own Stalwart: the user enabled again gets a new app
     # //// password, which the site uses for their mail (unlock_own_mailbox; #1743).
-    if not is_suite_cloud_configured():
+    if not mailroom.is_configured():
         unlock_own_mailbox(doc.name)
         return
     if not is_jmap_configured(doc.name):
         return
 
-    from suite.suite_core.account_state import read
-
-    if not read(doc.name).get("must_change_password"):
-        set_account_enabled(doc.name, True)
+    set_account_enabled(doc.name, True)
 
 
 def delete_account(doc: Document, method: str | None = None) -> None:
-    # //// Neoffice — a self-hosted fleet has no Suite Cloud to delete the account through: the check below
+    # //// Neoffice — a self-hosted fleet has no Mailroom to delete the account through: the check below
     # //// returned at once, and every deleted desk user left a mailbox its app passwords still opened. The owner's
     # //// choice (maintenance#1743): the mail is kept and every way into it is shut, on our own Stalwart.
-    if not is_suite_cloud_configured():
+    if not mailroom.is_configured():
         lock_own_mailbox(doc.name)
         return
     if not is_jmap_configured(doc.name):

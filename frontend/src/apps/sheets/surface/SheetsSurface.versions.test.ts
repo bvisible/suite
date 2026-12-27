@@ -1,11 +1,8 @@
-import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, createApp, defineComponent, h, nextTick, ref } from 'vue'
-import * as Y from 'yjs'
 
 import type { DocumentSession, DocumentVersion } from '@/apps/drive'
 
-import { addSheet, axis, cellKey, initDoc, roots } from '../collab/schema'
 import SheetsSurface from './SheetsSurface.vue'
 
 const { fromPartial } = await vi.hoisted(() => import('@total-typescript/shoehorn'))
@@ -33,6 +30,9 @@ const seen = vi.hoisted(() => ({
   >([]),
   panelMounts: 0,
   loadGate: fromPartial<Promise<void> | null>(null),
+  liveConnects: true,
+  liveReads: 0,
+  restored: fromPartial<string[]>([]),
 }))
 vi.mock('@/apps/drive', async () => {
   const { defineComponent } = await import('vue')
@@ -92,6 +92,9 @@ vi.mock('./SheetSidePanel.vue', () => ({
 }))
 
 const docs = vi.hoisted(() => ({ live: fromPartial<Uint8Array | null>(null) }))
+vi.mock('@/apps/sheets/sync/editor/versions', () => ({
+  changesIn: async () => [{ sheet: 'Sheet1', cell: 'A1' }],
+}))
 vi.mock('@/apps/sheets/components/SheetEditor/index.vue', () => ({
   default: defineComponent({
     props: {
@@ -117,12 +120,20 @@ vi.mock('@/apps/sheets/components/SheetEditor/index.vue', () => ({
         activeCell: 'A1',
         currentSheet: 'Sheet1',
         saveState: 'clean',
-        isCollab: !props.version,
+        isCollab: !props.version && seen.liveConnects,
+        restoreVersion: async (seq: string) => {
+          seen.restored.push(seq)
+          return ''
+        },
         flushSave: async () => {},
         whenLoaded: async () => {
           await gate
         },
-        docState: () => (props.version ? null : docs.live),
+        docState: () => {
+          if (props.version) return null
+          seen.liveReads++
+          return docs.live
+        },
         showChanges: (cells: unknown) => record.showChanges.push(cells),
         goToCell: (sheet: string, cell: string) => {
           record.goTo.push(`${sheet}!${cell}`)
@@ -150,39 +161,14 @@ vi.mock('@/apps/sheets/components/SheetEditor/index.vue', () => ({
   }),
 }))
 
-function sheetDoc(cells: Record<string, string>) {
-  const doc = new Y.Doc()
-  initDoc(doc)
-  const id = addSheet(doc, 'Sheet1')
-  doc.transact(() => {
-    for (const [at, input] of Object.entries(cells)) {
-      const [row, col] = at.split(',').map(Number)
-      if (row === undefined || col === undefined)
-        throw new Error('Expected a row,column cell address')
-      roots(doc).inputs.set(
-        cellKey(id, axis(doc, id, 'rows').ensure(row), axis(doc, id, 'cols').ensure(col)),
-        input,
-      )
-    }
-  })
-  return doc
-}
-const versionDoc = sheetDoc({ '0,0': 'then', '3,2': '=A1' })
-const stored = new TextEncoder().encode(
-  JSON.stringify({
-    schema: 'sheets-document/2',
-    codec: 'yjs1',
-    lineage: 'l',
-    state: gzipSync(Y.encodeStateAsUpdate(versionDoc)).toString('base64'),
-  }),
-)
+const stored = new TextEncoder().encode(`${JSON.stringify({ schema: 'sheets-sync/1' })}\n`)
 const version = fromPartial<DocumentVersion>({
   seq: 3,
   kind: 'named',
   label: 'Before import',
   pinned: 0,
   actor: 'ann@example.com',
-  person: { id: 'ann@example.com', full_name: 'Ann Lee', user_image: null },
+  person: { id: 'ann@example.com', full_name: 'Ann Lee', user_image: null, email: null },
   creation: null,
 })
 
@@ -199,6 +185,9 @@ const session = fromPartial<DocumentSession>({
   credentials: { context: {}, fetch: fetchVersion },
   versions: {
     contentUrl: (seq: string) => `/versions/${seq}/content`,
+    restore: vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    }),
   },
 })
 
@@ -209,20 +198,15 @@ beforeEach(() => {
   seen.panel = seen.bar = null
   seen.panelMounts = 0
   seen.loadGate = null
-  const live = new Y.Doc()
-  Y.applyUpdate(live, Y.encodeStateAsUpdate(versionDoc))
-  const sheetId = roots(live).sheets.get(0)
-  live.transact(() => {
-    const key = cellKey(
-      sheetId,
-      axis(live, sheetId, 'rows').idAt(0)!,
-      axis(live, sheetId, 'cols').idAt(0)!,
-    )
-    roots(live).inputs.set(key, 'now')
-  })
-  docs.live = Y.encodeStateAsUpdate(live)
+  seen.liveConnects = true
+  seen.liveReads = 0
+  seen.restored = []
+  docs.live = new TextEncoder().encode('{}')
 })
-afterEach(() => unmount?.())
+afterEach(() => {
+  unmount?.()
+  vi.restoreAllMocks()
+})
 
 const settle = async () => {
   for (let i = 0; i < 4; i++) {
@@ -330,6 +314,16 @@ describe('SheetsSurface version preview', () => {
     expect(document.querySelectorAll('[data-editor] [data-side-panel]')).toHaveLength(1)
   })
 
+  it('reads the live sheet once for all the versions shown until the way back', async () => {
+    await openVersions()
+
+    await show(version)
+    await show({ ...version, seq: 4 })
+
+    expect(fetchVersion).toHaveBeenCalledTimes(2)
+    expect(seen.liveReads).toBe(1)
+  })
+
   it('takes a new name for the version it shows without reading it again', async () => {
     await openVersions()
     await show(version)
@@ -342,7 +336,7 @@ describe('SheetsSurface version preview', () => {
     expect(seen.editors).toHaveLength(editors)
   })
 
-  it('still shows a newer pick when a rename of the version it left lands before it loads', async () => {
+  it('selects the newer version while its body is still loading', async () => {
     await openVersions()
     await show(version)
     let send = (_: Response) => {}
@@ -351,9 +345,9 @@ describe('SheetsSurface version preview', () => {
     await show(newer)
     expect(seen.panel!.props.previewedVersion).toMatchObject({ seq: 4 })
     send(new Response(stored))
-    await settle()
-
-    expect(seen.bar!.props.preview).toMatchObject({ version: { seq: 4, label: 'After import' } })
+    await vi.waitFor(() =>
+      expect(seen.bar!.props.preview).toMatchObject({ version: { seq: 4, label: 'After import' } }),
+    )
   })
 
   it('keeps the version shown when it is picked again before another one has loaded', async () => {
@@ -452,5 +446,43 @@ describe('SheetsSurface version preview', () => {
 
     expect(lastEditor().props.version).toBeNull()
     expect(seen.editors.map((editor) => editor.exports)).not.toContain(1)
+  })
+
+  it('restores a shown version through the live sheet', async () => {
+    await openVersions()
+    await show(version)
+
+    seen.bar!.emit('restore')
+    await ui.dialog.confirm.mock.calls[0]![0].onConfirm()
+
+    expect(seen.restored).toEqual(['3'])
+    expect(session.versions.restore).not.toHaveBeenCalled()
+  })
+
+  it('restores nothing and says so when the live sheet has not connected again after the version', async () => {
+    await openVersions()
+    await show(version)
+    seen.liveConnects = false
+
+    seen.bar!.emit('restore')
+    await expect(ui.dialog.confirm.mock.calls[0]![0].onConfirm()).rejects.toThrow(
+      'The spreadsheet is not connected',
+    )
+
+    expect(seen.restored).toEqual([])
+    expect(session.versions.restore).not.toHaveBeenCalled()
+  })
+
+  it('keeps the version shown and restores nothing while the browser is offline', async () => {
+    await openVersions()
+    await show(version)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+    seen.bar!.emit('restore')
+    await expect(ui.dialog.confirm.mock.calls[0]![0].onConfirm()).rejects.toThrow("You're offline")
+
+    expect(lastEditor().props.version).toBeInstanceOf(Uint8Array)
+    expect(seen.restored).toEqual([])
+    expect(session.versions.restore).not.toHaveBeenCalled()
   })
 })

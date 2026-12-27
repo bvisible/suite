@@ -8,6 +8,7 @@ export interface CellProviderOptions {
   requestRender(): void
   overscanRows?: number
   overscanCols?: number
+  isDayFirst?(): boolean
   onError?(error: unknown): void
 }
 
@@ -16,7 +17,9 @@ export interface CellProvider {
   getInput(sheet: string, row: number, col: number): string | undefined
   peekInput(sheet: string, row: number, col: number): string | undefined
   isNumber(sheet: string, row: number, col: number): boolean | undefined
+  hasFinalValue(sheet: string, row: number, col: number): boolean
   dispose(): void
+  refresh(): void
 }
 
 interface Box {
@@ -33,6 +36,7 @@ export function createCellProvider({
   requestRender,
   overscanRows = 50,
   overscanCols = 10,
+  isDayFirst = () => false,
   onError = (e) => console.error('[sheets] readViewport failed', e),
 }: CellProviderOptions): CellProvider {
   let missed: Box | null = null
@@ -88,14 +92,16 @@ export function createCellProvider({
     missed = null
     inFlight = true
     const version = client.getVersion()
+    const dayFirst = isDayFirst()
     const sheetExisted = client.sheets.includes(box.sheet)
     try {
       const result = await client.readViewport({
         ...box,
         includeInputs: true,
         includeNumbers: true,
+        ...(dayFirst && { dayFirst }),
       })
-      if (disposed) return
+      if (disposed || dayFirst !== isDayFirst()) return
       if (cache.fill(box.sheet, box.r1, box.c1, result, version)) requestRender()
     } catch (e) {
       const vanished = sheetExisted && !client.sheets.includes(box.sheet)
@@ -125,6 +131,14 @@ export function createCellProvider({
       const hit = cache.get(sheet, row, col)
       if (!hit) noteMiss(sheet, row, col)
       return hit && !hit.provisional ? !!hit.number : undefined
+    },
+    hasFinalValue(sheet, row, col) {
+      const hit = cache.get(sheet, row, col)
+      return !!hit && !hit.provisional && cache.isFresh(sheet, row, col)
+    },
+    refresh() {
+      cache.clear(client.getVersion())
+      requestRender()
     },
     dispose() {
       disposed = true

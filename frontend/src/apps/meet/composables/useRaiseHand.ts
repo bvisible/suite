@@ -1,5 +1,6 @@
 import { isUnknownRecord } from '../types'
 import audioNotificationManager from '../utils/audioNotifications'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { SFUClient } from '../utils/SFUClient'
 import type { CurrentUser } from './useCurrentUser'
 import type { RaiseHandStore } from './useRaiseHandStore'
@@ -11,12 +12,14 @@ interface RaiseHandAPI {
 
 export function useRaiseHand(deps: {
   raiseHandStore: RaiseHandStore
-  currentUser: CurrentUser
-  sfuClient: SFUClient
+  currentUser: Pick<CurrentUser, 'currentUser'>
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  sfuClient: Pick<SFUClient, 'on' | 'isConnected' | 'sendRaiseHand'>
 }): RaiseHandAPI {
   const { raiseHandStore, currentUser, sfuClient } = deps
 
   const setupRaiseHandEvents = () => {
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     sfuClient.on('hand_raised', (value: unknown) => {
       if (
         !isUnknownRecord(value) ||
@@ -38,6 +41,7 @@ export function useRaiseHand(deps: {
       }
     })
 
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     sfuClient.on('existing_raised_hands', (value: unknown) => {
       if (!isUnknownRecord(value) || !isUnknownRecord(value.hands)) return
       const hands: Record<string, string> = {}
@@ -62,6 +66,7 @@ export function useRaiseHand(deps: {
         raiseHandStore.lowerHand(currentUserId)
       }
 
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       if (sfuClient.isConnected()) {
         try {
           await sfuClient.sendRaiseHand(newRaisedState)
@@ -79,6 +84,7 @@ export function useRaiseHand(deps: {
         } else {
           raiseHandStore.lowerHand(currentUserId)
         }
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         console.error('Cannot toggle raise hand: not connected to SFU')
       }
     } catch (error) {

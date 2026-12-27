@@ -1,4 +1,5 @@
 import { AlignmentType, LevelFormat } from 'docx'
+import JSZip from 'jszip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -10,6 +11,7 @@ import {
   cssColorToDocx,
   cssFontToDocx,
   cssFontWeightToBold,
+  downloadDocxFromHtml,
   fitImageSize,
   imageType,
   paragraphSpacing,
@@ -135,13 +137,62 @@ describe('cssFontWeightToBold — CSS font-weight → bold?', () => {
   })
 })
 
+const { saveAs } = vi.hoisted(() => ({ saveAs: vi.fn<(file: Blob, name: string) => void>() }))
+vi.mock('file-saver', () => ({ default: { saveAs } }))
+
+it('exports aligned paragraphs and bold text in the downloaded Word document', async () => {
+  const html =
+    '<p style="text-align:left">Left</p><p style="text-align:center"><strong>Center</strong></p><p style="text-align:right">Right</p><p style="text-align:justify">Justified</p>'
+  await downloadDocxFromHtml(html, 'Alignment')
+  expect(saveAs).toHaveBeenCalledOnce()
+  const [file, name] = saveAs.mock.calls[0]
+  expect(name).toBe('Alignment.docx')
+  const archive = await JSZip.loadAsync(await file.arrayBuffer())
+  const documentXml = await archive.file('word/document.xml')!.async('string')
+  const document = new DOMParser().parseFromString(documentXml, 'application/xml')
+  const paragraphs = [...document.getElementsByTagName('w:p')]
+  expect(
+    paragraphs.map((p) => [
+      p.textContent,
+      p.getElementsByTagName('w:jc')[0]?.getAttribute('w:val'),
+    ]),
+  ).toEqual([
+    ['Left', 'left'],
+    ['Center', 'center'],
+    ['Right', 'right'],
+    ['Justified', 'both'],
+  ])
+  expect(paragraphs[1].getElementsByTagName('w:b')).toHaveLength(1)
+})
+
+it('keeps the position of a captioned image and puts its caption below it', async () => {
+  const pngSignature = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const html = ['left', 'center', 'right']
+    .map(
+      (align) =>
+        `<figure><img src="/a.png" width="10" height="10" data-align="${align}"><br><figcaption>${align} caption</figcaption></figure>`,
+    )
+    .join('')
+  saveAs.mockClear()
+  await downloadDocxFromHtml(html, 'Captions', {}, async () => new Response(pngSignature))
+  const archive = await JSZip.loadAsync(await saveAs.mock.calls[0][0].arrayBuffer())
+  const documentXml = await archive.file('word/document.xml')!.async('string')
+  const document = new DOMParser().parseFromString(documentXml, 'application/xml')
+  expect(
+    [...document.getElementsByTagName('w:p')].map((p) => [
+      p.getElementsByTagName('w:jc')[0]?.getAttribute('w:val'),
+      p.getElementsByTagName('w:drawing').length,
+      p.textContent,
+    ]),
+  ).toEqual(
+    ['left', 'center', 'right'].flatMap((align) => [
+      [align, 1, ''],
+      [align, 0, `${align} caption`],
+    ]),
+  )
+})
+
 describe('resolveAlignment — element style.textAlign → docx AlignmentType', () => {
-  it('maps each known value', () => {
-    expect(resolveAlignment({ style: { textAlign: 'left' } })).toBe(AlignmentType.LEFT)
-    expect(resolveAlignment({ style: { textAlign: 'center' } })).toBe(AlignmentType.CENTER)
-    expect(resolveAlignment({ style: { textAlign: 'right' } })).toBe(AlignmentType.RIGHT)
-    expect(resolveAlignment({ style: { textAlign: 'justify' } })).toBe(AlignmentType.JUSTIFIED)
-  })
   it('is case-insensitive', () => {
     expect(resolveAlignment({ style: { textAlign: 'CENTER' } })).toBe(AlignmentType.CENTER)
   })

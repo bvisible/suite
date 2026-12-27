@@ -15,12 +15,16 @@ from uuid import uuid4
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from suite import drive
+from suite import content, drive
 from suite.api import routes
 
 # //// Neoffice — needs_welcome: see the last class.
 from suite.composition.welcome import finish_site_setup, give_starter_files, needs_welcome
-from suite.draw import get_drawing
+from suite.content import compaction, snapshot
+from suite.draw import content as draw_content
+from suite.sheets.sync import imports, places
+from suite.slides.http import routes as slides_routes
+from suite.writer.content.tests.drive_callback_case import exported
 
 
 def new_person() -> str:
@@ -35,6 +39,17 @@ def starter(user: str, content_doctype: str) -> str:
     return frappe.db.get_value(
         "Drive Node", {"root": drive.personal_root_for(user), "content_doctype": content_doctype}, "name"
     )
+
+
+def live_scene(node: str) -> dict:
+    found = content.find(draw_content.APP, node)
+    read = snapshot.read(draw_content.APP, found.id)
+    parts = [read.checkpoint or b"", *read.payloads()]
+    doc = compaction.load_doc([part for part in parts if part])
+    by_root = json.loads(compaction.content_json(doc, draw_content.PART_MAP))
+    return {
+        root: {key: shape["map"] for key, shape in value["map"].items()} for root, value in by_root.items()
+    }
 
 
 def starter_kinds(user: str) -> list[str]:
@@ -91,6 +106,7 @@ class TestWelcome(IntegrationTestCase):
         self.assertFalse(routes.account_get()["needs_welcome"])
 
     def test_the_first_admin_gets_one_starter_file_of_each_kind_with_something_in_it(self):
+        self.enterContext(patch.object(places, "request_calculation"))
         person = new_person()
         with queued_jobs() as run_jobs:
             give_starter_files(person, admin=True)
@@ -98,12 +114,18 @@ class TestWelcome(IntegrationTestCase):
         self.assertEqual(starter_kinds(person), ["Drawing", "Presentation", "Sheet", "Writer Document"])
 
         frappe.set_user(person)
-        budget = frappe.db.get_value("Sheet", {"node": starter(person, "Sheet")}, "html")
+        writer = exported(starter(person, "Writer Document"), "markdown")
+        self.assertIn("## Find anything", writer)
+
+        deck = slides_routes.presentation_read(starter(person, "Presentation"))
+        self.assertIn("Company kickoff", deck["slides"][0]["elements"][0]["content"])
+
+        budget = imports.waited_workbook(starter(person, "Sheet"))
         for text in ("Category", "Marketing", "Total"):
             self.assertIn(text, budget)
 
-        board = json.loads(get_drawing(starter(person, "Drawing"))["content"])
-        labels = {shape.get("label") or shape.get("text") for shape in board["rectangles"]}
+        board = live_scene(starter(person, "Drawing"))
+        labels = {shape.get("label") or shape.get("text") for shape in board["rectangles"].values()}
         self.assertTrue({"Ideas", "Questions", "Next steps", "Invite the team"} <= labels)
         self.assertTrue(board["lines"])
 

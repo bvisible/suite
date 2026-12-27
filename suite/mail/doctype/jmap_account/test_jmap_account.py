@@ -5,6 +5,7 @@
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 from unittest import mock
@@ -46,7 +47,11 @@ class IntegrationTestJMAPAccount(IntegrationTestCase):
         return frappe.db.get_value("JMAP Account", account_id, "message_cache_quota_mb")
 
     def member_of(self, account_id: str):
-        return mock.patch.object(jmap_account, "get_user_jmap_accounts", return_value=[account_id])
+        return mock.patch.multiple(
+            jmap_account,
+            get_user_jmap_accounts=mock.Mock(return_value=[account_id]),
+            holds_account=mock.Mock(return_value=True),
+        )
 
     def test_quota_patch_gives_an_account_at_zero_the_default(self):
         self.insert_account("quota-patch-zero", 0)
@@ -116,7 +121,7 @@ class IntegrationTestJMAPAccount(IntegrationTestCase):
         path = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, path, ignore_errors=True)
         store = DataStore(base_path=path, namespace=("mail", "quota-size"))
-        store.set(Entity.EMAIL, "a", "x" * (3 * 1024 * 1024))
+        store.set(Entity.EMAIL, "a", os.urandom(3 * 1024 * 1024))
 
         with mock.patch.object(jmap_account, "get_data_store", return_value=store):
             size = frappe.get_doc("JMAP Account", "quota-size").message_cache_size_mb

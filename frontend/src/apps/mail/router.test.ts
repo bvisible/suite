@@ -66,7 +66,7 @@ describe('who reaches the Admin Dashboard', () => {
   })
 
   it('an admin of a site connected to a Suite Cloud', async () => {
-    state.user = { is_jmap_configured: true, is_suite_admin: true, is_suite_cloud_configured: true }
+    state.user = { is_jmap_configured: true, is_suite_admin: true, has_mail_directory: true }
     expect(await mailGuard(dashboard)).toBeUndefined()
   })
 
@@ -74,7 +74,7 @@ describe('who reaches the Admin Dashboard', () => {
     state.user = {
       is_jmap_configured: true,
       is_suite_admin: true,
-      is_suite_cloud_configured: false,
+      has_mail_directory: false,
     }
     expect(await mailGuard(dashboard)).toEqual('/admin')
   })
@@ -83,7 +83,7 @@ describe('who reaches the Admin Dashboard', () => {
     state.user = {
       is_jmap_configured: true,
       is_suite_admin: false,
-      is_suite_cloud_configured: true,
+      has_mail_directory: true,
     }
     //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
     expect(await mailGuard(dashboard)).toEqual('/suite/home')
@@ -93,7 +93,7 @@ describe('who reaches the Admin Dashboard', () => {
     state.user = {
       is_jmap_configured: false,
       is_suite_admin: true,
-      is_suite_cloud_configured: true,
+      has_mail_directory: true,
     }
     expect(await mailGuard(to('mail-root-shortcut'))).toEqual('/admin')
     expect(replace).not.toHaveBeenCalled()
@@ -103,7 +103,7 @@ describe('who reaches the Admin Dashboard', () => {
     state.user = {
       is_jmap_configured: false,
       is_suite_admin: true,
-      is_suite_cloud_configured: false,
+      has_mail_directory: false,
     }
     expect(await mailGuard(dashboard)).toEqual('/admin')
     expect(await mailGuard(to('mail-root-shortcut', { shortcut: true }))).toBeUndefined()
@@ -114,7 +114,7 @@ describe('who reaches the Admin Dashboard', () => {
     state.user = {
       is_jmap_configured: false,
       is_suite_admin: false,
-      is_suite_cloud_configured: false,
+      has_mail_directory: false,
     }
     expect(
       await mailGuard(to('mail-mime-message', { allowGuest: true }, { id: 'm1' })),
@@ -127,7 +127,7 @@ describe('mail without a Suite Cloud', () => {
     state.user = {
       is_jmap_configured: true,
       is_suite_admin: false,
-      is_suite_cloud_configured: false,
+      has_mail_directory: false,
     }
     const mailbox = to('mail-mailbox', {}, { accountId: 'acc', mailbox: 'inbox' })
     expect(await mailGuard(mailbox)).toBeUndefined()

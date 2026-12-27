@@ -20,3 +20,7 @@ allowBuilds:
   '@parcel/watcher': false
   protobufjs: false
   vue-demi: false
+
+minimumReleaseAgeExclude:
+  - '@frappe/finch@0.2.0-alpha.14 || 0.2.0-alpha.23'
+  - vite@8.4.4

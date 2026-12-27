@@ -9,11 +9,9 @@ import type { Plugin } from 'vite'
 // //// Every rewrite must find its text: a frappe-ui update that changes one fails the build here, instead of
 // //// bringing English back in silence.
 // ////
-// //// The grid also started every week on Sunday, in the month as in the week (maintenance#1346): the first of the
-// //// month went in the column of its getDay(), the header listed Sunday first, a timed event took the column of its
-// //// getDay(). The week now starts on the site's first day of the week (System Settings, Monday in Switzerland),
-// //// which www/suite.py puts on window.first_day_of_the_week, as the desk's calendars use it. Sunday where the page
-// //// carries none, as upstream draws it.
+// //// The first day of the week is the site's (System Settings, Monday in Switzerland; maintenance#1346): frappe-ui 1.3 takes
+// //// it for the grid (`weekStart` of its configuration, given by CalendarView.vue and MobileCalendar.vue), so the rewrites
+// //// that turned the week here are gone.
 // ////
 // //// On a phone the grid is a list of days (maintenance#1392), and since frappe-ui's Agenda view (4fede41ae, merged
 // //// 14.10.2026) that list is the Agenda — CalendarAgenda.vue, whose rows (eventRow.ts) say « All day », « Ends 5 pm »,
@@ -22,9 +20,8 @@ import type { Plugin } from 'vite'
 // //// they were.
 // ////
 // //// The date picker (src/components/DatePicker), of every field of the suite that asks for a date, is rewritten here too:
-// //// its header is written by hand from Sunday (« S M T W T F S ») and its grid follows dayjs, which boot/dateLocale.ts
-// //// sets to the reader's language. In French the grid began on Monday under that header: Thursday 24 December 2026
-// //// stood under « W » (24.12.2026). Header, grid and the Home and End keys count from the site's first day, as above.
+// //// the names of its days and months are English, and it opens every week on Sunday unless the field says otherwise, which
+// //// no field of the suite does. Its week starts on window.first_day_of_the_week (www/suite.py), as the grid's.
 
 type Rewrite = { find: RegExp | string; replace: string }
 
@@ -38,7 +35,7 @@ function neoMonths(width) {
   return Array.from({ length: 12 }, (_, m) => new Date(2026, m, 1).toLocaleDateString(neoLang(), { month: width }))
 }
 function neoDays(width) {
-  // 1 February 2026 is a Sunday: the lists start on Sunday, as getDay() counts. neoWeekOrder() turns them.
+  // 1 February 2026 is a Sunday: the lists start on Sunday, as getDay() counts.
   return Array.from({ length: 7 }, (_, d) => new Date(2026, 1, 1 + d).toLocaleDateString(neoLang(), { weekday: width }))
 }
 // //// Neoffice — the week starts on the site's first day of the week (neoffice-calendar-i18n.ts, #1346).
@@ -48,13 +45,8 @@ function neoWeekStart() {
   return index < 0 ? 0 : index
 }
 function neoWeekColumn(date) {
-  // the column of a date in that week, where upstream read date.getDay()
+  // the column of a date in that week
   return (date.getDay() - neoWeekStart() + 7) % 7
-}
-function neoWeekOrder(days) {
-  // a Sunday-first list of the seven days, in the order of that week
-  const start = neoWeekStart()
-  return days.slice(start).concat(days.slice(0, start))
 }
 function neoSay(text) {
   // the page's own __(): the one of a template belongs to an application, and a pop-up mounted on its own has none
@@ -64,7 +56,7 @@ function neoSay(text) {
 
 // What the other files of the calendar import from calendarUtils.ts, and those of the date picker from its utils.ts.
 const EXPORTS = `
-export { neoDays, neoMonths, neoSay, neoWeekColumn, neoWeekOrder }
+export { neoDays, neoMonths, neoSay }
 `
 
 export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
@@ -84,11 +76,6 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
     {
       find: "toLocaleDateString('en-US', options)",
       replace: 'toLocaleDateString(neoLang(), options)',
-    },
-    // the first of the month in the column of its weekday, counted from the site's first day
-    {
-      find: 'let leftPadding = firstDay.getDay()',
-      replace: 'let leftPadding = neoWeekColumn(firstDay)',
     },
     // a 24-hour time without the seconds the grid pads its times with: « 10:00 », not « 10:00:00 » (#1392)
     {
@@ -131,15 +118,6 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
     {
       find: 'Nothing on between {{ spanLabel }}.',
       replace: "{{ __('Nothing planned in this period.') }}",
-    },
-  ],
-  // The range of a week, in the reader's order (« 12–18 oct. », « Oct 12 – 18 »).
-  'agendaDays.ts': [
-    {
-      find: /const from = `\$\{shortMonth\(start\)\} \$\{start\.getDate\(\)\}`\n  const to =\n    start\.getMonth\(\) === end\.getMonth\(\)\n      \? `\$\{end\.getDate\(\)\}`\n      : `\$\{shortMonth\(end\)\} \$\{end\.getDate\(\)\}`\n  return `\$\{from\} – \$\{to\}`/,
-      replace:
-        "const lang = (typeof document !== 'undefined' && document.documentElement.lang) || 'en-US'\n" +
-        "  return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).formatRange(start, end)",
     },
   ],
   // What a listed event says about itself: « All day », « Ends 5 pm », « From 9 am », « Day 2/3 », « Now ».
@@ -199,41 +177,15 @@ export const CALENDAR_REWRITES: Record<string, Rewrite[]> = {
       replace: "$1{{ __('All day', null, 'Beside the hours') }}$2",
     },
   ],
-  // the Month view's week rows, from the site's first day; the months abbreviated by Intl, not cut at three letters
+  // the months abbreviated by Intl, not cut at three letters
   'monthStrip.ts': [
     {
       find: "import { monthList } from './calendarUtils'",
-      replace: "import { monthList, neoMonths, neoWeekColumn } from './calendarUtils'",
-    },
-    {
-      find: 'return addDays(date, -date.getDay())',
-      replace: 'return addDays(date, -neoWeekColumn(date))',
+      replace: "import { neoMonths } from './calendarUtils'",
     },
     {
       find: 'return monthList[date.getMonth()]!.slice(0, 3)',
       replace: "return neoMonths('short')[date.getMonth()]!",
-    },
-  ],
-  // the column a timed event moves within, when dragged sideways
-  'CalendarWeekDayEvent.vue': [
-    {
-      find: "  EVENT_HEIGHT_THRESHOLD,\n} from './calendarUtils'",
-      replace: "  EVENT_HEIGHT_THRESHOLD,\n  neoWeekColumn,\n} from './calendarUtils'",
-    },
-    { find: ': new Date(props.date).getDay()', replace: ': neoWeekColumn(new Date(props.date))' },
-  ],
-  'CalendarMonthly.vue': [
-    {
-      find: "import { daysList, parseDate } from './calendarUtils'",
-      replace: "import { daysList, neoWeekOrder, parseDate } from './calendarUtils'",
-    },
-    // the header of the month, from the site's first day
-    { find: 'v-for="day in daysList"', replace: 'v-for="day in neoWeekOrder(daysList)"' },
-    // the first of a month names it: « 1 oct. » in French, « Oct 1 » in English (upstream wrote « Oct 1 » for all)
-    {
-      find: 'return `${shortMonth(date)} 1`',
-      replace:
-        "return date.toLocaleDateString((typeof document !== 'undefined' && document.documentElement.lang) || 'en-US', { day: 'numeric', month: 'short' })",
     },
   ],
 }
@@ -245,31 +197,27 @@ export const DATE_PICKER_REWRITES = {
       find: /export const months: string\[\] = \[[^\]]*\]/,
       replace: "export const months: string[] = neoMonths('short')",
     },
+    // a picker that names no first day: the site's, not that of the reader's language
     {
-      find: "const start = monthStart(year, monthIndex).startOf('week')",
+      find: "if (weekStart === undefined) return date.startOf('week')",
       replace:
-        "const first = monthStart(year, monthIndex)\n  const start = first.subtract(neoWeekColumn(first.toDate()), 'day')",
+        "if (weekStart === undefined) return date.subtract(neoWeekColumn(date.toDate()), 'day')",
     },
   ],
+  // frappe-ui names Sunday for every field that does not say otherwise, and no field of the suite says it
+  'DatePicker.vue': [{ find: "  weekStart: 'sunday',\n", replace: '' }],
+  'DateRangePicker.vue': [{ find: "  weekStart: 'sunday',\n", replace: '' }],
   'CalendarPanel.vue': [
     {
       find: "import { months } from './utils'",
-      replace: "import { months, neoDays, neoSay, neoWeekColumn, neoWeekOrder } from './utils'",
+      replace: "import { months, neoDays, neoSay } from './utils'",
     },
     // « Today » and « Now », whichever of the pickers asks for them
     { find: ':label="todayLabel"', replace: ':label="neoSay(todayLabel)"' },
+    // the letter above each column, and its name for a screen reader
     {
-      find: "const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']",
-      replace: "const WEEKDAYS = neoWeekOrder(neoDays('narrow'))",
-    },
-    // the Home and End keys: the first and the last day of the row
-    {
-      find: "cell.date.subtract(cell.date.day(), 'day')",
-      replace: "cell.date.subtract(neoWeekColumn(cell.date.toDate()), 'day')",
-    },
-    {
-      find: "cell.date.add(6 - cell.date.day(), 'day')",
-      replace: "cell.date.add(6 - neoWeekColumn(cell.date.toDate()), 'day')",
+      find: 'props.weeks[0]?.map(({ date }) => WEEKDAYS[date.day()])',
+      replace: "props.weeks[0]?.map(({ date }) => neoDays('long')[date.day()])",
     },
   ],
 } satisfies Record<string, Rewrite[]>

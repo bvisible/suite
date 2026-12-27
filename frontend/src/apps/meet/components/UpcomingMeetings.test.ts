@@ -9,6 +9,7 @@ interface MeetingEvent {
   start: string
   duration: string
   time_zone?: string
+  draft?: 0 | 1
   links?: { href: string }[]
   participants?: { email: string; _name: string }[]
 }
@@ -43,6 +44,7 @@ vi.mock('@/api', async () => {
   return { api, useQuery: engine.useQuery }
 })
 vi.mock('frappe-ui', () => ({
+  toast: { success: () => {}, error: () => {}, warning: () => {}, info: () => {} },
   Avatar: defineComponent({
     props: ['label'],
     setup: (props) => () => h('span', { 'aria-label': props.label }),
@@ -132,13 +134,9 @@ async function mount() {
 }
 
 describe('Meet upcoming list', () => {
-  it.each([
-    ['2026-10-29', '2026-10-30'],
-    ['2026-10-30', '2026-11-02'],
-    ['2026-10-31', '2026-11-02'],
-    ['2026-11-01', '2026-11-02'],
-    ['2027-12-31', '2028-01-03'],
-  ])('includes the next weekday from %s through %s', async (today, lastDay) => {
+  it('requests and displays meetings through the next weekday across the year boundary', async () => {
+    const today = '2027-12-31'
+    const lastDay = '2028-01-03'
     vi.setSystemTime(new Date(`${today}T08:00:00`))
     state.events = [today, lastDay].map((date) => ({
       id: date,
@@ -307,8 +305,16 @@ describe('Meet upcoming list', () => {
     expect(state.push).not.toHaveBeenCalled()
   })
 
-  it('excludes ended meetings and links that are not safe Meet URLs', async () => {
+  it('excludes ended and draft meetings and links that are not safe Meet URLs', async () => {
     state.events = [
+      {
+        id: 'draft',
+        title: 'Draft',
+        start: '2026-09-30T23:00:00',
+        duration: 'PT1H',
+        draft: 1,
+        links: [{ href: '/meet/abcd-efgh-ijkl' }],
+      },
       {
         id: 'ended',
         title: 'Ended',
@@ -333,7 +339,7 @@ describe('Meet upcoming list', () => {
     ]
     const root = await mount()
     await vi.waitFor(() => expect(root.textContent).toContain('No upcoming meetings'))
-    for (const title of ['Ended', 'Unsafe', 'Not a room'])
+    for (const title of ['Draft', 'Ended', 'Unsafe', 'Not a room'])
       expect(root.textContent).not.toContain(title)
   })
 

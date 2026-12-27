@@ -11,7 +11,9 @@ the same reason, but only to read: guest editing waits for stage G.
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import gzip
 import json
+import zlib
 from collections.abc import Callable
 
 import frappe
@@ -21,7 +23,7 @@ from werkzeug.wrappers import Response
 
 from suite import content, drive
 from suite.composition.http import Route
-from suite.content import editors
+from suite.content import editors, stage
 
 ROUTES = (
     Route(
@@ -124,6 +126,21 @@ ROUTES = (
 )
 
 EXPECTED_USER_HEADER = "X-Expected-User"
+COLLAB_SID_HEADER = "X-Collab-Sid"
+COMPRESS_MIN_BYTES = 256
+FAST_COMPRESS_THRESHOLD = 256 * 1024
+COMPRESS_LEVEL = 5
+FAST_COMPRESS_LEVEL = 1
+MAX_REQUEST_BODY_BYTES = stage.PIECE_MAX + stage.HEADER_MAX + stage.LENGTH_PREFIX_BYTES
+
+READS_A_MINUTE = 300
+PUSHES_A_MINUTE = 600
+WRITES_A_MINUTE = 120
+SUSPECTS_A_MINUTE = 60
+read_limit = rate_limit(limit=READS_A_MINUTE, seconds=60, ip_based=False, user_based=True)
+push_limit = rate_limit(limit=PUSHES_A_MINUTE, seconds=60, ip_based=False, user_based=True)
+write_limit = rate_limit(limit=WRITES_A_MINUTE, seconds=60, ip_based=False, user_based=True)
+suspect_limit = rate_limit(limit=SUSPECTS_A_MINUTE, seconds=60, ip_based=False, user_based=True)
 
 DRIVE_REFUSALS = (
     (drive.DriveNotFound, 404, "not_found"),
@@ -134,77 +151,97 @@ DRIVE_REFUSALS = (
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
+@read_limit
 def document_get(node: str) -> Response:
     """Answer the document as it stands, and whether this user can edit it."""
 
-    def answer() -> bytes:
+    def answer() -> bytes | content.Gzipped:
         app = authorize_node(node, drive.READ, frappe.get_request_header(EXPECTED_USER_HEADER))
         can_write = frappe.session.user != "Guest" and can_access(node, drive.EDIT)
-        return content.open_document(app, node, can_write=can_write)
+        accepts_gzip = frappe.request.accept_encodings["gzip"] > 0
+        sid = frappe.get_request_header(COLLAB_SID_HEADER)
+        return content.open_document(app, node, can_write=can_write, accepts_gzip=accepts_gzip, sid=sid)
 
-    return respond_or_refuse(answer)
+    response = respond_or_refuse(answer)
+    response.vary.add("Accept-Encoding")
+    return response
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
+@read_limit
 def updates_get(node: str, since_rev: str | None = None, q_epoch: str | None = None) -> Response:
     """Answer the rows after `since_rev`."""
     return respond_or_refuse(
-        lambda: content.pull_rows(authorized(node, drive.READ), node, since_rev, q_epoch)
+        lambda: content.pull_rows(authorized(node, drive.READ), node, since_rev, q_epoch),
+        compress=True,
     )
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@push_limit
 def updates_post(node: str) -> Response:
     """Push the tab's rows, once the user its push names may edit the node."""
 
     def authorize(expected_user: object) -> str:
         return authorize_node(node, drive.EDIT, expected_user)
 
-    return respond_or_refuse(lambda: content.push_rows(node, frappe.request.get_data(), authorize))
+    return respond_or_refuse(
+        lambda: content.push_rows(node, request_bytes(MAX_REQUEST_BODY_BYTES), authorize)
+    )
 
 
 @frappe.whitelist(allow_guest=True, methods=["PUT"])
+@push_limit
 def stage_put(node: str, stage_id: str, piece_index: str) -> Response:
     """Stage one piece of a change too big for one push."""
     return respond_or_refuse(
         lambda: content.stage_piece(
-            authorized(node, drive.EDIT), node, stage_id, piece_index, frappe.request.get_data()
+            authorized(node, drive.EDIT),
+            node,
+            stage_id,
+            piece_index,
+            request_bytes(MAX_REQUEST_BODY_BYTES),
         )
     )
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@write_limit
 def sessions_post(node: str) -> Response:
     """Start or resume the tab's writing session."""
     return respond_or_refuse(lambda: content.start_session(authorized(node, drive.EDIT), node, json_body()))
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=60, seconds=60, user_based=True)
+@suspect_limit
 def suspect_post(node: str) -> Response:
     """Report a row the tab couldn't apply."""
     return respond_or_refuse(lambda: content.report_suspect(authorized(node, drive.READ), node, json_body()))
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@write_limit
 def html_post(node: str) -> Response:
     """Take the tab's render of the document as its readable copy."""
     return respond_or_refuse(lambda: content.submit_render(authorized(node, drive.EDIT), node, json_body()))
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@write_limit
 def restore_post(node: str) -> Response:
     """Begin restoring the document to a version."""
     return respond_or_refuse(lambda: content.begin_restore(authorized(node, drive.EDIT), node, json_body()))
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@write_limit
 def restore_cancel_post(node: str) -> Response:
     """Cancel the restore in progress."""
     return respond_or_refuse(lambda: content.cancel_restore(authorized(node, drive.EDIT), node, json_body()))
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+@read_limit
 def unknown() -> None:
     """Answer an address no route names as not found."""
     raise frappe.DoesNotExistError(_("That content address does not exist"))
@@ -283,14 +320,62 @@ def require_expected_user(expected_user: object) -> None:
     raise content.Refusal(409, "user_changed")
 
 
-def respond_or_refuse(answer: Callable[[], bytes | tuple[int, dict]]) -> Response:
+def request_bytes(max_bytes: int) -> bytes:
+    """Read the request body, inflating gzip with strict EOF and byte bounds when `Content-Encoding: gzip`."""
+    raw = frappe.request.get_data()
+    encoding = (frappe.get_request_header("Content-Encoding") or "").strip().lower()
+    if not encoding or encoding == "identity":
+        return raw
+
+    if encoding != "gzip":
+        raise content.Refusal(415, "unsupported_encoding")
+
+    decompressor = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
+    try:
+        data = decompressor.decompress(raw, max_bytes + 1)
+    except zlib.error:
+        raise content.Refusal(400, "malformed") from None
+
+    if len(data) > max_bytes or decompressor.unconsumed_tail:
+        raise content.Refusal(413, "too_large")
+
+    if not decompressor.eof or decompressor.unused_data:
+        raise content.Refusal(400, "malformed")
+
+    return data
+
+
+def binary_response(reply: bytes) -> Response:
+    """Return a binary collab frame, gzip-compressed when the caller accepts gzip and it shrinks."""
+    headers = {"Vary": "Accept-Encoding"}
+    body = reply
+    if len(reply) >= COMPRESS_MIN_BYTES and frappe.request.accept_encodings["gzip"] > 0:
+        level = FAST_COMPRESS_LEVEL if len(reply) > FAST_COMPRESS_THRESHOLD else COMPRESS_LEVEL
+        compressed = gzip.compress(reply, compresslevel=level)
+        if len(compressed) < len(reply):
+            body = compressed
+            headers["Content-Encoding"] = "gzip"
+
+    return Response(body, status=200, mimetype="application/octet-stream", headers=headers)
+
+
+def respond_or_refuse(
+    answer: Callable[[], bytes | content.Gzipped | tuple[int, dict]], *, compress: bool = False
+) -> Response:
     """`answer`'s frame, or its status and JSON body, as the response; a refusal as its own."""
     try:
         reply = answer()
     except content.Refusal as refusal:
         return json_response(refusal.status, refusal.body)
 
+    if isinstance(reply, content.Gzipped):
+        response = Response(reply.body, status=200, mimetype="application/octet-stream")
+        response.content_encoding = "gzip"
+        return response
+
     if isinstance(reply, bytes):
+        if compress:
+            return binary_response(reply)
         return Response(reply, status=200, mimetype="application/octet-stream")
 
     status, body = reply

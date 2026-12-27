@@ -1,6 +1,7 @@
 import { useStorage } from '@vueuse/core'
 import { readonly } from 'vue'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { isChatReaction, QUICK_CHAT_REACTIONS } from '../../../../../suite/meet/types/chatReactions'
 
 const defaults = QUICK_CHAT_REACTIONS.slice(0, 4)

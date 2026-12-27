@@ -2,12 +2,14 @@
   <div
     :class="showText ? (alignment === 'left' ? 'min-h-[4.5rem] py-4' : 'min-h-[4.5rem] p-4') : ''"
   >
+    <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     <div v-if="error" class="bg-red-500/10 border border-red-500/30 rounded-6 p-4">
       <p class="text-sm text-red-400">
-        <lucide-alert-circle class="w-4 h-4 inline mr-2" />
+        <span class="lucide-alert-circle w-4 h-4 inline mr-2" aria-hidden="true" />
         {{ error }}
       </p>
     </div>
+    <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     <div
       v-else-if="!loading && participants.length > 0"
       class="flex"
@@ -47,6 +49,7 @@
         <span v-if="displayedParticipants.length > 0">{{ presenceText }}</span>
       </div>
     </div>
+    <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     <div v-else-if="!loading && showText" class="flex h-10 items-center">
       <p class="text-base text-ink-gray-7">{{ __("You'll be the first to join this meeting") }}</p>
     </div>
@@ -71,6 +74,7 @@ interface AvatarGroupParticipant {
 
 interface Props {
   participants: AvatarGroupParticipant[]
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   error: string | null
   loading?: boolean
   maxDisplayed: number
@@ -82,6 +86,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   participants: () => [],
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   error: '',
   loading: false,
   maxDisplayed: 3,

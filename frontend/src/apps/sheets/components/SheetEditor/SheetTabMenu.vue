@@ -1,80 +1,122 @@
 <template>
-  <div class="sn-ctx-menu" :style="{ left: menu.x + 'px', bottom: menu.bottom + 'px' }">
-    <Button
-      variant="ghost"
-      size="sm"
-      icon-left="lucide-edit-2"
-      :label="__('Rename')"
-      @click="emit('rename')"
-    />
-    <Button
-      variant="ghost"
-      size="sm"
-      icon-left="lucide-copy"
-      :label="__('Duplicate')"
-      @click="emit('duplicate')"
-    />
-    <Button
-      variant="ghost"
-      size="sm"
-      :icon-left="locked ? 'lucide-unlock' : 'lucide-lock'"
-      :label="locked ? __('Unprotect sheet') : __('Protect sheet')"
-      @click="emit('toggle-protect')"
-    />
-    <Button
-      variant="ghost"
-      size="sm"
-      icon-left="lucide-trash-2"
-      :label="__('Delete')"
-      :disabled="!canDelete"
-      @click="emit('delete')"
-    />
-  </div>
+  <PointMenu
+    :position="{ left: menu.x + 'px', bottom: menu.bottom + 'px' }"
+    :options="options"
+    side="top"
+    @close="emit('close')"
+  />
 </template>
 
 <script setup lang="ts">
-import { Button } from 'frappe-ui'
+import { computed, h } from 'vue'
 
-defineProps<{
+import { translate as __ } from '@/platform/translation'
+
+import PointMenu from './PointMenu.vue'
+
+const props = defineProps<{
   menu: { x: number; bottom: number }
   locked: boolean
+  color: string
   canDelete: boolean
+  peers?: { user: string; full_name: string }[]
+  readOnly?: boolean
 }>()
 const emit = defineEmits<{
   rename: []
   duplicate: []
+  'set-color': [color: string]
+  close: []
   'toggle-protect': []
   delete: []
+  'go-to': [user: string]
 }>()
+
+const TAB_COLOURS: [string, string][] = [
+  [__('Red'), '#ef4444'],
+  [__('Orange'), '#f97316'],
+  [__('Yellow'), '#eab308'],
+  [__('Green'), '#22c55e'],
+  [__('Teal'), '#14b8a6'],
+  [__('Blue'), '#3b82f6'],
+  [__('Purple'), '#a855f7'],
+  [__('Pink'), '#ec4899'],
+  [__('Gray'), '#6b7280'],
+]
+
+const dot = (colour: string) => () =>
+  h('span', {
+    class: 'sn-tab-dot',
+    style: colour ? { background: colour } : undefined,
+    'aria-hidden': 'true',
+  })
+
+const options = computed(() => {
+  const current = props.color.toLowerCase()
+  const colourItem = (label: string, colour: string) => ({
+    label,
+    selected: current === colour,
+    slots: { prefix: dot(colour) },
+    onClick: () => emit('set-color', colour),
+  })
+  const peerGroup = props.peers?.length
+    ? [
+        {
+          group: '',
+          hideLabel: true,
+          options: props.peers.map((p) => ({
+            label: __('Go to {0}', [p.full_name]),
+            icon: 'lucide-user',
+            onClick: () => emit('go-to', p.user),
+          })),
+        },
+      ]
+    : []
+  if (props.readOnly) return peerGroup
+  return [
+    {
+      group: '',
+      hideLabel: true,
+      options: [
+        { label: __('Rename'), icon: 'lucide-edit-2', onClick: () => emit('rename') },
+        { label: __('Duplicate'), icon: 'lucide-copy', onClick: () => emit('duplicate') },
+        {
+          label: __('Tab colour'),
+          icon: 'lucide-palette',
+          submenu: [
+            colourItem(__('No colour'), ''),
+            ...TAB_COLOURS.map(([label, colour]) => colourItem(label, colour)),
+          ],
+        },
+        {
+          label: props.locked ? __('Unprotect sheet') : __('Protect sheet'),
+          icon: props.locked ? 'lucide-unlock' : 'lucide-lock',
+          onClick: () => emit('toggle-protect'),
+        },
+      ],
+    },
+    {
+      group: '',
+      hideLabel: true,
+      options: [
+        {
+          label: __('Delete'),
+          icon: 'lucide-trash-2',
+          theme: 'red' as const,
+          disabled: !props.canDelete,
+          onClick: () => emit('delete'),
+        },
+      ],
+    },
+    ...peerGroup,
+  ]
+})
 </script>
 
 <style scoped>
-.sn-ctx-menu {
-  position: fixed;
-  z-index: 9000;
-  background: var(--surface-elevation-2);
-  border: 1px solid var(--outline-elevation-2);
-  border-radius: 10px;
-  box-shadow:
-    0 0 1px rgba(0, 0, 0, 0.35),
-    0 6px 8px -4px rgba(0, 0, 0, 0.1);
-  padding: 4px;
-  min-width: 208px;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  overflow-y: auto;
-}
-.sn-ctx-menu :deep(button) {
-  width: 100%;
-  justify-content: flex-start;
-  padding-left: 10px;
-  padding-right: 10px;
-}
-.sn-ctx-sep {
-  height: 1px;
-  background: var(--outline-gray-1);
-  margin: 4px 0;
-  border: none;
+.sn-ctx-menu :deep(.sn-tab-dot) {
+  @apply rounded-full size-3.5;
+  flex-shrink: 0;
+  @apply border border-outline-gray-2;
 }
 </style>

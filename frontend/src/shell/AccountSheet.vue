@@ -19,8 +19,15 @@
               :label="area.label()"
               :icon="area.menuIcon"
               :route="area.to"
+              :active="activeArea !== undefined ? area.id === activeArea : undefined"
               :suffix="badges[area.id]?.count ? String(badges[area.id]!.count) : undefined"
               @click="close"
+            />
+            <SidebarItem
+              v-if="due"
+              :label="__('Set up 2FA')"
+              icon="lucide-shield-alert"
+              @click="showTwoFactorSetup"
             />
             <SidebarItem :label="__('Settings')" icon="lucide-settings" @click="showSettings" />
             <div class="flex h-7 items-center justify-between gap-3 pl-2">
@@ -55,16 +62,19 @@ import { useSession } from '@/platform/session'
 import { useTheme, type ThemeMode } from '@/platform/theme'
 import { translate as __ } from '@/platform/translation'
 import { openSettings } from '@/shell/settings/useSettingsDialog'
+import { setUpTwoFactor, useTwoFactorDeadline } from '@/shell/twoFactorDeadline'
 
 defineProps<{
   open: boolean
   areas: readonly AccountSheetArea[]
+  activeArea?: string
   badges: Readonly<Record<string, AreaBadge | undefined>>
 }>()
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const session = useSession()
 const theme = useTheme()
+const { due } = useTwoFactorDeadline()
 const user = computed(() => session.user.value)
 const name = computed(() => user.value?.fullName || user.value?.id || __('Account'))
 const email = computed(() => user.value?.email ?? null)
@@ -87,6 +97,11 @@ function close() {
 function showSettings() {
   close()
   openSettings()
+}
+
+function showTwoFactorSetup() {
+  close()
+  setUpTwoFactor()
 }
 
 function logOut() {

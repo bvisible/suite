@@ -21,11 +21,13 @@ from frappe.handler import execute_cmd
 from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
 from frappe.utils.synchronization import filelock
+from PIL import Image
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from suite import content, drive
-from suite.content import checker, compaction, convert, jobs
+from suite.composition.http import SKILLS
+from suite.content import capacity, checker, checkpoints, compaction, convert, jobs, scheduling
 from suite.slides import content as slides_content
 from suite.slides.content import agent
 from suite.slides.content.agent import SlidesRefused, WriteBusy, WriteRefused
@@ -47,6 +49,7 @@ OUTSIDER = "slides-agent-outsider@example.com"
 EDITOR = "slides-agent-editor@example.com"
 ATTRIBUTE = re.compile(r' \w+="[^"]*"')
 WORDS = re.compile(r">[^<]*<")
+GUIDE = SKILLS / "suite-slides" / "agent-guide.md"
 PLACEHOLDER_WORDS = ("Title", "Subtitle", "Insert first point here")
 UNCLOSED = ("<tr>", "<td>", "<td ", "<p>", "<")
 CHECK_SECONDS = 2
@@ -66,6 +69,12 @@ def element_fields(item: pycrdt.Map) -> dict:
         fields["text"] = ATTRIBUTE.sub("", str(fields["text"]))
 
     return fields
+
+
+def png() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(out, "PNG")
+    return out.getvalue()
 
 
 def picture_slide(src: str) -> dict:
@@ -183,9 +192,32 @@ class TestPresentationWrites(LoggedDeckCase):
 
     def create(self, slides: list[dict], title: str | None = None, template: str | None = None) -> str:
         title = title or f"Agent {uuid.uuid4().hex[:8]}"
-        node = slides_routes.presentation_create(self.folder, title, slides, template)["name"]
+        with patch.object(scheduling, "request_compaction"):
+            node = slides_routes.presentation_create(self.folder, title, slides, template)["name"]
         self.addCleanup(trash_node, node)
         self.addCleanup(delete_log, node)
+        return node
+
+    def deck_with_text(self, words: str) -> str:
+        node = drive.create_document(self.folder, f"Fixture {uuid.uuid4().hex[:8]}", content_doctype=DOCTYPE)
+        self.addCleanup(trash_node, node)
+        self.addCleanup(delete_log, node)
+        doc = compaction.load_doc([slides_content.blank_state()])
+        (slide_id,) = doc.get("slides", type=pycrdt.Map).keys()
+        text = pycrdt.XmlFragment([pycrdt.XmlElement("paragraph", contents=[pycrdt.XmlText(words)])])
+        doc.get("elements", type=pycrdt.Map)[uuid.uuid4().hex] = pycrdt.Map(
+            {
+                "type": "text",
+                "parent": slide_id,
+                "order": "V",
+                "frame": {"left": 80, "top": 200},
+                "text": text,
+            }
+        )
+        log = content.find(slides_content.APP, node)
+        assert log is not None
+        checkpoints.replace_start(slides_content.APP, log.id, doc.get_update(), slides_content.SCHEMA.version)
+        frappe.db.commit()
         return node
 
     def deck_of(self, node: str) -> list[dict]:
@@ -225,6 +257,14 @@ class TestPresentationWrites(LoggedDeckCase):
 
         frappe.db.commit()
         return picture
+
+    def uploaded(self, file_name: str, data: bytes) -> str:
+        file = frappe.get_doc(
+            {"doctype": "File", "file_name": file_name, "content": data, "is_private": 1}
+        ).insert()
+        frappe.db.commit()
+        self.addCleanup(frappe.delete_doc_if_exists, "File", file.name)
+        return file.name
 
     def picture_of(self, node: str) -> str:
         (slide,) = self.deck_of(node)
@@ -288,7 +328,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertGreater(second["rev"], first["rev"])
 
     def test_a_replace_keeps_a_version_of_what_a_person_made(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         def add_slide(doc: pycrdt.Doc) -> None:
             doc.get("slides", type=pycrdt.Map)["by-hand"] = pycrdt.Map({"order": "z"})
@@ -303,7 +343,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(self.version_texts(node, kept["seq"]), [["<paragraph>First</paragraph>"], []])
 
     def test_a_replace_that_can_keep_no_version_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         full = drive.DriveOverQuota("The drive is full")
 
         with (
@@ -344,7 +384,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assert_created_nothing("Agent refused")
 
     def test_a_refused_replace_leaves_the_presentation_as_it_was(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         with self.assertRaises(SlidesRefused):
             slides_routes.presentation_write(node, [{"elements": [{"type": "chart"}]}], "replace")
@@ -354,7 +394,7 @@ class TestPresentationWrites(LoggedDeckCase):
 
     def test_a_reader_cannot_write(self):
         ensure_user(READER)
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         (slide,) = slides_routes.presentation_read(node)["slides"]
         share(docname_for_node(node), READER, drive.READ)
         frappe.db.commit()
@@ -371,7 +411,7 @@ class TestPresentationWrites(LoggedDeckCase):
 
     def test_an_outsider_finds_no_presentation(self):
         ensure_user(OUTSIDER)
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         frappe.set_user(OUTSIDER)
 
         with self.assertRaises(drive.DriveNotFound):
@@ -388,7 +428,7 @@ class TestPresentationWrites(LoggedDeckCase):
             slides_routes.presentation_write(self.folder, [title_slide()], "replace")
 
     def test_a_combined_presentation_refuses_the_write(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         frappe.db.set_value("Presentation", docname_for_node(node), "is_composite", 1)
         frappe.db.commit()
 
@@ -398,7 +438,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(self.texts_of(node), [["<paragraph>First</paragraph>"]])
 
     def test_an_unknown_mode_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         with self.assertRaisesRegex(drive.DriveError, "mode must be"):
             slides_routes.presentation_write(node=node, slides=[title_slide("Second")], mode="prepend")
@@ -420,13 +460,13 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(self.kept_versions(node), [])
 
     def test_append_lands_after_a_slide_a_tab_added_last(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         def add_slide(doc: pycrdt.Doc) -> None:
             doc.get("slides", type=pycrdt.Map)["by-hand"] = pycrdt.Map({"order": "z"})
 
-        status, _body = self.push(node, add_slide)
-        self.assertEqual(status, 200)
+        status, body = self.push(node, add_slide)
+        self.assertEqual(status, 200, body)
 
         slides_routes.presentation_write(node, [title_slide("Appended")], "append")
 
@@ -451,7 +491,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(copy_line["connector"]["start"]["elementId"], copy_box["id"])
 
     def test_a_tab_edit_made_while_an_append_converts_stays(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         _header, state = opened(node)
         (element_id,) = compaction.load_doc([state]).get("elements", type=pycrdt.Map).keys()
         read_ids = agent.current_doc
@@ -474,7 +514,7 @@ class TestPresentationWrites(LoggedDeckCase):
         )
 
     def test_an_append_whose_id_a_tab_took_meanwhile_answers_busy(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         read_ids = agent.current_doc
 
         def add_slide(doc: pycrdt.Doc) -> None:
@@ -545,7 +585,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertIn("Borrowed", element["content"])
 
     def test_a_slide_write_to_a_slide_not_there_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         with self.assertRaises(drive.DriveNotFound):
             slides_routes.presentation_slide_write(node, "no-such-slide", title_slide("Second"))
@@ -609,30 +649,23 @@ class TestPresentationWrites(LoggedDeckCase):
         before = self.deck_of(node)
         read = slides_routes.presentation_read(node)
 
-        slides_routes.presentation_write(node, read["slides"], "replace")
+        _header, state = opened(node)
+        doc = compaction.load_doc([state])
+        slides = read["slides"]
+        slide_ids = [slide_id for slide_id, _slide in in_order(doc.get("slides", type=pycrdt.Map).items())]
+        self.assertEqual([slide["id"] for slide in slides], slide_ids)
+        element_ids = {element["id"] for slide in slides for element in slide["elements"]}
+        self.assertEqual(element_ids, set(doc.get("elements", type=pycrdt.Map).keys()))
+        _box, line = slides[1]["elements"]
+        self.assertEqual(line["connector"]["start"], {"elementId": "box", "anchor": "right"})
+
+        slides_routes.presentation_write(node, slides, "replace")
 
         self.assertEqual(self.deck_of(node), before)
         self.assertEqual(slides_routes.presentation_read(node), read)
 
-    def test_a_read_names_every_slide_and_element_by_its_id(self):
-        node = self.create([title_slide("First"), shape_slide()])
-        _header, state = opened(node)
-        doc = compaction.load_doc([state])
-
-        read = slides_routes.presentation_read(node)["slides"]
-
-        slide_ids = [slide_id for slide_id, _slide in in_order(doc.get("slides", type=pycrdt.Map).items())]
-        self.assertEqual([slide["id"] for slide in read], slide_ids)
-        element_ids: set[str] = set()
-        for slide in read:
-            element_ids |= {element["id"] for element in slide["elements"]}
-
-        self.assertEqual(element_ids, set(doc.get("elements", type=pycrdt.Map).keys()))
-        _box, line = read[1]["elements"]
-        self.assertEqual(line["connector"]["start"], {"elementId": "box", "anchor": "right"})
-
     def test_a_read_holds_what_a_tab_typed(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         _header, state = opened(node)
         (element_id,) = compaction.load_doc([state]).get("elements", type=pycrdt.Map).keys()
 
@@ -650,7 +683,7 @@ class TestPresentationWrites(LoggedDeckCase):
     def test_a_reader_reads_and_an_outsider_finds_nothing(self):
         ensure_user(READER)
         ensure_user(OUTSIDER)
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         share(docname_for_node(node), READER, drive.READ)
         frappe.db.commit()
 
@@ -663,7 +696,7 @@ class TestPresentationWrites(LoggedDeckCase):
             slides_routes.presentation_read(node)
 
     def test_a_combined_presentation_has_nothing_to_read(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         frappe.db.set_value("Presentation", docname_for_node(node), "is_composite", 1)
         frappe.db.commit()
 
@@ -671,7 +704,7 @@ class TestPresentationWrites(LoggedDeckCase):
             slides_routes.presentation_read(node)
 
     def test_every_element_the_guide_shows_is_kept(self):
-        blocks = re.findall(r'```json\n(\{ "(?:id|type)".*?)```', slides_routes.AGENT_GUIDE.read_text(), re.S)
+        blocks = re.findall(r'```json\n(\{ "(?:id|type)".*?)```', GUIDE.read_text(), re.S)
         node = self.create([title_slide()])
         picture = self.stored_picture(node)
         video = self.stored_picture(node)
@@ -688,7 +721,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(len(slide["elements"]), len(elements))
 
     def test_every_layout_slide_the_guide_shows_writes_its_words_and_picture(self):
-        blocks = re.findall(r'```json\n(\{ "layout".*?)```', slides_routes.AGENT_GUIDE.read_text(), re.S)
+        blocks = re.findall(r'```json\n(\{ "layout".*?)```', GUIDE.read_text(), re.S)
         node = self.create([title_slide()])
         picture = self.stored_picture(node)
         slides = [json.loads(block.replace("<picture id>", picture)) for block in blocks]
@@ -709,7 +742,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual([element.get("src") for element in written[2]["elements"]], [None, picture])
 
     def test_a_picture_uploaded_to_the_presentation_keeps_its_id(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         picture = self.stored_picture(node)
 
         slides_routes.presentation_write(node, [picture_slide(picture)], "replace")
@@ -717,9 +750,9 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(self.picture_of(node), picture)
 
     def test_a_picture_another_presentation_holds_is_copied_under_this_one(self):
-        other = self.create([title_slide("Other")])
+        other = self.deck_with_text("Other")
         picture = self.stored_picture(other)
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         slides_routes.presentation_write(node, [picture_slide(picture)], "replace")
 
@@ -728,8 +761,44 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(frappe.db.get_value("Drive Node", copied, "parent_node"), node)
         self.assertEqual(frappe.db.get_value("Drive Node", picture, "parent_node"), other)
 
+    def test_a_file_the_writer_uploaded_is_moved_under_the_presentation_it_names(self):
+        upload = self.uploaded("chart.png", png())
+
+        node = self.create([{"layout": 7, "texts": ["Costs"], "picture": upload}, title_slide()])
+
+        first, _ = self.deck_of(node)
+        (frame,) = (element for element in first["elements"] if element["type"] == "image")
+        self.assertEqual(frappe.db.get_value("Drive Node", frame["src"], "parent_node"), node)
+        self.assertFalse(frappe.db.exists("File", upload))
+
+    def test_an_uploaded_file_that_is_not_a_picture_creates_nothing_and_stays(self):
+        upload = self.uploaded("notes.txt", b"plain words")
+
+        with self.assertRaisesRegex(frappe.ValidationError, "only pictures and videos"):
+            slides_routes.presentation_create(self.folder, "Agent refused", [picture_slide(upload)])
+
+        frappe.db.rollback()
+        self.assert_created_nothing("Agent refused")
+        self.assertTrue(frappe.db.exists("File", upload))
+
+    def test_a_refused_replace_keeps_the_uploaded_file(self):
+        node = self.deck_with_text("First")
+        upload = self.uploaded("chart.png", png())
+
+        frappe.db.sql(
+            "UPDATE `__slides_content_doc` SET `state_bytes` = %s WHERE `node` = %s",
+            (capacity.STATE_MAX, node),
+        )
+        frappe.db.commit()
+
+        with self.assertRaisesRegex(WriteRefused, "doc_full"):
+            slides_routes.presentation_write(node, [picture_slide(upload)], "replace")
+
+        frappe.db.rollback()
+        self.assertTrue(frappe.db.exists("File", upload))
+
     def test_a_picture_named_by_a_link_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         for src in ("https://example.com/logo.png", "/private/files/logo.png"):
             with self.subTest(src), self.assertRaisesRegex(SlidesRefused, "names a picture by a link"):
@@ -739,13 +808,14 @@ class TestPresentationWrites(LoggedDeckCase):
 
     def test_a_picture_the_writer_cannot_read_writes_nothing(self):
         ensure_user(EDITOR)
-        hidden = self.stored_picture(self.create([title_slide("Hidden")]))
-        node = self.create([title_slide("First")])
+        hidden = self.stored_picture(self.deck_with_text("Hidden"))
+        not_theirs = self.uploaded("chart.png", png())
+        node = self.deck_with_text("First")
         share(docname_for_node(node), EDITOR, drive.EDIT)
         frappe.db.commit()
         frappe.set_user(EDITOR)
 
-        for src in (hidden, "no-such-file"):
+        for src in (hidden, not_theirs, "no-such-file"):
             with (
                 self.subTest(src),
                 self.assertRaisesRegex(SlidesRefused, "isn't there or that you can't read"),
@@ -757,7 +827,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertFalse(frappe.db.exists("Drive Node", {"parent_node": node, "kind": "file"}))
 
     def test_a_picture_no_presentation_holds_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         loose = self.stored_picture(self.folder)
         self.addCleanup(trash_node, loose)
 
@@ -924,7 +994,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual([words_of(element["content"]) for element in after[1]["elements"]], ["Laid out"])
 
     def test_a_slide_write_with_no_elements_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         (first,) = slides_routes.presentation_read(node)["slides"]
 
         with self.assertRaisesRegex(SlidesRefused, r'Send the whole slide.*"elements": \[\] empties it'):
@@ -1258,7 +1328,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assert_created_nothing("Agent refused")
 
     def test_an_empty_slide_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         with self.assertRaisesRegex(SlidesRefused, r'Slide 1 in this call is empty: send "elements": \[\]'):
             slides_routes.presentation_write(node, [{}], "append")
@@ -1275,7 +1345,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.create([title_slide()], "x" * 140)
 
     def test_a_refused_element_in_a_slide_write_is_named_by_the_slides_id(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         (first,) = slides_routes.presentation_read(node)["slides"]
 
         with self.assertRaisesRegex(SlidesRefused, rf"Slide {first['id']}, element 1 \(chart\)"):
@@ -1284,7 +1354,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(slides_routes.presentation_read(node)["slides"], [first])
 
     def test_a_picture_with_no_file_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         no_src = r"Slide 1 in this call, element 1 \((image|video)\) has no src"
         cases = [
             (no_src, {"type": "image"}),
@@ -1300,7 +1370,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(self.texts_of(node), [["<paragraph>First</paragraph>"]])
 
     def test_a_picture_not_there_is_named_with_no_paste_words(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         picture = self.stored_picture(node)
         frappe.local.message_log: list[dict] = []
 
@@ -1319,7 +1389,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(self.texts_of(node), [["<paragraph>First</paragraph>"]])
 
     def test_a_slide_write_with_an_id_that_is_not_text_writes_nothing(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         (slide,) = slides_routes.presentation_read(node)["slides"]
 
         for given in ([], {}):
@@ -1332,7 +1402,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(slides_routes.presentation_read(node)["slides"], [slide])
 
     def test_a_background_is_a_hex_colour_alone(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
 
         with self.assertRaisesRegex(SlidesRefused, "background must be a colour like #FFFFFF"):
             slides_routes.presentation_write(
@@ -1346,9 +1416,9 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual([slide["background"] for slide in written], ["#fff", "#FFFFFF", "#ffffff80"])
 
     def test_a_picture_copy_the_drive_has_no_room_for_writes_nothing(self):
-        other = self.create([title_slide("Other")])
+        other = self.deck_with_text("Other")
         picture = self.stored_picture(other)
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         root = drive.ensure_personal_root(OWNER)
         quota, used = frappe.db.get_value("Drive Root", root, ["quota_bytes", "used_bytes"])
         frappe.db.set_value("Drive Root", root, "quota_bytes", used)
@@ -1430,7 +1500,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assertEqual(content.find(slides_content.APP, node), log)
 
     def test_a_guest_with_no_key_reaches_no_data_route(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         (slide,) = slides_routes.presentation_read(node)["slides"]
         log = content.find(slides_content.APP, node)
         calls = {
@@ -1462,7 +1532,7 @@ class TestPresentationWrites(LoggedDeckCase):
         self.assert_created_nothing("Agent refused")
 
     def test_slides_or_elements_sent_with_one_id_each_get_their_own(self):
-        node = self.create([title_slide("First")])
+        node = self.deck_with_text("First")
         twice = [{**title_slide("One"), "id": "same"}, {**title_slide("Two"), "id": "same"}]
 
         slides_routes.presentation_write(node, twice, "replace")

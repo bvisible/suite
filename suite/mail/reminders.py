@@ -54,7 +54,12 @@ from suite.mail.doctype.mail_message.mail_message import (
     read_reactions,
 )
 from suite.mail.doctype.mail_reminder.mail_reminder import reminder_name
-from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
+from suite.mail.doctype.user_account.user_account import (
+    get_enabled_account_user,
+    get_user_for_jmap_account,
+    holds_account,
+    reader_holds_account,
+)
 from suite.mail.filing import Filed, account_roles, file_messages
 from suite.mail.jmap import chunked_get, get_account_client, get_cached_mailboxes
 from suite.mail.pins import NO_REPLY_KEYWORD, RETURNED_KEYWORD
@@ -91,11 +96,13 @@ class Unsnoozed(Filed):
     waited: list[Waited]
 
 
-def snooze(account: str, ids: list[str], until: str) -> Filed:
+def snooze(account: str, ids: list[str], until: str, part: bool = False) -> Filed:
     """Hides the conversations these messages are until `until`, a UTC `...Z` time. Snoozing what is
-    already snoozed changes when it comes back."""
+    already snoozed changes when it comes back. A `part` of a conversation's messages may hold none
+    that can be snoozed: they are its Sent mail, say."""
 
-    get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    user = get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    holds_account(account, user, raise_exception=True)
     due_at = from_utc_z(until)
     if not due_at or get_datetime(due_at) <= now_datetime():
         frappe.throw(_("Choose a time in the future."))
@@ -106,7 +113,11 @@ def snooze(account: str, ids: list[str], until: str) -> Filed:
 
     filed = file_messages(account, ids, "snooze")
     snoozed = account_roles(account).get("snoozed")
-    if not filed["updated"] and not any(snoozed in email.get("mailboxIds", {}) for email in emails):
+    if (
+        not part
+        and not filed["updated"]
+        and not any(snoozed in email.get("mailboxIds", {}) for email in emails)
+    ):
         frappe.throw(_("Only mail in the Inbox or Archive can be snoozed."))
     return filed
 
@@ -116,7 +127,8 @@ def unsnooze(account: str, ids: list[str]) -> Unsnoozed:
     no mark and no alert: the reader asked for it just now, so there is nothing to tell them. Says
     what each was waiting for, for an Undo to snooze it until then again."""
 
-    get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    user = get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    holds_account(account, user, raise_exception=True)
     filed = file_messages(account, ids, "wake")
     in_thread: dict[str, list[str]] = {}
     for email in _emails(account, ids):
@@ -132,6 +144,9 @@ def unsnooze(account: str, ids: list[str]) -> Unsnoozed:
 
 def add_snooze_times(account: str, threads: list[dict]) -> None:
     """Says on each row of the Snoozed list when it comes back."""
+
+    if not reader_holds_account(account):
+        return
 
     due = dict(
         frappe.db.get_all(
@@ -152,6 +167,9 @@ def add_snooze_times(account: str, threads: list[dict]) -> None:
 
 def add_return_times(account: str, threads: list[dict]) -> None:
     """Says on each row back from a snooze when it was snoozed and when it came back, if its row is kept."""
+
+    if not reader_holds_account(account):
+        return
 
     kept = {
         row.thread_id: row
@@ -196,7 +214,8 @@ def remind_no_reply(account: str, ids: list[str], remind_at: str) -> str:
     """Reminds you at `remind_at` (UTC `...Z`) if nobody has answered the latest mail you sent in this
     conversation, given its messages. Asked again, it changes the time."""
 
-    get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    user = get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    holds_account(account, user, raise_exception=True)
     due_at = check_reminder_time(remind_at)
     sent = account_roles(account).get("sent")
     emails = _emails(account, ids)
@@ -214,7 +233,8 @@ def _set_no_reply(account: str, thread_id: str, due_at: str | datetime, email_id
 
 
 def cancel_no_reply(account: str, thread_id: str) -> None:
-    get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    user = get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    holds_account(account, user, raise_exception=True)
     frappe.db.delete(DOCTYPE, {"name": reminder_name(account, thread_id, NO_REPLY), "status": WAITING})
 
 
@@ -223,7 +243,8 @@ def dismiss_returned(account: str, thread_ids: list[str]) -> dict:
     they fall back to their dates. Nothing to take off is no error. Says which messages were marked,
     and which of them unanswered, so `restore_returned` can put the marks back."""
 
-    get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    user = get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    holds_account(account, user, raise_exception=True)
     thread_emails = get_thread_email_ids(account, thread_ids)
     emails = _emails(account, [id for ids in thread_emails.values() for id in ids])
     ids, no_reply_ids = _take_marks_off(account, emails)
@@ -233,7 +254,8 @@ def dismiss_returned(account: str, thread_ids: list[str]) -> dict:
 def restore_returned(account: str, ids: list[str], no_reply_ids: list[str]) -> None:
     """Puts back the marks `dismiss_returned` took off these messages: its Undo."""
 
-    get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    user = get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    holds_account(account, user, raise_exception=True)
     unanswered = set(no_reply_ids)
     patches = []
     for id in ids:
@@ -249,7 +271,9 @@ def restore_returned(account: str, ids: list[str], no_reply_ids: list[str]) -> N
 def get_no_reply(account: str, thread_id: str) -> str | None:
     """When you are to be reminded about this conversation if nobody answers, if you are."""
 
-    get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    user = get_user_for_jmap_account(account, allow_system_manager=False, raise_exception=True)
+    if not holds_account(account, user):
+        return None
     due = frappe.db.get_value(
         DOCTYPE, {"name": reminder_name(account, thread_id, NO_REPLY), "status": WAITING}, "due_at"
     )
@@ -258,6 +282,9 @@ def get_no_reply(account: str, thread_id: str) -> str | None:
 
 def add_reply_reminders(account: str, threads: list[dict]) -> None:
     """Says on each row of the Sent list when a reminder is due, if one is."""
+
+    if not reader_holds_account(account):
+        return
 
     due = dict(
         frappe.db.get_all(
@@ -339,12 +366,15 @@ def _due_rows(failed: set[str]) -> list[str]:
 
 
 def return_unheld() -> None:
-    """Returns what is in Snoozed with no row saying when, from a lost write or another mail client."""
+    """Returns what is in Snoozed with no row saying when, from a lost write or another mail client.
+
+    An account none of whose users can sign in is left for a later run: the mail server lets nobody
+    in as a disabled user."""
 
     _forget_old_returned()
     frappe.db.commit()
     for account in frappe.db.get_all("User Account", pluck="account", distinct=True):
-        user = get_user_for_jmap_account(account, ignore_permissions=True)
+        user = get_enabled_account_user(account)
         if not user:
             continue
         try:
@@ -417,7 +447,7 @@ def _work(name: str) -> dict | None:
 
 def _acting_user(row: dict) -> str | None:
     users = frappe.db.get_all("User Account", {"account": row.account}, pluck="user")
-    if row.user in users:
+    if row.user in users and holds_account(row.account, row.user):
         return row.user
     return get_user_for_jmap_account(row.account, ignore_permissions=True)
 

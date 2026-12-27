@@ -1,30 +1,83 @@
+import { namedDate } from '../core/date-order.js'
 import { dateSerialFromShown, dateShownFromSerial, displayNumber } from '../utils/format-number.js'
-import { ESPRESSO_PALETTE, type ChartEncoding, type ChartSpec } from './charts.js'
-
-const ESPRESSO_FONT = 'InterVar, Inter, ui-sans-serif, system-ui, sans-serif'
+import type { ChartEncoding, ChartSpec } from './charts.js'
 
 type Row = unknown[]
 type Codes = (string | null | undefined)[][]
-type CartesianKind = 'bar' | 'line' | 'area' | 'scatter'
+type DataRow = Record<string, string | number>
+
+interface CommonProps {
+  data: DataRow[]
+  title?: string | undefined
+  palette: string | string[]
+  showDataLabels: boolean
+}
+
+interface AxisOptions {
+  type?: 'category'
+  min?: number
+  format?: (value: number) => string
+  echartOptions?: Record<string, unknown>
+}
+
+export interface AxisProps extends CommonProps {
+  x: string
+  y: string[]
+  seriesConfig: Record<string, { label: string }>
+  xAxis: AxisOptions
+  yAxis?: AxisOptions
+  stacked: boolean
+  smooth: boolean
+}
+
+export interface ScatterProps extends CommonProps {
+  x: string
+  y: string
+  splitBy: string
+  label?: string
+  xAxis?: AxisOptions
+  yAxis?: AxisOptions
+}
+
+export interface DonutProps extends CommonProps {
+  category: string
+  value: string
+  order: 'rows'
+  maxSlices: number
+  centerLabel: string
+}
+
+export type BuiltChart =
+  | { kind: 'bar' | 'line' | 'area'; props: AxisProps }
+  | { kind: 'scatter'; props: ScatterProps }
+  | { kind: 'donut'; props: DonutProps }
+
+export type ChartKind = BuiltChart['kind']
+
+const X = 'x'
+const Y = 'y'
+const SERIES = 'series'
+const LABEL = 'label'
+const CATEGORY = 'category'
+const VALUE = 'value'
+
+const MAX_CATEGORY_ROWS = 500
+const MAX_LABELLED_POINTS = 1000
 
 /**
- * Build the ECharts option object.
- * @param config  — ChartConfig from createChartEngine
+ * The frappe-ui chart and the props it draws a saved Sheets chart with.
+ * @param config — ChartConfig from createChartEngine
  * @param matrix — 2D source values from getRangeValues
- * @param isDark — whether dark mode is active
  * @param numFmts — the cells' number format codes, same shape as `matrix`
- * @returns ECharts option object
  */
-export function buildOption(
+export function chartProps(
   config: ChartSpec,
   matrix: Row[] | null | undefined,
-  isDark = false,
   numFmts?: Codes | null,
-) {
-  if (!matrix?.length) return _emptyOption(config, isDark)
+): BuiltChart {
   const hasHeader = config.hasHeader !== false
-  const { headerRow, dataRows: shownRows } = _splitHeader(matrix, hasHeader)
-  const encoding = _normaliseEncoding(config.encoding, matrix[0]?.length || 0)
+  const { headerRow, dataRows: shownRows } = _splitHeader(matrix ?? [], hasHeader)
+  const encoding = _normaliseEncoding(config.encoding, matrix?.[0]?.length || 0)
   const scatterX =
     config.chartType === 'scatter'
       ? _datesToSerials(
@@ -38,28 +91,179 @@ export function buildOption(
 
   switch (config.chartType) {
     case 'pie':
-      return _pieOption(config, headerRow, rows, encoding, isDark)
-    case 'bar':
-      return _cartesianOption(config, headerRow, rows, encoding, 'bar', isDark)
+      return _donut(config, headerRow, rows, encoding)
+    case 'scatter':
+      return _scatter(config, headerRow, rows, encoding, scatterX?.dateCode)
     case 'line':
-      return _cartesianOption(config, headerRow, rows, encoding, 'line', isDark)
     case 'area':
-      return _cartesianOption(config, headerRow, rows, encoding, 'area', isDark)
-    case 'scatter': {
-      const opt = _cartesianOption(
-        config,
-        headerRow,
-        rows,
-        encoding,
-        'scatter',
-        isDark,
-        scatterX?.dateCode,
-      )
-      return opt.series.some((s) => s.data.length) ? opt : _emptyOption(config, isDark)
-    }
+      return _axis(config, headerRow, rows, encoding, config.chartType)
     default:
-      return _cartesianOption(config, headerRow, rows, encoding, 'bar', isDark)
+      return _axis(config, headerRow, rows, encoding, 'bar')
   }
+}
+
+function _common(config: ChartSpec): Pick<CommonProps, 'title' | 'palette'> {
+  const scheme = config.options?.colorScheme
+  return {
+    title: config.title?.trim() || undefined,
+    palette: scheme?.length ? scheme : 'categorical',
+  }
+}
+
+function _hiddenGrid() {
+  return { echartOptions: { splitLine: { show: false } } }
+}
+
+function _seriesNames(headerRow: Row | null, cols: number[]) {
+  const counts = new Map<string, number>()
+  return cols.map((colIdx, i) => {
+    const name = _toLabel(headerRow?.[colIdx]) || `Series ${i + 1}`
+    const seen = counts.get(name) || 0
+    counts.set(name, seen + 1)
+    return seen === 0 ? name : `${name} (${seen + 1})`
+  })
+}
+
+function _axis(
+  config: ChartSpec,
+  headerRow: Row | null,
+  dataRows: Row[],
+  encoding: ChartEncoding,
+  kind: 'bar' | 'line' | 'area',
+): BuiltChart {
+  const names = _seriesNames(headerRow, encoding.y)
+  const series = encoding.y.map((col, i) => ({ col, key: `s${i}`, label: names[i] ?? '' }))
+  const keys = series.map((s) => s.key)
+  const stacked = !!config.options?.stacked
+  const measures = series.map((s) => (r: Row) => _toNum(r[s.col]))
+  if (stacked) measures.push((r) => series.reduce((sum, s) => sum + _toNum(r[s.col]), 0))
+  const data = _thin(dataRows, measures).map((r): DataRow =>
+    Object.fromEntries([
+      [X, _toLabel(r[encoding.x])],
+      ...series.map((s) => [s.key, _toNum(r[s.col])]),
+    ]),
+  )
+  return {
+    kind,
+    props: {
+      ..._common(config),
+      data,
+      x: X,
+      y: keys,
+      seriesConfig: Object.fromEntries(series.map((s) => [s.key, { label: s.label }])),
+      xAxis: { type: 'category' },
+      ...(config.options?.gridLines === false && { yAxis: _hiddenGrid() }),
+      stacked,
+      smooth: !!config.options?.smooth,
+      showDataLabels:
+        !!config.options?.dataLabels && data.length * keys.length <= MAX_LABELLED_POINTS,
+    },
+  }
+}
+
+function _scatter(
+  config: ChartSpec,
+  headerRow: Row | null,
+  dataRows: Row[],
+  encoding: ChartEncoding,
+  dateCode?: string,
+): BuiltChart {
+  const names = _seriesNames(headerRow, encoding.y)
+  const noGrid = config.options?.gridLines === false
+  const points: { x: number; y: number; series: string }[] = []
+  encoding.y.forEach((colIdx, i) => {
+    for (const r of dataRows) {
+      const x = displayNumber(r[encoding.x])
+      const y = displayNumber(r[colIdx])
+      if (!isNaN(x) && !isNaN(y)) points.push({ x, y, series: names[i] ?? '' })
+    }
+  })
+  const labels = !!config.options?.dataLabels && points.length <= MAX_LABELLED_POINTS
+  const fromZero = points.every((p) => p.y >= 0)
+  const data = points.map((p) => ({
+    [X]: p.x,
+    [Y]: p.y,
+    [SERIES]: p.series,
+    ...(labels && { [LABEL]: p.y.toLocaleString('en') }),
+  }))
+  return {
+    kind: 'scatter',
+    props: {
+      ..._common(config),
+      data,
+      x: X,
+      y: Y,
+      splitBy: SERIES,
+      ...(labels && { label: LABEL }),
+      showDataLabels: labels,
+      ...((dateCode || noGrid) && {
+        xAxis: {
+          ...(dateCode && { format: (v: number) => dateShownFromSerial(v, dateCode) }),
+          ...(noGrid && _hiddenGrid()),
+        },
+      }),
+      ...((fromZero || noGrid) && {
+        yAxis: { ...(fromZero && { min: 0 }), ...(noGrid && _hiddenGrid()) },
+      }),
+    },
+  }
+}
+
+function _donut(
+  config: ChartSpec,
+  headerRow: Row | null,
+  dataRows: Row[],
+  encoding: ChartEncoding,
+): BuiltChart {
+  const valueCol = encoding.y[0]
+  const data = dataRows.flatMap((r) => {
+    const value = _toNum(valueCol === undefined ? undefined : r[valueCol])
+    return value !== 0 ? [{ [CATEGORY]: _toLabel(r[encoding.x]), [VALUE]: value }] : []
+  })
+  return {
+    kind: 'donut',
+    props: {
+      ..._common(config),
+      data,
+      category: CATEGORY,
+      value: VALUE,
+      order: 'rows',
+      maxSlices: Math.max(1, data.length),
+      centerLabel: (valueCol !== undefined && _toLabel(headerRow?.[valueCol])) || 'Value',
+      showDataLabels: config.options?.dataLabels !== false,
+    },
+  }
+}
+
+function _thin(rows: Row[], measures: ((r: Row) => number)[]): Row[] {
+  if (rows.length <= MAX_CATEGORY_ROWS) return rows
+  const perBucket = 2 * Math.max(1, measures.length)
+  const buckets = Math.max(1, Math.floor((MAX_CATEGORY_ROWS - 2) / perBucket))
+  const keep = new Set([0, rows.length - 1])
+  for (let b = 0; b < buckets; b++) {
+    const from = Math.floor((b * rows.length) / buckets)
+    const to = Math.floor(((b + 1) * rows.length) / buckets)
+    for (const measure of measures) {
+      let lo = from
+      let hi = from
+      let min = Infinity
+      let max = -Infinity
+      for (let i = from; i < to; i++) {
+        const row = rows[i]
+        if (!row) continue
+        const v = measure(row)
+        if (v < min) [min, lo] = [v, i]
+        if (v > max) [max, hi] = [v, i]
+      }
+      keep.add(lo).add(hi)
+    }
+  }
+  return [...keep]
+    .sort((a, b) => a - b)
+    .flatMap((i) => {
+      const row = rows[i]
+      return row ? [row] : []
+    })
 }
 
 function _aggregate(dataRows: Row[], encoding: ChartEncoding, aggFn: string | undefined): Row[] {
@@ -111,207 +315,6 @@ function _applyAgg(fn: string, rows: Row[], col: number) {
   }
 }
 
-function _cartesianOption(
-  config: ChartSpec,
-  headerRow: Row | null,
-  dataRows: Row[],
-  encoding: ChartEncoding,
-  kind: CartesianKind,
-  isDark: boolean,
-  dateCode?: string,
-) {
-  const xs = dataRows.map((r) => r[encoding.x])
-  const seriesIx = encoding.y
-  const stacked = !!config.options?.stacked
-  const labelPos = stacked ? 'inside' : kind === 'scatter' ? 'top' : 'top'
-  const showLabels = !!config.options?.dataLabels
-  const rawNames = seriesIx.map((colIdx, i) => headerRow?.[colIdx] || `Series ${i + 1}`)
-  const nameCounts = new Map<unknown, number>()
-  const uniqueNames = rawNames.map((n) => {
-    const seen = nameCounts.get(n) || 0
-    nameCounts.set(n, seen + 1)
-    return seen === 0 ? n : `${n} (${seen + 1})`
-  })
-  const isLineish = kind === 'line' || kind === 'area'
-
-  const labelColor = stacked ? '#ffffff' : isDark ? '#f5f5f5' : '#171717'
-  const labelBorderColor = stacked
-    ? 'rgba(0, 0, 0, 0.6)'
-    : isDark
-      ? 'rgba(0, 0, 0, 0.8)'
-      : 'rgba(255, 255, 255, 0.8)'
-
-  const series = seriesIx.map((colIdx, i) => ({
-    name: uniqueNames[i],
-    type: isLineish ? 'line' : kind,
-    stack: stacked ? 'total' : undefined,
-    smooth: !!config.options?.smooth,
-    sampling: isLineish ? 'lttb' : undefined,
-    large: kind === 'scatter' || kind === 'bar' || undefined,
-    largeThreshold: 2000,
-    symbol: kind === 'scatter' ? 'circle' : isLineish && showLabels ? 'circle' : 'none',
-    symbolSize: kind === 'scatter' ? 8 : isLineish && showLabels ? 5 : 4,
-    areaStyle: kind === 'area' ? { opacity: 0.25 } : undefined,
-    label: showLabels
-      ? {
-          show: true,
-          position: labelPos,
-          fontFamily: ESPRESSO_FONT,
-          fontSize: 10,
-          color: labelColor,
-          textBorderColor: labelBorderColor,
-          textBorderWidth: 2,
-        }
-      : { show: false },
-    data:
-      kind === 'scatter'
-        ? _xyPairs(dataRows, encoding.x, colIdx)
-        : dataRows.map((r) => _toNum(r[colIdx])),
-  }))
-
-  const showGrid = config.options?.gridLines !== false
-  const axisLineColor = isDark ? '#404040' : '#d4d4d4'
-  const axisLabelColor = isDark ? '#e5e5e5' : '#525252'
-  const splitLineColor = isDark ? '#262626' : '#f0f0f0'
-  const tooltipBg = isDark ? '#262626' : '#ffffff'
-  const tooltipBorder = isDark ? '#404040' : '#e5e5e5'
-  const tooltipText = isDark ? '#f5f5f5' : '#171717'
-
-  return {
-    ..._baseOption(config, isDark),
-    tooltip: {
-      trigger: 'axis',
-      confine: true,
-      backgroundColor: tooltipBg,
-      borderColor: tooltipBorder,
-      textStyle: { color: tooltipText, fontFamily: ESPRESSO_FONT, fontSize: 12 },
-    },
-    grid: {
-      top: 56,
-      left: 56,
-      right: 24,
-      bottom: 40,
-      outerBoundsMode: 'same',
-      outerBoundsContain: 'axisLabel',
-    },
-    xAxis: {
-      type: kind === 'scatter' ? 'value' : 'category',
-      data: kind === 'scatter' ? undefined : xs.map(_toLabel),
-      ...(dateCode && { scale: true, minInterval: 1 }),
-      axisLine: { lineStyle: { color: axisLineColor } },
-      axisLabel: {
-        color: axisLabelColor,
-        fontFamily: ESPRESSO_FONT,
-        fontSize: 11,
-        ...(dateCode && { formatter: (v: number) => dateShownFromSerial(v, dateCode) }),
-      },
-      splitLine: { show: false },
-    },
-    yAxis: {
-      type: 'value',
-      axisLine: { lineStyle: { color: axisLineColor } },
-      axisLabel: { color: axisLabelColor, fontFamily: ESPRESSO_FONT, fontSize: 11 },
-      splitLine: { show: showGrid, lineStyle: { color: splitLineColor } },
-    },
-    series,
-  }
-}
-
-function _pieOption(
-  config: ChartSpec,
-  headerRow: Row | null,
-  dataRows: Row[],
-  encoding: ChartEncoding,
-  isDark: boolean,
-) {
-  const labelCol = encoding.x
-  const valueCol = encoding.y[0]
-  const data = dataRows.flatMap((r) => {
-    const mappedValue = {
-      name: _toLabel(r[labelCol]),
-      value: _toNum(valueCol === undefined ? undefined : r[valueCol]),
-    }
-    return mappedValue.value !== 0 ? [mappedValue] : []
-  })
-
-  const pieLabelColor = isDark ? '#f5f5f5' : '#171717'
-  const pieBorderColor = isDark ? '#171717' : '#ffffff'
-  const labelBorderColor = isDark ? 'rgba(0, 0, 0, 0.8)' : 'rgba(255, 255, 255, 0.8)'
-  const labelLineColor = isDark ? '#a3a3a3' : '#a3a3a3'
-  const tooltipBg = isDark ? '#262626' : '#ffffff'
-  const tooltipBorder = isDark ? '#404040' : '#e5e5e5'
-  const tooltipText = isDark ? '#f5f5f5' : '#171717'
-
-  return {
-    ..._baseOption(config, isDark),
-    tooltip: {
-      trigger: 'item',
-      confine: true,
-      formatter: '{b}: {c} ({d}%)',
-      backgroundColor: tooltipBg,
-      borderColor: tooltipBorder,
-      textStyle: { color: tooltipText, fontFamily: ESPRESSO_FONT, fontSize: 12 },
-    },
-    series: [
-      {
-        name: (valueCol !== undefined && headerRow?.[valueCol]) || 'Value',
-        type: 'pie',
-        radius: ['40%', '70%'],
-        avoidLabelOverlap: true,
-        itemStyle: { borderRadius: 6, borderColor: pieBorderColor, borderWidth: 2 },
-        labelLine: {
-          lineStyle: { color: labelLineColor },
-        },
-        label: {
-          show: config.options?.dataLabels !== false,
-          fontFamily: ESPRESSO_FONT,
-          fontSize: 11,
-          color: pieLabelColor,
-          textBorderColor: labelBorderColor,
-          textBorderWidth: 2,
-        },
-        data,
-      },
-    ],
-  }
-}
-
-function _baseOption(config: ChartSpec, isDark = false) {
-  const title = config.title?.trim()
-  const titleColor = isDark ? '#f5f5f5' : '#171717'
-  const legendColor = isDark ? '#e5e5e5' : '#525252'
-  const pageIconColor = isDark ? '#a3a3a3' : '#525252'
-
-  return {
-    color: config.options?.colorScheme?.length ? config.options.colorScheme : ESPRESSO_PALETTE,
-    backgroundColor: 'transparent',
-    title: title
-      ? {
-          text: title,
-          left: 12,
-          top: 8,
-          textStyle: {
-            color: titleColor,
-            fontFamily: ESPRESSO_FONT,
-            fontSize: 14,
-            fontWeight: 600,
-          },
-        }
-      : undefined,
-    legend:
-      config.options?.showLegend === false
-        ? { show: false }
-        : {
-            bottom: 4,
-            type: 'scroll',
-            textStyle: { color: legendColor, fontFamily: ESPRESSO_FONT, fontSize: 11 },
-            pageIconColor: pageIconColor,
-            pageTextStyle: { color: legendColor },
-          },
-    animation: true,
-  }
-}
-
 interface SplitHeader<Row> {
   headerRow: Row | null
   dataRows: Row[]
@@ -340,31 +343,22 @@ function _toNum(v: unknown) {
   return isNaN(n) ? 0 : n
 }
 
-function _xyPairs(dataRows: Row[], xCol: number, yCol: number): [number, number][] {
-  const out: [number, number][] = []
-  for (const r of dataRows) {
-    const x = displayNumber(r[xCol])
-    const y = displayNumber(r[yCol])
-    if (!isNaN(x) && !isNaN(y)) out.push([x, y])
-  }
-  return out
-}
 interface DatesToSerialsResult {
   rows: Row[]
   dateCode?: string | undefined
 }
 
 function _datesToSerials(dataRows: Row[], xCol: number, codes: Codes | null): DatesToSerialsResult {
-  if (!codes) return { rows: dataRows }
   let dateCode: string | undefined
   const rows = dataRows.map((r, i) => {
-    const code = codes[i]?.[xCol]
+    const code = codes?.[i]?.[xCol]
     if (!isNaN(displayNumber(r[xCol]))) return r
-    const serial = dateSerialFromShown(r[xCol], code)
-    if (isNaN(serial)) return r
-    dateCode ??= code ?? undefined
+    const shown = dateSerialFromShown(r[xCol], code)
+    const date = isNaN(shown) ? namedDate(String(r[xCol] ?? '')) : { serial: shown, code }
+    if (!date) return r
+    dateCode ??= date.code ?? undefined
     const out = r.slice()
-    out[xCol] = serial
+    out[xCol] = date.serial
     return out
   })
   return { rows, dateCode }
@@ -373,17 +367,4 @@ function _datesToSerials(dataRows: Row[], xCol: number, codes: Codes | null): Da
 function _toLabel(v: unknown) {
   if (v == null) return ''
   return typeof v === 'string' ? v : String(v)
-}
-
-function _emptyOption(config: ChartSpec, isDark = false) {
-  const emptyColor = isDark ? '#a3a3a3' : '#a3a3a3'
-  return {
-    ..._baseOption(config, isDark),
-    title: {
-      text: 'No data',
-      left: 'center',
-      top: 'middle',
-      textStyle: { color: emptyColor, fontFamily: ESPRESSO_FONT, fontSize: 12 },
-    },
-  }
 }

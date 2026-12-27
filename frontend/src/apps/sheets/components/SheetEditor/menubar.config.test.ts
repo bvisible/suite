@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 // @ts-expect-error — plain JS config factory, no type declarations.
-import { buildMenuBar } from './menubar.config.js'
+import { buildMenuBar, phoneMenuItems } from './menubar.config.js'
 
 type Option = {
   label: string
@@ -40,6 +40,7 @@ function actions(overrides: Record<string, unknown> = {}) {
       'unhideAllRows',
       'unhideAllCols',
       'toggleShowFormulas',
+      'toggleGridlines',
       'toggleNotes',
       'openShortcuts',
       'insertRowAbove',
@@ -180,6 +181,22 @@ describe('buildMenuBar', () => {
     expect(options.map((o) => o.label).filter((l) => /export/i.test(l))).toEqual([])
   })
 
+  it('offers both date orders with the one in use chosen, only to people who may edit', () => {
+    const setDayFirst = vi.fn()
+    const { args } = actions({ setDayFirst, isDayFirst: true })
+    const order = items(menu(buildMenuBar(args), 'File').options).find(
+      (o) => o.label === 'Date order',
+    )!
+    expect(order.submenu).toMatchObject([
+      { label: 'Day first (31/12/2026)', selected: true },
+      { label: 'Month first (12/31/2026)', selected: false },
+    ])
+    for (const o of items(order.submenu!)) o.onClick!()
+    expect(setDayFirst.mock.calls).toEqual([[true], [false]])
+    const viewer = buildMenuBar({ ...args, mayEdit: false })
+    expect(labels(menu(viewer, 'File'))).not.toContain('Date order')
+  })
+
   it('leaves AI settings out for people who may not configure it', () => {
     const file = menu(buildMenuBar(actions({ openAiSettings: null }).args), 'File')
     expect(labels(file)).not.toContain('AI settings')
@@ -307,7 +324,7 @@ describe('buildMenuBar', () => {
       'Star',
       'AI settings',
     ])
-    expect(labels(menu(menus, 'Edit'))).toEqual(['Find and replace'])
+    expect(labels(menu(menus, 'Edit'))).toEqual(['Find'])
     expect(labels(menu(menus, 'View'))).toEqual([
       'Zoom in',
       'Zoom out',
@@ -331,6 +348,42 @@ describe('buildMenuBar', () => {
       expect(named(label).disabled).toBeFalsy()
   })
 
+  it('holds a write item picked while the sheet opens and runs it once open', () => {
+    const waiting: (() => unknown)[] = []
+    const holdEdit = vi.fn(
+      (run: (...a: unknown[]) => unknown) =>
+        (...args: unknown[]) =>
+          void waiting.push(() => run(...args)),
+    )
+    const { fns, args } = actions({ holdEdit })
+    const all = buildMenuBar(args).flatMap((m: Menu) => items(m.options))
+    const named = (label: string) => all.find((o: Option) => o.label === label)!
+    named('Bold').onClick!()
+    named('Number option').onClick!()
+    named('Zoom in').onClick!()
+    expect(fns.toggleFormat).not.toHaveBeenCalled()
+    expect(fns.numberFormats).not.toHaveBeenCalled()
+    expect(fns.zoomIn).toHaveBeenCalledOnce()
+    for (const run of waiting) run()
+    expect(fns.toggleFormat).toHaveBeenCalledOnce()
+    expect(fns.numberFormats).toHaveBeenCalledOnce()
+    expect(named('Bold').disabled).toBeFalsy()
+  })
+
+  it('lists each currency once under Format', () => {
+    const numberFormats = [
+      { group: 'Number', options: [{ label: 'Decimal', onClick: vi.fn() }] },
+      { group: 'Currency', options: [{ label: 'USD ($)', onClick: vi.fn() }] },
+    ]
+    const { args } = actions({
+      numberFormatOptions: numberFormats,
+      currencyOptions: [{ label: 'USD ($)', onClick: vi.fn() }],
+    })
+    const format = labels(menu(buildMenuBar(args), 'Format'))
+    expect(format.filter((l) => l === 'USD ($)')).toHaveLength(1)
+    expect(format).toContain('Decimal')
+  })
+
   it('disables what cannot run yet and drops what is not there', () => {
     const menus: Menu[] = buildMenuBar(
       actions({
@@ -352,5 +405,25 @@ describe('buildMenuBar', () => {
     expect(named('Ask AI…')).toBeUndefined()
     expect(named('Cell history')).toBeUndefined()
     expect(named('Remove filter')).toBeDefined()
+  })
+})
+
+describe('phoneMenuItems', () => {
+  it('hands the phone ⋯ menu the menu bar items Download, Print and Find, as a viewer has them', () => {
+    const { fns, args } = actions({ mayEdit: false, readOnly: true })
+    const menus: Menu[] = buildMenuBar(args)
+    const phone: Option[] = phoneMenuItems(menus)
+
+    expect(phone.map((o) => o.label)).toEqual(['Download', 'Print', 'Find'])
+    expect(phone[0]).toBe(items(menu(menus, 'File').options).find((o) => o.label === 'Download'))
+    expect(phone[1]).toBe(items(menu(menus, 'File').options).find((o) => o.label === 'Print'))
+    expect(phone[2]).toBe(items(menu(menus, 'Edit').options).find((o) => o.label === 'Find'))
+    expect(items(phone[0].submenu!).map((o) => o.label)).toEqual(['CSV', 'XLSX'])
+
+    for (const option of items(phone)) option.onClick?.()
+    expect(fns.downloadCSV).toHaveBeenCalledOnce()
+    expect(fns.downloadXLSX).toHaveBeenCalledOnce()
+    expect(fns.print.mock.calls).toEqual([['sheet'], ['all']])
+    expect(fns.openFindReplace).toHaveBeenCalledOnce()
   })
 })

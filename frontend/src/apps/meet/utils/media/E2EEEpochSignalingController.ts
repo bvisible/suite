@@ -1,7 +1,4 @@
-import { getGroupMembers } from 'ts-mls/clientState.js'
-import { decodeMlsMessage } from 'ts-mls/message.js'
-import { getCredentialFromLeafIndex } from 'ts-mls/ratchetTree.js'
-import { toLeafIndex } from 'ts-mls/treemath.js'
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 import type { Ref } from 'vue'
 
 import type { CurrentUser } from '../../composables/useCurrentUser'
@@ -11,7 +8,7 @@ import type { E2eeEpochEnvelope } from './E2EEEpochSignaling'
 import { getActiveEpochState, installActiveEpochState } from './E2EEEpochStateStore'
 import { E2EEMeeting } from './E2EEMeeting'
 import { bufferToBase64, bytesFromBase64 } from './e2eePrimitives'
-import { TsMlsEpochProtocolProvider, type EpochProtocolProvider } from './EpochProtocolProvider'
+import { SfuEpochProtocolProvider } from './SfuEpochProtocolProvider'
 
 type DeviceIdentity = {
   deviceId: string
@@ -19,7 +16,7 @@ type DeviceIdentity = {
   signingKeyPair: CryptoKeyPair
 }
 
-type PendingKeyPackage = Awaited<ReturnType<EpochProtocolProvider['generateKeyPackage']>>
+type PendingKeyPackage = Awaited<ReturnType<SfuEpochProtocolProvider['generateKeyPackage']>>
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/
 const MAX_OPAQUE_MLS_BYTES = 64 * 1024
@@ -33,13 +30,13 @@ interface E2EEEpochSignalingControllerDeps {
   currentUser: CurrentUser
   isCurrentTabHost: Ref<boolean>
   getDeviceIdentity: () => Promise<DeviceIdentity>
-  epochProtocolProvider?: EpochProtocolProvider
+  epochProtocolProvider?: SfuEpochProtocolProvider
   onWelcomeProcessed?: () => void
 }
 
 export class E2EEEpochSignalingController {
   private readonly deps: E2EEEpochSignalingControllerDeps
-  private readonly epochProtocolProvider: EpochProtocolProvider
+  private readonly epochProtocolProvider: SfuEpochProtocolProvider
   private readonly pendingKeyPackagesByEpoch = new Map<number, PendingKeyPackage>()
   private readonly receivedKeyPackagesBySenderId = new Map<
     number,
@@ -48,7 +45,7 @@ export class E2EEEpochSignalingController {
 
   constructor(deps: E2EEEpochSignalingControllerDeps) {
     this.deps = deps
-    this.epochProtocolProvider = deps.epochProtocolProvider ?? new TsMlsEpochProtocolProvider()
+    this.epochProtocolProvider = deps.epochProtocolProvider ?? new SfuEpochProtocolProvider()
   }
 
   async handleEpochEnvelope(data: unknown): Promise<void> {
@@ -354,18 +351,11 @@ export class E2EEEpochSignalingController {
       return
     }
 
-    const tree = activeEpoch.state.ratchetTree
-    const senderIdByLeafIndex = new Map<number, number>()
-    for (let leafIndex = 0; leafIndex * 2 + 1 < tree.length; leafIndex += 1) {
-      const node = tree[leafIndex * 2]
-      if (!node) continue
-      const credential = getCredentialFromLeafIndex(tree, toLeafIndex(leafIndex))
-      if (credential.credentialType !== 'basic') continue
-      const identity = this.parseCredentialIdentity(new TextDecoder().decode(credential.identity))
-      if (identity && typeof identity.senderId === 'number') {
-        senderIdByLeafIndex.set(identity.senderId, leafIndex)
-      }
-    }
+    const senderIdByLeafIndex = new Map(
+      this.epochProtocolProvider
+        .members(activeEpoch.state)
+        .map(({ senderId, leafIndex }) => [senderId, leafIndex]),
+    )
 
     for (const removedId of removedIds) {
       const leafIndex = senderIdByLeafIndex.get(removedId)
@@ -429,7 +419,9 @@ export class E2EEEpochSignalingController {
       return
     }
 
-    const [decodedCommit] = decodeMlsMessage(bytesFromBase64(commitEnvelope.mlsCommit), 0)
+    const decodedCommit = this.epochProtocolProvider.decodeCommit(
+      bytesFromBase64(commitEnvelope.mlsCommit),
+    )
     const nextEpoch = await this.epochProtocolProvider.processCommit(
       activeEpoch.state,
       decodedCommit,
@@ -520,26 +512,16 @@ export class E2EEEpochSignalingController {
   }
 
   async syncSenderSigningPubs(state: import('ts-mls').ClientState): Promise<void> {
-    let members: import('ts-mls').LeafNode[]
+    let members: ReturnType<SfuEpochProtocolProvider['members']>
     try {
-      members = getGroupMembers(state)
+      members = this.epochProtocolProvider.members(state)
     } catch {
       return
     }
-    for (const leaf of members) {
-      if (leaf.credential.credentialType !== 'basic') continue
-      const identity = this.parseCredentialIdentity(
-        new TextDecoder().decode(leaf.credential.identity),
-      )
-      if (
-        !identity ||
-        typeof identity.senderId !== 'number' ||
-        typeof identity.signingPubKey !== 'string'
-      )
-        continue
-      const rawKey = bytesFromBase64(identity.signingPubKey)
+    for (const { senderId, signingPubKey } of members) {
+      const rawKey = bytesFromBase64(signingPubKey)
       const cryptoKey = await crypto.subtle.importKey('raw', rawKey, 'Ed25519', true, ['verify'])
-      E2EEMeeting.instance.setSenderSigningPub(identity.senderId, cryptoKey)
+      E2EEMeeting.instance.setSenderSigningPub(senderId, cryptoKey)
     }
   }
 
@@ -684,16 +666,5 @@ export class E2EEEpochSignalingController {
       value.length <= MAX_OPAQUE_MLS_BYTES &&
       BASE64_PATTERN.test(value)
     )
-  }
-
-  private parseCredentialIdentity(
-    encoded: string,
-  ): { senderId?: unknown; signingPubKey?: unknown } | null {
-    try {
-      const parsed: unknown = JSON.parse(encoded)
-      return typeof parsed === 'object' && parsed !== null ? parsed : null
-    } catch {
-      return null
-    }
   }
 }

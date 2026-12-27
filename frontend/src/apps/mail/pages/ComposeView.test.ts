@@ -284,6 +284,7 @@ describe('leaving the compose page', () => {
               error: null,
               thread_id: null,
               submission_id: null,
+              refused_recipients: [],
               send_at: null,
               undo_send_period: null,
             },
@@ -336,6 +337,7 @@ describe('scheduling from the compose page', () => {
               error: null,
               thread_id: null,
               submission_id: 'submission-1',
+              refused_recipients: [],
               send_at: '2026-12-01T09:00:00Z',
               undo_send_period: null,
             },
@@ -439,6 +441,7 @@ describe('sending from the compose page', () => {
           error: 'Dana’s server refused the address',
           thread_id: null,
           submission_id: null,
+          refused_recipients: [],
           send_at: null,
           undo_send_period: null,
         },
@@ -446,7 +449,7 @@ describe('sending from the compose page', () => {
     )
 
     await vi.waitFor(() => expect(body.closest('[inert]')).toBeNull())
-    expect(toasts.error).toHaveBeenCalledWith('Mail not sent', {
+    expect(toasts.error).toHaveBeenCalledWith('Message not sent', {
       description: 'Dana’s server refused the address',
     })
     await vi.waitFor(() => expect(document.activeElement).toBe(body))
@@ -471,6 +474,7 @@ describe('sending from the compose page', () => {
               error: null,
               thread_id: 'brief',
               submission_id: 'submission-1',
+              refused_recipients: [],
               send_at: '2026-11-19T10:00:10Z',
               undo_send_period: 10,
             },

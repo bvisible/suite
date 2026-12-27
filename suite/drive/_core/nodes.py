@@ -11,7 +11,7 @@ import io
 import os
 import re
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import IO
 from uuid import uuid4
@@ -38,9 +38,11 @@ from suite.drive._core.access import (
     effective_role,
     effective_roles,
     holds_without_grant,
+    reaching,
     require,
     require_from_rows,
     require_link,
+    roles_by_principal,
 )
 from suite.drive._core.errors import (
     DriveConflict,
@@ -52,7 +54,7 @@ from suite.drive._core.errors import (
 from suite.drive._core.errors import (
     rollback_savepoint as _rollback_savepoint,
 )
-from suite.drive._core.principals import Principals
+from suite.drive._core.principals import Principals, agent_columns
 from suite.drive._core.quota import admit, consume_storage_reservation, release, root_for_node
 from suite.drive._core.roles import EDIT, MANAGE, READ, UPLOAD
 from suite.drive._core.roots import (
@@ -286,20 +288,21 @@ ORDER BY CHAR_LENGTH(path), name
 FOR UPDATE
 """
 
-SUBTREE_CHARGE_SQL = """
-SELECT COALESCE(SUM(n.size), 0) + COALESCE((
-         SELECT SUM(v.size)
-         FROM `tabDrive Node Version` v
-         WHERE v.node IN (
-             SELECT s.name
-             FROM `tabDrive Node` s
-             WHERE s.root = %(root)s
-               AND (s.name = %(node)s OR s.path LIKE %(prefix)s)
-         )
-       ), 0) AS delta
+SUBTREE_HEAD_BYTES_SQL = """
+SELECT COALESCE(SUM(n.size), 0)
 FROM `tabDrive Node` n
 WHERE n.root = %(root)s
   AND (n.name = %(node)s OR n.path LIKE %(prefix)s)
+{lock}
+"""
+
+SUBTREE_VERSION_BYTES_SQL = """
+SELECT COALESCE(SUM(v.size), 0)
+FROM `tabDrive Node Version` v
+JOIN `tabDrive Node` n ON n.name = v.node
+WHERE n.root = %(root)s
+  AND (n.name = %(node)s OR n.path LIKE %(prefix)s)
+{lock}
 """
 
 MOVE_DESCENDANTS_SQL = """
@@ -716,8 +719,8 @@ def readable_child_counts(principals: Principals, parents: list[str]) -> dict[st
     `Previous Teams` reporting all 512 migrated teams to someone who can open
     three. Resolving all of them instead would read every child of the page.
 
-    Neither is needed. A child with no local grant has the same nearest
-    decision its parent has, and the parent is a row the caller was already
+    Neither is needed. A child with no local grant has the same answer its
+    parent has, and the parent is a row the caller was already
     shown. Only a child carrying its own grant can differ, so only those are
     resolved, and only the unreadable ones are subtracted.
 
@@ -1586,7 +1589,7 @@ def _move(
 
         source_root = current.root
         destination_root = root_for_node(destination, for_update=True).name
-        delta = _subtree_charge(current)
+        delta = _subtree_charge(current, for_update=True)
         if source_root != destination_root:
             admit(destination_root, delta, source_root=source_root)
         # //// Neoffice — date the folders it leaves; `_record_activity` below dates the ones it reaches
@@ -1682,9 +1685,8 @@ def preview_move(principals: Principals, node_id: str, destination_id: str) -> d
 
     Unified frontend §5.7: a move that widens access is confirmed first, and
     the client cannot work this out itself, because reading the destination's
-    grants needs Manage there. `gains` lists each principal whose nearest
-    grant would give it a higher role under the destination than it has now,
-    as `{principal, role}`; every share link is `$LINK`, because a token is a
+    grants needs Manage there. `gains` lists each principal whose own grants
+    would give it a higher role under the destination than they do now, as `{principal, role}`; every share link is `$LINK`, because a token is a
     secret this caller may not hold. `role_now` and `role_after` are the
     mover's own role on the node before and after the move.
 
@@ -1701,9 +1703,9 @@ def preview_move(principals: Principals, node_id: str, destination_id: str) -> d
     after_chain = [*chain_ids(destination), current.name]
     moved = {**current, "root": after_chain[0], "path": "/".join(after_chain[1:-1])}
     rows = frappe.db.sql(EXPLAIN_SQL, {"chain": [*before_chain, *after_chain], "now": now()}, as_dict=True)
-    before = _nearest_roles(rows, before_chain)
+    before = roles_by_principal(rows, before_chain)
     gains: dict[str, int] = {}
-    for principal, role in _nearest_roles(rows, after_chain).items():
+    for principal, role in roles_by_principal(rows, after_chain).items():
         if principal != principals.user and role > before.get(principal, 0):
             shown = "$LINK" if principal.startswith("$LINK:") else principal
             gains[shown] = max(gains.get(shown, 0), role)
@@ -1714,17 +1716,6 @@ def preview_move(principals: Principals, node_id: str, destination_id: str) -> d
         "role_now": role_now,
         "role_after": kept if kept is not None else effective_role(moved, principals),
     }
-
-
-def _nearest_roles(rows: Sequence[Mapping], chain: Sequence[str]) -> dict[str, int]:
-    """Map each principal to the role of its grant nearest the end of `chain`."""
-    depth = {node: index for index, node in enumerate(chain)}
-    nearest: dict[str, tuple[int, int]] = {}
-    for row in rows:
-        at = depth.get(row["node"])
-        if at is not None and at >= nearest.get(row["principal"], (-1, 0))[0]:
-            nearest[row["principal"]] = (at, row["role"])
-    return {principal: role for principal, (_, role) in nearest.items()}
 
 
 def _trash(principals: Principals, node_id: str) -> dict:
@@ -1880,16 +1871,51 @@ def purge(principals: Principals, node: str) -> int:
 
 def purge_expired_trash_root(node: str, cutoff: datetime) -> int:
     """Purge one still-expired trash root under its row lock for the daily job."""
-    savepoint = f"drive_expired_purge_{uuid4().hex[:12]}"
+    return _system_purge(
+        node,
+        "drive_expired_purge",
+        lambda current: (
+            current.state == "Trashed"
+            and current.trash_root == current.name
+            and bool(current.trashed_at)
+            and get_datetime(current.trashed_at) < get_datetime(cutoff)
+        ),
+    )
+
+
+def discard_unused_media(document: str, node: str) -> int:
+    """Purge one unused media node of `document` for the daily sweep (§10.6).
+
+    Document media skips the trash: its owner never put it in Drive as a file,
+    and a picture restored on its own has no place in the body to go back to.
+    Everything else is the ordinary purge, so comments, previews, versions,
+    grants and activity go with the node and its bytes are released from the
+    root. A node that is no longer Active blob-backed media of `document` by
+    the time its lock is held is left alone.
+    """
+    return _system_purge(
+        node,
+        "drive_discard_media",
+        lambda current: (
+            current.parent_node == document
+            and current.state == "Active"
+            and current.kind == "file"
+            and bool(current.blob)
+        ),
+    )
+
+
+def _system_purge(node: str, savepoint_prefix: str, still_eligible: Callable[[frappe._dict], bool]) -> int:
+    """Purge `node` as the system for a daily job, if it is still eligible once its lock is held.
+
+    The job chose `node` from an unlocked read, so `still_eligible` checks the
+    locked row again. A node that is gone or no longer eligible purges nothing.
+    """
+    savepoint = f"{savepoint_prefix}_{uuid4().hex[:12]}"
     frappe.db.savepoint(savepoint)
     try:
         current = _lock_node(node)
-        if (
-            current.state != "Trashed"
-            or current.trash_root != current.name
-            or not current.trashed_at
-            or get_datetime(current.trashed_at) >= get_datetime(cutoff)
-        ):
+        if not still_eligible(current):
             frappe.db.release_savepoint(savepoint)
             return 0
         system = Principals("Administrator", ("Administrator",), (), is_admin=True, is_system=True)
@@ -2211,17 +2237,20 @@ def _validate_move_depth(source: dict, destination: dict, subtree: list[dict]) -
         raise DriveConflict(_("A Drive tree cannot be deeper than 40 levels"))
 
 
-def _subtree_charge(source: dict) -> int:
-    """Return head and version bytes using the root-leading subtree index."""
-    delta = frappe.db.sql(
-        SUBTREE_CHARGE_SQL,
-        {
-            "root": source.get("root"),
-            "node": source.get("name"),
-            "prefix": f"{child_path(source)}%",
-        },
-    )[0][0]
-    return int(delta or 0)
+def _subtree_charge(source: dict, *, for_update: bool = False) -> int:
+    """Return head and version bytes using the root-leading subtree index.
+
+    A workflow that moves or purges the subtree passes `for_update` while it
+    holds the tree lock. A plain read would use the transaction's snapshot,
+    which can predate that lock and miss bytes another writer committed into
+    the subtree before it (#1025).
+    """
+    values = {"root": source.get("root"), "node": source.get("name"), "prefix": f"{child_path(source)}%"}
+    lock = "FOR UPDATE" if for_update else ""
+    return sum(
+        int(frappe.db.sql(query.format(lock=lock), values)[0][0] or 0)
+        for query in (SUBTREE_HEAD_BYTES_SQL, SUBTREE_VERSION_BYTES_SQL)
+    )
 
 
 def _rewrite_subtree(source: dict, destination: dict, destination_root: str, *, actor: str) -> None:
@@ -2263,8 +2292,10 @@ def _original_parent_available(node: dict) -> bool:
 def _require_restore_actor(node: dict, principals: Principals) -> str | None:
     """Require EDIT of whoever trashed the node and MANAGE of anyone else.
 
-    Returns the link that supplied the right. A guest counts as the one who
-    trashed it only through the same link.
+    Returns the link that supplied the right. No share link reaches a Trashed
+    node (§6.10), except here: whoever trashed the node through a link may
+    undo that with the same link, which is checked as it stood before the
+    trash. A guest counts as the one who trashed it only through that link.
     """
     if holds_without_grant(MANAGE, principals):
         return None
@@ -2276,8 +2307,11 @@ def _require_restore_actor(node: dict, principals: Principals) -> str | None:
         order_by="creation desc",
     )
     if activity and activity.actor == principals.user:
-        via_link = require(node, EDIT, principals)
-        if principals.user != "Guest" or (via_link and activity.via_link == via_link):
+        try:
+            via_link = require(frappe._dict(node, state="Active"), EDIT, principals)
+        except DriveForbidden:
+            return require(node, MANAGE, principals)
+        if (via_link and via_link == activity.via_link) or (not via_link and principals.user != "Guest"):
             return via_link
     return require(node, MANAGE, principals)
 
@@ -2339,7 +2373,7 @@ def _purge_locked(
     _validate_subtree(current, subtree)
     node_ids = tuple(row.name for row in subtree)
     callbacks = _content_purge_callbacks(subtree)
-    charged = _subtree_charge(current)
+    charged = _subtree_charge(current, for_update=True)
 
     _record_activity(
         current.get("name"),
@@ -2862,6 +2896,7 @@ def _record_activity(
             "at": at or now_datetime(),
             "via_link": via_link,
             "client": activity.current_client(),
+            **agent_columns(principals.agent),
             "detail": detail,
         }
     ).insert(ignore_permissions=True)
@@ -2953,6 +2988,7 @@ def _folder_page_from_result(
     if not parent_row:
         raise DriveNotFound(_("Drive node {0} was not found").format(parent))
 
+    principals = reaching(parent_row, principals)
     chain = chain_ids(parent_row)
     chain_rows = _grant_rows(chain, principals)
     child_ids = [row.name for row in window]
@@ -3313,7 +3349,7 @@ def _readable_rows(
         detail = (
             _system_description()
             if principals.is_system
-            else _describe_rows(candidate_rows, depth, principals, ticket_results)
+            else _describe_rows(candidate_rows, depth, reaching(row, principals), ticket_results)
         )
         if detail["role"] < READ:
             continue

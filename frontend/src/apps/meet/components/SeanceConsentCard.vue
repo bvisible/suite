@@ -87,6 +87,8 @@
 import { Button } from 'frappe-ui'
 import { computed, ref } from 'vue'
 
+import { translate as __ } from '@/platform/translation'
+
 import { retentionSentence } from '../utils/seancePresentation'
 
 const props = defineProps<{

@@ -25,6 +25,8 @@ export interface SessionCapabilities {
   meetings: boolean
   systemManager: boolean
   suiteAdmin?: boolean
+  frappeAccount?: boolean
+  member?: boolean
 }
 
 export type PlatformCapability = keyof SessionCapabilities
@@ -49,8 +51,9 @@ type AccountResponse = Record<string, unknown> & {
   avatar?: string | null
   user_image?: string | null
   time_zone?: string | null
-  roles?: string[] | { system_manager?: boolean; suite_admin?: boolean }
+  roles?: string[] | { system_manager?: boolean; suite_admin?: boolean; suite_guest?: boolean }
   is_jmap_configured?: boolean
+  frappe_account?: boolean
   //// Neoffice — a desk user's calendar, with or without a mailbox (suite/api/account.py).
   can_use_calendar?: boolean
   //// Neoffice — see `meetings` above.
@@ -126,7 +129,7 @@ export function createSession(client: Transport = defaultTransport): Session {
         user.value = {
           ...account,
           id,
-          email: string(account.email) ?? id,
+          email: string(account.email) ?? undefined,
           fullName:
             string(account.fullName) ?? string(account.full_name) ?? user.value?.fullName ?? id,
           avatar:
@@ -136,6 +139,9 @@ export function createSession(client: Transport = defaultTransport): Session {
         //// Neoffice — `jmap` is read once: the calendar below builds on it.
         const jmap = account.capabilities?.jmap ?? !!account.is_jmap_configured
         capabilities.value = {
+          member: !(Array.isArray(account.roles)
+            ? account.roles.includes('Suite Guest')
+            : account.roles?.suite_guest),
           suiteAdmin:
             id === 'Administrator' ||
             (Array.isArray(account.roles)
@@ -147,6 +153,7 @@ export function createSession(client: Transport = defaultTransport): Session {
           calendar: account.capabilities?.calendar ?? (jmap || !!account.can_use_calendar),
           //// Neoffice — the server says who may create a meeting.
           meetings: account.capabilities?.meetings ?? !!account.can_create_meetings,
+          frappeAccount: !!account.frappe_account,
           systemManager:
             account.capabilities?.systemManager ??
             (Array.isArray(account.roles)
@@ -263,7 +270,6 @@ function sessionIdFromCookies(cookies: Record<string, string>): string | null {
 function cookieUser(id: string, cookies: Record<string, string>): SessionUser {
   return {
     id,
-    email: id,
     fullName: cookies.full_name || id,
     avatar: cookies.user_image || null,
     timeZone: null,

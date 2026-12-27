@@ -266,8 +266,18 @@
             </div>
             <div ref="loadMoreSentinel" class="h-px" />
             <div v-if="loadingMore" class="flex justify-center py-4 sm:py-3">
-              <LoaderCircle class="text-ink-gray-5 size-5 animate-spin sm:size-4" />
+              <span
+                class="lucide-loader-circle text-ink-gray-5 size-5 animate-spin sm:size-4"
+                aria-hidden="true"
+              />
             </div>
+            <JunkAndTrashRow
+              v-else-if="
+                mailbox === 'search' && junkAndTrash.leftOut.value?.count && !searchResults.hasNext
+              "
+              :label="junkAndTrash.label.value"
+              @toggle="junkAndTrash.show(!junkAndTrash.shown.value)"
+            />
           </div>
           <div v-else class="flex h-full flex-col">
             <div ref="listTop" />
@@ -276,8 +286,14 @@
               class="min-h-0 flex-1 overflow-y-auto"
             />
             <div v-else class="flex min-h-0 flex-1 items-center justify-center">
+              <SearchResultsState
+                v-if="mailbox === 'search' && hasSearchQuery"
+                v-bind="searchEmptyState"
+                :failed="listState === 'error'"
+                :retry="refetchThreads"
+              />
               <LoadError
-                v-if="listState === 'error'"
+                v-else-if="listState === 'error'"
                 :title="__('Could not load the list.')"
                 :error="activeThreads.error"
                 @retry="retryList"
@@ -291,23 +307,13 @@
                   {{
                     mailbox !== 'search'
                       ? filter
-                        ? __('No mails found for the selected filter.')
-                        : __('No mails in {0}.', [
+                        ? __('No mail matches the selected filter.')
+                        : __('No mail in {0}.', [
                             inboxCategory ? tabName(inboxCategory) : mailboxName,
                           ])
-                      : hasSearchQuery
-                        ? searchedText
-                          ? __('No mail matches “{0}”', [searchedText])
-                          : __('No mail matches these filters')
-                        : __('Search your mail')
+                      : __('Search your mail')
                   }}
                 </p>
-                <Button
-                  v-if="mailbox === 'search' && hasSearchQuery && searchFilterCount"
-                  class="mt-3"
-                  :label="__('Remove filters')"
-                  @click="removeSearchFilters"
-                />
               </div>
             </div>
           </div>
@@ -323,7 +329,7 @@
           :thread-i-d="pane.id"
           :threads="threadIDs"
           :threads-loading="listState === 'loading'"
-          :messages="pane.row?.messages"
+          :listed="pane.row"
           :land-on="mailbox === 'search' ? pane.row?.match_id : undefined"
           :can-go-next="canGoNext"
           :returned="!!pane.row?.returned"
@@ -382,7 +388,7 @@
       />
       <div v-else class="text-ink-gray-5 flex flex-1 flex-col items-center justify-center">
         <NoMails class="text-ink-gray-2 mb-2 h-16 w-16" />
-        <p>{{ __('No mails in {0}.', [mailboxName]) }}</p>
+        <p>{{ __('No mail in {0}.', [mailboxName]) }}</p>
       </div>
     </div>
   </div>
@@ -406,8 +412,17 @@
 </template>
 <script setup lang="ts">
 import { Breadcrumbs, Button, Checkbox, PageHeader } from 'frappe-ui'
-import { FolderInput, Folders, LoaderCircle } from 'lucide-vue-next'
-import { computed, h, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  h,
+  onMounted,
+  onScopeDispose,
+  onUnmounted,
+  reactive,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, client, useInfiniteQuery, useMutation, type InputOf } from '@/api'
@@ -415,6 +430,7 @@ import ClearListMenu from '@/apps/mail/components/ClearListMenu.vue'
 import HeaderActions from '@/apps/mail/components/HeaderActions.vue'
 import NoMails from '@/apps/mail/components/Icons/NoMails.vue'
 import InboxHeaderTabs from '@/apps/mail/components/InboxHeaderTabs.vue'
+import JunkAndTrashRow from '@/apps/mail/components/JunkAndTrashRow.vue'
 import ListFilterChips from '@/apps/mail/components/ListFilterChips.vue'
 import MobileSelectionBar from '@/apps/mail/components/ListSelection/MobileSelectionBar.vue'
 import SelectActionButtons from '@/apps/mail/components/ListSelection/SelectActionButtons.vue'
@@ -437,11 +453,13 @@ import ThreadPane from '@/apps/mail/components/ThreadPane.vue'
 import { byLatestMail, useCategoryCards } from '@/apps/mail/composables/useCategoryCards'
 import { listScope } from '@/apps/mail/composables/useClearList'
 import { useClearReturned } from '@/apps/mail/composables/useClearReturned'
+import { useConversationPrefetch } from '@/apps/mail/composables/useConversationPrefetch'
 import { tabName, useInboxTabs } from '@/apps/mail/composables/useInboxTabs'
+import { useJunkAndTrashMatches } from '@/apps/mail/composables/useJunkAndTrashMatches'
 import { useKeptRead } from '@/apps/mail/composables/useKeptRead'
 import { useListRows, type NavRow } from '@/apps/mail/composables/useListRows'
 import { useListSelection } from '@/apps/mail/composables/useListSelection'
-import { PAGE_LENGTH, usePaginatedThreads } from '@/apps/mail/composables/usePaginatedThreads'
+import { listPageLength, usePaginatedThreads } from '@/apps/mail/composables/usePaginatedThreads'
 import { usePullToRefresh } from '@/apps/mail/composables/usePullToRefresh'
 import { useRestoredRows } from '@/apps/mail/composables/useRestoredRows'
 import { useScreener } from '@/apps/mail/composables/useScreener'
@@ -459,7 +477,10 @@ import {
   shouldIgnoreKeypress,
 } from '@/apps/mail/utils'
 import {
+  isSearchFilterKey,
+  mailSearchEmptyState,
   mailSearchRoute,
+  searchedOnlyAccount,
   useDiscardingDrafts,
   useListReload,
   useMobileSearch,
@@ -469,6 +490,7 @@ import {
   useUndo,
 } from '@/apps/mail/utils/composables'
 import { utcDayEnd, utcDayStart } from '@/apps/mail/utils/datetime'
+import { shownUnread } from '@/apps/mail/utils/folderUnread'
 import { useListFilter } from '@/apps/mail/utils/listFilter'
 import {
   hasCursor,
@@ -479,17 +501,18 @@ import {
   useGPrefix,
 } from '@/apps/mail/utils/listNavigation'
 import { commonMailboxIds } from '@/apps/mail/utils/mailboxTargets'
-import { archivable, holdsReceivedMail, unarchivable } from '@/apps/mail/utils/receivedMail'
+import { isLeavingList, isLocked, lockedHereFor, onRunSettled } from '@/apps/mail/utils/runningActs'
 import { selectActions as buildSelectActions } from '@/apps/mail/utils/selectActions'
 import { snoozeChoices } from '@/apps/mail/utils/snoozeTimes'
 import { threadRow } from '@/apps/mail/utils/threadRows'
 import { timeMenuOptions } from '@/apps/mail/utils/timeMenuOptions'
-import { mailboxParam } from '@/apps/mail/utils/unifiedFolders'
+import { mailboxParam, namesList } from '@/apps/mail/utils/unifiedFolders'
 import { useThreadActions } from '@/apps/mail/utils/useThreadActions'
 import AdaptiveDialog from '@/platform/feedback/AdaptiveDialog.vue'
 import { appDocumentTitle, usePageTitle } from '@/platform/page-meta'
 import { hidePhoneBarsOnScroll } from '@/platform/phone-chrome'
 import PhoneTitleHeader from '@/platform/phone-chrome/PhoneTitleHeader.vue'
+import { SearchResultsState } from '@/platform/search-results'
 import { translate as __ } from '@/platform/translation'
 
 const {
@@ -534,6 +557,7 @@ const {
   framed: () => mailbox === 'search' || !!inboxTab.value || !!filter.value || filterChanged.value,
   busy: () => emptyMailbox.isPending || refillPending.value,
   asked: () => mailbox !== 'search' || hasSearchQuery.value,
+  refreshesFirst: () => mailbox !== 'search',
 })
 hidePhoneBarsOnScroll(mailListRef, { showOn: useMobileSelection().isMobileSelectionActive })
 const listTop = ref<HTMLElement | null>(null)
@@ -607,6 +631,7 @@ const {
 } = useListSelection({
   keys: () => threadIDs.value,
   groupKeys: (dateKey) => getGroupThreads(dateKey),
+  selectable: (key) => !lockedKeys.value.has(key),
 })
 
 const pull = reactive(
@@ -620,10 +645,10 @@ const pull = reactive(
 
 const folderSelectionOptions = computed(() => [
   ...(showMoveTo.value
-    ? [{ label: __('Move To'), icon: FolderInput, options: moveToOptions.value ?? [] }]
+    ? [{ label: __('Move to'), icon: 'lucide-folder-input', options: moveToOptions.value ?? [] }]
     : []),
   ...(folderOptions.value.length
-    ? [{ label: __('Folders'), icon: Folders, options: folderOptions.value }]
+    ? [{ label: __('Folders'), icon: 'lucide-folders', options: folderOptions.value }]
     : []),
 ])
 
@@ -679,7 +704,10 @@ const handleEscape = (e: KeyboardEvent) => {
   } else focusedRowKey.value = undefined
 }
 const handleThreadActions = (e: KeyboardEvent, key: string) => {
-  const thread_ids = selections.value.length ? selections.value : [threadID!]
+  const thread_ids = (selections.value.length ? selections.value : [threadID!]).filter(
+    (id) => !lockedKeys.value.has(id) && !lockedHereFor(store.accountId, id),
+  )
+  if (!thread_ids.length) return
 
   if (key === (isMac ? 'backspace' : 'delete')) {
     e.preventDefault()
@@ -700,23 +728,16 @@ const handleThreadActions = (e: KeyboardEvent, key: string) => {
   }
 
   const acted = threadRows.value.filter((t) => thread_ids.includes(t.thread_id))
-  const boxes = {
-    sent: store.mailboxIds.sent,
-    archive: store.mailboxIds.archive,
-    inbox: store.mailboxIds.inbox,
-  }
-  const messagesOf = (t: Thread) => (t.messages?.length ? t.messages : [t])
   if (key === 'e') {
     e.preventDefault()
-    if (acted.some((t) => archivable(messagesOf(t), boxes))) return handleArchiveThreads(thread_ids)
-    if (acted.some((t) => unarchivable(messagesOf(t), boxes)))
-      return handleUnarchiveThreads(thread_ids)
+    if (acted.some((t) => t.can_archive)) return handleArchiveThreads(thread_ids)
+    if (acted.some((t) => t.can_unarchive)) return handleUnarchiveThreads(thread_ids)
     return
   }
 
   if (key === '!') {
     e.preventDefault()
-    if (!acted.some((t) => holdsReceivedMail(messagesOf(t), store.mailboxIds.sent))) return
+    if (!acted.some((t) => t.holds_received)) return
     return junkOrDeleteThreads(thread_ids, true)
   }
 }
@@ -834,6 +855,7 @@ const shortAccountLabel = (name?: string | null) =>
 const { hasSearchQuery } = useMobileSearch()
 
 const searchResultsLabel = computed(() => {
+  if (listState.value === 'error') return ''
   if (searchTotal.value === null) return __('Searching…')
   return searchTotal.value === 1 ? __('1 result') : __('{0} results', [String(searchTotal.value)])
 })
@@ -845,13 +867,29 @@ const searchCount = computed(() => {
 const searchedText = computed(() =>
   typeof route.query.text === 'string' ? route.query.text.trim() : '',
 )
-const searchFilterCount = computed(
-  () => Object.keys(route.query).filter((key) => !['text', 'all_accounts'].includes(key)).length,
-)
+const searchFilterCount = computed(() => Object.keys(route.query).filter(isSearchFilterKey).length)
 const removeSearchFilters = () =>
   router.replace(
-    mailSearchRoute(store.accountId, searchedText.value ? { text: searchedText.value } : {}),
+    mailSearchRoute(store.accountId, {
+      ...(searchedText.value && { text: searchedText.value }),
+      ...(isAllAccountsSearch.value && { all_accounts: '1' }),
+    }),
   )
+const searchAllAccounts = () => {
+  const { inMailbox: _folder, ...query } = route.query
+  void router.replace({ query: { ...query, all_accounts: '1' } })
+}
+const searchEmptyState = computed(() =>
+  mailSearchEmptyState({
+    text: searchedText.value,
+    filtered: !!searchFilterCount.value,
+    account: searchedOnlyAccount(isAllAccountsSearch.value),
+    junkAndTrash: junkAndTrash.shown.value ? null : junkAndTrash.leftOut.value,
+    removeFilters: removeSearchFilters,
+    searchAllAccounts,
+    showJunkAndTrash: () => junkAndTrash.show(true),
+  }),
+)
 const phoneSearch = useTemplateRef<{ remember: () => void }>('phoneSearch')
 watch(
   () => threadID,
@@ -863,22 +901,30 @@ watch(
 const searchTotal = ref<number | null>(null)
 
 const searchFilter = () => {
-  const filter = {
-    ...route.query,
-  } satisfies Record<string, any>
+  const filter: Record<string, unknown> = Object.fromEntries(
+    Object.entries(route.query).filter(([key]) => key === 'text' || isSearchFilterKey(key)),
+  )
   if (typeof filter.after === 'string' && filter.after) filter.after = utcDayStart(filter.after)
   if (typeof filter.before === 'string' && filter.before) filter.before = utcDayEnd(filter.before)
   return filter
 }
+const junkAndTrash = useJunkAndTrashMatches({
+  asked: () => mailbox === 'search' && hasSearchQuery.value,
+  account: () => store.accountId,
+  filter: searchFilter,
+  allAccounts: () => isAllAccountsSearch.value,
+})
 
+const pageLength = listPageLength()
 const searchResults = useInfiniteQuery(api.mail.messages.search, () =>
   mailbox === 'search' && hasSearchQuery.value
     ? {
         account: store.accountId,
         filter: searchFilter(),
-        limit: PAGE_LENGTH,
+        limit: pageLength,
         start: 0,
         all_accounts: isAllAccountsSearch.value,
+        junk_and_trash: junkAndTrash.shown.value,
       }
     : false,
 )
@@ -913,6 +959,7 @@ const {
   tabs: inboxTabs,
   active: inboxTab,
   category: inboxCategory,
+  known: inboxTabsKnown,
   routeFor: routeForTab,
 } = useInboxTabs(
   () => mailbox === store.mailboxIds.inbox && 'account',
@@ -936,12 +983,11 @@ const clearScope = computed(() =>
 )
 
 const threads = useInfiniteQuery(api.mail.threads.list, () =>
-  mailbox !== 'search'
+  mailbox !== 'search' && inboxTabsKnown.value && namesList(mailbox, mailboxes.data)
     ? {
         account: store.accountId,
         mailbox,
-        limit: PAGE_LENGTH,
-        start: 0,
+        limit: pageLength,
         filter_by: filter.value,
         category: inboxCategory.value,
       }
@@ -959,17 +1005,41 @@ const restoredRows = useRestoredRows({
   scope: () => [mailbox, accountId, filter.value, inboxTab.value],
   reread: () => refreshList(),
 })
+const builtRows = new WeakMap<object, Thread>()
+const builtRow = (row: Parameters<typeof threadRow>[0]): Thread => {
+  const built = builtRows.get(row) ?? threadRow(row, store.accountId)
+  builtRows.set(row, built)
+  return built
+}
 const threadRows = computed(() =>
   restoredRows.withRestored(
     keptRead.withKept(
       activeThreads.value.rows
         .filter((row) => !('reaction_only' in row && row.reaction_only))
-        .map((row) => threadRow(row, store.accountId))
+        .map(builtRow)
+        .filter((row) => !isLeavingList(store.accountId, mailbox, row.thread_id))
         .filter((row) => !isDiscarding(row, { inDrafts: mailbox === store.mailboxIds.drafts }))
         .map(withoutHeldDrafts),
     ),
   ),
 )
+const lockedKeys = computed(
+  () => new Set((threadRows.value ?? []).filter(isLocked).map((t: Thread) => t.thread_id)),
+)
+useConversationPrefetch({
+  rows: () => threadRows.value,
+  openThread: () => threadID || undefined,
+  focusedThreads: () => (focusedRow.value ? rowThreadIDs(focusedRow.value) : []),
+  inputFor: (row) => {
+    const input: InputOf<typeof api.mail.threads.open> = {
+      account: row.account || store.accountId,
+      thread_id: row.thread_id,
+      view: mailbox || null,
+    }
+    if (mailbox === 'search' && row.match_id) input.match = row.match_id
+    return input
+  },
+})
 watch(threadRows, keptRead.keep)
 
 const showDeleteBanner = computed(
@@ -1017,6 +1087,7 @@ const refreshThreads = (reloadMailboxes = true) =>
   Promise.all([refreshList(), reloadMailboxes && store.refreshCounts()])
 
 const retryList = () => void refetchThreads()
+onScopeDispose(onRunSettled(() => refreshThreads()))
 
 const syncAfterAction = () => {
   resetSelections()
@@ -1134,10 +1205,10 @@ const {
   step: goToThreadByOffset,
 })
 
-const goToNextThreadOrMailbox = (excludedThreads: string[] = []) => {
+const goToNextThreadOrMailbox = (excludedThreads: string[] = [], listed = threadIDs.value) => {
   const next = neighbourAfterRemoval(
-    threadIDs.value,
-    threadIDs.value.indexOf(threadID),
+    listed,
+    listed.indexOf(threadID),
     (id) => !excludedThreads.includes(id),
   )
   if (next) goToThread(next)
@@ -1320,7 +1391,7 @@ const emptyMailboxOptions = computed(() => ({
   actions: [
     { label: __('Cancel'), variant: 'subtle' as const },
     {
-      label: __('Delete Forever'),
+      label: __('Delete forever'),
       variant: 'solid' as const,
       theme: 'red' as const,
       onClick: () => {
@@ -1341,7 +1412,9 @@ const mailboxName = computed(() => {
       return mailboxObj.value?._name ?? ''
   }
 })
-const unreadThreads = computed(() => mailboxObj.value?.unread_threads)
+const unreadThreads = computed(() =>
+  shownUnread(mailboxObj.value?.role, mailboxObj.value?.unread_threads),
+)
 const unreadThreadsPrefix = computed(() => (unreadThreads.value ? `(${unreadThreads.value})` : ''))
 const loadedRow = (id?: string) => threadRows.value?.find((t: Thread) => t.thread_id === id)
 const currentThread = computed(() => loadedRow(threadID))

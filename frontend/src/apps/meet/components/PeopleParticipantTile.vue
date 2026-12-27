@@ -46,8 +46,8 @@
             __('{0} has raised their hand', [participant.user_name || participant.user_id])
           "
         >
-          <div class="rounded-full !bg-[#e54e17] px-1.5 py-1">
-            <lucide-hand class="w-3.5 h-3.5 text-white" />
+          <div class="rounded-full !bg-meet px-1.5 py-1">
+            <span class="lucide-hand w-3.5 h-3.5 text-white" aria-hidden="true" />
           </div>
         </div>
       </Tooltip>
@@ -74,7 +74,7 @@
               :aria-label="__('Actions for {0}', [participant.user_name || participant.user_id])"
               :data-testid="`people-participant-actions-${participant.user_id}`"
             >
-              <lucide-more-horizontal class="w-4 h-4" />
+              <span class="lucide-more-horizontal w-4 h-4" aria-hidden="true" />
             </button>
           </template>
         </Dropdown>
@@ -90,11 +90,14 @@ import { computed } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useMeetingContext } from '../composables/useMeetingContext'
+import { useMeetingStage } from '../composables/useMeetingStage'
 import MeetCameraIcon from '../icons/MeetCameraIcon.vue'
 import MeetCameraOffIcon from '../icons/MeetCameraOffIcon.vue'
 import MeetMicIcon from '../icons/MeetMicIcon.vue'
 import MeetMicOffIcon from '../icons/MeetMicOffIcon.vue'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { confirmRemoveParticipant } from '../utils/confirmRemoveParticipant'
 import type { Participant } from '../utils/media/ParticipantManager'
 import MeetAvatar from './MeetAvatar.vue'
@@ -123,10 +126,12 @@ const emit = defineEmits<{
   promoteToCohost: [participantId: string]
 }>()
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const meetingCtx = useMeetingContext()
+const stage = useMeetingStage()
 const isHandRaised = computed(() => {
-  if (!meetingCtx?.raiseHandStore?.raisedHands) return false
-  return !!meetingCtx.raiseHandStore.raisedHands[props.participant.user_id]
+  const hands = stage?.activity?.raisedHands.value ?? meetingCtx?.raiseHandStore?.raisedHands
+  return Boolean(hands?.[props.participant.user_id])
 })
 //// Neoffice — captured by the notes of the call: the person said yes and the call server listens to them
 const isCaptured = computed(

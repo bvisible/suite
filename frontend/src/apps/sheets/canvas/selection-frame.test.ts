@@ -30,12 +30,12 @@ function frame(range: CellBlock = ONE, merge: MergeInfo | null = null) {
 }
 
 describe('selection frame', () => {
-  it('strokes 1.5px centred on the cell’s gridlines', () => {
-    expect(frame().strokes).toEqual([{ rect: [150.5, 48.5, 100, 24], lineWidth: 1.5 }])
+  it('strokes 2px from the cell’s gridline pixels inward', () => {
+    expect(frame().strokes).toEqual([{ rect: [151, 49, 99, 23], lineWidth: 2 }])
   })
 
   it('frames a merged active cell on its outer gridlines', () => {
-    expect(frame(ONE, { colSpan: 2, rowSpan: 3 }).strokes[0].rect).toEqual([150.5, 48.5, 200, 72])
+    expect(frame(ONE, { colSpan: 2, rowSpan: 3 }).strokes[0].rect).toEqual([151, 49, 199, 71])
   })
 
   it('keeps the whole frame on the side that meets a header', () => {
@@ -57,7 +57,7 @@ describe('selection frame', () => {
       1000,
       () => null,
     )
-    expect(clips[0].slice(0, 2)).toEqual([ROW_HEADER_W - 0.25, COL_HEADER_H - 0.25])
+    expect(clips[0].slice(0, 2)).toEqual([ROW_HEADER_W, COL_HEADER_H])
   })
 
   it('keeps the plain clip for a cell starting on the freeze line', () => {
@@ -91,6 +91,42 @@ describe('selection frame', () => {
   })
 })
 
+describe('fill handle and edit access', () => {
+  function handles(canEdit: boolean | undefined) {
+    const { ctx, fills } = recordingCtx()
+    createRenderer(fromPartial(ctx), fromPartial(createMockGeo())).render({
+      cssW: 600,
+      cssH: 300,
+      getValue: () => '',
+      cells: {},
+      sel: B2,
+      selEnd: B2,
+      selMode: 'cell',
+      editing: false,
+      canEdit,
+      freeze: { rows: 0, cols: 0 },
+      getDiffFor: null,
+      marchAnts: null,
+      marchPhase: 0,
+      pickerRect: null,
+      colDrag: null,
+      rowDrag: null,
+      fillPreview: null,
+      zoom: 1,
+    })
+    return fills.filter((f) => f.colour === COLORS.selHandle && f.rect[2] === 7).length
+  }
+
+  it('draws the fill handle for an editor', () => {
+    expect(handles(true)).toBe(1)
+    expect(handles(undefined)).toBe(1)
+  })
+
+  it('draws no fill handle in view-only', () => {
+    expect(handles(false)).toBe(0)
+  })
+})
+
 describe('range outline', () => {
   const RANGE: CellBlock = { r0: 1, c0: 1, r1: 3, c1: 2 }
 
@@ -105,7 +141,7 @@ describe('range outline', () => {
   it('outlines the whole range 1px on its gridline pixels, under the active frame', () => {
     expect(paint(B2, RANGE).strokes).toEqual([
       { rect: [150.5, 48.5, 200, 72], lineWidth: 1 },
-      { rect: [150.5, 48.5, 100, 24], lineWidth: 1.5 },
+      { rect: [151, 49, 99, 23], lineWidth: 2 },
     ])
   })
 
@@ -141,6 +177,8 @@ describe('range outline', () => {
       marchPhase: 0,
       pickerRect: null,
       colDrag: null,
+      rowDrag: null,
+      fillPreview: null,
       zoom: 1,
     })
     expect(outlines).toBe(2)
@@ -171,6 +209,8 @@ describe('range outline', () => {
       marchPhase: 0,
       pickerRect: null,
       colDrag: null,
+      rowDrag: null,
+      fillPreview: null,
       zoom: 1,
     })
     return strokes.flatMap((s) => (s.lineWidth === 1 ? [s.rect] : []))
@@ -201,11 +241,62 @@ describe('range outline', () => {
   })
 })
 
+describe('range outline while dragging', () => {
+  function rangeStrokes(dragging: boolean) {
+    const { ctx, strokes } = recordingCtx()
+    const tints: Rect[] = []
+    const saved: number[] = []
+    ctx.globalAlpha = 1
+    ctx.save = () => void saved.push(ctx.globalAlpha)
+    ctx.restore = () => void (ctx.globalAlpha = saved.pop() ?? 1)
+    ctx.fillRect = (...rect: Rect) => void (ctx.globalAlpha === SEL_ALPHA && tints.push(rect))
+    createRenderer(fromPartial(ctx), fromPartial(createMockGeo())).render({
+      cssW: 600,
+      cssH: 300,
+      getValue: () => '',
+      cells: {},
+      sel: B2,
+      selEnd: { r: 3, c: 2 },
+      selMode: 'cell',
+      editing: false,
+      dragging,
+      freeze: { rows: 0, cols: 0 },
+      getDiffFor: null,
+      marchAnts: null,
+      marchPhase: 0,
+      pickerRect: null,
+      filterRect: null,
+      colDrag: null,
+      rowDrag: null,
+      fillPreview: null,
+      zoom: 1,
+    })
+    return {
+      outlines: strokes.filter((s) => s.lineWidth === 1).map((s) => s.rect),
+      frames: strokes.filter((s) => s.lineWidth !== 1).map((s) => s.rect),
+      tints,
+    }
+  }
+
+  it('draws only the fill and the active cell frame while the mouse is held', () => {
+    const { outlines, frames, tints } = rangeStrokes(true)
+    expect(outlines).toEqual([])
+    expect(frames).toEqual([[151, 49, 99, 23]])
+    expect(tints).toEqual([[150, 48, 200, 72]])
+  })
+
+  it('draws the range outline once the mouse is released', () => {
+    const { outlines, tints } = rangeStrokes(false)
+    expect(outlines).toContainEqual([150.5, 48.5, 200, 72])
+    expect(tints).toEqual([[150, 48, 200, 72]])
+  })
+})
+
 describe('copy outline and formula range border', () => {
-  it('draws the marching ants centred on the gridlines, like the frame', () => {
+  it('draws the marching ants 2px inside the gridlines, like the active frame', () => {
     const { ctx, strokes } = recordingCtx()
     createSelectionPainter(ctx, createMockGeo()).drawMarchingAnts(ONE, 0)
-    expect(strokes).toEqual([{ rect: [150.5, 48.5, 100, 24], lineWidth: 1.5 }])
+    expect(strokes).toEqual([{ rect: [151, 49, 99, 23], lineWidth: 2 }])
   })
 
   it('draws the picker border centred on the gridlines, like the frame', () => {
@@ -257,6 +348,8 @@ describe('selection fill', () => {
       marchPhase: 0,
       pickerRect: null,
       colDrag: null,
+      rowDrag: null,
+      fillPreview: null,
       zoom: 1,
     })
     return { order, tints }

@@ -1,10 +1,13 @@
 """The §11.3 node shape, the §11.4 page, and query-string coercion.
 
 One serialiser answers both a list row and a detail fetch, so the two cannot
-drift. It publishes seventeen fields and deliberately drops four that `_core`
-rows carry: `path`, `trashed_at`, `blob`, and `modified_by`. The first two are
-tree bookkeeping a client never addresses, `blob` is a storage id no client may
-name (§8.4), and `modified_by` is the framework's row author, not Drive's.
+drift. It publishes eighteen fields and deliberately drops three that `_core`
+rows carry: `path`, `blob`, and `modified_by`. `path` is tree bookkeeping a
+client never addresses, `blob` is a storage id no client may name (§8.4), and
+`modified_by` is the framework's row author, not Drive's.
+
+`trashed_at` is published because Trash lists by it, newest first, and shows
+it as the date column so the order can be read.
 
 `trash_root` is published because a client addresses it: a trashed folder
 opens read-only, and only its trash root can be restored or deleted forever,
@@ -36,6 +39,7 @@ from pydantic import with_config
 from suite.drive._core import nodes, times
 from suite.drive._core.activity import ActivityAction
 from suite.drive._core.people import Person, people
+from suite.drive._core.principals import stored_agent
 from suite.drive.http.node_shape import NodeShape, PreviewShape
 
 EXPANSIONS = ("access", "audience", "breadcrumbs", "contents_size", "preview")
@@ -47,6 +51,13 @@ _TRUE = ("1", "true", "yes", "on")
 _FALSE = ("0", "false", "no", "off")
 
 
+class AgentShape(TypedDict):
+    """The agent that made a change for its person: the path it came by and its name, when it gave one."""
+
+    via: str
+    name: str | None
+
+
 class ActivityShape(TypedDict):
     name: str
     node: str
@@ -55,6 +66,7 @@ class ActivityShape(TypedDict):
     at: str | None
     via_link: str | None
     client: str | None
+    agent: AgentShape | None
     detail: dict
 
 
@@ -83,6 +95,9 @@ class InboxMessage(TypedDict):
     subject: str
     detail: str | None
     url: str | None
+    names: list[str]
+    actor: Person | None
+    app: Literal["calendar"] | None
 
 
 class MessageNotificationShape(TypedDict):
@@ -290,6 +305,13 @@ class FinishUpload(TypedDict, total=False):
     content_modified: str
 
 
+class UploadFromFile(TypedDict):
+    """`POST /uploads/from-file`: a private File the caller uploaded, moved below `parent_node`."""
+
+    parent_node: str
+    file: str
+
+
 class BatchPurge(TypedDict):
     nodes: list[str]
 
@@ -349,7 +371,7 @@ class RootLocation(TypedDict):
 
 
 class RootLocations(TypedDict):
-    personal: RootLocation
+    personal: RootLocation | None
     organization: RootLocation | None
 
 
@@ -423,12 +445,23 @@ class ExplainShape(TypedDict):
     rows: list[ExplainRowShape]
 
 
+class PrincipalAccessShape(TypedDict):
+    """The role one listed principal really holds on the node, and the grant that gives it."""
+
+    principal: str
+    role: int
+    source_principal: str | None
+    source_node: str | None
+    source_title: str | None
+
+
 class GrantsShape(TypedDict):
     """`GET /nodes/<id>/grants`: the local rows, who owns the tree, and the asked-for extras."""
 
     grants: list[GrantShape]
     owner: Person | None
     inherited: NotRequired[list[InheritedGrantShape]]
+    access: NotRequired[list[PrincipalAccessShape]]
     explain: NotRequired[ExplainShape]
 
 
@@ -495,6 +528,7 @@ class VersionShape(TypedDict):
     label: str | None
     pinned: int
     actor: str
+    agent: AgentShape | None
     person: Person
     deleted_author: str | None
     size: int
@@ -520,6 +554,7 @@ class CommentShape(TypedDict):
     content: str
     author: str
     author_name: str | None
+    agent: AgentShape | None
     person: NotRequired[Person]
     mentions: list[str]
     creation: str | None
@@ -707,6 +742,7 @@ def node_shape(row: Mapping, known: Mapping[str, Person] | None = None) -> NodeS
         "root": nodes.root_id(row),
         "state": row.get("state"),
         "trash_root": row.get("trash_root"),
+        "trashed_at": stamp(row.get("trashed_at")),
         "size": int(row.get("size") or 0),
         "mime": row.get("mime"),
         "url": row.get("url"),
@@ -747,6 +783,7 @@ def version_shape(row: Mapping, known: Mapping[str, Person] | None = None) -> Ve
         "label": row.get("label"),
         "pinned": int(row.get("pinned") or 0),
         "actor": actor,
+        "agent": agent_shape(row),
         "person": known[actor],
         "deleted_author": row.get("deleted_author"),
         "size": int(row.get("size") or 0),
@@ -772,8 +809,15 @@ def activity_shape(row: Mapping) -> ActivityShape:
         "at": stamp(row.get("at")),
         "via_link": mask_link(row.get("via_link")),
         "client": row.get("client"),
+        "agent": agent_shape(row),
         "detail": _masked_detail(row.get("detail") or {}),
     }
+
+
+def agent_shape(row: Mapping) -> AgentShape | None:
+    """Return the agent a stored change was made through; None for a person's own change."""
+    agent = stored_agent(row.get("agent_via"), row.get("agent_name"))
+    return agent and {"via": agent.via, "name": agent.name}
 
 
 def mask_link(value):
@@ -880,9 +924,20 @@ def grants_shape(answer: Mapping) -> GrantsShape:
     }
     if inherited is not None:
         shaped["inherited"] = [inherited_grant_shape(row, known) for row in inherited]
+        shaped["access"] = [principal_access_shape(row) for row in answer["access"]]
     if "explain" in answer:
         shaped["explain"] = explain_shape(answer["explain"])
     return shaped
+
+
+def principal_access_shape(row: Mapping) -> PrincipalAccessShape:
+    return {
+        "principal": row["principal"],
+        "role": row["role"],
+        "source_principal": row["source_principal"],
+        "source_node": row["source_node"],
+        "source_title": row["source_title"],
+    }
 
 
 def grant_shape(row: Mapping, known: Mapping[str, Person] | None = None) -> GrantShape:
@@ -1033,6 +1088,7 @@ def comment_shape(row: Mapping, known: Mapping[str, Person] | None = None) -> Co
         "content": row.get("content"),
         "author": author,
         "author_name": row.get("author_name"),
+        "agent": agent_shape(row),
         "mentions": list(row.get("mentions") or ()),
         "creation": stamp(row.get("creation")),
         "modified": stamp(row.get("modified")),

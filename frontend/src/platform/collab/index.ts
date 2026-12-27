@@ -1,4 +1,5 @@
 import {
+  compressGzip,
   openDeviceStore,
   openRoom,
   readSavedState,
@@ -47,6 +48,7 @@ export interface CollabSession {
   nodeId: string
   credentials: { fetch: (url: string, init?: RequestInit) => Promise<Response> }
   title: { readonly value: string }
+  onAccessRefresh?: (listener: (fresh: { state: string; role: number }) => void) => () => void
 }
 
 function contentOperation(id: string, method: HttpMethod, path: string): Operation {
@@ -88,13 +90,25 @@ function jsonBody(value: ContentRequest) {
   return new TextEncoder().encode(JSON.stringify(value))
 }
 
+async function maybeCompressBody(
+  body: Uint8Array<ArrayBuffer>,
+  headers: Record<string, string>,
+  options?: { keepalive?: boolean; compress?: boolean },
+) {
+  const gz = options?.compress && !options.keepalive ? await compressGzip(body) : null
+  return gz ? { body: gz, headers: { ...headers, 'Content-Encoding': 'gzip' } } : { body, headers }
+}
+
 function syncEndpoints(
   transport: BytesTransport,
   node: string,
   headers: Record<string, string>,
 ): Pick<CollabEndpoints, 'open' | 'pull' | 'push'> {
   return {
-    open: () => transport.requestBytes(OPEN, { node }, { headers }),
+    open: (sid) => {
+      const openHeaders = sid ? { ...headers, 'X-Collab-Sid': sid } : headers
+      return transport.requestBytes(OPEN, { node }, { headers: openHeaders })
+    },
     pull: (sinceRev, epoch) => {
       const input = {
         node,
@@ -103,11 +117,12 @@ function syncEndpoints(
       }
       return transport.requestBytes(PULL, input, { headers })
     },
-    push: (body, options) => {
+    push: async (body, options) => {
+      const prepared = await maybeCompressBody(body, headers, options)
       const bytesOptions = {
-        body,
+        body: prepared.body,
         keepalive: options?.keepalive,
-        headers,
+        headers: prepared.headers,
       }
       return transport.requestBytes(PUSH, { node }, bytesOptions)
     },
@@ -120,13 +135,17 @@ function stagingEndpoints(
   headers: Record<string, string>,
 ): Pick<CollabEndpoints, 'stage' | 'render'> {
   return {
-    stage: (stageId, pieceIndex, body) => {
+    stage: async (stageId, pieceIndex, body, options) => {
       const input = {
         node,
         stage_id: stageId,
         piece_index: pieceIndex,
       }
-      return transport.requestBytes(STAGE, input, { body, headers })
+      const prepared = await maybeCompressBody(body, headers, options)
+      return transport.requestBytes(STAGE, input, {
+        body: prepared.body,
+        headers: prepared.headers,
+      })
     },
     render: (stageId) => {
       const body = jsonBody({ stage_id: stageId })
@@ -247,7 +266,7 @@ export async function openCollabRoom({
 }): Promise<Opened> {
   const expectedUser = signedIn()
   const device = await roomDevice(session, adapter.app, expectedUser)
-  return openRoom({
+  const opened = await openRoom({
     endpoints: contentEndpoints(session, expectedUser),
     expectedUser,
     adapter,
@@ -258,4 +277,16 @@ export async function openCollabRoom({
     versionRestored: onVersionRestored,
     watch,
   })
+  if (opened.state === 'live' && session.onAccessRefresh) {
+    const { room } = opened
+    const stop = session.onAccessRefresh(({ state, role }) => {
+      void room.refreshAccess(() => state === 'Active' && role >= 40)
+    })
+    const close = room.close.bind(room)
+    room.close = async () => {
+      stop()
+      await close()
+    }
+  }
+  return opened
 }

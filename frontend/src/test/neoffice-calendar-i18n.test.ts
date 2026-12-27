@@ -80,18 +80,6 @@ describe("frappe-ui's calendar in the reader's language", () => {
     expect(days[0]).toBe('Sun')
   })
 
-  it('puts the days of the header in the order of the week', () => {
-    const order = (start?: string) => {
-      ;(window as unknown as Record<string, unknown>).first_day_of_the_week = start
-      return new Function(
-        `${HELPERS}; return neoWeekOrder(['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'])`,
-      )()
-    }
-    expect(order('Monday')).toEqual(['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'])
-    expect(order(undefined)).toEqual(['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'])
-    delete (window as unknown as Record<string, unknown>).first_day_of_the_week
-  })
-
   it("says the Agenda's words in the reader's language (#1392)", () => {
     const read = (file: string) =>
       rewriteCalendarFile(file, fs.readFileSync(path.join(calendarDir, file), 'utf8')).code
@@ -142,19 +130,14 @@ describe("frappe-ui's calendar in the reader's language", () => {
   })
 })
 
-// The week starts on the site's first day of the week (System Settings, carried by the page's boot as
-// window.first_day_of_the_week): Monday in Switzerland. frappe-ui's grid assumed Sunday (#1346).
-describe("frappe-ui's calendar starts the week on the site's first day", () => {
+// The first day of the week is no longer rewritten here: frappe-ui 1.3 takes it from its configuration (#1346).
+describe("frappe-ui's calendar writes times and months as the reader does", () => {
   // Inside the project, where the test runner loads modules from (not the system's temporary folder).
   const cache = path.resolve(__dirname, '../../../node_modules/.cache')
   fs.mkdirSync(cache, { recursive: true })
   const dir = fs.mkdtempSync(path.join(cache, 'neo-calendar-'))
   let utils: Record<string, (...args: never[]) => unknown>
   let strip: Record<string, (...args: never[]) => unknown>
-
-  const startOn = (day?: string) => {
-    ;(window as unknown as Record<string, unknown>).first_day_of_the_week = day
-  }
 
   beforeAll(async () => {
     fs.writeFileSync(path.join(dir, 'calendarUtils.mjs'), await served('calendarUtils.ts'))
@@ -168,41 +151,7 @@ describe("frappe-ui's calendar starts the week on the site's first day", () => {
     strip = await import(/* @vite-ignore */ path.join(dir, 'monthStrip.mjs'))
   })
 
-  afterEach(() => startOn(undefined))
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
-
-  const grid = (month: number, year: number) =>
-    (utils.getCalendarDates as (m: number, y: number) => Date[])(month, year)
-
-  it('the grid of October 2026 opens on Monday 28 September, and every row on a Monday', () => {
-    startOn('Monday')
-    const dates = grid(9, 2026)
-    expect(iso(dates[0]!)).toBe('2026-09-28')
-    expect(dates.filter((_, i) => i % 7 === 0).map((d) => d.getDay())).toEqual(
-      Array(dates.length / 7).fill(1),
-    )
-    expect(dates.map(iso)).toContain('2026-10-31')
-  })
-
-  it('a month that begins on a Monday has no padding, one that begins on a Sunday has six days of it', () => {
-    startOn('Monday')
-    expect(iso(grid(5, 2026)[0]!)).toBe('2026-06-01')
-    const february = grid(1, 2026)
-    expect(iso(february[0]!)).toBe('2026-01-26')
-    expect(iso(february[february.length - 1]!)).toBe('2026-03-01')
-  })
-
-  it('keeps Sunday where the site names no first day, as upstream draws it', () => {
-    expect(iso(grid(9, 2026)[0]!)).toBe('2026-09-27')
-  })
-
-  it("the Month strip's weeks start on that day too", () => {
-    startOn('Monday')
-    const weeks = (strip.stripWeeks as (m: number, y: number) => Date[][])(9, 2026)
-    expect(iso(weeks[0]![0]!)).toBe('2026-09-28')
-    expect(weeks.map((week) => week[0]!.getDay())).toEqual(Array(weeks.length).fill(1))
-    expect(iso((strip.weekStart as (d: Date) => Date)(new Date(2026, 9, 11)))).toBe('2026-10-05')
-  })
 
   it('writes a 24-hour time without the seconds the grid pads it with, and keeps the 12-hour one (#1392)', () => {
     const format = utils.formatTime as (time: string, format: string) => string
@@ -220,14 +169,5 @@ describe("frappe-ui's calendar starts the week on the site's first day", () => {
     expect(short(new Date(2026, 6, 1))).toBe('juil.')
     document.documentElement.lang = ''
     expect(short(new Date(2026, 6, 1))).toBe('Jul')
-  })
-
-  it("an event's column in the week counts from that day", () => {
-    startOn('Monday')
-    const column = utils.neoWeekColumn as (d: Date) => number
-    expect(column(new Date(2026, 9, 5))).toBe(0)
-    expect(column(new Date(2026, 9, 11))).toBe(6)
-    startOn(undefined)
-    expect(column(new Date(2026, 9, 5))).toBe(1)
   })
 })

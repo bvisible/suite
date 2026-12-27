@@ -1,6 +1,3 @@
-//// Neoffice — Users: a calendar is shared from here, upstream has no sharing screen.
-//// RefreshCw: one from outside is read again from here.
-import { Eye, EyeOff, Pencil, Pin, RefreshCw, Trash2, Users } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import { api, client } from '@/api'
@@ -35,8 +32,8 @@ export const useCalendarActions = () => {
   //// the server knows where each is kept (suite/calendar/api, edit_calendar). Upstream kept those in this browser.
   const toggleVisible = async (calendar: CalendarRow) => {
     const visible = calendar.visible ? 0 : 1
-    calendar.visible = visible
-    //// Neoffice — awaited: what follows needs the server to have the switch.
+    //// Neoffice — awaited: what follows needs the server to have the switch. A failure is said by the switch itself, which
+    //// goes back (client/optimisticReads.ts).
     try {
       await client.mutation(api.calendar.calendars.update, {
         account: calendar.account,
@@ -45,9 +42,7 @@ export const useCalendarActions = () => {
       })
       //// Neoffice — a list of dates that is off sends no entry: shown again, they are asked for.
       if (visible && isErpCalendar(calendar)) store.datesChanged += 1
-    } catch {
-      calendar.visible = visible ? 0 : 1
-    }
+    } catch {}
   }
 
   //// Neoffice — something was just written in this calendar: hidden, it is shown again. The page said « created » and the
@@ -90,23 +85,30 @@ export const useCalendarActions = () => {
     }
   }
 
+  //// Neoffice — `sharing`: see `share`.
   const menuOptions = (calendar: CalendarRow, { visibility = false, sharing = false } = {}) => [
     {
       label: __('Edit'),
-      icon: Pencil,
+      icon: 'lucide-pencil',
       condition: () => canEdit(calendar),
       onClick: () => edit(calendar),
     },
     //// Neoffice — see `readAgain`.
     ...(calendar.outside
-      ? [{ label: __('Read again now'), icon: RefreshCw, onClick: () => readAgain(calendar) }]
+      ? [
+          {
+            label: __('Read again now'),
+            icon: 'lucide-refresh-cw',
+            onClick: () => readAgain(calendar),
+          },
+        ]
       : []),
     //// Neoffice — see `share`.
     ...(sharing
       ? [
           {
             label: __('Share'),
-            icon: Users,
+            icon: 'lucide-users',
             condition: () => canShare(calendar),
             onClick: () => share(calendar),
           },
@@ -116,14 +118,14 @@ export const useCalendarActions = () => {
       ? [
           {
             label: calendar.visible ? __('Hide') : __('Show'),
-            icon: calendar.visible ? EyeOff : Eye,
+            icon: calendar.visible ? 'lucide-eye-off' : 'lucide-eye',
             onClick: () => toggleVisible(calendar),
           },
         ]
       : []),
     {
       label: __('Set as default'),
-      icon: Pin,
+      icon: 'lucide-pin',
       //// Neoffice — nothing is written in one from outside: no event starts there.
       condition: () => canEdit(calendar) && !calendar.default && !calendar.outside,
       onClick: () => makeDefault(calendar),
@@ -131,7 +133,7 @@ export const useCalendarActions = () => {
     {
       //// Neoffice — one from outside is not deleted, it only stops being shown here.
       label: calendar.outside ? __('Remove', null, 'Calendars') : __('Delete'),
-      icon: Trash2,
+      icon: 'lucide-trash-2',
       theme: 'red' as const,
       condition: () => isDeletableCalendar(calendar),
       onClick: () => {

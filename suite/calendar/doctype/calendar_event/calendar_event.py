@@ -22,6 +22,11 @@ from jmap import MethodError
 from suite.calendar import jmap_events
 from suite.calendar.doctype.calendar.calendar import validate_calendar_name_format
 from suite.calendar.doctype.calendar_event.fields import EventFields
+from suite.calendar.doctype.calendar_event.guest_copy import (
+    only_guest_fields,
+    refuse_organiser_changes,
+    refuse_unless_organiser,
+)
 from suite.calendar.doctype.calendar_event.invitations import (
     acting_as_organizer,
     custom_event_invites_enabled,
@@ -31,7 +36,7 @@ from suite.calendar.doctype.calendar_event.mailing_lists import expand_mailing_l
 
 # //// Neoffice — the local calendar of a desk user without a mailbox (maintenance#1387, suite/calendar/local.py).
 from suite.calendar.local import get_local_client, is_local_account
-from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
+from suite.mail.doctype.user_account.user_account import get_account_users, get_user_for_jmap_account
 from suite.mail.jmap import (
     SetResult,
     SuiteJMAPClient,
@@ -45,7 +50,7 @@ from suite.mail.jmap import (
 )
 from suite.mail.utils import log_mail_error
 from suite.mail.utils.dt import normalize_utc_z
-from suite.mail.utils.logger import get_push_logger
+from suite.mail.utils.logger import ReadLogger, get_push_logger
 from suite.suite_core.push import notify
 from suite.utils import enqueue_job, parse_filters, user_context
 from suite.utils.dt import utcnow
@@ -407,6 +412,7 @@ def add_calendar_event(
     participants: list[dict] | None = None,
     alerts: list[dict] | None = None,
     use_default_alerts: bool = False,
+    keywords: list[str] | None = None,
     send_scheduling_messages: bool = False,
     # //// Neoffice — the uid a JMAP client gives its new event (RFC 8984 lets it), kept by the webmail's facade.
     uid: str | None = None,
@@ -443,6 +449,7 @@ def add_calendar_event(
             "participants": expand_mailing_list_participants(participants),
             "alerts": alerts,
             "use_default_alerts": use_default_alerts,
+            "keywords": keywords,
         },
     )
     event = {"creation_id": creation_id, "uid": uid, **fields.for_service()}
@@ -495,20 +502,21 @@ def fetch_calendar_events(
 
 @frappe.whitelist()
 def get_calendar_events(account: str, ids: list[str]) -> list[dict]:
-    """Returns a list of calendar events for the specified account and IDs."""
+    """Returns a list of calendar events for the specified account and IDs.
+
+    An event this cannot format, such as one another client stored without a uid, is logged and
+    left out, so the rest still load."""
 
     client = get_account_client(account)
     calendar_map = {c["id"]: c for c in get_cached_calendars(account)}
 
     events = {}
     for event in jmap_events.get_events(client, ids):
-        # //// Neoffice — skip degenerate events. Stalwart occasionally returns objects with no
-        # //// uid/id/calendarIds (seen on wide expanded-recurrence windows); format_calendar_event then dies
-        # //// on the missing key and the whole fetch fails, so the calendar renders empty. One malformed
-        # //// event must not cost the user the rest of the window.
-        if not event.get("id") or not event.get("uid") or not event.get("calendarIds"):
+        try:
+            event = format_calendar_event(account, calendar_map, event)
+        except (KeyError, TypeError, AttributeError, ValueError):
+            ReadLogger({"account": account}).exception("calendar-event-unreadable", event_id=event.get("id"))
             continue
-        event = format_calendar_event(account, calendar_map, event)
         events[event["id"]] = event
 
     return [events[id] for id in ids if id in events]
@@ -538,9 +546,14 @@ def update_calendar_event(
     participants: list[dict] | None = None,
     alerts: list[dict] | None = None,
     use_default_alerts: bool = False,
+    keywords: list[str] | None = None,
     send_scheduling_messages: bool = False,
 ) -> None:
-    """Updates a calendar event for the given account and event ID."""
+    """Updates a calendar event for the given account and event ID.
+
+    On an event the account was invited to, only the attendee's own settings may change; see
+    `guest_copy`.
+    """
 
     # //// Neoffice — a local calendar sends no invitation: e-mailing participants needs a mail account
     # //// (maintenance#1387, suite/calendar/local.py). Also keeps the custom invites below off.
@@ -567,14 +580,30 @@ def update_calendar_event(
             "participants": expand_mailing_list_participants(participants),
             "alerts": alerts,
             "use_default_alerts": use_default_alerts,
+            "keywords": keywords,
         },
     )
+    stored = get_calendar_events(account, [id])
+    if stored:
+        refuse_organiser_changes(account, stored[0], fields.model_dump())
+    write_calendar_event(account, id, uid, fields, send_scheduling_messages)
+
+
+def write_calendar_event(
+    account: str, id: str, uid: str | None, fields: EventFields, send_scheduling_messages: bool = False
+) -> None:
+    """Writes `fields` over the whole event, whoever organises it.
+
+    Callers that take a request check `guest_copy` first; ending an attendee's copy of a series
+    early is the one write that changes the organiser's part on purpose.
+    """
+
     event = {"id": id, "uid": uid, **fields.for_service()}
 
     use_custom_invites = (
         send_scheduling_messages
         and custom_event_invites_enabled()
-        and acting_as_organizer(account, organizer)
+        and acting_as_organizer(account, fields.organizer)
     )
 
     previous_attendees = None
@@ -657,12 +686,19 @@ def update_calendar_event_instance(
     patch: dict,
     send_scheduling_messages: bool = False,
 ) -> None:
-    """Updates a specific instance of a recurring calendar event based on its master ID and recurrence ID."""
+    """Updates a specific instance of a recurring calendar event based on its master ID and recurrence ID.
+
+    On an event the account was invited to, only the attendee's own settings may change; see
+    `guest_copy`.
+    """
 
     # //// Neoffice — a local calendar sends no invitation: e-mailing participants needs a mail account
     # //// (maintenance#1387, suite/calendar/local.py). Also keeps the custom invites below off.
     send_scheduling_messages = send_scheduling_messages and not is_local_account(account)
 
+    if not only_guest_fields(patch):
+        stored = get_calendar_events(account, [master_id])
+        refuse_unless_organiser(account, stored[0]["organizer"] if stored else None)
     if "participants" in patch:
         patch = patch | {"participants": expand_mailing_list_participants(patch["participants"])}
 
@@ -878,6 +914,7 @@ def format_calendar_event(account: str, calendar_map: dict, event: dict) -> dict
         "creation": created_utc,
         "modified": updated_utc,
         "sequence": cint(event.get("sequence") or False),
+        "keywords": sorted(event.get("keywords") or {}),
     }
 
 
@@ -924,6 +961,9 @@ def _alert_body(start: datetime | None, all_day: bool, lang: str | None) -> str:
     return _("{0} at {1}", lang=lang).format(*_alert_moment(start, lang))
 
 
+REPEATED_ALERT_WINDOW = 600
+
+
 def send_event_alert_notification(user: str, alert: dict, ctx: dict | None = None) -> None:
     """Sends a device push notification for a JMAP CalendarAlert triggered by the server.
 
@@ -942,6 +982,14 @@ def send_event_alert_notification(user: str, alert: dict, ctx: dict | None = Non
         logger.warning("calendar-alert-missing-ids")
         return
 
+    alert_key = "|".join(
+        str(alert.get(field) or "") for field in ("accountId", "calendarEventId", "recurrenceId", "alertId")
+    )
+    sent_key = frappe.cache.make_key(f"calendar_alert_sent|{user}|{alert_key}")
+    if not frappe.cache.set(sent_key, 1, ex=REPEATED_ALERT_WINDOW, nx=True):
+        logger.info("calendar-alert-repeat-ignored")
+        return
+
     try:
         # //// Neoffice — the alerts of a calendar kept in Frappe come through here too (deliver_due_alerts,
         # //// suite/calendar/local.py, maintenance#1387): the event is read there, from an account the user owns.
@@ -955,15 +1003,19 @@ def send_event_alert_notification(user: str, alert: dict, ctx: dict | None = Non
 
         events = jmap_events.get_events(client, [event_id])
         if not events:
+            frappe.cache.delete(sent_key)
             logger.warning("calendar-alert-event-not-found")
             return
 
         event = events[0]
-        all_day = bool(event.get("showWithoutTime"))
+        start = event.get("start")
+        if recurrence_id:
+            occurrence = (event.get("recurrenceOverrides") or {}).get(recurrence_id) or {}
+            event = {**event, **occurrence}
+            start = occurrence.get("start") or recurrence_id
 
-        start_dt = None
-        if start := recurrence_id or event.get("start"):
-            start_dt = datetime.fromisoformat(start)
+        all_day = bool(event.get("showWithoutTime"))
+        start_dt = datetime.fromisoformat(start) if start else None
 
         if start_dt and not all_day:
             try:
@@ -982,7 +1034,7 @@ def send_event_alert_notification(user: str, alert: dict, ctx: dict | None = Non
         url = frappe.utils.get_url()
         link = f"{url}/calendar/account/{account}"
         if start_dt:
-            link += f"/day/{start_dt.year}/{start_dt.month}/{start_dt.day}?event={quote(event_id, safe='')}"
+            link += f"/{start_dt.year}/{start_dt.month}/{start_dt.day}?event={quote(event_id, safe='')}"
             if recurrence_id:
                 link += f"&recurrence={quote(recurrence_id, safe='')}"
 
@@ -995,12 +1047,21 @@ def send_event_alert_notification(user: str, alert: dict, ctx: dict | None = Non
             user=user,
         )
 
-        if not notify(user, "calendar", title, body, link, f"{url}/assets/suite/calendar/images/logo.png"):
+        if not notify(
+            user,
+            "calendar",
+            title,
+            body,
+            link,
+            f"{url}/assets/suite/calendar/images/logo.png",
+            tag=f"calendar-alert|{alert_key}",
+        ):
             logger.debug("push-notifications-disabled")
 
         logger.info("calendar-alert-notification-sent")
 
     except Exception:
+        frappe.cache.delete(sent_key)
         logger.error("calendar-alert-notification-failed")
         log_mail_error(
             _("Failed to send calendar alert notification"),
@@ -1025,6 +1086,17 @@ def enqueue_send_event_alert_notification(user: str, alert: dict, ctx: dict | No
             queue="short",
             enqueue_after_commit=True,
         )
+
+
+def announce_calendar_change(user: str, account: str) -> None:
+    """Tell the open Calendars of everyone who holds the account that its events changed elsewhere.
+
+    An invite, an edit or an answer made on another device reaches the mail server, not this tab, so
+    without this the grid shows the old events until a reload.
+    """
+
+    for member in dict.fromkeys([user, *get_account_users(account)]):
+        frappe.publish_realtime("calendar_changed", user=member)
 
 
 def _previous_invite_state(account: str, id: str) -> tuple[dict[str, dict], int]:

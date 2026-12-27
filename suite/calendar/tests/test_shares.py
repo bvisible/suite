@@ -274,9 +274,21 @@ class TestSharedCalendars(IntegrationTestCase):
                 calendar_ids=[self.direction],
             )
         self.assertIn("Budget 2027", self.titles_of(OWNER))
+        # What a colleague wrote in it is the owner's to change too: one event, and nobody's copy (guest_copy.invited).
+        with _as(OWNER):
+            update_calendar_event(
+                self.account,
+                added,
+                title="Budget 2028",
+                start="2026-10-15T14:00:00",
+                duration="PT1H",
+                time_zone=ZURICH,
+                calendar_ids=[self.direction],
+            )
+        self.assertIn("Budget 2028", self.titles_of(OWNER))
         with _as(WRITER):
             delete_calendar_events(self.account, [added])
-        self.assertNotIn("Budget 2027", self.titles_of(OWNER))
+        self.assertNotIn("Budget 2028", self.titles_of(OWNER))
 
     def test_one_who_may_modify_writes_nowhere_else_in_the_account(self):
         from suite.calendar.api import delete_calendar, edit_calendar

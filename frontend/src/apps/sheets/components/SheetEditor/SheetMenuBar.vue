@@ -117,6 +117,22 @@ const SubContent: FunctionalComponent = (_, { attrs, slots }) =>
 
 const nav = ref<HTMLElement | null>(null)
 let itemRan = false
+let restoreFocus: (() => void) | null = null
+
+function isFolded() {
+  const wide = nav.value?.querySelector<HTMLElement>('.sn-menubar-wide')
+  return !!wide && getComputedStyle(wide).display === 'none'
+}
+
+function openByKey(key: string, restore: () => void): boolean {
+  if (!shown.value.some((m) => m.key === key)) return false
+  if (!openMenu.value) restoreFocus = restore
+  openMenu.value = isFolded() ? 'menu' : key
+  return true
+}
+
+defineExpose({ openByKey })
+
 const Item: FunctionalComponent = (_, { attrs, slots }) =>
   h(
     MenubarItem,
@@ -127,10 +143,33 @@ const Item: FunctionalComponent = (_, { attrs, slots }) =>
     }),
     slots,
   )
-function onCloseAutoFocus() {
-  if (!itemRan) return
+function onCloseAutoFocus(event: Event) {
+  if (openMenu.value) return
+  const restore = restoreFocus
+  restoreFocus = null
+  if (!itemRan) {
+    if (!restore) return
+    event.preventDefault()
+    setTimeout(() => {
+      const focused = document.activeElement
+      if (focused instanceof HTMLElement && nav.value?.contains(focused)) focused.blur()
+      restore()
+    })
+    return
+  }
   itemRan = false
+  const opened = document.activeElement
+  const menu = event.target instanceof Node ? event.target : null
+  const itemMovedFocus =
+    opened instanceof HTMLElement &&
+    opened !== document.body &&
+    !nav.value?.contains(opened) &&
+    !menu?.contains(opened)
   setTimeout(() => {
+    if (itemMovedFocus && opened.isConnected) {
+      opened.focus({ preventScroll: true })
+      return
+    }
     const focused = document.activeElement
     if (focused instanceof HTMLElement && nav.value?.contains(focused)) focused.blur()
     emit('itemRan')
@@ -155,20 +194,29 @@ const primitives = {
 .sn-menubar-narrow {
   display: flex;
   align-items: center;
-  gap: 2px;
 }
 .sn-menubar-trigger {
-  padding-inline: 10px;
+  @apply px-1.5;
+}
+.sn-menubar-wide .sn-menubar-trigger {
+  @apply text-sm px-2;
+  font-weight: 400;
+  color: var(--ink-gray-8);
 }
 .sn-menubar-narrow {
   display: none;
 }
-@container sn-topbar (max-width: 640px) {
+@container sn-pill (max-width: 559.98px) {
   .sn-menubar-wide {
     display: none;
   }
   .sn-menubar-narrow {
     display: flex;
+  }
+}
+@container sn-pill (max-width: 399.98px) {
+  .sn-menubar-narrow :deep(.sn-menubar-trigger .truncate) {
+    display: none;
   }
 }
 </style>

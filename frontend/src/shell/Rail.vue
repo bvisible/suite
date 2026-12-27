@@ -25,6 +25,7 @@
             :label="area.label()"
             :icon="area.icon"
             :to="area.to"
+            :active="area.id === railArea"
             :badge="badges[area.id]?.count ?? 0"
             :badge-quiet="badges[area.id]?.quiet"
             :badge-parts="badges[area.id]?.parts"
@@ -32,6 +33,7 @@
             :badge-noun="area.badgeNoun?.()"
             :progress="areaProgress?.progress(area.id) ?? null"
             @click="openProgress(area.id)"
+            @preload="props.preloadArea?.(area)"
           />
         </nav>
       </ScrollArea>
@@ -52,7 +54,7 @@
       <RailItem :label="__('Settings')" variant="ghost" @click="openSettings()">
         <span class="lucide-settings size-4" aria-hidden="true" />
       </RailItem>
-      <AccountMenu rail :areas="accountMenuAreas" />
+      <AccountMenu rail />
     </div>
   </FrappeRail>
 </template>
@@ -69,9 +71,8 @@ import {
   type ComponentPublicInstance,
 } from 'vue'
 
-import type { AreaBadge, AreaDefinition } from '@/platform/contracts'
+import { owningAreaId, type AreaBadge, type AreaDefinition } from '@/platform/contracts'
 import { useWorkspace } from '@/platform/workspace'
-import { accountAreas } from '@/shell/accountMenu'
 import AccountMenu from '@/shell/AccountMenu.vue'
 import { useAreaProgress } from '@/shell/areaProgress'
 import RailItem from '@/shell/RailItem.vue'
@@ -82,14 +83,16 @@ import { useRootStore } from '@/stores/root'
 
 const props = defineProps<{
   areas: readonly AreaDefinition[]
+  activeArea?: string
   badges: Readonly<Record<string, AreaBadge | undefined>>
+  preloadArea?: (area: AreaDefinition) => void
 }>()
 
 const railAreas = computed(() =>
   props.areas.filter((area) => (area.placement ?? 'rail') === 'rail'),
 )
 const workspaceAreas = computed(() => props.areas.filter((area) => area.placement === 'workspace'))
-const accountMenuAreas = computed(() => accountAreas(props.areas))
+const railArea = computed(() => owningAreaId(props.areas, props.activeArea))
 
 defineSlots<{ bell?: () => unknown }>()
 

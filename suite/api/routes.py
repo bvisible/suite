@@ -22,6 +22,7 @@ from suite.api.admin_lifecycle import (
     onboarding_get,
     onboarding_post,
     temporary_password_post,
+    users_post,
 )
 from suite.api.admin_storage import ROUTES as STORAGE_ROUTES
 from suite.api.admin_storage import (
@@ -33,6 +34,8 @@ from suite.api.admin_transfer import ROUTES as TRANSFER_ROUTES
 from suite.api.admin_transfer import shared_drives_list, user_transfer, user_transfer_preview
 from suite.api.errors import ROUTES as ERROR_ROUTES
 from suite.api.errors import errors_post
+from suite.api.frappe_account import ROUTES as FRAPPE_ACCOUNT_ROUTES
+from suite.api.frappe_account import frappe_account_connect, frappe_account_delete, frappe_account_get
 from suite.api.preferences import (
     Language,
     PreferenceChanges,
@@ -42,10 +45,40 @@ from suite.api.preferences import (
     languages,
     update_preferences,
 )
+from suite.api.security import ROUTES as SECURITY_ROUTES
+from suite.api.security import (
+    security_admin_policy_get,
+    security_admin_policy_patch,
+    security_admin_user_reset,
+    security_credential_rename,
+    security_factor_remove,
+    security_login_config_get,
+    security_login_email_link,
+    security_login_password,
+    security_login_verify_code,
+    security_login_webauthn_begin,
+    security_login_webauthn_finish,
+    security_reauth_verify,
+    security_reauth_webauthn_begin,
+    security_recovery_codes_regenerate,
+    security_status_get,
+    security_totp_begin,
+    security_totp_confirm,
+    security_webauthn_register_begin,
+    security_webauthn_register_finish,
+)
+from suite.api.sessions import ROUTES as SESSIONS_ROUTES
+from suite.api.sessions import (
+    account_sessions_list,
+    account_sessions_revoke,
+)
 from suite.composition.http import BadRequest, Route, refusals_as_bad_request
 from suite.composition.welcome import complete_welcome, get_started_hidden, hide_get_started, needs_welcome
+from suite.suite_core import frappe_account
 from suite.suite_core.push import PushResult, subscribe, unsubscribe
-from suite.utils.user import generate_user_keys
+from suite.suite_core.security.errors import FreshProofRequired
+from suite.suite_core.utils import public_links_allowed
+from suite.utils.user import GUEST_ROLE, generate_user_keys
 
 Given = str | int | float | bool | list | dict | None
 
@@ -53,6 +86,7 @@ Given = str | int | float | bool | list | dict | None
 class AccountRoles(TypedDict):
     system_manager: bool
     suite_admin: bool
+    suite_guest: bool
 
 
 class Account(TypedDict):
@@ -64,7 +98,10 @@ class Account(TypedDict):
     roles: AccountRoles
     is_jmap_configured: bool
     is_mail_server_configured: bool
+    is_mail_directory_configured: bool
     must_change_password: bool
+    security_enrollment_required: bool
+    security_enrollment_deadline: str | None
     setup_required: bool
     needs_welcome: bool
     get_started_hidden: bool
@@ -72,6 +109,7 @@ class Account(TypedDict):
     can_use_calendar: bool
     # //// Neoffice — Meet offers to create a meeting only to who may (suite/api/account.py).
     can_create_meetings: bool
+    frappe_account: bool
 
 
 class AccountUpdate(TypedDict):
@@ -79,11 +117,16 @@ class AccountUpdate(TypedDict):
     get_started_hidden: NotRequired[bool]
 
 
+Weekday = Literal["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+
 class Site(TypedDict):
     is_onboarded: bool
     can_onboard: bool
     workspace_name: str
     workspace_logo: str
+    allow_public_links: bool
+    first_day_of_the_week: Weekday
 
 
 class CompleteOnboarding(TypedDict):
@@ -97,8 +140,10 @@ class Workspace(TypedDict):
 
 
 class UpdateSiteSettings(TypedDict):
-    workspace_name: str
+    workspace_name: NotRequired[str]
     workspace_logo: NotRequired[str]
+    allow_public_links: NotRequired[bool]
+    first_day_of_the_week: NotRequired[Weekday]
 
 
 class User(TypedDict):
@@ -107,6 +152,7 @@ class User(TypedDict):
     full_name: str
     user_image: str | None
     is_admin: bool
+    is_guest: bool
     enabled: bool
     account: str | None
     setup_status: str
@@ -116,6 +162,7 @@ class User(TypedDict):
 class UserChanges(TypedDict):
     user: str
     is_admin: NotRequired[bool]
+    is_guest: NotRequired[bool]
     enabled: NotRequired[bool]
     full_name: NotRequired[str]
 
@@ -130,6 +177,12 @@ class Invitation(TypedDict):
 
 class InviteUsers(TypedDict):
     emails: str
+    guest: NotRequired[bool]
+    drive_bytes: NotRequired[int | None]
+
+
+class SignupRequest(TypedDict):
+    email: str
 
 
 class InvitationResult(TypedDict):
@@ -287,6 +340,7 @@ CONTRACT_ROUTES = (
         errors=(
             frappe.AuthenticationError,
             frappe.ValidationError,
+            FreshProofRequired,
         ),
     ),
     Route(
@@ -309,6 +363,9 @@ ROUTES = (
     *TRANSFER_ROUTES,
     *STORAGE_ROUTES,
     *ERROR_ROUTES,
+    *FRAPPE_ACCOUNT_ROUTES,
+    *SESSIONS_ROUTES,
+    *SECURITY_ROUTES,
     Route(
         "GET",
         "preferences",
@@ -410,6 +467,17 @@ ROUTES = (
         public_name="invitations.create",
     ),
     Route(
+        "POST",
+        "signup",
+        "signup_post",
+        body=SignupRequest,
+        errors=(BadRequest,),
+        output=type(None),
+        allow_guest=True,
+        kind="mutation",
+        public_name="signup.request",
+    ),
+    Route(
         "GET",
         "people",
         "people_get",
@@ -433,20 +501,25 @@ ROUTES = (
 )
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def account_get() -> Account | None:
     row = account.get_logged_in_user()
     if row is None:
         frappe.local.response["data"] = None
         return None
+    from suite import mail
+    from suite.suite_core import security
     from suite.suite_core.account_state import read
-    from suite.suite_core.utils import is_suite_cloud_configured
 
     lifecycle = read(row["name"])
-    configured = is_suite_cloud_configured() and row["name"] != "Administrator"
+    deadline = security.grace_deadline(row["name"])
+    suite_guest = row["name"] != "Administrator" and GUEST_ROLE in row.get("roles", [])
+    configured = mail.is_directory_configured() and row["name"] != "Administrator" and not suite_guest
     return {
         **row,
         "must_change_password": bool(lifecycle.get("must_change_password")),
+        "security_enrollment_required": security.is_enrollment_overdue(row["name"]),
+        "security_enrollment_deadline": deadline.isoformat() if deadline else None,
         "setup_required": bool(
             configured
             and (
@@ -456,9 +529,11 @@ def account_get() -> Account | None:
         ),
         "needs_welcome": needs_welcome(row["name"]),
         "get_started_hidden": get_started_hidden(row["name"]),
+        "frappe_account": frappe_account.available(),
         "roles": {
             "system_manager": "System Manager" in row.get("roles", []),
             "suite_admin": row["name"] == "Administrator" or "Suite Admin" in row.get("roles", []),
+            "suite_guest": suite_guest,
         },
     }
 
@@ -483,35 +558,53 @@ def account_patch(welcomed: Given = None, get_started_hidden: Given = None) -> A
 
 @frappe.whitelist(methods=["GET"])
 def site_get() -> Site:
-    return {**account.get_onboarding_state(), **account.get_workspace()}
+    return {
+        **account.get_onboarding_state(),
+        **account.get_workspace(),
+        "allow_public_links": public_links_allowed(),
+        "first_day_of_the_week": account.get_week_start(),
+    }
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def workspace_get() -> Workspace:
     branding = account.get_workspace()
     return {"workspace_name": branding["workspace_name"], "workspace_logo": branding["workspace_logo"]}
 
 
 @frappe.whitelist(methods=["PATCH"])
+@refusals_as_bad_request
 def site_patch(
     is_onboarded: Given = None,
     timezone: Given = None,
     workspace_name: Given = None,
     workspace_logo: Given = None,
+    allow_public_links: Given = None,
+    first_day_of_the_week: Given = None,
 ) -> Site:
     onboarding = is_onboarded is not None or timezone is not None
-    settings = workspace_name is not None or workspace_logo is not None
+    branding = workspace_name is not None or workspace_logo is not None
+    settings = branding or allow_public_links is not None or first_day_of_the_week is not None
     if onboarding == settings:
         frappe.throw(_("Change onboarding or site settings in one request"), BadRequest)
     if onboarding:
         if is_onboarded is not True:
             frappe.throw(_("A site can only be marked onboarded"), BadRequest)
         account.mark_onboarded(timezone=_optional_text(timezone, "timezone"))
-    else:
+        return site_get()
+    if allow_public_links is not None and not isinstance(allow_public_links, bool):
+        frappe.throw(_("allow_public_links must be true or false"), BadRequest)
+    if first_day_of_the_week is not None and first_day_of_the_week not in account.WEEKDAYS:
+        frappe.throw(_("first_day_of_the_week must be a day of the week"), BadRequest)
+    if branding:
         account.update_workspace(
             _required_text(workspace_name, "workspace_name"),
             _optional_text(workspace_logo, "workspace_logo") or "",
         )
+    if isinstance(allow_public_links, bool):
+        account.update_public_links(allow_public_links)
+    if first_day_of_the_week is not None:
+        account.update_week_start(first_day_of_the_week)
     return site_get()
 
 
@@ -523,10 +616,22 @@ def users_get() -> list[User]:
 @frappe.whitelist(methods=["PATCH"])
 @refusals_as_bad_request
 def users_patch(
-    user: Given = None, is_admin: Given = None, enabled: Given = None, full_name: Given = None
+    user: Given = None,
+    is_admin: Given = None,
+    is_guest: Given = None,
+    enabled: Given = None,
+    full_name: Given = None,
 ) -> list[User]:
     from suite.suite_core.administration import update_user
 
+    if is_guest is not None:
+        if not isinstance(is_guest, bool) or any(
+            value is not None for value in (is_admin, enabled, full_name)
+        ):
+            frappe.throw(_("Change a person to Guest or Member on its own"), BadRequest)
+        from suite.composition.guests import set_guest
+
+        return set_guest(_required_text(user, "user"), is_guest)
     if (is_admin is None and enabled is None and full_name is None) or any(
         value is not None and not isinstance(value, bool) for value in (is_admin, enabled)
     ):
@@ -545,8 +650,27 @@ def invitations_get() -> list[Invitation]:
 
 
 @frappe.whitelist(methods=["POST"])
-def invitations_post(emails: Given = None) -> InvitationResult:
+@refusals_as_bad_request
+def invitations_post(
+    emails: Given = None, guest: Given = None, drive_bytes: Given = None
+) -> InvitationResult:
+    if guest is not None and not isinstance(guest, bool):
+        frappe.throw(_("Suite argument guest is invalid"), BadRequest)
+    if drive_bytes is not None and (
+        not guest or isinstance(drive_bytes, bool) or not isinstance(drive_bytes, int)
+    ):
+        frappe.throw(_("Only a Guest invitation takes a My Drive storage limit"), BadRequest)
+    if guest:
+        from suite.composition.guests import invite
+
+        return invite(_required_text(emails, "emails"), drive_bytes)
     return account.invite_users(_required_text(emails, "emails"))
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"], rate_limit=None)
+@refusals_as_bad_request
+def signup_post(email: Given = None) -> None:
+    account.request_signup(_required_text(email, "email"))
 
 
 @frappe.whitelist(methods=["GET"])
@@ -563,7 +687,9 @@ def people_lookup(node: Given = None, users: Given = None) -> list[people.Person
     return people.look_up(_required_text(node, "node"), _required_text_list(users, "users"))
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+@frappe.whitelist(
+    allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], rate_limit=None
+)
 def unknown() -> None:
     raise frappe.DoesNotExistError(_("That Suite address does not exist"))
 

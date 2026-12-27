@@ -10,6 +10,7 @@ import LocalUsersView from './LocalUsersView.vue'
 vi.mock('frappe-ui', async () => ({
   PageHeader: { template: '<header><slot /></header>' },
   toast: { error: vi.fn(), success: vi.fn() },
+  dialog: { confirm: ({ onConfirm }: { onConfirm: () => unknown }) => onConfirm() },
   FrappeUIProvider: { template: '<slot />' },
   ...(await import('../../../../node_modules/frappe-ui/src/components/Avatar')),
   ...(await import('../../../../node_modules/frappe-ui/src/components/Badge')),
@@ -20,8 +21,12 @@ vi.mock('frappe-ui', async () => ({
   ...(await import('../../../../node_modules/frappe-ui/src/components/Dropdown')),
   ...(await import('../../../../node_modules/frappe-ui/src/components/ErrorMessage')),
   ...(await import('../../../../node_modules/frappe-ui/src/components/FormControl')),
+  ...(await import('../../../../node_modules/frappe-ui/src/components/FormLabel')),
   ...(await import('../../../../node_modules/frappe-ui/src/components/Progress')),
+  ...(await import('../../../../node_modules/frappe-ui/src/components/Radio')),
   ...(await import('../../../../node_modules/frappe-ui/src/components/Skeleton')),
+  ...(await import('../../../../node_modules/frappe-ui/src/components/Switch')),
+  ...(await import('../../../../node_modules/frappe-ui/src/components/TabButtons')),
   ...(await import('../../../../node_modules/frappe-ui/src/components/TextInput')),
   ...(await import('../../../../node_modules/frappe-ui/src/components/Tooltip')),
 }))
@@ -34,24 +39,30 @@ const server = vi.hoisted(() => {
     account: string
     writes: unknown[]
     bulk: boolean
+    bulkEnabled: boolean
     cloud: boolean
+    mailroomOnly: boolean
     failLeah: boolean
     transferMovesAll: boolean
     previews: Record<string, string>[]
     colleague: boolean
     blocker: 'personal_limit' | 'unknown_usage' | 'drive_limit' | null
+    guest: boolean
   }
   const state: AdminServerState = {
     status: 'Setup failed',
     account: 'leah@example.com',
     writes: [],
     bulk: false,
+    bulkEnabled: false,
     cloud: true,
+    mailroomOnly: false,
     failLeah: true,
     transferMovesAll: false,
     previews: [],
     colleague: false,
     blocker: null,
+    guest: false,
   }
   globalThis.fetch = async (url: RequestInfo | URL, init: RequestInit = {}) => {
     const path = new URL(String(url), 'http://suite.test').pathname
@@ -80,6 +91,12 @@ const server = vi.hoisted(() => {
             }
           : write,
       )
+      if (path === '/api/suite/users' || path.endsWith('/temporary-password'))
+        return json({
+          user: write.body?.email ?? 'leah@example.com',
+          temporary_password: 'one-time-secret',
+          expires_at: '2026-12-14T00:00:00',
+        })
       if (path === '/api/suite/invitations')
         return json({
           disabled_user_emails: [],
@@ -129,7 +146,7 @@ const server = vi.hoisted(() => {
         destination_title: shared ? 'Finance' : 'Omar Haddad',
         folder_title: "Leah's files",
         destination: 'destination-root',
-        fingerprint: 'preview-token',
+        fingerprint: `preview-${state.previews.length}`,
         item_count: 1,
         bytes: 2e9,
         destination_capacity: {
@@ -154,8 +171,9 @@ const server = vi.hoisted(() => {
           email: 'leah@example.com',
           full_name: 'Leah',
           user_image: null,
-          enabled: false,
+          enabled: state.bulkEnabled,
           is_admin: false,
+          is_guest: state.guest,
           account: state.account || null,
           setup_status: state.status,
           must_change_password: false,
@@ -169,6 +187,7 @@ const server = vi.hoisted(() => {
                 user_image: null,
                 enabled: true,
                 is_admin: false,
+                is_guest: false,
                 account: 'omar@example.com',
                 setup_status: 'Active',
                 must_change_password: false,
@@ -182,8 +201,9 @@ const server = vi.hoisted(() => {
                 email: 'maya@example.com',
                 full_name: 'Maya',
                 user_image: null,
-                enabled: false,
+                enabled: state.bulkEnabled,
                 is_admin: false,
+                is_guest: false,
                 account: 'maya@example.com',
                 setup_status: 'Active',
                 must_change_password: false,
@@ -193,7 +213,8 @@ const server = vi.hoisted(() => {
       ])
     if (path === '/api/suite/storage')
       return json({
-        cloud: state.cloud,
+        has_mail_directory: state.cloud || state.mailroomOnly,
+        has_combined_storage: state.cloud,
         users: [],
         roots: [],
         drive_bytes: 0,
@@ -216,17 +237,21 @@ const server = vi.hoisted(() => {
 })
 
 let app: ReturnType<typeof createApp> | undefined
+let router: ReturnType<typeof createRouter>
 beforeEach(() => {
   server.status = 'Setup failed'
   server.account = 'leah@example.com'
   server.writes = []
   server.bulk = false
+  server.bulkEnabled = false
   server.cloud = true
+  server.mailroomOnly = false
   server.failLeah = true
   server.transferMovesAll = false
   server.previews = []
   server.colleague = false
   server.blocker = null
+  server.guest = false
 })
 afterEach(() => {
   app?.unmount()
@@ -237,8 +262,12 @@ async function mount(openActions = true, initialTransferUser?: string, embedded 
   await client.query(api.suite.storage.get)
   const element = document.createElement('div')
   document.body.append(element)
-  app = createApp(LocalUsersView, { embedded, initialTransferUser, status: 'disabled' })
-  const router = createRouter({
+  app = createApp(LocalUsersView, {
+    embedded,
+    initialTransferUser,
+    status: server.bulkEnabled ? 'enabled' : 'disabled',
+  })
+  router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: { template: '<div />' } },
@@ -284,6 +313,19 @@ async function click(label: string) {
   })
 }
 
+it('opens a user from their row', async () => {
+  server.status = 'Active'
+  await mount(false)
+  const emailCell = Array.from(document.querySelectorAll<HTMLElement>('[role="cell"]')).find(
+    (cell) => cell.textContent?.trim() === 'leah@example.com',
+  )
+  expect(emailCell).toBeDefined()
+  emailCell?.click()
+  await vi.waitFor(() =>
+    expect(router.currentRoute.value.fullPath).toBe('/account/leah@example.com'),
+  )
+})
+
 it('retries failed setup on the same Suite identity and claimed address', async () => {
   await mount()
   await click('Retry Mail setup')
@@ -307,6 +349,46 @@ it('offers mailbox recreation and retained Drive transfer when no Mail account e
   expect(document.body.textContent).toContain('Recreate Mail account')
   expect(document.body.textContent).toContain('Transfer Drive')
 })
+
+it('keeps Mail account actions and drops the storage limit on a site with Mailroom alone', async () => {
+  server.cloud = false
+  server.mailroomOnly = true
+  await mount()
+  expect(document.body.textContent).toContain('Retry Mail setup')
+  expect(document.body.textContent).not.toContain('Change to Guest')
+  expect(document.body.textContent).not.toContain('Edit storage limit')
+  expect(
+    Array.from(document.querySelectorAll('[role="columnheader"]')).map((cell) =>
+      cell.textContent?.trim(),
+    ),
+  ).not.toContain('Storage')
+})
+
+it.each([
+  { guest: false, offered: 'Change to Guest', hidden: 'Change to Member' },
+  { guest: true, offered: 'Change to Member', hidden: 'Make Admin' },
+])(
+  'offers $offered to a person without a business mailbox and sends it alone',
+  async ({ guest, offered, hidden }) => {
+    server.status = 'Active'
+    server.account = ''
+    server.bulkEnabled = true
+    server.failLeah = false
+    server.guest = guest
+    await mount(false)
+    const name = Array.from(document.querySelectorAll('[role="cell"]')).find((cell) =>
+      cell.textContent?.includes('Leah'),
+    )
+    expect(name?.textContent?.includes('Guest')).toBe(guest)
+    await click('Actions for leah@example.com')
+    await vi.waitFor(() => expect(document.body.textContent).toContain(offered))
+    expect(document.body.textContent).not.toContain(hidden)
+    await click(offered)
+    await vi.waitFor(() =>
+      expect(server.writes).toEqual([{ user: 'leah@example.com', is_guest: !guest }]),
+    )
+  },
+)
 
 it('requires the retained address before retrying failed deletion', async () => {
   server.status = 'Deletion failed'
@@ -337,22 +419,27 @@ it('requires the retained address before retrying failed deletion', async () => 
 it.each([
   {
     action: 'Reactivate',
+    unavailable: 'Disable',
     confirm: 'Reactivate users',
     enabled: true,
     outcome: 'Reactivated',
   },
   {
     action: 'Disable',
+    unavailable: 'Reactivate',
     confirm: 'Disable users',
     enabled: false,
     outcome: 'Disabled',
   },
 ])(
   'preserves successful $outcome outcomes and retries only failed users',
-  async ({ action, confirm, enabled, outcome }) => {
+  async ({ action, unavailable, confirm, enabled, outcome }) => {
     server.bulk = true
+    server.bulkEnabled = !enabled
     await mount(false)
     await click('Select all')
+    const labels = Array.from(document.querySelectorAll('button'), (b) => b.textContent?.trim())
+    expect(labels).not.toContain(unavailable)
     await click(action)
     await click(confirm)
     await vi.waitFor(() =>
@@ -401,6 +488,22 @@ it('requires access confirmation and preserves per-item transfer failures for re
   )
   expect(document.body.textContent).toContain('1 item is left')
   expect(document.body.textContent).not.toContain('Transfer complete')
+
+  server.transferMovesAll = true
+  await click('Preview again')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('What moves'))
+  const confirmation = document.querySelector<HTMLInputElement>(
+    '[role="dialog"] input[type="checkbox"]',
+  )
+  expect(confirmation?.checked).toBe(false)
+  confirmation?.click()
+  await click('Transfer')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Handover notes.md: Moved'))
+  expect(document.body.textContent).not.toContain('Destination is unavailable')
+  expect(server.writes).toEqual([
+    expect.objectContaining({ body: expect.objectContaining({ fingerprint: 'preview-1' }) }),
+    expect.objectContaining({ body: expect.objectContaining({ fingerprint: 'preview-2' }) }),
+  ])
 })
 
 it('moves a departed user’s Drive into a folder in the picked person’s Drive and ends on where it went', async () => {
@@ -502,4 +605,87 @@ it('catches a bad invite address before sending, then sends commas-separated add
   expect(server.writes).toEqual([
     { path: '/api/suite/invitations', body: { emails: 'new@example.com, other@example.com' } },
   ])
+
+  await click('Invite users')
+  await vi.waitFor(() => expect(box()).not.toBeNull())
+  type('client@partner.test')
+  const role = (name: string) =>
+    Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] [role="radio"]')).find(
+      (radio) =>
+        document.getElementById(radio.getAttribute('aria-labelledby')!)?.textContent?.trim() ===
+        name,
+    )!
+  expect(role('Member').getAttribute('aria-checked')).toBe('true')
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    'cannot use Mail or Calendar',
+  )
+  expect(document.querySelector('[role="dialog"] [role="switch"]')).toBeNull()
+  role('Guest').click()
+  await vi.waitFor(() => expect(role('Guest').getAttribute('aria-checked')).toBe('true'))
+  document.querySelector<HTMLElement>('[role="dialog"] [role="switch"]')!.click()
+  const send = () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find(
+      (button) => button.textContent?.trim() === 'Send invitations',
+    )!
+  await vi.waitFor(() => expect(send().disabled).toBe(true))
+  const limit = document.querySelector<HTMLInputElement>('[role="dialog"] input[type="number"]')!
+  limit.value = '5'
+  limit.dispatchEvent(new Event('input'))
+  await click('Send invitations')
+  await vi.waitFor(() => expect(box()).toBeNull())
+  expect(server.writes.at(-1)).toEqual({
+    path: '/api/suite/invitations',
+    body: { emails: 'client@partner.test', guest: true, drive_bytes: 5 * 1024 ** 3 },
+  })
+})
+
+it('adds a user to a site without Mail and shows their temporary password once', async () => {
+  server.cloud = false
+  await mount(false, undefined, false)
+  await click('Add user')
+  const fields = () => document.querySelectorAll<HTMLInputElement>('[role="dialog"] form input')
+  await vi.waitFor(() => expect(fields()).toHaveLength(3))
+  const add = () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find(
+      (button) => button.textContent?.trim() === 'Add user',
+    )!
+  expect(add().disabled).toBe(true)
+  for (const [index, value] of ['Dana@Example.com ', 'Dana', ''].entries()) {
+    fields()[index]!.value = value
+    fields()[index]!.dispatchEvent(new Event('input'))
+  }
+  await vi.waitFor(() => expect(add().disabled).toBe(false))
+  add().click()
+
+  await vi.waitFor(() => expect(document.body.textContent).toContain('One-time temporary password'))
+  expect(server.writes).toEqual([
+    {
+      path: '/api/suite/users',
+      body: { email: 'Dana@Example.com', first_name: 'Dana', last_name: '' },
+    },
+  ])
+  const shown = document.querySelector<HTMLInputElement>('[role="dialog"] input[readonly]')
+  expect(shown?.value).toBe('one-time-secret')
+  expect(document.body.textContent).not.toContain('Mail clients')
+})
+
+it('replaces a temporary password on a site without Mail and offers no Mail account actions', async () => {
+  server.cloud = false
+  server.status = 'Password change required'
+  server.account = ''
+  await mount()
+  expect(document.querySelector('[aria-label="Password change required"]')).not.toBeNull()
+  expect(document.body.textContent).not.toContain('Recreate Mail account')
+  await click('Replace temporary password')
+
+  await vi.waitFor(() =>
+    expect(server.writes).toEqual([
+      { path: '/api/suite/users/leah%40example.com/temporary-password', body: {} },
+    ]),
+  )
+  await vi.waitFor(() =>
+    expect(document.querySelector<HTMLInputElement>('input[readonly]')?.value).toBe(
+      'one-time-secret',
+    ),
+  )
 })

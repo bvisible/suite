@@ -2,19 +2,22 @@
 import { computed, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import EventModal from '@/apps/calendar/components/Modals/EventModal.vue'
+import DatesFirstDialog from '@/apps/calendar/components/DatesFirst/DatesFirstDialog.vue'
+import type { DatesFirstStart } from '@/apps/calendar/components/DatesFirst/kinds'
 import { useCalendarBody } from '@/apps/calendar/composables/useCalendarBody'
+import { viewInCalendar } from '@/apps/calendar/composables/viewInCalendar'
 import { userStore } from '@/apps/calendar/stores/user'
 import dayjs from '@/apps/calendar/utils/dayjs'
 import type { CreatedEvent, NewEventDraft } from '@/apps/calendar/utils/newEventDraft'
 import { useHistoryEntry } from '@/platform/history-entry'
-import { translate as __ } from '@/platform/translation'
+import { useScreenSize } from '@/platform/phone-width'
 
 const { draft, from } = defineProps<{ draft: NewEventDraft; from: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [event: CreatedEvent]; afterLeave: [] }>()
 
 const store = userStore()
+const { isMobile } = useScreenSize()
 const route = useRoute()
 const router = useRouter()
 
@@ -31,7 +34,12 @@ watch(
   },
   { immediate: true },
 )
-useHistoryEntry(shown)
+useHistoryEntry(
+  computed({
+    get: () => shown.value && !isMobile.value,
+    set: (value) => (shown.value = value),
+  }),
+)
 let showed = false
 watch(
   shown,
@@ -47,23 +55,16 @@ void store.loadForEventForm().then(() => (loading.value = false))
 
 useCalendarBody()
 
-const selectedEvent = { date: new Date(), prefill: draft }
+const start: DatesFirstStart = { day: new Date(), kind: 'event', draft }
 
-const openInCalendar = ({ id, account, date }: CreatedEvent) => ({
-  label: __('View in Calendar'),
-  onClick: () =>
-    void router.push({
-      path: `/calendar/account/${encodeURIComponent(account)}/day/${dayjs(date).format('YYYY/M/D')}`,
-      query: { event: id },
-    }),
-})
+const openInCalendar = viewInCalendar(router)
 </script>
 
 <template>
   <Teleport to="body">
-    <EventModal
-      v-model="shown"
-      :selected-event="selectedEvent"
+    <DatesFirstDialog
+      v-model:open="shown"
+      :start="start"
       :loading="loading"
       :created-action="openInCalendar"
       ask-before-leaving

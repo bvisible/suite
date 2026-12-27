@@ -2,9 +2,10 @@
 
 Turn it on with ``"suite_cloud_fake": 1`` in a developer-mode site's config. Every call to either
 then runs against ``FakeSuiteCloud`` instead of the network, so the admin pages work without the
-real ones. Delete the state file to start again.
+real ones. Delete the state file to start again. Calls take turns at the file, so a web worker and
+a background worker do not undo each other's changes.
 
-Mailboxes are real: creating, deleting or rotating the app password of a mail account does the same
+Mailboxes are real: creating or deleting a mail account, or issuing Suite's app password for it, does the same
 on the Stalwart in the site's `mail` config (suite.mail.dev_stalwart), as Mailroom does on its
 mail cluster. So Mail and Calendar work for every account the fake makes. Groups and mailing lists
 stay in the fake only.
@@ -19,11 +20,15 @@ import pickle
 from typing import Any
 
 import frappe
+from frappe.utils.synchronization import filelock
 
+from suite.mail.credentials import SUITE_LOGIN
 from suite.mail.dev_stalwart import Stalwart
 from suite.mail.tests.fake_suite_cloud import FakeSuiteCloud
 
 STATE_FILE = "suite_cloud_fake.pickle"
+STATE_LOCK = "suite_cloud_fake"
+STATE_WAIT_SECONDS = 30
 SEED_DOMAIN = "example.com"
 
 
@@ -35,12 +40,11 @@ class DevSuiteCloud:
 
     def call(self, method: str, **params: Any) -> Any:
         if method == "mail.accounts.create_account":
-            app_password = _create_mailbox(params["email"], params["password"], params.get("display_name"))
-            return {**self._call_fake(method, params), "app_password": app_password}
+            _create_mailbox(params["email"], params.get("password"), params.get("display_name"))
         result = self._call_fake(method, params)
-        if method == "mail.accounts.rotate_app_password":
+        if method == "mail.accounts.create_app_password" and params.get("description") == SUITE_LOGIN:
             with Stalwart() as stalwart:
-                return {**result, "app_password": _new_app_password(stalwart, params["email"])}
+                return {**result, "secret": _new_app_password(stalwart, params["email"])}
         if method == "mail.accounts.delete_account":
             with Stalwart() as stalwart:
                 if account := stalwart.get_account_id(params["email"]):
@@ -48,15 +52,16 @@ class DevSuiteCloud:
         return result
 
     def _call_fake(self, method: str, params: dict[str, Any]) -> Any:
-        fake = _load()
-        try:
-            return fake.call(self.service, method, **params)
-        finally:
-            _save(fake)
+        with filelock(STATE_LOCK, timeout=STATE_WAIT_SECONDS):
+            fake = _load()
+            try:
+                return fake.call(self.service, method, **params)
+            finally:
+                _save(fake)
 
 
-def _create_mailbox(email: str, password: str, display_name: str | None) -> str:
-    """Make the account on Stalwart, unless an earlier attempt did, and return a new app password."""
+def _create_mailbox(email: str, password: str | None, display_name: str | None) -> None:
+    """Make the account on Stalwart, unless an earlier attempt did."""
 
     name, domain = email.split("@", 1)
     with Stalwart() as stalwart:
@@ -67,12 +72,11 @@ def _create_mailbox(email: str, password: str, display_name: str | None) -> str:
                 "name": name,
                 "domainId": domain_id,
                 "description": display_name or email,
-                "credentials": {"0": {"@type": "Password", "secret": password}},
+                "credentials": {"0": {"@type": "Password", "secret": password}} if password else {},
                 "roles": {"@type": "User"},
-                "locale": "en_US",
+                "locale": "en-US",
             }
             stalwart.create("Account", account)
-        return _new_app_password(stalwart, email)
 
 
 def _new_app_password(stalwart: Stalwart, email: str) -> str:

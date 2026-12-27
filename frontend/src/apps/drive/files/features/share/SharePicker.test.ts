@@ -8,6 +8,7 @@ import SharePicker from './SharePicker.vue'
 
 vi.mock('frappe-ui', async () => ({
   ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Avatar')),
+  ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Badge')),
   ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Button')),
   ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Checkbox')),
   ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Combobox')),
@@ -52,17 +53,19 @@ const directory: PeopleGetOutput = {
   rows: [
     {
       kind: 'user',
-      name: 'maya@example.com',
+      name: 'u-maya',
       email: 'maya@example.com',
       full_name: 'Maya Fernandes',
       user_image: null,
+      is_guest: false,
     },
     {
       kind: 'user',
-      name: 'leah@example.com',
+      name: 'u-leah',
       email: 'leah@example.com',
       full_name: 'Leah Thomas',
       user_image: null,
+      is_guest: false,
     },
   ],
   next_cursor: null,
@@ -83,11 +86,12 @@ function mountPicker(
     notify: boolean,
   ) => Promise<PickedPerson[]> = async () => [],
   nodeKind = 'file',
+  allowPublicLinks = true,
 ) {
   const root = document.createElement('div')
   document.body.append(root)
   const app = createApp({
-    setup: () => () => h(SharePicker, { nodeKind, share }),
+    setup: () => () => h(SharePicker, { nodeKind, share, allowPublicLinks }),
   })
   app.mount(root)
   cleanup = () => {
@@ -121,7 +125,7 @@ const staged = () =>
   )
 
 describe('Share picker', () => {
-  it('says the same on screen and to a screen reader: emails too, except on a root, which holds no links', async () => {
+  it('says the same on screen and to a screen reader: emails too, except on a root, which holds no links, or while public links are off', async () => {
     const offersLink = (options: HTMLElement[]) =>
       options.some((option) => option.textContent?.includes('Gets a link by email when you share'))
 
@@ -135,6 +139,12 @@ describe('Share picker', () => {
     expect(rootField.placeholder).toBe('Add people or groups')
     expect(rootField.getAttribute('aria-label')).toBe('Add people or groups')
     expect(offersLink(await type(rootField, 'new@example.com'))).toBe(false)
+    cleanup?.()
+
+    const linksOffField = mountPicker(undefined, 'file', false)
+    expect(linksOffField.placeholder).toBe('Add people or groups')
+    expect(linksOffField.getAttribute('aria-label')).toBe('Add people or groups')
+    expect(offersLink(await type(linksOffField, 'new@example.com'))).toBe(false)
   })
 
   it('closes suggestions after a pick so the person shows, keeping search focused for the next pick', async () => {
@@ -156,7 +166,7 @@ describe('Share picker', () => {
   })
   it('shares selected recipients with notification off, retaining only failed recipients', async () => {
     const share = vi.fn(async (people: PickedPerson[]) =>
-      people.filter((person) => person.principal === 'leah@example.com'),
+      people.filter((person) => person.principal === 'u-leah'),
     )
     const input = mountPicker(share)
     clickRow(await type(input, 'ma'), 'Maya Fernandes')
@@ -176,12 +186,19 @@ describe('Share picker', () => {
     expect(share).toHaveBeenCalledWith(
       [
         {
-          principal: 'maya@example.com',
+          principal: 'u-maya',
           kind: 'user',
           label: 'Maya Fernandes',
           name: 'Maya Fernandes',
+          isGuest: false,
         },
-        { principal: 'leah@example.com', kind: 'user', label: 'Leah Thomas', name: 'Leah Thomas' },
+        {
+          principal: 'u-leah',
+          kind: 'user',
+          label: 'Leah Thomas',
+          name: 'Leah Thomas',
+          isGuest: false,
+        },
       ],
       10,
       false,
@@ -191,21 +208,44 @@ describe('Share picker', () => {
     expect(document.querySelector('input[type="checkbox"]')).toBeNull()
     expect(document.querySelector('[aria-label^="Access for people you add"]')).toBeNull()
   })
-  it('shares with the role chosen from the access menu, which names the current role', async () => {
+  it('shares with the role chosen from the access menu, and caps it at Edit once a Guest is added', async () => {
+    const zoe = {
+      kind: 'user' as const,
+      name: 'zoe@partner.com',
+      email: 'zoe@partner.com',
+      full_name: 'Zoe Park',
+      user_image: null,
+      is_guest: true,
+    }
+    directoryRequest.mockResolvedValue({ rows: [...directory.rows, zoe], next_cursor: null })
     const share = vi.fn(async () => [])
     const input = mountPicker(share)
     clickRow(await type(input, 'ma'), 'Maya Fernandes')
     await vi.waitFor(() => expect(staged()).toEqual(['Maya Fernandes']))
     const access = () =>
       document.querySelector<HTMLButtonElement>('[aria-label^="Access for people you add"]')!
+    const menu = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
     expect(access().getAttribute('aria-label')).toBe('Access for people you add: View')
+    expect(menu().map((item) => item.textContent)).toEqual(['View', 'Comment', 'Edit', 'Manage'])
+    menu()
+      .find((item) => item.textContent === 'Manage')!
+      .click()
+    await vi.waitFor(() =>
+      expect(access().getAttribute('aria-label')).toBe('Access for people you add: Manage'),
+    )
 
-    const menu = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-    expect(menu.map((item) => item.textContent)).toEqual(['View', 'Comment', 'Edit', 'Manage'])
-    menu.find((item) => item.textContent === 'Edit')!.click()
+    const options = await type(input, 'zo')
+    const guestRow = options.find((option) => option.textContent?.includes('Zoe Park'))!
+    expect(guestRow.textContent).toContain('Guest')
+    expect(
+      options.find((option) => option.textContent?.includes('Leah Thomas'))!.textContent,
+    ).not.toContain('Guest')
+    clickRow(options, 'Zoe Park')
+    await vi.waitFor(() => expect(staged()).toEqual(['Maya Fernandes', 'Zoe Park']))
     await vi.waitFor(() =>
       expect(access().getAttribute('aria-label')).toBe('Access for people you add: Edit'),
     )
+    expect(menu().map((item) => item.textContent)).toEqual(['View', 'Comment', 'Edit'])
     ;[...document.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.trim() === 'Share')!
       .click()
@@ -266,8 +306,14 @@ describe('Share picker', () => {
     await vi.waitFor(() =>
       expect(share).toHaveBeenCalledWith(
         [
-          expect.objectContaining({ principal: 'maya@example.com', kind: 'user' }),
-          { principal: 'guest@acme.com', kind: 'email', label: 'guest@acme.com', name: null },
+          expect.objectContaining({ principal: 'u-maya', kind: 'user' }),
+          {
+            principal: 'guest@acme.com',
+            kind: 'email',
+            label: 'guest@acme.com',
+            name: null,
+            isGuest: false,
+          },
         ],
         20,
         true,

@@ -25,10 +25,14 @@
               size="2xl"
             />
             <MeetCameraOffIcon v-else-if="!videoAvailable" class="size-10 text-ink-gray-5" />
-            <NamePill :name="participantName || __('Meeting')" role="status">
-              <MicOff
+            <NamePill
+              class="absolute bottom-2 left-2 !max-w-[calc(100%-1rem)]"
+              :name="participantName || __('Meeting')"
+              role="status"
+            >
+              <span
                 v-if="!micOn"
-                class="size-3 shrink-0 -scale-x-100"
+                class="lucide-mic-off size-3 shrink-0 -scale-x-100"
                 :aria-label="__('Muted')"
               />
               <AudioIndicator
@@ -54,10 +58,14 @@
               class="h-full w-full object-cover"
             />
             <MeetAvatar v-else :image="secondAvatar" :label="secondAvatarLabel" size="2xl" />
-            <NamePill :name="secondName" role="status">
-              <MicOff
+            <NamePill
+              class="absolute bottom-2 left-2 !max-w-[calc(100%-1rem)]"
+              :name="secondName"
+              role="status"
+            >
+              <span
                 v-if="remoteMuted"
-                class="size-3 shrink-0 -scale-x-100"
+                class="lucide-mic-off size-3 shrink-0 -scale-x-100"
                 :aria-label="__('Muted')"
               />
               <AudioIndicator
@@ -84,7 +92,11 @@
             :class="{ 'blur-md': presentation.local }"
           />
           <LocalScreenShareCover v-if="presentation.local" show-copy video-already-blurred />
-          <NamePill :name="presentation.label" role="status" />
+          <NamePill
+            class="absolute bottom-2 left-2 !max-w-[calc(100%-1rem)]"
+            :name="presentation.label"
+            role="status"
+          />
         </div>
       </div>
       <div
@@ -141,12 +153,14 @@
 </template>
 
 <script setup lang="ts">
-import { MicOff } from 'lucide-vue-next'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useMeetingContext } from '../composables/useMeetingContext'
+import { useMeetingStage } from '../composables/useMeetingStage'
 import { automaticPictureInPicture } from '../data/mediaPreferences'
 import MeetCameraIcon from '../icons/MeetCameraIcon.vue'
 import MeetCameraOffIcon from '../icons/MeetCameraOffIcon.vue'
@@ -154,6 +168,7 @@ import MeetMicIcon from '../icons/MeetMicIcon.vue'
 import MeetMicOffIcon from '../icons/MeetMicOffIcon.vue'
 import MeetPhoneOffIcon from '../icons/MeetPhoneOffIcon.vue'
 import { isFirefoxDesktop } from '../utils/device'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { SFUMeetingManager } from '../utils/SFUMeetingManager'
 import AudioIndicator from './AudioIndicator.vue'
 import LocalScreenShareCover from './LocalScreenShareCover.vue'
@@ -179,8 +194,51 @@ const emit = defineEmits<{
   'toggle-camera': []
   leave: []
 }>()
-const context = useMeetingContext()!
-const manager = inject<Ref<SFUMeetingManager | null>>('sfuManager')
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+const context = useMeetingContext()
+const stage = useMeetingStage()
+const manager = inject<Ref<SFUMeetingManager | null>>('sfuManager', shallowRef(null))
+const currentParticipants = () =>
+  context?.participantStore.participants ?? stage?.participants.value ?? {}
+const currentActiveSpeakers = () =>
+  context?.participantStore.activeSpeakerIds ?? stage?.activeSpeakerIds.value ?? []
+const currentSelf = () => context?.currentUser?.currentUser.value ?? stage?.local.value
+const currentPinnedTiles = () =>
+  context?.gridLayout?.pinnedTiles.value ?? stage?.grid.pinnedTiles.value ?? []
+const currentScreenShares = () =>
+  context?.gridLayout?.displayScreenShares.value ?? stage?.grid.displayScreenShares.value ?? []
+const isLocalCameraOn = () => context?.mediaState.isCameraOn ?? stage?.cameraOn.value ?? false
+const getRemoteVideoTrack = (id: string) =>
+  manager?.value?.getRemoteVideoTrack(id) ?? stage?.tracks?.remoteVideo(id) ?? null
+const getRemoteAudioTrack = (id: string) =>
+  manager?.value?.getRemoteAudioTrack(id) ?? stage?.tracks?.remoteAudio(id) ?? null
+const getLocalVideoTrack = () => {
+  if (context) {
+    const localStream = context.mediaState.processedStream ?? context.mediaState.localStream
+    return localStream?.getVideoTracks().find((track) => track.readyState === 'live') ?? null
+  }
+  const track = stage?.tracks?.localVideo()
+  return track?.readyState === 'live' ? track : null
+}
+const getLocalAudioTrack = () =>
+  context
+    ? (context.mediaState.localStream?.getAudioTracks()[0] ?? null)
+    : (stage?.tracks?.localAudio() ?? null)
+const getScreenShareTrack = (share: {
+  source: 'local' | 'remote'
+  participantId: string
+  consumerId?: string
+}) => {
+  if (context) {
+    const source =
+      share.source === 'local'
+        ? context.mediaState.screenShareStream
+        : context.mediaState.screenShareStreams[share.participantId]
+    return source?.getVideoTracks().find((track) => track.readyState === 'live')
+  }
+  const track = stage?.tracks?.screenVideo(share)
+  return track?.readyState === 'live' ? track : undefined
+}
 // SAFETY: Document PiP is a browser extension to Window; the API is optional.
 const documentPip = (window as Window & { documentPictureInPicture?: DocumentPip })
   .documentPictureInPicture
@@ -207,7 +265,7 @@ function updateAudioStream(target: typeof selfAudio, track: MediaStreamTrack | n
 const remoteMuted = computed(
   () =>
     !!visibleRemoteId.value &&
-    context.participantStore.participants[visibleRemoteId.value]?.audio_enabled === false,
+    currentParticipants()[visibleRemoteId.value]?.audio_enabled === false,
 )
 const secondStream = shallowRef<MediaStream | null>(null)
 const participantName = ref('')
@@ -222,6 +280,7 @@ let generation = 0
 let timer: ReturnType<typeof setInterval> | undefined
 let errorTimer: ReturnType<typeof setTimeout> | undefined
 let actionRegistered = false
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 let demandManager: SFUMeetingManager | null = null
 const supported = computed(
   () =>
@@ -239,7 +298,7 @@ function setDocumentVideo(el: unknown) {
 }
 const speakerStartedAt = new Map<string, number>()
 watch(
-  () => [...context.participantStore.activeSpeakerIds],
+  () => [...currentActiveSpeakers()],
   (ids) => {
     const active = new Set(ids)
     for (const id of speakerStartedAt.keys()) {
@@ -255,31 +314,33 @@ watch(
 
 function refresh() {
   if (disposed || !props.active || !automaticPictureInPicture.value) return
-  const participants = context.participantStore.participants
-  const self = context.currentUser?.currentUser.value
-  const ids = [
-    ...new Set([...context.participantStore.activeSpeakerIds, ...Object.keys(participants)]),
-  ].filter((id) => participants[id] && id !== self?.user_id)
+  const participants = currentParticipants()
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  const self = currentSelf()
+  const activeSpeakers = currentActiveSpeakers()
+  const ids = [...new Set([...activeSpeakers, ...Object.keys(participants)])].filter(
+    (id) => participants[id] && id !== self?.user_id,
+  )
   let remoteTrack: MediaStreamTrack | null = null
   let remoteId: string | null = null
   for (const candidate of ids) {
     if (!participants[candidate]?.video_enabled) continue
-    const camera = manager?.value?.getRemoteVideoTrack(candidate)
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+    const camera = getRemoteVideoTrack(candidate)
     if (camera?.readyState !== 'live') continue
     remoteTrack = camera
     remoteId = candidate
     break
   }
-  const localStream = context.mediaState.processedStream ?? context.mediaState.localStream
-  const localTrack = context.mediaState.isCameraOn
-    ? (localStream?.getVideoTracks().find((track) => track.readyState === 'live') ?? null)
-    : null
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  const localTrack = isLocalCameraOn() ? getLocalVideoTrack() : null
   const documentMode = !!pipWindow.value
   const track = documentMode ? localTrack : (remoteTrack ?? localTrack)
-  const pins = context.gridLayout?.pinnedTiles.value ?? []
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  const pins = currentPinnedTiles()
   const pinnedParticipant = pins.find((pin) => pin.type === 'participant' && ids.includes(pin.id))
   const now = Date.now()
-  const stableSpeaker = context.participantStore.activeSpeakerIds.find((id) => {
+  const stableSpeaker = activeSpeakers.find((id) => {
     const startedAt = speakerStartedAt.get(id)
     return ids.includes(id) && startedAt !== undefined && now - startedAt >= 1000
   })
@@ -289,7 +350,8 @@ function refresh() {
     stableSpeaker ??
     (currentRemote && ids.includes(currentRemote) ? currentRemote : (remoteId ?? ids[0]))
   visibleRemoteId.value = documentMode ? (nextRemote ?? null) : null
-  const shares = documentMode ? (context.gridLayout?.displayScreenShares.value ?? []) : []
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  const shares = documentMode ? currentScreenShares() : []
   const pinnedShare = shares.find((share) =>
     pins.some((pin) => pin.type === 'screenshare' && pin.id === share.participantId),
   )
@@ -297,11 +359,8 @@ function refresh() {
   let presentationLabel = ''
   let localPresentation = false
   for (const share of new Set(pinnedShare ? [pinnedShare, ...shares] : shares)) {
-    const source =
-      share.source === 'local'
-        ? context.mediaState.screenShareStream
-        : context.mediaState.screenShareStreams[share.participantId]
-    presentationTrack = source?.getVideoTracks().find((track) => track.readyState === 'live')
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+    presentationTrack = getScreenShareTrack(share)
     if (!presentationTrack) continue
     localPresentation = share.source === 'local'
     presentationLabel =
@@ -324,18 +383,16 @@ function refresh() {
       : null
   }
   const secondId = visibleRemoteId.value
-  updateAudioStream(
-    selfAudio,
-    documentMode && props.micOn ? context.mediaState.localStream?.getAudioTracks()[0] : null,
-  )
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  updateAudioStream(selfAudio, documentMode && props.micOn ? getLocalAudioTrack() : null)
   updateAudioStream(
     remoteAudio,
-    secondId && !remoteMuted.value ? manager?.value?.getRemoteAudioTrack(secondId) : null,
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+    secondId && !remoteMuted.value ? getRemoteAudioTrack(secondId) : null,
   )
   const camera =
-    secondId && participants[secondId]?.video_enabled
-      ? manager?.value?.getRemoteVideoTrack(secondId)
-      : null
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+    secondId && participants[secondId]?.video_enabled ? getRemoteVideoTrack(secondId) : null
   const secondTrack = camera?.readyState === 'live' ? camera : null
   const secondary = secondId ? participants[secondId] : undefined
   primaryIsLocal.value = documentMode
@@ -367,13 +424,14 @@ function refresh() {
       }
     }
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  const activeDemand = documentMode || fallbackActive ? selectedParticipant : null
   const activeManager = manager?.value ?? null
   if (demandManager && demandManager !== activeManager)
     demandManager.setPictureInPictureParticipant(null)
   demandManager = activeManager
-  demandManager?.setPictureInPictureParticipant(
-    documentMode || fallbackActive ? selectedParticipant : null,
-  )
+  demandManager?.setPictureInPictureParticipant(activeDemand)
+  stage?.setPictureInPictureParticipant?.(activeDemand)
 }
 function release() {
   pipWindow.value = null
@@ -383,7 +441,9 @@ function release() {
   presentation.value = null
   visibleRemoteId.value = null
   fallbackActive = false
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   demandManager?.setPictureInPictureParticipant(null)
+  stage?.setPictureInPictureParticipant?.(null)
 }
 function close() {
   generation++

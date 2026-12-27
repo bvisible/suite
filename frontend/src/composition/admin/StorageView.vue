@@ -60,7 +60,7 @@
     <div v-if="report.data" class="w-full space-y-6 pb-10">
       <SiteStorageSummary :report="report.data" />
 
-      <template v-if="report.data.cloud">
+      <template v-if="report.data.has_combined_storage">
         <section v-if="attentionUsers.length" class="space-y-3" :aria-label="__('Storage alerts')">
           <h2 class="text-lg-medium text-ink-gray-9">{{ __('Needs attention') }}</h2>
           <div class="grid gap-3 lg:grid-cols-2">
@@ -211,14 +211,16 @@
                     {{ root.user ? ownerName(root.user) : __('Shared Drive') }}
                   </p>
                   <p v-if="root.user" class="truncate text-p-sm text-ink-gray-5 sm:hidden">
-                    {{ root.user }}
+                    {{ ownerEmail(root.user) }}
                   </p>
                 </div>
                 <Badge v-if="root.state !== 'Active'" :label="root.state" theme="gray" />
               </div>
             </ListCell>
             <ListCell class="max-sm:hidden">
-              <span class="truncate text-base text-ink-gray-6">{{ root.user ?? '' }}</span>
+              <span class="truncate text-base text-ink-gray-6">{{
+                root.user ? ownerEmail(root.user) : ''
+              }}</span>
             </ListCell>
             <ListCell>
               <span class="text-base text-ink-gray-7">{{ formatStorage(root.stored_bytes) }}</span>
@@ -237,7 +239,7 @@
                   icon="lucide-pencil"
                   :label="
                     root.user
-                      ? __('Edit storage limit for {0}', [root.user])
+                      ? __('Edit storage limit for {0}', [ownerEmail(root.user)])
                       : __('Edit storage limit for the shared Drive')
                   "
                   @click="editLocalQuota(root)"
@@ -334,11 +336,11 @@ import { api, useMutation, useQuery, type OutputOf } from '@/api'
 import { loadStorageLimitDialog } from '@/apps/mail'
 import { DashboardLayout, DashboardSkeletonText } from '@/platform/dashboard'
 import { LoadFailed } from '@/platform/load-failed'
+import { formatStorage, storageUsed } from '@/platform/storage-format'
 import { translate as __ } from '@/platform/translation'
 
 import SiteStorageSummary from './SiteStorageSummary.vue'
 import SiteStorageSummarySkeleton from './SiteStorageSummarySkeleton.vue'
-import { formatStorage, storageUsed } from './storageFormat'
 import StorageUsage from './StorageUsage.vue'
 
 type StorageUser = OutputOf<typeof api.suite.storage.get>['users'][number]
@@ -353,6 +355,10 @@ const saveLocalQuota = useMutation(api.drive.roots.setQuota, { silent: true })
 
 function ownerName(user: string) {
   return report.data?.users.find((entry) => entry.name === user)?.full_name || user
+}
+
+function ownerEmail(user: string) {
+  return report.data?.users.find((entry) => entry.name === user)?.email || user
 }
 
 const defaultStorageOpen = ref(false)

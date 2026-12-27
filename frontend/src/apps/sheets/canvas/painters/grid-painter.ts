@@ -1,5 +1,5 @@
 import { COL_HEADER_H, COLORS, ROW_HEADER_W } from '../constants.js'
-import type { Geometry } from '../geometry.js'
+import { visibleCols, visibleRows, type Geometry } from '../geometry.js'
 
 export interface GridPainter {
   drawGridLines(r0: number, c0: number, r1: number, c1: number, cssW: number, cssH: number): void
@@ -21,15 +21,15 @@ export function createGridPainter(
     ctx.strokeStyle = COLORS.gridLine
     ctx.lineWidth = 1
     ctx.beginPath()
-    for (let r = r0; r <= r1 + 1; r++) {
-      const y = (r <= r1 ? rowY(r) : rowY(r1) + rh(r1)) + 0.5
-      ctx.moveTo(ROW_HEADER_W, y)
-      ctx.lineTo(cssW, y)
+    const bottoms = visibleRows({ rowY, rh }, r0, r1).map((r) => rowY(r) + rh(r))
+    for (const y of [rowY(r0), ...bottoms]) {
+      ctx.moveTo(ROW_HEADER_W, y + 0.5)
+      ctx.lineTo(cssW, y + 0.5)
     }
-    for (let c = c0; c <= c1 + 1; c++) {
-      const x = (c <= c1 ? colX(c) : colX(c1) + cw(c1)) + 0.5
-      ctx.moveTo(x, COL_HEADER_H)
-      ctx.lineTo(x, cssH)
+    const rights = visibleCols({ colX, cw }, c0, c1).map((c) => colX(c) + cw(c))
+    for (const x of [colX(c0), ...rights]) {
+      ctx.moveTo(x + 0.5, COL_HEADER_H)
+      ctx.lineTo(x + 0.5, cssH)
     }
     ctx.stroke()
   }

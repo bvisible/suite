@@ -1,29 +1,39 @@
 <script setup lang="ts">
-import { Button, Icon, Select, TextInput, Tooltip, TooltipProvider } from 'frappe-ui'
+import { Button, LoadingIndicator, Select, TextInput, Tooltip, TooltipProvider } from 'frappe-ui'
 import {
-  AlignCenter,
-  AlignJustify,
-  AlignLeft,
-  AlignRight,
-  Bold,
-  ChevronDown,
-  ChevronUp,
-  Italic,
-  Minus,
-  Plus,
-  Redo2,
-  Underline,
-  Undo2,
-} from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  shallowReactive,
+  toRaw,
+  watch,
+} from 'vue'
 
+import { toast } from '@/platform/feedback'
 import { useTheme } from '@/platform/theme'
 import { translate as __ } from '@/platform/translation'
 
 import rotateCursorSvg from '../assets/rotate-cursor-white.svg?raw'
-import { textInk } from '../canvas/appearance'
+import { shapeStyle, textInk } from '../canvas/appearance'
 import {
+  createFollower,
+  detachUnless,
+  drawnLine,
+  isBindable,
+  remapBindings,
+  routeLine,
+  withBinding,
+  type BindableShape,
+} from '../canvas/binding'
+import { useDrawingDocument } from '../canvas/drawingDocument'
+import { placeLineEnd, type EndPlacement, type EndSnap } from '../canvas/end-snapping'
+import {
+  clampScale,
   dotInterval,
+  fitViewport,
   MAX_SCALE,
   MIN_SCALE,
   nextZoomStep,
@@ -36,6 +46,14 @@ import {
   type Viewport,
 } from '../canvas/geometry'
 import {
+  LABEL_PADDING,
+  labelLayout,
+  labelTextAlign,
+  labelTextWidth,
+  labelTextX,
+  shapeLabel,
+} from '../canvas/labels'
+import {
   applyLassoSelection,
   shapesIntersectingLasso,
   type LassoOperation,
@@ -47,7 +65,7 @@ import {
   type LineHandle,
 } from '../canvas/line-interactions'
 import { paletteColor } from '../canvas/palette'
-import { useDrawingPersistence } from '../canvas/persistence'
+import { createPeerEdits } from '../canvas/peerEdits'
 import {
   containsPoint,
   moveRectangle,
@@ -62,21 +80,24 @@ import {
   type Edge,
 } from '../canvas/rectangle-interactions'
 import {
+  closedLoop,
   copyFreeDraw,
   createId,
   diamondFromPoints,
   diamondPath,
   ellipseFromPoints,
   freeDrawPath,
-  isClosedFreeDraw,
+  isSameValue,
   lineControlPoint,
   lineFromPoints,
   linePath,
   linePointAt,
+  LOOP_CLOSE_DISTANCE,
   moveFreeDraw,
   rectangleFromPoints,
   type FreeDrawShape,
   type ImageShape,
+  type LineBinding,
   type LineShape,
   type RectangleShape,
   type TextAlign,
@@ -85,24 +106,40 @@ import {
 } from '../canvas/scene'
 import {
   bounds,
+  isDiamond,
+  isEllipse,
   isFreeDraw,
+  isImage,
   isLine,
-  parseScene,
+  isText,
   pointBounds,
+  readableScene,
+  shapeBounds,
   transformShape,
   type Shape,
 } from '../canvas/selection'
 import {
-  snapResizeHandlePoint,
-  snapShapeMove,
+  alignmentGuidesAt,
+  boundsFrom,
+  snapMove,
+  snapNewShape,
+  snapPoint,
+  snapReferences,
+  snapResize,
+  unionSnapBounds,
+  visualBounds,
   type AlignmentGuide,
+  type Bounds,
   type SpacingMarker,
 } from '../canvas/snapping'
 import { layoutText, TEXT_FONT_FAMILIES, TEXT_LINE_HEIGHT } from '../canvas/text-layout'
 import type { DrawingTool } from '../canvas/tools'
+import type { PeerDraft, PeerEditDraft } from '../collab/presence'
 import ArrowShape from './ArrowShape.vue'
 import CanvasMinimap from './CanvasMinimap.vue'
+import CanvasShapes from './CanvasShapes.vue'
 import LaserTrail from './LaserTrail.vue'
+import PeerPointers from './PeerPointers.vue'
 import ShapeColorPicker from './ShapeColorPicker.vue'
 import SnapGuides from './SnapGuides.vue'
 
@@ -145,19 +182,19 @@ function normalizeFontSize(fontSize: number) {
   return Number.isFinite(fontSize) ? Math.min(MAX_FONT_SIZE, Math.max(1, Math.round(fontSize))) : 16
 }
 const textAlignOptions = [
-  { value: 'left', label: __('Align left'), icon: AlignLeft },
-  { value: 'center', label: __('Align center'), icon: AlignCenter },
-  { value: 'right', label: __('Align right'), icon: AlignRight },
-  { value: 'justify', label: __('Justify'), icon: AlignJustify },
-] satisfies { value: TextAlign; label: string; icon: typeof AlignLeft }[]
+  { value: 'left', label: __('Align left'), icon: 'lucide-align-left' },
+  { value: 'center', label: __('Align center'), icon: 'lucide-align-center' },
+  { value: 'right', label: __('Align right'), icon: 'lucide-align-right' },
+  { value: 'justify', label: __('Justify'), icon: 'lucide-align-justify' },
+] satisfies { value: TextAlign; label: string; icon: string }[]
 
-const props = defineProps<{ activeTool: DrawingTool | null }>()
+const props = defineProps<{ activeTool: DrawingTool | null; phone?: boolean }>()
 const { resolvedMode } = useTheme()
 function displayColor(color?: string, usage: 'ink' | 'fill' = 'ink') {
   return paletteColor(color, resolvedMode.value === 'dark', usage)
 }
-const persistence = useDrawingPersistence()
-const { loadDrawing, queueSave, warnUnsaved, saveDrawing, drawingLoading, editable } = persistence
+const drawing = useDrawingDocument()
+const { loading: drawingLoading, editable, canUndo, canRedo, peers, followedView } = drawing
 const emit = defineEmits<{
   cancelTool: []
   rectangleCreated: []
@@ -171,6 +208,7 @@ const fileInput = ref<HTMLInputElement>()
 const laserTrail = ref<InstanceType<typeof LaserTrail>>()
 const eraserTrail = ref<InstanceType<typeof LaserTrail>>()
 let laserPointerId: number | undefined
+let laserSent: Point | undefined
 let cancellingGesture = false
 let shiftClickShape: Shape | undefined
 let duplicateOnDrag = false
@@ -187,12 +225,11 @@ const liveMessage = ref('Zoom 100%')
 const linkHover = ref<{ link: string; point: Point }>()
 const rectangles = ref<(RectangleShape | TextShape | ImageShape | FreeDrawShape)[]>([])
 const lines = ref<LineShape[]>([])
-const history: SceneSnapshot[] = [{ rectangles: [], lines: [] }]
-const historySelections: string[][] = [[]]
 const pendingRectangle = ref<RectangleShape>()
 const pendingLine = ref<LineShape>()
 const pendingText = ref<RectangleShape>()
 const pendingDraw = ref<FreeDrawShape>()
+const gestureEdit = ref<PeerEditDraft>()
 const erasedShapeIds = ref<string[]>([])
 const drawStyle = reactive<
   Pick<RectangleShape, 'stroke'> &
@@ -222,11 +259,15 @@ const isCurving = ref(false)
 const isMoveReady = ref(false)
 const isHoveringSelectedShape = ref(false)
 const alignmentGuides = ref<AlignmentGuide[]>([])
+const bindHighlights = ref<BindableShape[]>([])
+const endSnap = ref<EndSnap>()
+const follower = createFollower()
 const spacingMarkers = ref<SpacingMarker[]>([])
 const latestGesturePoint = ref<Point>()
 
 let resizeObserver: ResizeObserver | undefined
 let singlePointerStart: { point: Point; viewport: Viewport } | undefined
+let lastTap: { point: Point; time: number } | undefined
 let pinchStart: { distance: number; centroid: Point; viewport: Viewport } | undefined
 let announceTimer: number | undefined
 let viewportFrame: number | undefined
@@ -266,6 +307,80 @@ const armedTextStyle = reactive<
 const allShapes = computed(() =>
   [...lines.value, ...rectangles.value].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
 )
+const peerEdits = createPeerEdits()
+const peerEditTick = ref(0)
+let peerEditTimer: ReturnType<typeof setTimeout> | undefined
+function hearPeerEdits() {
+  if (peerEdits.hear(peers.value, allShapes.value, Date.now())) peerEditTick.value++
+  clearTimeout(peerEditTimer)
+  const expiry = peerEdits.nextExpiry()
+  peerEditTimer =
+    expiry === undefined ? undefined : setTimeout(hearPeerEdits, Math.max(0, expiry - Date.now()))
+}
+watch(peers, hearPeerEdits)
+const peerEditedShapes = computed(() => {
+  void peerEditTick.value
+  return peerEdits.shown(allShapes.value)
+})
+const shownShapes = computed(() => {
+  const edited = peerEditedShapes.value
+  return edited.size
+    ? allShapes.value.map((shape) => edited.get(shape.id) ?? shape)
+    : allShapes.value
+})
+const shownById = shallowReactive(new Map<string, Shape>())
+watch(
+  shownShapes,
+  (shapes) => {
+    const known = toRaw(shownById)
+    const ids = new Set<string>()
+    for (const shape of shapes) {
+      ids.add(shape.id)
+      const raw = toRaw(shape)
+      if (known.get(shape.id) !== raw) shownById.set(shape.id, raw)
+    }
+    for (const id of known.keys()) if (!ids.has(id)) shownById.delete(id)
+  },
+  { immediate: true, flush: 'sync' },
+)
+function shownShapeOf(id: string): BindableShape | undefined {
+  const shape = shownById.get(id)
+  return shape && isBindable(shape) ? shape : undefined
+}
+const DRAWN_MARGIN = 0.5
+const drawnShapes = computed<readonly { shape: Shape; index: number }[]>((previous) => {
+  const shapes = shownShapes.value
+  const drawn =
+    size.x <= 0 || size.y <= 0
+      ? shapes.map((shape, index) => ({ shape, index }))
+      : visibleShapes(shapes)
+  return previous?.length === drawn.length &&
+    drawn.every(
+      (entry, i) => entry.shape === previous[i]?.shape && entry.index === previous[i]?.index,
+    )
+    ? previous
+    : drawn
+})
+function visibleShapes(shapes: Shape[]) {
+  const margin = Math.max(size.x, size.y) * DRAWN_MARGIN
+  const topLeft = screenToWorld({ x: -margin, y: -margin }, viewport)
+  const bottomRight = screenToWorld({ x: size.x + margin, y: size.y + margin }, viewport)
+  const drawn: { shape: Shape; index: number }[] = []
+  shapes.forEach((shape, index) => {
+    const box = shapeBounds(shape)
+    if (
+      !box ||
+      (box.x <= bottomRight.x &&
+        box.x + box.width >= topLeft.x &&
+        box.y <= bottomRight.y &&
+        box.y + box.height >= topLeft.y)
+    )
+      drawn.push({ shape, index })
+  })
+  return drawn
+}
+const selectedIdSet = computed(() => new Set(selectedShapeIds.value))
+const erasedIdSet = computed(() => new Set(erasedShapeIds.value))
 const selectedShapes = computed(() =>
   allShapes.value.filter((s) => selectedShapeIds.value.includes(s.id)),
 )
@@ -419,15 +534,14 @@ const selectionCount = computed(() => selectedShapes.value.length)
 const combinedBounds = computed(() => bounds(selectedShapes.value))
 let creationLast: Point | undefined
 let rectangleGesture: { pointerId: number; start: Point } | undefined
-let lineGesture: { pointerId: number; start: Point } | undefined
+let lineGesture:
+  { pointerId: number; start: Point; last: Point; startBinding?: LineBinding } | undefined
 let drawPointerId: number | undefined
 let eraserPointerId: number | undefined
 let eraserLastPoint: Point | undefined
 let eraseOriginal: SceneSnapshot | undefined
 let textGesture: { pointerId: number; start: Point; end?: Point } | undefined
 let cropGesture: { pointerId: number; start: Point } | undefined
-let historyIndex = 0
-const historyVersion = ref(0)
 type SceneSnapshot = {
   rectangles: (RectangleShape | TextShape | ImageShape | FreeDrawShape)[]
   lines: LineShape[]
@@ -468,9 +582,10 @@ const LINE_HIT_RADIUS = 10
 const TEXT_DRAG_THRESHOLD = 6
 const AUTO_PAN_EDGE = 48
 const AUTO_PAN_SPEED = 12
-const LABEL_PADDING = 12
+const TAP_SLOP = 10
+const DOUBLE_TAP_SLOP = 30
+const DOUBLE_TAP_MS = 350
 const MIN_LABEL_FONT_SIZE = 12
-const MAX_HISTORY_ENTRIES = 100
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
 
@@ -561,16 +676,12 @@ const croppingImage = computed(() => {
   return shape && isImage(shape) ? shape : undefined
 })
 const hasMultipleSelection = computed(() => selectedShapeIds.value.length > 1)
-const canUndo = computed(() => {
-  void historyVersion.value
-  return historyIndex > 0
-})
-const canRedo = computed(() => {
-  void historyVersion.value
-  return historyIndex < history.length - 1
-})
+const multiSelectionBounds = computed(() =>
+  hasMultipleSelection.value ? (multiSelectionFrame.value ?? combinedBounds.value) : undefined,
+)
 const selectionFrame = computed<RectangleShape | undefined>(() => {
-  if (hasMultipleSelection.value && multiSelectionFrame.value) return multiSelectionFrame.value
+  if (hasMultipleSelection.value && multiSelectionFrame.value)
+    return selectionOutline(multiSelectionFrame.value)
   if (selectedLabel.value) return selectionOutline(labelSelectionBounds(selectedLabel.value))
   const rectangle = hasMultipleSelection.value ? combinedBounds.value : selectedRectangle.value
   if (!rectangle) return undefined
@@ -699,17 +810,6 @@ const isTextSelected = computed(() =>
     (selectedLabel.value || (selectedRectangle.value && isText(selectedRectangle.value))),
   ),
 )
-const textLayouts = computed(
-  () =>
-    new Map(
-      rectangles.value
-        .filter(isText)
-        .map((shape) => [
-          shape.id,
-          layoutText(shape.text, shape.width, shape.fontSize, shape.wrap, shape),
-        ]),
-    ),
-)
 const textEditorStyle = computed(() => {
   const editor = textEditor.value
   if (!editor) return undefined
@@ -747,6 +847,7 @@ const textEditorStyle = computed(() => {
   }
 })
 function navigateFromMinimap(point: Point) {
+  drawing.unfollow()
   const current = latestViewport()
   queueViewport({
     ...current,
@@ -801,6 +902,7 @@ function announceZoom() {
 }
 
 function setZoom(scale: number, point = center()) {
+  drawing.unfollow()
   queueViewport(zoomAt(latestViewport(), point, scale), true)
 }
 
@@ -816,10 +918,11 @@ function copyScene(
   scene: SceneSnapshot = { rectangles: rectangles.value, lines: lines.value },
 ): SceneSnapshot {
   return {
-    rectangles: scene.rectangles.map((rectangle) =>
-      isFreeDraw(rectangle) ? copyFreeDraw(rectangle) : { ...rectangle },
-    ),
-    lines: scene.lines.map((line) => ({
+    rectangles: scene.rectangles.map((shape) => {
+      const rectangle = toRaw(shape)
+      return isFreeDraw(rectangle) ? copyFreeDraw(rectangle) : { ...rectangle }
+    }),
+    lines: scene.lines.map(toRaw).map((line) => ({
       ...line,
       start: { ...line.start },
       end: { ...line.end },
@@ -828,65 +931,72 @@ function copyScene(
   }
 }
 
-function scenesMatch(left: SceneSnapshot, right: SceneSnapshot): boolean {
-  return JSON.stringify(left) === JSON.stringify(right)
+let nudgeRun: { key: string; timer: number } | undefined
+function endNudgeRun() {
+  if (nudgeRun) window.clearTimeout(nudgeRun.timer)
+  nudgeRun = undefined
 }
 
-function commitScene(previousSelection = selectedShapeIds.value) {
+function commitScene(continueStep = false) {
+  if (!continueStep) endNudgeRun()
+  followBindings()
   let order = Math.max(0, ...allShapes.value.map((s) => s.order ?? 0))
   for (const shape of allShapes.value) if (shape.order === undefined) shape.order = ++order
-  const next = copyScene()
-  if (scenesMatch(history[historyIndex], next)) return
-  const previousIds = new Set(
-    [...history[historyIndex]!.rectangles, ...history[historyIndex]!.lines].map((s) => s.id),
-  )
-  const surviving = previousSelection.filter((id) => previousIds.has(id))
-  if (surviving.length) historySelections[historyIndex] = surviving
-  historySelections.splice(historyIndex + 1)
-  historySelections.push([...selectedShapeIds.value])
-  history.splice(historyIndex + 1)
-  history.push(next)
-  if (history.length > MAX_HISTORY_ENTRIES) {
-    history.shift()
-    historySelections.shift()
-  }
-  historyIndex = history.length - 1
-  historyVersion.value += 1
-  queueSave(next)
+  drawing.commit(continueStep)
+  drawing.settle()
 }
 
-function restoreScene(index: number) {
-  const scene = copyScene(history[index])
-  rectangles.value = scene.rectangles
-  lines.value = scene.lines
-  const available = new Set([...scene.rectangles, ...scene.lines].map((s) => s.id))
-  const surviving = selectedShapeIds.value.filter((id) => available.has(id))
-  setSelection(
-    surviving.length
-      ? surviving
-      : (historySelections[index] ?? []).filter((id) => available.has(id)),
-  )
+function keepUnchanged<T extends Shape>(next: T[], current: T[]): T[] {
+  const byId = new Map(current.map((shape) => [shape.id, toRaw(shape)]))
+  return next.map((shape) => {
+    const kept = byId.get(shape.id)
+    return kept && isSameValue(kept, shape) ? kept : shape
+  })
+}
+
+function replaceScene(scene: SceneSnapshot) {
+  const replaced = copyScene(scene)
+  rectangles.value = keepUnchanged(replaced.rectangles, rectangles.value)
+  lines.value = keepUnchanged(replaced.lines, lines.value)
+  follower.reset(rectangles.value)
+}
+
+function followBindings() {
+  const followed = follower.follow(lines.value, rectangles.value)
+  if (followed) lines.value = followed
+}
+
+watch(rectangles, followBindings, { deep: 1, flush: 'pre' })
+
+function bindableById(id: string): BindableShape | undefined {
+  const shape = rectangles.value.find((candidate) => candidate.id === id)
+  return shape && isBindable(shape) ? shape : undefined
+}
+
+function showScene(scene: SceneSnapshot) {
+  replaceScene(scene)
+  const available = new Set(allShapes.value.map((s) => s.id))
+  if (selectedShapeIds.value.some((id) => !available.has(id)))
+    setSelection(selectedShapeIds.value.filter((id) => available.has(id)))
+  multiSelectionFrame.value = hasMultipleSelection.value
+    ? bounds(allShapes.value.filter((shape) => selectedShapeIds.value.includes(shape.id)))
+    : undefined
   hoveredSelectionHandle.value = undefined
   isHoveringSelectedShape.value = false
   isMoveReady.value = false
   clearSnapFeedback()
-  queueSave(scene)
 }
 
 function undoScene() {
+  endNudgeRun()
   cancelGesture()
-  if (historyIndex === 0) return
-  historyIndex -= 1
-  historyVersion.value += 1
-  restoreScene(historyIndex)
+  drawing.undo()
 }
 
 function redoScene() {
+  endNudgeRun()
   cancelGesture()
-  if (historyIndex === history.length - 1) return
-  historyIndex += 1
-  historyVersion.value += 1
-  restoreScene(historyIndex)
+  drawing.redo()
 }
 
 function deleteSelectedShape(): boolean {
@@ -899,11 +1009,10 @@ function deleteSelectedShape(): boolean {
 
 function deleteShapes(ids: string[]): boolean {
   if (!ids.length) return false
-  const previousSelection = [...selectedShapeIds.value]
   rectangles.value = rectangles.value.filter((shape) => !ids.includes(shape.id))
   lines.value = lines.value.filter((shape) => !ids.includes(shape.id))
   setSelection(selectedShapeIds.value.filter((id) => !ids.includes(id)))
-  commitScene(previousSelection.length ? previousSelection : ids)
+  commitScene()
   return true
 }
 
@@ -955,7 +1064,7 @@ function setSelection(ids: string[]) {
   selectedShapeIds.value = selected
   multiSelectionFrame.value =
     selected.length > 1
-      ? selectionOutline(bounds(allShapes.value.filter((shape) => selected.includes(shape.id)))!)
+      ? bounds(allShapes.value.filter((shape) => selected.includes(shape.id)))
       : undefined
   liveMessage.value = __('{0} objects selected', [selected.length])
 }
@@ -974,14 +1083,21 @@ function copySelectedShape(): boolean {
 function insertScene(scene: SceneSnapshot, offset = 10, commit = true) {
   const groups = new Map<string, string>()
   let order = Math.max(0, ...allShapes.value.map((shape) => shape.order ?? 0))
+  const ids = new Map(
+    [...scene.lines, ...scene.rectangles].map((shape) => [
+      shape.id,
+      createId(isLine(shape) ? 'line' : 'rectangle'),
+    ]),
+  )
   const clone = (shape: Shape): Shape => {
     const groupId = shape.groupId ? (groups.get(shape.groupId) ?? createId('group')) : undefined
     if (shape.groupId && groupId) groups.set(shape.groupId, groupId)
     const delta = { x: offset, y: offset }
+    const id = ids.get(shape.id)!
     if (isLine(shape))
-      return { ...moveLine(shape, delta), id: createId('line'), order: ++order, groupId }
+      return { ...remapBindings(moveLine(shape, delta), ids), id, order: ++order, groupId }
     const moved = isFreeDraw(shape) ? moveFreeDraw(shape, delta) : moveRectangle(shape, delta)
-    return { ...moved, id: createId('rectangle'), order: ++order, groupId }
+    return { ...moved, id, order: ++order, groupId }
   }
   const shapes = [...scene.lines, ...scene.rectangles]
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
@@ -990,6 +1106,21 @@ function insertScene(scene: SceneSnapshot, offset = 10, commit = true) {
   rectangles.value.push(...shapes.filter((s): s is RectangleShape => !isLine(s)))
   setSelection(shapes.map((s) => s.id))
   if (commit) commitScene()
+}
+async function pasteScene(scene: SceneSnapshot) {
+  const sources = scene.rectangles.flatMap((shape) => (isImage(shape) ? [shape.src] : []))
+  if (sources.length) {
+    const adopted = await drawing.adoptPictures(sources)
+    if (!editable.value) return
+    for (const shape of scene.rectangles) {
+      if (isImage(shape)) shape.src = adopted.get(shape.src) ?? shape.src
+    }
+    if (sources.some((source) => !adopted.has(source)))
+      toast.warning(
+        __('Some pictures could not be copied into this drawing, so others may not see them.'),
+      )
+  }
+  insertScene(scene)
 }
 function duplicateSelection(offset = 10, commit = true) {
   if (selectedShapeIds.value.length) insertScene(selectionScene(), offset, commit)
@@ -1048,7 +1179,7 @@ async function beginCrop() {
   if (!image) return
   if (!image.naturalWidth || !image.naturalHeight) {
     try {
-      const dimensions = await imageDimensions(image.src)
+      const dimensions = await imageDimensions(drawing.pictureUrl(image.src))
       image = { ...image, naturalWidth: dimensions.width, naturalHeight: dimensions.height }
       replaceRectangle(image)
     } catch {
@@ -1113,6 +1244,7 @@ function cancelCrop() {
   cropGesture = undefined
   cropFrame.value = undefined
   croppingImageId.value = undefined
+  drawing.settle()
 }
 function cropMaskPath(image: ImageShape, frame: RectangleShape) {
   const bounds = cropSourceBounds(image)
@@ -1120,12 +1252,29 @@ function cropMaskPath(image: ImageShape, frame: RectangleShape) {
 }
 async function insertImages(files: Iterable<File>, point = center()) {
   if (!editable.value) return
-  const imageFiles = [...files].filter(
+  const offered = [...files]
+  const imageFiles = offered.filter(
     (file) => IMAGE_TYPES.has(file.type) && file.size <= MAX_IMAGE_BYTES,
   )
   if (!imageFiles.length) {
-    liveMessage.value = __('Use a PNG, JPEG, GIF, or WebP image up to 10 MB.')
+    const message = __('Use a PNG, JPEG, GIF, or WebP image up to 10 MB.')
+    liveMessage.value = message
+    toast.error(message)
     return
+  }
+  const skipped = offered.length - imageFiles.length
+  if (skipped) {
+    const message =
+      skipped === 1
+        ? __('1 of {0} pictures was left out. Use PNG, JPEG, GIF, or WebP images up to 10 MB.', [
+            offered.length,
+          ])
+        : __('{0} of {1} pictures were left out. Use PNG, JPEG, GIF, or WebP images up to 10 MB.', [
+            skipped,
+            offered.length,
+          ])
+    liveMessage.value = message
+    toast.warning(message)
   }
   const start = screenToWorld(point, latestViewport())
   const added: ImageShape[] = []
@@ -1138,7 +1287,7 @@ async function insertImages(files: Iterable<File>, point = center()) {
       added.push({
         id: createId('image'),
         kind: 'image',
-        src: image.src,
+        src: await drawing.storePicture(file),
         naturalWidth: image.width,
         naturalHeight: image.height,
         x: start.x + index * 16,
@@ -1150,7 +1299,9 @@ async function insertImages(files: Iterable<File>, point = center()) {
         stroke: null,
       })
     } catch {
-      liveMessage.value = __('Could not add {0}.', [file.name])
+      const message = __('Could not add {0}.', [file.name])
+      liveMessage.value = message
+      toast.error(message)
     }
   }
   if (!added.length || !editable.value) return
@@ -1169,9 +1320,14 @@ async function flush() {
   finishTextEditor()
   cancelGesture()
   await nextTick()
-  await saveDrawing()
+  await drawing.flush()
 }
-defineExpose({ openImagePicker, flush })
+function commitNow() {
+  propertyToolbarInteracting.value = false
+  finishTextEditor()
+  cancelGesture()
+}
+defineExpose({ openImagePicker, flush, commitNow, stepZoom, resetZoom, fitAll })
 function onImageInput(event: Event) {
   const checkedEventTarget = event.target
   if (!(checkedEventTarget instanceof HTMLInputElement)) return
@@ -1192,7 +1348,7 @@ function onDrop(event: DragEvent) {
   void insertImages(files, localPoint(event))
 }
 function onClipboard(event: ClipboardEvent) {
-  if (!editable.value) return
+  if (!editable.value || !drawing.ownsKeyboard()) return
   if (drawingLoading.value || editableTarget(event.target)) return
   if (event.type === 'paste') {
     const imageFiles = [...(event.clipboardData?.items ?? [])]
@@ -1203,13 +1359,33 @@ function onClipboard(event: ClipboardEvent) {
       void insertImages(imageFiles)
       return
     }
+    const text = event.clipboardData?.getData('text/plain') ?? ''
+    let data: { format?: unknown; scene?: unknown } | null = null
     try {
-      const data = JSON.parse(event.clipboardData?.getData('text/plain') ?? '')
-      if (data.format !== 'draw') return
-      insertScene(parseScene(data.scene))
-      event.preventDefault()
+      data = JSON.parse(text)
     } catch {
-      liveMessage.value = __('Clipboard does not contain a valid Draw drawing.')
+      data = null
+    }
+    if (data?.format === 'draw') {
+      try {
+        const { scene, skipped } = readableScene(data.scene)
+        void pasteScene(scene)
+        event.preventDefault()
+        if (skipped.length)
+          toast.warning(
+            __(
+              "{0} of the copied shapes can't be read by this version of Draw, so they were left out.",
+              [skipped.length],
+            ),
+          )
+      } catch {
+        liveMessage.value = __('Clipboard does not contain a valid Draw drawing.')
+      }
+      return
+    }
+    if (text.trim()) {
+      event.preventDefault()
+      insertPlainText(text)
     }
   } else if (copySelectedShape()) {
     event.clipboardData?.setData('text/plain', JSON.stringify({ format: 'draw', scene: clipboard }))
@@ -1217,31 +1393,31 @@ function onClipboard(event: ClipboardEvent) {
     if (event.type === 'cut' && event.clipboardData) deleteSelectedShape()
   }
 }
+function insertPlainText(text: string) {
+  const at = screenToWorld(pointerOnScreen ?? center(), latestViewport())
+  const shape = textEditorShape({
+    kind: 'text',
+    shapeId: createId('text'),
+    text,
+    x: at.x,
+    y: at.y - 10,
+    width: 16,
+    height: 20,
+    fill: armedTextStyle.fill,
+    backgroundColor: armedTextStyle.backgroundColor,
+    fontSize: armedTextStyle.fontSize,
+    fontFamily: armedTextStyle.fontFamily,
+    wrap: false,
+  })
+  rectangles.value.push(shape)
+  setSelection([shape.id])
+  commitScene()
+  liveMessage.value = __('Text added')
+}
 function ungroupSelection() {
   for (const shape of selectedShapes.value) delete shape.groupId
   enteredGroup.value = undefined
   commitScene()
-}
-
-function shapeLabel(shape: Shape) {
-  return isLine(shape)
-    ? shape.kind === 'arrow'
-      ? 'Arrow'
-      : 'Line'
-    : isFreeDraw(shape)
-      ? 'Drawing'
-      : isImage(shape)
-        ? 'Image'
-        : isText(shape)
-          ? shape.text
-          : shape.label ||
-            (isDiamond(shape) ? 'Diamond' : isEllipse(shape) ? 'Ellipse' : 'Rectangle')
-}
-
-function textX(shape: TextShape): number {
-  if (shape.textAlign === 'center') return shape.x + shape.width / 2
-  if (shape.textAlign === 'right') return shape.x + shape.width
-  return shape.x
 }
 
 function cyclePropertyTextAlign() {
@@ -1254,32 +1430,71 @@ function cyclePropertyTextAlign() {
   })
 }
 
+function shiftLockedAxis(delta: Point): 'x' | 'y' | undefined {
+  if (!isShiftPressed.value) return undefined
+  return Math.abs(delta.x) >= Math.abs(delta.y) ? 'y' : 'x'
+}
+
 function constrainDelta(delta: Point): Point {
-  return isShiftPressed.value
-    ? Math.abs(delta.x) >= Math.abs(delta.y)
-      ? { x: delta.x, y: 0 }
-      : { x: 0, y: delta.y }
-    : delta
+  const locked = shiftLockedAxis(delta)
+  if (locked === 'y') return { x: delta.x, y: 0 }
+  if (locked === 'x') return { x: 0, y: delta.y }
+  return delta
+}
+
+function movingSnapBounds(scene: SceneSnapshot, delta: Point): Bounds | undefined {
+  return unionSnapBounds(
+    [...scene.rectangles, ...scene.lines].filter((shape) => selectedIdSet.value.has(shape.id)),
+    delta,
+  )
 }
 
 function moveSelectedShape(x: number, y: number): boolean {
   if (!selectedShapeIds.value.length) return false
+  const key = selectedShapeIds.value.join(',')
+  const continuing = nudgeRun?.key === key
   moveSelectedShapes(copyScene(), { x, y })
-  commitScene()
+  commitScene(continuing)
+  endNudgeRun()
+  nudgeRun = { key, timer: window.setTimeout(endNudgeRun, 1000) }
   return true
 }
 
 function moveSelectedShapes(scene: SceneSnapshot, delta: Point) {
+  const selected = selectedIdSet.value
   rectangles.value = rectangles.value.map((shape) => {
+    if (!selected.has(shape.id)) return shape
     const original = scene.rectangles.find((candidate) => candidate.id === shape.id)
-    if (!original || !selectedShapeIds.value.includes(shape.id)) return shape
+    if (!original) return shape
     const moved = moveRectangle(original, delta)
     return isFreeDraw(original) ? moveFreeDraw(original, delta) : moved
   })
   lines.value = lines.value.map((shape) => {
+    if (!selected.has(shape.id)) return shape
     const original = scene.lines.find((candidate) => candidate.id === shape.id)
-    return original && selectedShapeIds.value.includes(shape.id) ? moveLine(original, delta) : shape
+    return original
+      ? reattachMovedEnds(
+          detachUnless(moveLine(original, delta), (id) => selected.has(id)),
+          original,
+        )
+      : shape
   })
+}
+
+function reattachMovedEnds(line: LineShape, original: LineShape): LineShape {
+  if (modifiers.bypass) return line
+  let attached = line
+  for (const [kind, end] of [
+    ['start', 'startBinding'],
+    ['end', 'endBinding'],
+  ] as const) {
+    if (attached[end] || !original[end]) continue
+    const placed = placeLineEnd(allShapes.value, attached[kind], latestViewport().scale, {
+      excluded: [...selectedIdSet.value],
+    })
+    if (placed.binding) attached = withBinding(attached, end, placed.binding)
+  }
+  return attached === line ? line : routeLine(attached, bindableById)
 }
 
 function localPoint(event: MouseEvent | WheelEvent | DragEvent): Point {
@@ -1376,9 +1591,11 @@ function cancelLasso() {
   const pointerId = lassoGesture?.pointerId
   lassoGesture = undefined
   lassoOutline.value = []
-  if (pointerId === undefined) return
-  pointers.delete(pointerId)
-  releasePointer(pointerId)
+  if (pointerId !== undefined) {
+    pointers.delete(pointerId)
+    releasePointer(pointerId)
+  }
+  drawing.settle()
 }
 
 function polygonArea(points: Point[]): number {
@@ -1421,6 +1638,63 @@ function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
+function noteViewerTap(event: PointerEvent, start: Point | undefined, wasPinching: boolean) {
+  const point = localPoint(event)
+  const isTap =
+    !wasPinching &&
+    event.type === 'pointerup' &&
+    event.pointerType === 'touch' &&
+    !!start &&
+    distance(point, start) <= TAP_SLOP
+  const previous = lastTap
+  lastTap = isTap ? { point, time: event.timeStamp } : undefined
+  if (!isTap || !previous) return
+  if (
+    event.timeStamp - previous.time > DOUBLE_TAP_MS ||
+    distance(point, previous.point) > DOUBLE_TAP_SLOP
+  )
+    return
+  lastTap = undefined
+  fitAll()
+}
+
+function fitDrawing(announce = false): boolean {
+  const box = bounds(allShapes.value)
+  if (!box || size.x <= 0 || size.y <= 0) return false
+  queueViewport(fitViewport(box, size), announce)
+  return true
+}
+
+const shown = ref(false)
+
+function fitAll() {
+  drawing.unfollow()
+  fitDrawing(true)
+}
+
+const stopFitOnOpen = watch(
+  () => !drawingLoading.value && size.x > 0 && size.y > 0,
+  (ready) => {
+    if (!ready) return
+    stopFitOnOpen()
+    const box = bounds(allShapes.value)
+    if (box && !followedView.value) applyViewport(fitViewport(box, size))
+    shown.value = true
+  },
+)
+
+const showsEmptyHint = computed(
+  () =>
+    shown.value &&
+    editable.value &&
+    !allShapes.value.length &&
+    !pendingRectangle.value &&
+    !pendingLine.value &&
+    !pendingText.value &&
+    !pendingDraw.value &&
+    !textEditor.value,
+)
+
 function centroid(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
 }
@@ -1432,6 +1706,7 @@ function beginPinch() {
   if (nextDistance <= 0) return
   laserPointerId = undefined
   laserTrail.value?.clear()
+  drawing.laser(null)
   singlePointerStart = undefined
   isPanning.value = true
   pinchStart = {
@@ -1476,6 +1751,7 @@ function beginText(event: PointerEvent, point: Point) {
     return
   }
   clearSelection()
+  modifiers.bypass = event.ctrlKey || event.metaKey
   textGesture = { pointerId: event.pointerId, start }
   root.value?.setPointerCapture(event.pointerId)
   event.preventDefault()
@@ -1487,10 +1763,26 @@ function updateText(event: PointerEvent) {
   textGesture.end = end
   if (distance(textGesture.start, end) * latestViewport().scale < 4) {
     pendingText.value = undefined
+    clearShapeSnapFeedback()
     return
   }
-  const draft = rectangleFromPoints(textGesture.start, end, 'pending-text')
+  const references = modifiers.bypass ? [] : snapTargets([])
+  const anchor = references.length
+    ? snapPoint(textGesture.start, references, viewport.scale).point
+    : textGesture.start
+  const snapped = references.length
+    ? snapNewShape(anchor, end, references, viewport.scale, {
+        square: false,
+        fromCenter: false,
+        shape: rectangleFromPoints(anchor, anchor, 'pending-text'),
+      })
+    : { start: anchor, end }
+  const draft = rectangleFromPoints(snapped.start, snapped.end, 'pending-text')
   pendingText.value = { ...draft, width: Math.max(24, draft.width), height: 20 }
+  alignmentGuides.value = references.length
+    ? alignmentGuidesAt(visualBounds(pendingText.value), references)
+    : []
+  spacingMarkers.value = []
 }
 
 function finishText(event: PointerEvent) {
@@ -1515,6 +1807,7 @@ function finishText(event: PointerEvent) {
   })
   pendingText.value = undefined
   textGesture = undefined
+  clearSnapFeedback()
   releasePointer(event.pointerId)
   emit('cancelTool')
   return true
@@ -1681,7 +1974,9 @@ function finishTextEditor(event?: FocusEvent) {
       rectangles.value = rectangles.value.filter((shape) => shape.id !== editor.shapeId)
       clearSelection()
       commitScene()
+      return
     }
+    drawing.settle()
     return
   }
   if (editor.kind === 'label' && editor.shapeId) {
@@ -1738,15 +2033,115 @@ function sceneWithTextDraft() {
   if (editor.text.trim()) scene.rectangles.push(textEditorShape(editor))
   return scene
 }
+watch(textEditor, (editor) => {
+  if (!editor) drawing.settle()
+})
+watch(selectedShapeIds, (ids) => drawing.select(ids))
+watch(isPanning, (panning) => {
+  if (panning) drawing.unfollow()
+})
+watch([() => viewport.translationX, () => viewport.translationY, () => viewport.scale], () => {
+  if (pointerOnScreen) drawing.pointAt(screenToWorld(pointerOnScreen, viewport))
+})
 watch(
-  textEditor,
-  (editor) => {
-    if (!editable.value) return
-    if (editor) persistence.retainScene(sceneWithTextDraft(), true)
-    else if (persistence.dirty.value) queueSave(copyScene())
+  [() => viewport.translationX, () => viewport.translationY, () => viewport.scale, size],
+  () => {
+    if (!size.x || !size.y) return
+    drawing.showView({ ...screenToWorld(center(), viewport), scale: viewport.scale })
   },
-  { deep: true },
 )
+watch(
+  [followedView, () => size.x, () => size.y],
+  ([view]) => {
+    if (!view || !size.x || !size.y) return
+    const scale = clampScale(view.scale)
+    queueViewport({
+      scale,
+      translationX: size.x / 2 - view.x * scale,
+      translationY: size.y / 2 - view.y * scale,
+    })
+  },
+  { immediate: true },
+)
+
+function activePeerDraft(): PeerDraft | null {
+  if (gestureEdit.value) return gestureEdit.value
+  const rectangle = pendingRectangle.value
+  if (rectangle) {
+    return {
+      kind: isDiamond(rectangle) ? 'diamond' : isEllipse(rectangle) ? 'ellipse' : 'rectangle',
+      x: rectangle.x,
+      y: rectangle.y,
+      width: rectangle.width,
+      height: rectangle.height,
+      cornerRadius: rectangle.cornerRadius,
+    }
+  }
+  const line = pendingLine.value
+  if (line) return { kind: line.kind, start: line.start, end: line.end }
+  const stroke = pendingDraw.value
+  if (stroke?.points.length) {
+    return {
+      kind: 'freedraw',
+      id: stroke.id,
+      points: stroke.points,
+      strokeWidth: stroke.strokeWidth,
+      stroke: stroke.stroke,
+      strokeStyle: stroke.strokeStyle,
+      opacity: stroke.opacity,
+      fill: stroke.fill,
+    }
+  }
+  return null
+}
+
+watch(
+  [pendingRectangle, pendingLine, () => pendingDraw.value?.points.length ?? 0, gestureEdit],
+  () => drawing.preview(activePeerDraft()),
+)
+
+function shareGestureEdit() {
+  gestureEdit.value = currentGestureEdit()
+}
+
+function currentGestureEdit(): PeerEditDraft | undefined {
+  const ids = selectedShapeIds.value
+  const gesture = selectionGesture ?? lineSelectionGesture
+  if (!gesture || !ids.length) return undefined
+  if (gesture.kind === 'move') {
+    const delta = movedSince(gesture.originalScene, new Set(ids))
+    if (!delta || (!delta.x && !delta.y)) return undefined
+    return { kind: 'move', dx: delta.x, dy: delta.y, count: ids.length }
+  }
+  if (selectionGesture?.kind !== 'resize' && selectionGesture?.kind !== 'rotate') return undefined
+  const shape = ids.length === 1 ? bindableById(ids[0]!) : undefined
+  if (!shape || isText(shape)) return undefined
+  const { id, x, y, width, height, rotation } = shape
+  const before = selectionGesture.original
+  if (
+    before.x === x &&
+    before.y === y &&
+    before.width === width &&
+    before.height === height &&
+    before.rotation === rotation
+  )
+    return undefined
+  return { kind: 'reshape', id, x, y, width, height, rotation }
+}
+
+function movedSince(scene: SceneSnapshot, ids: ReadonlySet<string>): Point | undefined {
+  for (const shape of rectangles.value) {
+    if (!ids.has(shape.id)) continue
+    const before = scene.rectangles.find((candidate) => candidate.id === shape.id)
+    if (before) return { x: shape.x - before.x, y: shape.y - before.y }
+  }
+  for (const line of lines.value) {
+    if (!ids.has(line.id)) continue
+    const before = scene.lines.find((candidate) => candidate.id === line.id)
+    if (before) return { x: line.start.x - before.start.x, y: line.start.y - before.start.y }
+  }
+  return undefined
+}
 
 function beginPropertyToolbarInteraction() {
   propertyToolbarInteracting.value = true
@@ -1826,10 +2221,14 @@ function updateLabel(id: string, label: string | undefined) {
 }
 
 function beginRectangle(event: PointerEvent, point: Point) {
-  const start = screenToWorld(point, latestViewport())
-  rectangleGesture = { pointerId: event.pointerId, start }
-  creationLast = start
+  const pressed = screenToWorld(point, latestViewport())
   modifiers.alt = event.altKey
+  modifiers.bypass = event.ctrlKey || event.metaKey
+  const start = modifiers.bypass
+    ? pressed
+    : snapPoint(pressed, snapTargets([]), viewport.scale).point
+  rectangleGesture = { pointerId: event.pointerId, start }
+  creationLast = pressed
   latestGesturePoint.value = point
   pendingRectangle.value = shapeFromPoints(start, start, 'pending')
   root.value?.setPointerCapture(event.pointerId)
@@ -1844,15 +2243,19 @@ function updateRectangle(point: Point) {
     rectangleGesture.start.y += end.y - creationLast.y
   }
   creationLast = end
-  pendingRectangle.value = shapeFromPoints(
-    rectangleGesture.start,
-    screenToWorld(point, latestViewport()),
-    'pending',
-    isShiftPressed.value,
-  )
+  const references = modifiers.bypass ? [] : snapTargets([])
+  const square = isShiftPressed.value
+  const snapped = references.length
+    ? snapNewShape(rectangleGesture.start, end, references, viewport.scale, {
+        square,
+        fromCenter: modifiers.alt,
+        shape: shapeFromPoints(rectangleGesture.start, rectangleGesture.start, 'pending'),
+      })
+    : { start: rectangleGesture.start, end }
+  pendingRectangle.value = shapeFromPoints(snapped.start, snapped.end, 'pending', square)
   if (modifiers.alt && pendingRectangle.value) {
     const p = pendingRectangle.value,
-      c = rectangleGesture.start
+      c = snapped.start
     pendingRectangle.value = {
       ...p,
       x: c.x - p.width,
@@ -1861,6 +2264,8 @@ function updateRectangle(point: Point) {
       height: p.height * 2,
     }
   }
+  alignmentGuides.value = alignmentGuidesAt(visualBounds(pendingRectangle.value), references)
+  spacingMarkers.value = []
 }
 
 function finishRectangle(event: PointerEvent) {
@@ -1881,8 +2286,10 @@ function finishRectangle(event: PointerEvent) {
     else emit('rectangleCreated')
   }
   pendingRectangle.value = undefined
+  drawing.preview(null)
   rectangleGesture = undefined
   latestGesturePoint.value = undefined
+  clearSnapFeedback()
   releasePointer(event.pointerId)
   return true
 }
@@ -1892,10 +2299,16 @@ function lineToolKind(): LineShape['kind'] {
 }
 
 function beginLine(event: PointerEvent, point: Point) {
-  const start = screenToWorld(point, latestViewport())
-  lineGesture = { pointerId: event.pointerId, start }
-  creationLast = start
+  const pressed = screenToWorld(point, latestViewport())
   modifiers.alt = event.altKey
+  modifiers.bypass = event.ctrlKey || event.metaKey
+  const placed = modifiers.alt ? { point: pressed } : placeEnd(pressed)
+  const start = { ...placed.point }
+  lineGesture = { pointerId: event.pointerId, start, last: start, startBinding: placed.binding }
+  creationLast = pressed
+  const startShape = lineStartShape()
+  bindHighlights.value = startShape ? [startShape] : []
+  showEndFeedback(placed)
   latestGesturePoint.value = point
   pendingLine.value = lineFromPoints(start, start, 'pending', false, lineToolKind())
   root.value?.setPointerCapture(event.pointerId)
@@ -1904,30 +2317,80 @@ function beginLine(event: PointerEvent, point: Point) {
 
 function updateLine(point: Point) {
   if (!lineGesture) return
-  const end = screenToWorld(point, latestViewport())
+  const pointer = screenToWorld(point, latestViewport())
   if (isSpacePressed.value && creationLast) {
-    lineGesture.start.x += end.x - creationLast.x
-    lineGesture.start.y += end.y - creationLast.y
+    lineGesture.start.x += pointer.x - creationLast.x
+    lineGesture.start.y += pointer.y - creationLast.y
   }
-  creationLast = end
-  pendingLine.value = lineFromPoints(
-    lineGesture.start,
-    screenToWorld(point, latestViewport()),
-    'pending',
-    isShiftPressed.value,
-    lineToolKind(),
-  )
-  if (modifiers.alt && pendingLine.value)
+  creationLast = pointer
+  const startShape = lineStartShape()
+  const straight = isShiftPressed.value
+  const from =
+    straight && startShape
+      ? routeLine(
+          withBinding(
+            lineFromPoints(lineGesture.start, pointer, 'pending', false, lineToolKind()),
+            'startBinding',
+            lineGesture.startBinding,
+          ),
+          bindableById,
+        ).start
+      : lineGesture.start
+  const aimed = lineFromPoints(from, pointer, 'pending', straight, lineToolKind())
+  const placed = modifiers.alt
+    ? { point: aimed.end }
+    : placeEnd(aimed.end, { excluded: startShape ? [startShape.id] : [], straight, from })
+  pendingLine.value = { ...aimed, end: { ...placed.point } }
+  if (modifiers.alt)
     pendingLine.value.start = {
       x: 2 * lineGesture.start.x - pendingLine.value.end.x,
       y: 2 * lineGesture.start.y - pendingLine.value.end.y,
     }
+  lineGesture.last = pointer
+  const line = withBinding(
+    withBinding(pendingLine.value, 'startBinding', startShape && lineGesture.startBinding),
+    'endBinding',
+    placed.binding,
+  )
+  pendingLine.value = routeLine(line, bindableById)
+  const endShape = placed.binding && bindableById(placed.binding.id)
+  bindHighlights.value = [startShape, endShape].filter((shape) => shape !== undefined)
+  showEndFeedback(placed)
+}
+
+function placeEnd(
+  pointer: Point,
+  options: { excluded?: string[]; straight?: boolean; from?: Point; notAlignedTo?: string[] } = {},
+): EndPlacement {
+  if (modifiers.bypass) return { point: pointer }
+  return placeLineEnd(allShapes.value, pointer, latestViewport().scale, {
+    excluded: options.excluded,
+    straight: options.straight,
+    from: options.from,
+    references: snapTargets(options.notAlignedTo ?? []),
+  })
+}
+
+function showEndFeedback(placed: EndPlacement) {
+  endSnap.value = placed.snap
+  alignmentGuides.value = placed.guides ?? []
+  spacingMarkers.value = []
+}
+
+function lineStartShape(): BindableShape | undefined {
+  const target = lineGesture?.startBinding?.id
+  if (!target || modifiers.alt || modifiers.bypass) return undefined
+  return bindableById(target)
 }
 
 function finishLine(event: PointerEvent) {
   if (!lineGesture || lineGesture.pointerId !== event.pointerId) return false
   const line = pendingLine.value
-  if (line && distance(line.start, line.end) > 0) {
+  if (
+    line &&
+    distance(line.start, line.end) > 0 &&
+    distance(lineGesture.start, lineGesture.last) > 0
+  ) {
     const committed = { ...line, id: createId(line.kind) }
     lines.value.push(committed)
     selectShape(committed)
@@ -1935,6 +2398,7 @@ function finishLine(event: PointerEvent) {
     emit('lineCreated')
   }
   pendingLine.value = undefined
+  drawing.preview(null)
   lineGesture = undefined
   latestGesturePoint.value = undefined
   clearSnapFeedback()
@@ -1949,8 +2413,9 @@ function startSelection(event: PointerEvent, point: Point) {
   const worldPoint = screenToWorld(point, latestViewport())
   const handle = selectionHandleAt(point)
   const rectangleHandle = handle === 'line-curve' ? undefined : handle
-  const rectangle =
-    hasMultipleSelection.value || selectedLabel.value
+  const rectangle = hasMultipleSelection.value
+    ? multiSelectionBounds.value
+    : selectedLabel.value
       ? selectionFrame.value
       : selectedRectangle.value
   const line = selectedLine.value
@@ -2029,7 +2494,7 @@ function startSelection(event: PointerEvent, point: Point) {
         pointerId: event.pointerId,
         kind: 'move',
         start: worldPoint,
-        original: { ...(hasMultipleSelection.value ? selectionFrame.value! : hit) },
+        original: { ...(hasMultipleSelection.value ? multiSelectionBounds.value! : hit) },
         originalScene: copyScene(),
       }
     } else {
@@ -2042,7 +2507,7 @@ function startSelection(event: PointerEvent, point: Point) {
           pointerId: event.pointerId,
           kind: 'move',
           start: worldPoint,
-          original: { ...selectionFrame.value },
+          original: { ...multiSelectionBounds.value! },
           originalScene: copyScene(),
         }
       } else {
@@ -2070,12 +2535,16 @@ function startSelection(event: PointerEvent, point: Point) {
     }
   }
 
-  if (hasMultipleSelection.value && lineSelectionGesture?.kind === 'move' && selectionFrame.value) {
+  if (
+    hasMultipleSelection.value &&
+    lineSelectionGesture?.kind === 'move' &&
+    multiSelectionBounds.value
+  ) {
     selectionGesture = {
       pointerId: event.pointerId,
       kind: 'move',
       start: worldPoint,
-      original: { ...selectionFrame.value },
+      original: { ...multiSelectionBounds.value },
       originalScene: copyScene(),
     }
     lineSelectionGesture = undefined
@@ -2089,6 +2558,11 @@ function startSelection(event: PointerEvent, point: Point) {
 }
 
 function updateSelection(point: Point, constrainProportions = isShiftPressed.value) {
+  applySelectionUpdate(point, constrainProportions)
+  shareGestureEdit()
+}
+
+function applySelectionUpdate(point: Point, constrainProportions: boolean) {
   const gesture = selectionGesture ?? lineSelectionGesture
   if (gesture?.kind === 'move') {
     if (distance(screenToWorld(point, latestViewport()), gesture.start) * viewport.scale < 3) return
@@ -2126,34 +2600,36 @@ function updateSelection(point: Point, constrainProportions = isShiftPressed.val
     selectionGesture.handle &&
     isCorner(selectionGesture.handle),
   )
-  const moved = moveRectangle(
-    original,
-    constrainDelta({
-      x: pointer.x - selectionGesture.start.x,
-      y: pointer.y - selectionGesture.start.y,
-    }),
-  )
+  const dragged = {
+    x: pointer.x - selectionGesture.start.x,
+    y: pointer.y - selectionGesture.start.y,
+  }
+  const delta = constrainDelta(dragged)
+  const moved = moveRectangle(original, delta)
+  const lockedAxis = shiftLockedAxis(dragged)
   const moveSnap =
-    selectionGesture.kind === 'move' && !modifiers.bypass && !isShiftPressed.value
-      ? snapShapeMove(
-          moved,
-          rectangles.value.filter((s) => !selectedShapeIds.value.includes(s.id)),
+    selectionGesture.kind === 'move' && !modifiers.bypass
+      ? snapMove(
+          (hasMultipleSelection.value && movingSnapBounds(selectionGesture.originalScene, delta)) ||
+            visualBounds(moved),
+          snapTargets(),
           viewport.scale,
+          { x: lockedAxis !== 'x', y: lockedAxis !== 'y' },
         )
       : undefined
   const resizeSnap =
     selectionGesture.kind === 'resize' &&
     selectionGesture.handle &&
-    !constrainProportions &&
-    !textCornerResize &&
+    !(textCornerResize && !isText(original)) &&
     !modifiers.bypass &&
     !modifiers.alt
-      ? snapResizeHandlePoint(
-          resizePointer(pointer),
+      ? snapResize(
           original,
           selectionGesture.handle,
-          rectangles.value.filter((s) => !selectedShapeIds.value.includes(s.id)),
+          resizePointer(pointer),
+          snapTargets(),
           viewport.scale,
+          constrainProportions || textCornerResize,
         )
       : undefined
   if (moveSnap) {
@@ -2167,7 +2643,9 @@ function updateSelection(point: Point, constrainProportions = isShiftPressed.val
   }
   let next =
     selectionGesture.kind === 'move'
-      ? (moveSnap?.shape ?? moved)
+      ? moveSnap
+        ? moveRectangle(moved, moveSnap.delta)
+        : moved
       : selectionGesture.kind === 'resize' && selectionGesture.handle
         ? isCorner(selectionGesture.handle)
           ? resizeFromCorner(
@@ -2209,7 +2687,8 @@ function updateSelection(point: Point, constrainProportions = isShiftPressed.val
     for (const shape of [...source.rectangles, ...source.lines]) {
       if (!selectedShapeIds.value.includes(shape.id)) continue
       const transformed = transformShape(shape, original, next)
-      if (isLine(transformed)) replaceLine(transformed)
+      if (isLine(transformed))
+        replaceLine(detachUnless(transformed, (id) => selectedShapeIds.value.includes(id)))
       else replaceRectangle(transformed)
     }
     return
@@ -2235,17 +2714,26 @@ function updateLineSelection(point: Point) {
   const { original } = lineSelectionGesture
   const { kind } = lineSelectionGesture
   if (kind === 'move') {
-    clearSnapFeedback()
-    const moved = moveLine(
-      original,
-      constrainDelta({
-        x: pointer.x - lineSelectionGesture.start.x,
-        y: pointer.y - lineSelectionGesture.start.y,
-      }),
-    )
-    moveSelectedShapes(lineSelectionGesture.originalScene, {
-      x: moved.start.x - original.start.x,
-      y: moved.start.y - original.start.y,
+    const dragged = {
+      x: pointer.x - lineSelectionGesture.start.x,
+      y: pointer.y - lineSelectionGesture.start.y,
+    }
+    const delta = constrainDelta(dragged)
+    const lockedAxis = shiftLockedAxis(dragged)
+    const { originalScene } = lineSelectionGesture
+    const moving = movingSnapBounds(originalScene, delta)
+    const snap =
+      moving && !modifiers.bypass
+        ? snapMove(moving, snapTargets(), latestViewport().scale, {
+            x: lockedAxis !== 'x',
+            y: lockedAxis !== 'y',
+          })
+        : undefined
+    alignmentGuides.value = snap?.alignmentGuides ?? []
+    spacingMarkers.value = snap?.spacingMarkers ?? []
+    moveSelectedShapes(originalScene, {
+      x: delta.x + (snap?.delta.x ?? 0),
+      y: delta.y + (snap?.delta.y ?? 0),
     })
     return
   }
@@ -2261,7 +2749,21 @@ function updateLineSelection(point: Point) {
     return
   }
 
-  replaceLine(rotateLineEndpoint(original, kind, pointer, isShiftPressed.value))
+  const end = kind === 'start' ? 'startBinding' : 'endBinding'
+  const other = kind === 'start' ? original.endBinding : original.startBinding
+  const straight = isShiftPressed.value
+  const turned = rotateLineEndpoint(original, kind, pointer, straight)
+  const placed = placeEnd(turned[kind], {
+    excluded: [original.id, ...(other ? [other.id] : [])],
+    straight,
+    from: turned[kind === 'start' ? 'end' : 'start'],
+    notAlignedTo: [original.id],
+  })
+  const moved = { ...turned, [kind]: { ...placed.point } }
+  replaceLine(routeLine(withBinding(moved, end, placed.binding), bindableById))
+  const target = placed.binding && bindableById(placed.binding.id)
+  bindHighlights.value = target ? [target] : []
+  showEndFeedback(placed)
 }
 
 function finishSelection(event: PointerEvent, restore = false): boolean {
@@ -2280,8 +2782,9 @@ function finishSelection(event: PointerEvent, restore = false): boolean {
     isCurving.value = false
     latestGesturePoint.value = undefined
     clearSnapFeedback()
-    releasePointer(event.pointerId)
     if (!restore) commitScene()
+    endGestureEdit(!restore)
+    releasePointer(event.pointerId)
     return true
   }
   if (!selectionGesture || selectionGesture.pointerId !== event.pointerId) return false
@@ -2294,9 +2797,16 @@ function finishSelection(event: PointerEvent, restore = false): boolean {
   latestGesturePoint.value = undefined
   isRotating.value = false
   clearSnapFeedback()
-  releasePointer(event.pointerId)
   if (!restore) commitScene()
+  endGestureEdit(!restore)
+  releasePointer(event.pointerId)
   return true
+}
+
+function endGestureEdit(committed: boolean) {
+  if (!gestureEdit.value) return
+  gestureEdit.value = undefined
+  drawing.preview(null, committed)
 }
 
 function selectionHandleAt(point: Point): SelectionHandle | undefined {
@@ -2341,21 +2851,6 @@ function replaceRectangle<T extends RectangleShape>(next: T) {
 function replaceLine(next: LineShape) {
   const index = lines.value.findIndex((line) => line.id === next.id)
   if (index >= 0) lines.value.splice(index, 1, next)
-}
-
-function shapeStyle(shape: Shape) {
-  return {
-    stroke: shape.stroke === null ? 'none' : (displayColor(shape.stroke) ?? 'var(--draw-ink)'),
-    fill:
-      isLine(shape) || isImage(shape) || (isFreeDraw(shape) && !isClosedFreeDraw(shape))
-        ? 'none'
-        : (displayColor(shape.fill, 'fill') ?? 'none'),
-    strokeWidth: `${shape.strokeWidth ?? 2}px`,
-    strokeDasharray:
-      shape.strokeStyle === 'dashed' ? '8 5' : shape.strokeStyle === 'dotted' ? '1 5' : undefined,
-    strokeLinecap: shape.strokeStyle === 'dotted' ? ('round' as const) : undefined,
-    opacity: shape.opacity ?? 1,
-  }
 }
 
 function previewSelectedStyle(
@@ -2537,8 +3032,26 @@ function clearShapeSnapFeedback() {
   spacingMarkers.value = []
 }
 
+function snapTargets(excluded: string[] = selectedShapeIds.value): Bounds[] {
+  const view = latestViewport()
+  const topLeft = screenToWorld({ x: 0, y: 0 }, view)
+  const bottomRight = screenToWorld(size, view)
+  const skipped = new Set(excluded)
+  const carried = (line: LineShape) =>
+    [line.startBinding, line.endBinding].some((binding) => binding && skipped.has(binding.id))
+  return snapReferences(
+    [
+      ...rectangles.value.filter((shape) => !skipped.has(shape.id)),
+      ...lines.value.filter((line) => !skipped.has(line.id) && !carried(line)),
+    ],
+    boundsFrom(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y),
+  )
+}
+
 function clearSnapFeedback() {
   clearShapeSnapFeedback()
+  bindHighlights.value = []
+  endSnap.value = undefined
 }
 
 function updateSelectionHover(point: Point) {
@@ -2747,8 +3260,16 @@ function copyLine(line: LineShape): LineShape {
   }
 }
 
+let releasingPointer = false
 function releasePointer(pointerId: number) {
-  if (root.value?.hasPointerCapture(pointerId)) root.value.releasePointerCapture(pointerId)
+  const element = root.value
+  if (!element?.hasPointerCapture(pointerId)) return
+  releasingPointer = true
+  try {
+    element.releasePointerCapture(pointerId)
+  } finally {
+    releasingPointer = false
+  }
 }
 
 function isCorner(handle: ResizeHandle): handle is Corner {
@@ -2771,22 +3292,6 @@ function isCurveHandle(handle: SelectionHandle): handle is CurveHandle {
 
 function isRotateHandle(handle: SelectionHandle | undefined): handle is RotationHandle {
   return handle === 'rotate' || Boolean(handle?.startsWith('rotate-'))
-}
-
-function isEllipse(shape: Shape): boolean {
-  return 'kind' in shape && shape.kind === 'ellipse'
-}
-
-function isDiamond(shape: Shape): boolean {
-  return 'kind' in shape && shape.kind === 'diamond'
-}
-
-function isText(shape: Shape): shape is TextShape {
-  return 'kind' in shape && shape.kind === 'text'
-}
-
-function isImage(shape: Shape): shape is ImageShape {
-  return 'kind' in shape && shape.kind === 'image'
 }
 
 function resizeText(original: TextShape, next: RectangleShape, scaleFont: boolean): TextShape {
@@ -2839,15 +3344,6 @@ function resizeLabel(original: RectangleShape, next: RectangleShape): RectangleS
   }
 }
 
-function labelTextWidth(shape: RectangleShape): number {
-  const width = isEllipse(shape) || isDiamond(shape) ? shape.width / Math.SQRT2 : shape.width
-  return Math.max(1, width - LABEL_PADDING * 2)
-}
-
-function labelTextX(shape: RectangleShape): number {
-  return shape.x + (shape.width - labelTextWidth(shape)) / 2
-}
-
 function labelSelectionBounds(shape: RectangleShape): RectangleShape {
   const layout = labelLayout(shape, shape.label ?? '')
   const innerWidth = labelTextWidth(shape)
@@ -2880,36 +3376,6 @@ function containsLabelPoint(shape: RectangleShape, point: Point): boolean {
     local.y >= box.y &&
     local.y <= box.y + box.height
   )
-}
-
-function labelTextAlign(shape: RectangleShape): NonNullable<TextShape['textAlign']> {
-  return shape.labelTextAlign ?? 'center'
-}
-
-function labelLines(shape: RectangleShape): string[] {
-  return labelLayout(shape, shape.label ?? '').lines
-}
-
-function labelLineX(shape: RectangleShape): number {
-  return labelTextAlign(shape) === 'left' || labelTextAlign(shape) === 'justify'
-    ? labelTextX(shape)
-    : labelTextAlign(shape) === 'right'
-      ? labelTextX(shape) + labelTextWidth(shape)
-      : shape.x + shape.width / 2
-}
-
-function labelLayout(
-  shape: RectangleShape,
-  text: string,
-  fontSize = shape.labelFontSize ?? 16,
-  fontFamily: TextFontFamily = shape.labelFontFamily ?? 'shantell',
-  style: Pick<TextShape, 'fontWeight' | 'fontStyle'> = {},
-) {
-  return layoutText(text, labelTextWidth(shape), fontSize, true, {
-    fontFamily,
-    fontWeight: style.fontWeight ?? shape.labelFontWeight ?? 400,
-    fontStyle: style.fontStyle ?? shape.labelFontStyle ?? 'normal',
-  })
 }
 
 function fitLabel(
@@ -2952,11 +3418,18 @@ function shapeFromPoints(
   return rectangleFromPoints(start, end, id, constrainProportions)
 }
 
+function traceLaser(world: Point, time: number, newStroke = false) {
+  laserTrail.value?.add(world, newStroke, time)
+  if (!newStroke && laserSent && distance(world, laserSent) * viewport.scale < 1) return
+  laserSent = world
+  drawing.laser(world, newStroke)
+}
+
 function beginDraw(event: PointerEvent, point: Point) {
   const world = screenToWorld(point, latestViewport())
   drawPointerId = event.pointerId
   pendingDraw.value = {
-    id: 'pending-draw',
+    id: createId('draw'),
     kind: 'freedraw',
     points: [world],
     pressures: [event.pressure],
@@ -2989,7 +3462,7 @@ function updateDraw(event: PointerEvent) {
   }
   const first = shape.points[0]!
   const last = shape.points.at(-1)!
-  if (shape.points.length > 2 && distance(first, last) * viewport.scale <= 12) {
+  if (shape.points.length > 2 && distance(first, last) * viewport.scale <= LOOP_CLOSE_DISTANCE) {
     shape.points[shape.points.length - 1] = { ...first }
   }
   Object.assign(shape, pointBounds(shape.points))
@@ -2998,17 +3471,21 @@ function updateDraw(event: PointerEvent) {
 function finishDraw(event: PointerEvent) {
   if (drawPointerId !== event.pointerId || !pendingDraw.value) return false
   if (event.type === 'pointerup') updateDraw(event)
+  const drawn = pendingDraw.value
+  const loop = closedLoop(drawn, LOOP_CLOSE_DISTANCE / latestViewport().scale)
+  const points = loop?.points ?? [...drawn.points]
   const shape = {
-    ...pendingDraw.value,
-    id: createId('draw'),
-    points: [...pendingDraw.value.points],
-    pressures: [...pendingDraw.value.pressures],
+    ...drawn,
+    ...pointBounds(points),
+    points,
+    pressures: loop?.pressures ?? [...drawn.pressures],
   }
   rectangles.value.push(shape)
   pendingDraw.value = undefined
+  drawing.preview(null, true)
   drawPointerId = undefined
-  releasePointer(event.pointerId)
   commitScene()
+  releasePointer(event.pointerId)
   return true
 }
 
@@ -3120,8 +3597,8 @@ function finishErase(event: PointerEvent) {
   eraserLastPoint = undefined
   erasedShapeIds.value = []
   eraseOriginal = undefined
-  releasePointer(event.pointerId)
   if (ids.length) deleteShapes(ids)
+  releasePointer(event.pointerId)
   return true
 }
 
@@ -3186,7 +3663,7 @@ function onPointerDown(event: PointerEvent) {
     laserPointerId = event.pointerId
     pointers.set(event.pointerId, { ...point, pointerType: event.pointerType })
     root.value?.setPointerCapture(event.pointerId)
-    laserTrail.value?.add(screenToWorld(point, latestViewport()), true, event.timeStamp)
+    traceLaser(screenToWorld(point, latestViewport()), event.timeStamp, true)
     event.preventDefault()
     return
   }
@@ -3293,7 +3770,14 @@ function onPointerDown(event: PointerEvent) {
   }
 }
 
+function onPointerLeave() {
+  linkHover.value = undefined
+  pointerOnScreen = null
+  drawing.pointAt(null)
+}
+
 function onPointerMove(event: PointerEvent) {
+  pointAt(event)
   modifiers.alt = event.altKey
   modifiers.bypass = event.ctrlKey || event.metaKey
   if (drawPointerId === event.pointerId) {
@@ -3350,11 +3834,7 @@ function onPointerMove(event: PointerEvent) {
     pointers.set(event.pointerId, { ...point, pointerType: event.pointerType })
     const samples = event.getCoalescedEvents?.()
     for (const sample of samples?.length ? samples : [event]) {
-      laserTrail.value?.add(
-        screenToWorld(localPoint(sample), latestViewport()),
-        false,
-        sample.timeStamp,
-      )
+      traceLaser(screenToWorld(localPoint(sample), latestViewport()), sample.timeStamp)
     }
     event.preventDefault()
     return
@@ -3412,6 +3892,7 @@ function onPointerMove(event: PointerEvent) {
   event.preventDefault()
 
   if (pointers.size >= 2 && pinchStart) {
+    drawing.unfollow()
     const [a, b] = [...pointers.values()]
     if (!a || !b) return
     const currentCentroid = centroid(a, b)
@@ -3461,11 +3942,8 @@ function finishPointer(event: PointerEvent) {
   if (laserPointerId === event.pointerId) {
     laserPointerId = undefined
     if (event.type === 'pointerup')
-      laserTrail.value?.add(
-        screenToWorld(localPoint(event), latestViewport()),
-        false,
-        event.timeStamp,
-      )
+      traceLaser(screenToWorld(localPoint(event), latestViewport()), event.timeStamp)
+    drawing.laser(null)
   }
   if (finishText(event)) return
   if (finishRectangle(event)) return
@@ -3473,10 +3951,12 @@ function finishPointer(event: PointerEvent) {
   if (finishSelection(event)) return
   if (!pointers.has(event.pointerId)) return
   const wasPinching = pointers.size >= 2 || Boolean(pinchStart)
+  const tapStart = singlePointerStart?.point
   pointers.delete(event.pointerId)
   releasePointer(event.pointerId)
   singlePointerStart = undefined
   pinchStart = undefined
+  if (props.phone && !editable.value) noteViewerTap(event, tapStart, wasPinching)
 
   if (wasPinching && pointers.size > 0) awaitingTouchRelease.value = true
   if (pointers.size === 0) {
@@ -3486,6 +3966,12 @@ function finishPointer(event: PointerEvent) {
 }
 
 function cancelPointer(event: PointerEvent) {
+  if (event.type === 'lostpointercapture' && releasingPointer) return
+  handleCancelPointer(event)
+  drawing.settle()
+}
+
+function handleCancelPointer(event: PointerEvent) {
   if (cancellingGesture) return
   if (lassoGesture?.pointerId === event.pointerId) {
     cancelLasso()
@@ -3539,14 +4025,10 @@ function cancelPointer(event: PointerEvent) {
 }
 
 function restoreGestureScene(scene: SceneSnapshot, frame?: RectangleShape) {
-  const restored = copyScene(scene)
-  rectangles.value = restored.rectangles
-  lines.value = restored.lines
+  replaceScene(scene)
   multiSelectionFrame.value = hasMultipleSelection.value
     ? (frame ??
-      selectionOutline(
-        bounds(allShapes.value.filter((shape) => selectedShapeIds.value.includes(shape.id)))!,
-      ))
+      bounds(allShapes.value.filter((shape) => selectedShapeIds.value.includes(shape.id))))
     : undefined
 }
 function cancelGesture() {
@@ -3562,6 +4044,7 @@ function cancelGesture() {
   marquee.value = undefined
   laserPointerId = undefined
   laserTrail.value?.clear()
+  drawing.laser(null)
   if (drawPointerId !== undefined) releasePointer(drawPointerId)
   if (eraserPointerId !== undefined) releasePointer(eraserPointerId)
   drawPointerId = undefined
@@ -3582,9 +4065,12 @@ function cancelGesture() {
   if (textGesture) releasePointer(textGesture.pointerId)
   pointers.clear()
   pendingRectangle.value = undefined
+  drawing.preview(null)
   rectangleGesture = undefined
   pendingLine.value = undefined
+  drawing.preview(null)
   lineGesture = undefined
+  gestureEdit.value = undefined
   pendingText.value = undefined
   textGesture = undefined
   if (selectionGesture)
@@ -3607,10 +4093,12 @@ function cancelGesture() {
   isShiftPressed.value = false
   latestGesturePoint.value = undefined
   cancellingGesture = false
+  drawing.settle()
 }
 
 function onWheel(event: WheelEvent) {
   event.preventDefault()
+  drawing.unfollow()
   const delta = normalizedWheelDelta(event)
   const current = latestViewport()
   if (event.ctrlKey || event.metaKey) {
@@ -3644,8 +4132,12 @@ function editableTarget(target: EventTarget | null): boolean {
 function onKeyDown(event: KeyboardEvent) {
   const checkedEventTarget = event.target
   if (!(checkedEventTarget instanceof Element)) return
+  if (!drawing.ownsKeyboard()) return
 
-  if (!editable.value) return
+  if (!editable.value) {
+    if (!drawingLoading.value && !editableTarget(event.target)) zoomKey(event)
+    return
+  }
   if (checkedEventTarget?.closest('button, a') && [' ', 'Enter', 'Tab'].includes(event.key)) return
   if (
     drawingLoading.value ||
@@ -3743,15 +4235,8 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.code === 'Space') {
     isSpacePressed.value = true
     event.preventDefault()
-  } else if (event.key === '+' || event.key === '=') {
-    stepZoom(1)
-    event.preventDefault()
-  } else if (event.key === '-') {
-    stepZoom(-1)
-    event.preventDefault()
-  } else if (event.key === '0') {
-    resetZoom()
-    event.preventDefault()
+  } else if (zoomKey(event)) {
+    return
   } else if (
     key === 'f' &&
     !event.ctrlKey &&
@@ -3768,6 +4253,17 @@ function onKeyDown(event: KeyboardEvent) {
     root.value?.focus()
     emit('cancelTool')
   }
+}
+
+function zoomKey(event: KeyboardEvent): boolean {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented)
+    return false
+  if (event.key === '+' || event.key === '=') stepZoom(1)
+  else if (event.key === '-') stepZoom(-1)
+  else if (event.key === '0') resetZoom()
+  else return false
+  event.preventDefault()
+  return true
 }
 
 function onDoubleClick(event: MouseEvent) {
@@ -3849,7 +4345,17 @@ function onResize(width: number, height: number) {
 function recoverBeforeExit() {
   finishTextEditor()
   cancelGesture()
-  void saveDrawing()
+  void drawing.flush()
+}
+
+function settleAfterPointer() {
+  queueMicrotask(() => drawing.settle())
+}
+
+let pointerOnScreen: Point | null = null
+function pointAt(event: PointerEvent) {
+  pointerOnScreen = localPoint(event)
+  drawing.pointAt(screenToWorld(pointerOnScreen, latestViewport()))
 }
 
 function onVisibilityChange() {
@@ -3877,28 +4383,47 @@ watch(
 
 watch(editable, (value) => {
   if (!value) {
-    if (textEditor.value) {
-      persistence.retainScene(sceneWithTextDraft(), true)
-      textEditor.value = undefined
+    const text = textEditor.value?.text
+    if (text?.trim()) {
+      toast.warning(__('You can no longer edit this drawing, so your text was not added.'), {
+        duration: Number.POSITIVE_INFINITY,
+        action: {
+          label: __('Copy text'),
+          onClick: () => void navigator.clipboard.writeText(text).catch(() => {}),
+        },
+      })
     }
+    textEditor.value = undefined
     cancelGesture()
     clearSelection()
   }
 })
+
+let detachDrawing = () => {}
 
 onMounted(async () => {
   document.addEventListener('keydown', onKeyDown)
   document.addEventListener('copy', onClipboard)
   document.addEventListener('cut', onClipboard)
   document.addEventListener('paste', onClipboard)
-  window.addEventListener('beforeunload', warnUnsaved)
-  const scene = await loadDrawing()
-  if (scene) {
-    restoreGestureScene(scene)
-    history.splice(0, history.length, copyScene(scene))
-    historyIndex = 0
-    historyVersion.value += 1
-  }
+  window.addEventListener('pointerup', settleAfterPointer)
+  detachDrawing = drawing.attach({
+    scene: () => sceneWithTextDraft(),
+    show: showScene,
+    isBusy: () =>
+      pointers.size > 0 ||
+      !!textEditor.value ||
+      !!cropGesture ||
+      !!selectionGesture ||
+      !!lineSelectionGesture ||
+      !!rectangleGesture ||
+      !!lineGesture ||
+      !!marqueeGesture ||
+      !!textGesture ||
+      !!lassoGesture ||
+      drawPointerId !== undefined ||
+      eraserPointerId !== undefined,
+  })
   await nextTick()
   if (!root.value) return
   const bounds = root.value.getBoundingClientRect()
@@ -3914,17 +4439,21 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(peerEditTimer)
   document.removeEventListener('keydown', onKeyDown)
   document.removeEventListener('copy', onClipboard)
   document.removeEventListener('cut', onClipboard)
   document.removeEventListener('paste', onClipboard)
-  window.removeEventListener('beforeunload', warnUnsaved)
+  window.removeEventListener('pointerup', settleAfterPointer)
+  drawing.preview(null)
+  detachDrawing()
   resizeObserver?.disconnect()
   window.removeEventListener('blur', cancelGesture)
   window.removeEventListener('keyup', onKeyUp)
   window.removeEventListener('pagehide', recoverBeforeExit)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.clearTimeout(announceTimer)
+  endNudgeRun()
   if (viewportFrame !== undefined) window.cancelAnimationFrame(viewportFrame)
 })
 </script>
@@ -3943,7 +4472,7 @@ onBeforeUnmount(() => {
     @pointerup="finishPointer"
     @pointercancel="cancelPointer"
     @lostpointercapture="cancelPointer"
-    @pointerleave="linkHover = undefined"
+    @pointerleave="onPointerLeave"
     @dblclick="onDoubleClick"
     @wheel="onWheel"
     @dragover="onDragOver"
@@ -3956,8 +4485,20 @@ onBeforeUnmount(() => {
       accept="image/png,image/jpeg,image/gif,image/webp"
       @change="onImageInput"
     />
+    <div v-if="!shown" class="canvas-loading" role="status" :aria-label="__('Opening drawing')">
+      <LoadingIndicator class="size-5 text-ink-gray-5" />
+      <p class="text-p-sm text-ink-gray-5">{{ __('Opening drawing…') }}</p>
+    </div>
+    <div v-if="showsEmptyHint" class="canvas-empty-hint" data-empty-hint>
+      <span class="lucide-shapes size-6 text-ink-gray-4" aria-hidden="true" />
+      <p class="text-base text-ink-gray-5">{{ __('Pick a tool above to start drawing') }}</p>
+      <p class="text-p-sm text-ink-gray-5">
+        {{ __('Or press R for a rectangle, T for text, P to draw freely') }}
+      </p>
+    </div>
     <svg
       class="canvas-surface"
+      :class="{ 'is-hidden': !shown }"
       width="100%"
       height="100%"
       role="listbox"
@@ -4000,216 +4541,16 @@ onBeforeUnmount(() => {
       <g
         :transform="`translate(${viewport.translationX} ${viewport.translationY}) scale(${viewport.scale})`"
       >
-        <g
-          v-for="(object, index) in allShapes"
-          :key="object.id"
-          :data-shape-id="object.id"
-          role="option"
-          :aria-label="shapeLabel(object)"
-          :aria-posinset="index + 1"
-          :aria-setsize="allShapes.length"
-          :aria-selected="selectedShapeIds.includes(object.id)"
-          :class="{ 'will-erase': erasedShapeIds.includes(object.id) }"
-        >
-          <path
-            v-for="draw in isFreeDraw(object) ? [object] : []"
-            :key="draw.id"
-            :d="freeDrawPath(draw)"
-            class="free-draw"
-            :style="shapeStyle(draw)"
-          />
-          <ArrowShape
-            v-if="isLine(object) && object.kind === 'arrow'"
-            :shape="object"
-            :gradient-id="`canvas-arrow-${object.id}`"
-            :scale="viewport.scale"
-            :opacity="object.opacity ?? 1"
-          />
-          <path
-            v-else-if="isLine(object)"
-            :d="linePath(object)"
-            class="drawn-line"
-            :style="shapeStyle(object)"
-          />
-          <g
-            v-for="image in !isLine(object) && isImage(object) ? [object] : []"
-            :key="image.id"
-            :transform="`rotate(${image.rotation} ${image.x + image.width / 2} ${image.y + image.height / 2})`"
-            :clip-path="`url(#image-clip-${image.id})`"
-          >
-            <svg
-              v-if="image.crop"
-              :x="image.x"
-              :y="image.y"
-              :width="image.width"
-              :height="image.height"
-              :viewBox="`${image.crop.x} ${image.crop.y} ${image.crop.width} ${image.crop.height}`"
-              preserveAspectRatio="none"
-            >
-              <image
-                :href="image.src"
-                :width="image.naturalWidth"
-                :height="image.naturalHeight"
-                class="drawn-image"
-                :style="shapeStyle(image)"
-              />
-            </svg>
-            <image
-              v-else
-              :x="image.x"
-              :y="image.y"
-              :width="image.width"
-              :height="image.height"
-              :href="image.src"
-              preserveAspectRatio="none"
-              class="drawn-image"
-              :style="shapeStyle(image)"
-            />
-            <rect
-              :x="image.x"
-              :y="image.y"
-              :width="image.width"
-              :height="image.height"
-              :rx="image.cornerRadius"
-              :ry="image.cornerRadius"
-              class="drawn-image-border"
-              :style="shapeStyle(image)"
-            />
-          </g>
-          <g
-            v-for="rectangle in !isLine(object) &&
-            !isFreeDraw(object) &&
-            !isText(object) &&
-            !isImage(object)
-              ? [object]
-              : []"
-            :key="rectangle.id"
-            :transform="`rotate(${rectangle.rotation} ${rectangle.x + rectangle.width / 2} ${rectangle.y + rectangle.height / 2})`"
-          >
-            <path
-              v-if="isDiamond(rectangle)"
-              :d="diamondPath(rectangle)"
-              class="drawn-diamond"
-              :style="shapeStyle(rectangle)"
-            />
-            <ellipse
-              v-else-if="isEllipse(rectangle)"
-              :cx="rectangle.x + rectangle.width / 2"
-              :cy="rectangle.y + rectangle.height / 2"
-              :rx="rectangle.width / 2"
-              :ry="rectangle.height / 2"
-              class="drawn-ellipse"
-              :style="shapeStyle(rectangle)"
-            />
-            <rect
-              v-else
-              :x="rectangle.x"
-              :y="rectangle.y"
-              :width="rectangle.width"
-              :height="rectangle.height"
-              :rx="rectangle.cornerRadius"
-              :ry="rectangle.cornerRadius"
-              class="drawn-rectangle"
-              :style="shapeStyle(rectangle)"
-            />
-            <text
-              v-if="rectangle.label && textEditor?.shapeId !== rectangle.id"
-              :x="rectangle.x + rectangle.width / 2"
-              :y="rectangle.y + rectangle.height / 2"
-              :font-size="rectangle.labelFontSize ?? 16"
-              class="shape-label"
-              :style="{
-                fill: textInk(rectangle.labelFill, rectangle.fill, resolvedMode === 'dark'),
-                fontFamily: TEXT_FONT_FAMILIES[rectangle.labelFontFamily ?? 'shantell'],
-                fontWeight: rectangle.labelFontWeight ?? 400,
-                fontStyle: rectangle.labelFontStyle ?? 'normal',
-                textDecoration: rectangle.labelTextDecoration ?? 'none',
-                textAnchor:
-                  labelTextAlign(rectangle) === 'center'
-                    ? 'middle'
-                    : labelTextAlign(rectangle) === 'right'
-                      ? 'end'
-                      : 'start',
-              }"
-            >
-              <tspan
-                v-for="(line, index) in labelLines(rectangle)"
-                :key="index"
-                :x="labelLineX(rectangle)"
-                :dy="
-                  index === 0
-                    ? -(labelLines(rectangle).length - 1) * (rectangle.labelFontSize ?? 16) * 0.625
-                    : (rectangle.labelFontSize ?? 16) * 1.25
-                "
-                :textLength="
-                  labelTextAlign(rectangle) === 'justify' &&
-                  index < labelLines(rectangle).length - 1
-                    ? labelTextWidth(rectangle)
-                    : undefined
-                "
-                lengthAdjust="spacing"
-              >
-                {{ line }}
-              </tspan>
-            </text>
-          </g>
-          <g
-            v-for="text in !isLine(object) && isText(object) ? [object] : []"
-            v-show="textEditor?.shapeId !== text.id"
-            :key="text.id"
-            :transform="`rotate(${text.rotation} ${text.x + text.width / 2} ${text.y + text.height / 2})`"
-          >
-            <rect
-              v-if="text.backgroundColor"
-              :x="text.x"
-              :y="text.y"
-              :width="text.width"
-              :height="text.height"
-              :rx="text.cornerRadius"
-              :ry="text.cornerRadius"
-              :style="{
-                fill: displayColor(text.backgroundColor, 'fill'),
-                opacity: text.opacity ?? 1,
-              }"
-            />
-            <text
-              :x="textX(text)"
-              :y="text.y + (textLayouts.get(text.id)?.baseline ?? text.fontSize)"
-              :font-size="text.fontSize"
-              class="drawn-text"
-              :style="{
-                fill: textInk(text.fill, text.backgroundColor, resolvedMode === 'dark'),
-                opacity: text.opacity ?? 1,
-                fontFamily: TEXT_FONT_FAMILIES[text.fontFamily ?? 'shantell'],
-                fontWeight: text.fontWeight ?? 400,
-                fontStyle: text.fontStyle ?? 'normal',
-                textDecoration: text.textDecoration ?? 'none',
-                textAnchor:
-                  text.textAlign === 'center'
-                    ? 'middle'
-                    : text.textAlign === 'right'
-                      ? 'end'
-                      : 'start',
-              }"
-            >
-              <tspan
-                v-for="(line, index) in textLayouts.get(text.id)?.lines"
-                :key="index"
-                :x="textX(text)"
-                :dy="index ? text.fontSize * 1.25 : 0"
-                :textLength="
-                  text.textAlign === 'justify' &&
-                  index < (textLayouts.get(text.id)?.lines.length ?? 0) - 1
-                    ? text.width
-                    : undefined
-                "
-                lengthAdjust="spacing"
-              >
-                {{ line }}
-              </tspan>
-            </text>
-          </g>
-        </g>
+        <CanvasShapes
+          :shapes="drawnShapes"
+          :total="allShapes.length"
+          :selected="selectedIdSet"
+          :erasing="erasedIdSet"
+          :editing-id="textEditor?.shapeId"
+          :dark="resolvedMode === 'dark'"
+          :scale="viewport.scale"
+          :shape-of="shownShapeOf"
+        />
         <path
           v-if="pendingRectangle && isDiamond(pendingRectangle)"
           :d="diamondPath(pendingRectangle)"
@@ -4235,17 +4576,21 @@ onBeforeUnmount(() => {
         />
         <ArrowShape
           v-if="pendingLine?.kind === 'arrow'"
-          :shape="pendingLine"
+          :shape="drawnLine(pendingLine, bindableById, viewport.scale)"
           :gradient-id="`canvas-arrow-${pendingLine.id}`"
           :scale="viewport.scale"
           :opacity="pendingLine.opacity ?? 1"
         />
-        <path v-else-if="pendingLine" :d="linePath(pendingLine)" class="drawn-line is-pending" />
+        <path
+          v-else-if="pendingLine"
+          :d="linePath(drawnLine(pendingLine, bindableById, viewport.scale))"
+          class="drawn-line is-pending"
+        />
         <path
           v-if="pendingDraw"
           :d="freeDrawPath(pendingDraw)"
           class="free-draw"
-          :style="shapeStyle(pendingDraw)"
+          :style="shapeStyle(pendingDraw, resolvedMode === 'dark')"
         />
         <rect
           v-if="pendingText"
@@ -4258,8 +4603,34 @@ onBeforeUnmount(() => {
         <SnapGuides
           :alignment-guides="alignmentGuides"
           :spacing-markers="spacingMarkers"
+          :end-snap="endSnap"
           :scale="viewport.scale"
         />
+        <g
+          v-for="target in bindHighlights"
+          :key="`attach-${target.id}`"
+          class="attach-highlight"
+          data-testid="attach-highlight"
+          :transform="`rotate(${target.rotation} ${target.x + target.width / 2} ${target.y + target.height / 2})`"
+        >
+          <ellipse
+            v-if="isEllipse(target)"
+            :cx="target.x + target.width / 2"
+            :cy="target.y + target.height / 2"
+            :rx="target.width / 2"
+            :ry="target.height / 2"
+          />
+          <path v-else-if="isDiamond(target)" :d="diamondPath(target)" />
+          <rect
+            v-else
+            :x="target.x"
+            :y="target.y"
+            :width="target.width"
+            :height="target.height"
+            :rx="target.cornerRadius"
+            :ry="target.cornerRadius"
+          />
+        </g>
         <g
           v-if="croppingImage && cropFrame"
           class="crop-overlay"
@@ -4270,7 +4641,7 @@ onBeforeUnmount(() => {
             :y="cropSourceBounds(croppingImage).y"
             :width="cropSourceBounds(croppingImage).width"
             :height="cropSourceBounds(croppingImage).height"
-            :href="croppingImage.src"
+            :href="drawing.pictureUrl(croppingImage.src)"
             preserveAspectRatio="none"
             class="crop-image-preview"
           />
@@ -4380,9 +4751,7 @@ onBeforeUnmount(() => {
           :y="marquee.y"
           :width="marquee.width"
           :height="marquee.height"
-          fill="#4285f422"
-          stroke="#4285f4"
-          vector-effect="non-scaling-stroke"
+          class="selection-marquee"
         />
         <template v-if="lassoOutline.length > 1">
           <path
@@ -4396,11 +4765,17 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
         </template>
+        <PeerPointers
+          :peers="peers"
+          :shapes="shownShapes"
+          :scale="viewport.scale"
+          :paint-color="displayColor"
+        />
         <LaserTrail ref="laserTrail" :scale="viewport.scale" />
         <LaserTrail
           ref="eraserTrail"
           :scale="viewport.scale"
-          color="rgb(23 23 23 / 22%)"
+          color="var(--draw-eraser-trail)"
           :radius="2.5"
           :duration="200"
         />
@@ -4578,11 +4953,11 @@ onBeforeUnmount(() => {
               @dblclick.stop.prevent="beginPropertyFontSizeEdit"
               >{{ propertyFontSize }}</span
             >
-            <Icon :name="ChevronDown" class="property-size-chevron" :stroke-width="1.5" />
+            <span class="lucide-chevron-down property-size-chevron" aria-hidden="true" />
           </span>
         </template>
       </Select>
-      <Tooltip text="Bold" placement="top"
+      <Tooltip text="Bold"
         ><Button
           class="property-tool"
           size="sm"
@@ -4599,9 +4974,9 @@ onBeforeUnmount(() => {
           @click="
             updatePropertyTextStyle({ fontWeight: propertyTextStyle.fontWeight >= 600 ? 400 : 600 })
           "
-          ><Icon :name="Bold" class="property-tool-icon" :stroke-width="1.5" /></Button
+          ><span class="lucide-bold property-tool-icon" aria-hidden="true" /></Button
       ></Tooltip>
-      <Tooltip text="Italic" placement="top"
+      <Tooltip text="Italic"
         ><Button
           class="property-tool"
           size="sm"
@@ -4620,9 +4995,9 @@ onBeforeUnmount(() => {
               fontStyle: propertyTextStyle.fontStyle === 'italic' ? 'normal' : 'italic',
             })
           "
-          ><Icon :name="Italic" class="property-tool-icon" :stroke-width="1.5" /></Button
+          ><span class="lucide-italic property-tool-icon" aria-hidden="true" /></Button
       ></Tooltip>
-      <Tooltip text="Underline" placement="top"
+      <Tooltip text="Underline"
         ><Button
           class="property-tool"
           size="sm"
@@ -4642,9 +5017,9 @@ onBeforeUnmount(() => {
                 propertyTextStyle.textDecoration === 'underline' ? 'none' : 'underline',
             })
           "
-          ><Icon :name="Underline" class="property-tool-icon" :stroke-width="1.5" /></Button
+          ><span class="lucide-underline property-tool-icon" aria-hidden="true" /></Button
       ></Tooltip>
-      <Tooltip :text="propertyTextAlignOption.label" placement="top"
+      <Tooltip :text="propertyTextAlignOption.label"
         ><Button
           class="property-tool"
           size="sm"
@@ -4654,12 +5029,12 @@ onBeforeUnmount(() => {
           :aria-label="propertyTextAlignOption.label"
           :disabled="!textPropertyControlsEnabled"
           @click="cyclePropertyTextAlign"
-          ><Icon
-            :name="propertyTextAlignOption.icon"
+          ><span
+            :class="propertyTextAlignOption.icon"
             class="property-tool-icon"
-            :stroke-width="1.5" /></Button
+            aria-hidden="true" /></Button
       ></Tooltip>
-      <Tooltip text="Bring forward" placement="top"
+      <Tooltip text="Bring forward"
         ><Button
           class="property-tool"
           size="sm"
@@ -4668,9 +5043,9 @@ onBeforeUnmount(() => {
           :label="__('Bring forward')"
           :disabled="!selectedShapes.length || !layerActions.forward"
           @click="reorderSelectedShapes('forward')"
-          ><Icon :name="ChevronUp" class="property-tool-icon" :stroke-width="1.5" /></Button
+          ><span class="lucide-chevron-up property-tool-icon" aria-hidden="true" /></Button
       ></Tooltip>
-      <Tooltip text="Send backward" placement="top"
+      <Tooltip text="Send backward"
         ><Button
           class="property-tool"
           size="sm"
@@ -4679,10 +5054,11 @@ onBeforeUnmount(() => {
           :label="__('Send backward')"
           :disabled="!selectedShapes.length || !layerActions.backward"
           @click="reorderSelectedShapes('backward')"
-          ><Icon :name="ChevronDown" class="property-tool-icon" :stroke-width="1.5" /></Button
+          ><span class="lucide-chevron-down property-tool-icon" aria-hidden="true" /></Button
       ></Tooltip>
     </div>
     <div
+      v-if="!phone"
       class="history-controls"
       role="group"
       :aria-label="__('History controls')"
@@ -4698,7 +5074,7 @@ onBeforeUnmount(() => {
           :disabled="!editable || !canUndo"
           @click="undoScene"
         >
-          <Undo2 class="history-control-icon" aria-hidden="true" />
+          <span class="lucide-undo-2 history-control-icon" aria-hidden="true" />
         </Button>
       </Tooltip>
       <Tooltip text="Redo" side="top">
@@ -4710,12 +5086,13 @@ onBeforeUnmount(() => {
           :disabled="!editable || !canRedo"
           @click="redoScene"
         >
-          <Redo2 class="history-control-icon" aria-hidden="true" />
+          <span class="lucide-redo-2 history-control-icon" aria-hidden="true" />
         </Button>
       </Tooltip>
     </div>
     <div
       class="viewport-panel"
+      :class="{ 'is-hidden': !shown }"
       @pointerdown.stop
       @pointermove.stop
       @pointerup.stop
@@ -4730,7 +5107,7 @@ onBeforeUnmount(() => {
       />
       <div class="viewport-controls" role="group" :aria-label="__('Canvas zoom controls')">
         <TooltipProvider>
-          <Tooltip text="Zoom out" placement="top">
+          <Tooltip text="Zoom out">
             <Button
               size="md"
               variant="ghost"
@@ -4739,10 +5116,10 @@ onBeforeUnmount(() => {
               :disabled="viewport.scale <= MIN_SCALE"
               @click="stepZoom(-1)"
             >
-              <Minus class="viewport-control-icon" aria-hidden="true" />
+              <span class="lucide-minus viewport-control-icon" aria-hidden="true" />
             </Button>
           </Tooltip>
-          <Tooltip text="Reset zoom to 100%" placement="top">
+          <Tooltip text="Reset zoom to 100%">
             <Button
               class="zoom-reset"
               size="md"
@@ -4754,7 +5131,7 @@ onBeforeUnmount(() => {
               <span class="zoom-label">{{ zoomLabel }}</span>
             </Button>
           </Tooltip>
-          <Tooltip text="Zoom in" placement="top">
+          <Tooltip text="Zoom in">
             <Button
               size="md"
               variant="ghost"
@@ -4763,7 +5140,7 @@ onBeforeUnmount(() => {
               :disabled="viewport.scale >= MAX_SCALE"
               @click="stepZoom(1)"
             >
-              <Plus class="viewport-control-icon" aria-hidden="true" />
+              <span class="lucide-plus viewport-control-icon" aria-hidden="true" />
             </Button>
           </Tooltip>
         </TooltipProvider>
@@ -4778,39 +5155,35 @@ onBeforeUnmount(() => {
 <style scoped>
 .command-feedback {
   position: absolute;
-  left: 16px;
-  bottom: 68px;
+  @apply left-4 bottom-17;
   max-width: min(440px, calc(100% - 32px));
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--surface-base);
+  @apply py-2.5 px-3 rounded-4;
+  background: var(--surface-elevation-2);
   color: var(--ink-gray-9);
-  font-size: 13px;
-  box-shadow: var(--shadow-sm);
+  @apply text-sm;
+  box-shadow: var(--draw-panel-shadow);
   pointer-events: none;
 }
 .property-toolbar {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: 6px;
+  @apply gap-1.5;
   right: auto;
-  bottom: 16px;
+  @apply bottom-4;
   left: 50%;
   z-index: 1;
   width: max-content;
   max-width: calc(100% - 32px);
-  height: 38px;
-  padding: 4px;
+  @apply h-9 p-1;
   overflow-x: auto;
   scrollbar-width: none;
   white-space: nowrap;
   transform: translateX(-50%);
-  border: 1px solid var(--outline-elevation-2);
-  border-radius: 10px;
+  @apply rounded-5;
   background: var(--surface-elevation-2);
   color: var(--ink-gray-8);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--draw-panel-shadow);
   pointer-events: none;
 }
 .property-toolbar::-webkit-scrollbar {
@@ -4820,28 +5193,22 @@ onBeforeUnmount(() => {
   pointer-events: auto;
 }
 .property-toolbar :deep(.property-text-control--size input) {
-  height: 28px;
-  min-height: 28px;
-  padding: 0 6px;
+  @apply h-7 min-h-7 py-0 px-1.5;
   text-align: center;
   pointer-events: auto;
 }
 .property-size-chevron {
-  width: 12px;
-  height: 12px;
+  @apply size-3;
   flex: 0 0 auto;
 }
 .property-color-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  @apply gap-1.5;
   flex: 0 0 auto;
 }
 .property-color {
-  width: 28px !important;
-  height: 28px !important;
-  padding: 0 6px;
-  border-radius: 6px !important;
+  @apply !size-7 py-0 px-1.5 !rounded-3;
 }
 .property-color :deep(.truncate) {
   display: none;
@@ -4859,15 +5226,10 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 .property-toolbar :deep(.property-tool) {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 6px;
+  @apply size-7 min-w-7 p-0 rounded-3;
 }
 .property-toolbar :deep(.property-tool-icon) {
-  width: 16px;
-  height: 16px;
+  @apply size-4;
   flex: 0 0 auto;
 }
 .property-toolbar :deep(.property-tool[data-state='active']) {
@@ -4878,18 +5240,14 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .property-toolbar :deep(.property-text-control--font) {
-  width: 116px;
+  @apply w-29;
 }
 .property-toolbar :deep(.property-text-control--size) {
   flex: 0 0 60px;
-  width: 60px;
-  min-width: 60px;
-  max-width: 60px;
+  @apply w-15 min-w-15 max-w-15;
 }
 .property-text-control :deep(button) {
-  height: 28px;
-  min-height: 28px;
-  padding: 0 8px;
+  @apply h-7 min-h-7 py-0 px-2;
 }
 :global(
   body:has(.property-text-control--font[data-state='open']):not(
@@ -4907,7 +5265,7 @@ onBeforeUnmount(() => {
       ~ div [data-slot='content'][role='listbox']
     )
 ) {
-  width: 116px !important;
+  @apply !w-29;
   min-width: 0 !important;
 }
 :global(
@@ -4928,9 +5286,7 @@ onBeforeUnmount(() => {
     )
     [data-slot='content'][role='listbox']
 ) {
-  width: 116px !important;
-  min-width: 116px;
-  max-width: 116px;
+  @apply !w-29 min-w-29 max-w-29;
 }
 :global(
   body:has(.property-text-control--size[data-state='open'])
@@ -4938,7 +5294,7 @@ onBeforeUnmount(() => {
       :has(~ div [data-slot='content'][role='listbox'])
     )
 ) {
-  width: 60px !important;
+  @apply !w-15;
   min-width: 0 !important;
 }
 :global(
@@ -4948,9 +5304,7 @@ onBeforeUnmount(() => {
     )
     [data-slot='content'][role='listbox']
 ) {
-  width: 60px !important;
-  min-width: 60px;
-  max-width: 60px;
+  @apply !w-15 min-w-15 max-w-15;
 }
 :global(
   body:has(.property-text-control--font[data-state='open'])
@@ -4960,7 +5314,7 @@ onBeforeUnmount(() => {
   body:has(.property-text-control--size[data-state='open'])
     > div:has(> [data-slot='content'][role='listbox'])
 ) {
-  bottom: 50px !important;
+  @apply !bottom-12.5;
   height: auto !important;
   min-height: 0 !important;
   max-height: calc(100vh - 72px) !important;
@@ -4977,14 +5331,12 @@ onBeforeUnmount(() => {
 }
 @container draw-canvas (max-width: 760px) {
   .property-toolbar {
-    right: 16px;
-    bottom: 64px;
-    left: 16px;
+    @apply right-4 bottom-16 left-4;
     width: auto;
     transform: none;
   }
   .property-toolbar :deep(.property-text-control--font) {
-    width: 104px;
+    @apply w-26;
   }
 }
 @media (max-width: 600px) {
@@ -5001,32 +5353,22 @@ onBeforeUnmount(() => {
 }
 .history-controls {
   position: absolute;
-  right: 16px;
-  bottom: 16px;
+  @apply right-4 bottom-4;
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: 36px;
-  padding: 3px;
-  border: 1px solid var(--outline-elevation-2);
-  border-radius: 10px;
+  @apply gap-1 h-9 p-1 rounded-5;
   background: var(--surface-elevation-2);
   color: var(--ink-gray-8);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--draw-panel-shadow);
 }
 
 .history-controls :deep(button) {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 6px;
+  @apply size-7 min-w-7 p-0 rounded-3;
 }
 
 .history-control-icon {
-  width: 16px;
-  height: 16px;
+  @apply size-4;
   stroke-width: 1.5;
 }
 
@@ -5034,6 +5376,7 @@ onBeforeUnmount(() => {
   --draw-paper: var(--surface-base);
   --draw-ink: var(--ink-gray-9);
   --selection-blue: var(--ink-blue-5);
+  --draw-eraser-trail: color-mix(in srgb, var(--draw-ink) 22%, transparent);
 
   container: draw-canvas / inline-size;
   position: relative;
@@ -5046,6 +5389,35 @@ onBeforeUnmount(() => {
   background: var(--surface-base);
   cursor: default;
   user-select: none;
+}
+
+.canvas-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  @apply gap-2;
+}
+
+.canvas-empty-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  @apply gap-2 px-6;
+  text-align: center;
+  pointer-events: none;
+}
+
+.canvas-surface.is-hidden,
+.viewport-panel.is-hidden {
+  visibility: hidden;
 }
 
 .infinite-canvas.is-pan-ready {
@@ -5132,14 +5504,12 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 3;
   max-width: min(280px, calc(100% - 32px));
-  padding: 6px 10px;
+  @apply py-1.5 px-2.5;
   overflow: hidden;
-  border-radius: 7px;
+  @apply rounded-4;
   background: var(--surface-gray-10);
   color: var(--ink-base);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
+  @apply text-sm-semibold leading-5;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5150,48 +5520,44 @@ onBeforeUnmount(() => {
   position: absolute;
   bottom: -5px;
   left: 50%;
-  width: 10px;
-  height: 10px;
+  @apply size-2.5;
   background: var(--surface-gray-10);
   content: '';
   transform: translateX(-50%) rotate(45deg);
 }
 .crop-hint {
   position: absolute;
-  top: 72px;
+  @apply top-18;
   left: 50%;
   z-index: 3;
-  margin: 0;
-  padding: 7px 10px;
-  border-radius: 7px;
-  background: var(--surface-base);
-  box-shadow: var(--shadow-sm);
+  @apply m-0 py-1.5 px-2.5 rounded-4;
+  background: var(--surface-elevation-2);
+  box-shadow: var(--draw-panel-shadow);
   color: var(--ink-gray-8);
-  font-size: 13px;
-  line-height: 20px;
+  @apply text-sm leading-5;
   pointer-events: none;
   transform: translateX(-50%);
 }
 
-.drawn-rectangle,
-.drawn-diamond,
-.drawn-ellipse,
-.drawn-line,
-.free-draw,
-.drawn-image-border {
+:deep(.drawn-rectangle),
+:deep(.drawn-diamond),
+:deep(.drawn-ellipse),
+:deep(.drawn-line),
+:deep(.free-draw),
+:deep(.drawn-image-border) {
   fill: none;
   stroke: var(--draw-ink);
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
 
-.drawn-line,
-.free-draw {
+:deep(.drawn-line),
+:deep(.free-draw) {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.will-erase {
+:deep(.will-erase) {
   opacity: 0.22;
   transition: opacity 180ms ease-out;
 }
@@ -5202,12 +5568,12 @@ onBeforeUnmount(() => {
     crosshair;
 }
 
-.drawn-image-border {
+:deep(.drawn-image-border) {
   fill: none;
 }
 
 .crop-mask {
-  fill: rgb(0 0 0 / 42%);
+  @apply fill-black-overlay-400;
   fill-rule: evenodd;
 }
 .crop-frame {
@@ -5218,15 +5584,15 @@ onBeforeUnmount(() => {
   vector-effect: non-scaling-stroke;
 }
 
-.drawn-text,
-.shape-label {
+:deep(.drawn-text),
+:deep(.shape-label) {
   fill: var(--draw-ink);
   font-family: InterVar, ui-sans-serif, system-ui, sans-serif;
   dominant-baseline: alphabetic;
   white-space: pre;
 }
 
-.shape-label {
+:deep(.shape-label) {
   text-anchor: middle;
   dominant-baseline: middle;
 }
@@ -5260,7 +5626,7 @@ onBeforeUnmount(() => {
   text-align: center;
   box-sizing: border-box;
   overflow: hidden;
-  padding: 0;
+  @apply p-0;
   resize: none;
   outline: 0 !important;
 }
@@ -5277,6 +5643,13 @@ onBeforeUnmount(() => {
 .drawn-ellipse.is-pending,
 .drawn-line.is-pending {
   stroke-dasharray: 4 3;
+}
+
+.selection-marquee {
+  fill: color-mix(in srgb, var(--selection-blue) 13%, transparent);
+  stroke: var(--selection-blue);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
 }
 
 .selection-outline {
@@ -5324,6 +5697,15 @@ onBeforeUnmount(() => {
   vector-effect: non-scaling-stroke;
 }
 
+.attach-highlight > * {
+  fill: none;
+  stroke: var(--selection-blue);
+  stroke-width: 4px;
+  stroke-opacity: 0.45;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .selection-line {
   fill: none;
   stroke: var(--selection-blue);
@@ -5347,8 +5729,7 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 1;
   display: flex;
-  width: 20px;
-  height: 20px;
+  @apply size-5;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--selection-blue);
@@ -5391,47 +5772,37 @@ onBeforeUnmount(() => {
 
 .viewport-panel {
   position: absolute;
-  left: 16px;
-  bottom: 16px;
+  @apply left-4 bottom-4;
   z-index: 1;
-  border: 1px solid var(--outline-elevation-2);
-  border-radius: 10px;
+  @apply rounded-5;
   background: var(--surface-elevation-2);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--draw-panel-shadow);
 }
 .viewport-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  height: 36px;
-  padding: 3px;
+  @apply gap-1 h-9 p-1;
 }
 .viewport-controls :deep(button) {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 6px;
+  @apply size-7 min-w-7 p-0 rounded-3;
 }
 
 .viewport-controls :deep(.zoom-reset) {
-  width: 56px;
+  @apply w-14;
 }
 
 .zoom-label {
-  min-width: 40px;
+  @apply min-w-10;
   color: var(--ink-gray-8);
   font-family: InterVar, ui-sans-serif, system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: normal;
+  @apply text-xs;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
 .viewport-control-icon {
-  width: 16px;
-  height: 16px;
+  @apply size-4;
   stroke-width: 1.5;
 }
 
@@ -5439,11 +5810,7 @@ onBeforeUnmount(() => {
   .property-toolbar,
   .history-controls,
   .viewport-controls {
-    height: 52px;
-  }
-
-  .property-toolbar {
-    padding: 3px;
+    @apply h-13;
   }
 
   .property-toolbar :deep(.property-color),
@@ -5451,19 +5818,15 @@ onBeforeUnmount(() => {
   .property-toolbar :deep(.color-trigger--property),
   .history-controls :deep(button),
   .viewport-controls :deep(button) {
-    width: 44px !important;
-    min-width: 44px;
-    height: 44px !important;
-    min-height: 44px;
+    @apply !size-11 min-w-11 min-h-11;
   }
 
   .property-text-control :deep(button) {
-    height: 44px;
-    min-height: 44px;
+    @apply h-11 min-h-11;
   }
 
   .viewport-controls :deep(.zoom-reset) {
-    width: 56px !important;
+    @apply !w-14;
   }
 }
 

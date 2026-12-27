@@ -16,6 +16,8 @@
 import { Dialog } from 'frappe-ui'
 import { computed } from 'vue'
 
+import { translate as __ } from '@/platform/translation'
+
 const props = defineProps<{ confirm: () => Promise<unknown> | void }>()
 const open = defineModel<boolean>('open', { default: false })
 

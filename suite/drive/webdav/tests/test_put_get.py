@@ -254,8 +254,8 @@ class TestWebDAVContent(IntegrationTestCase):
 
         The mount is the caller's own Personal Root, and §11.2 refuses a deny
         that names that root's own user inside it. The deny therefore names
-        `$GENERAL`, which the caller carries as well: nearest depth beats
-        identity tier (§5.1), so the node answers NONE while the folder above
+        `$GENERAL`, which the caller carries as well: a deny cuts off
+        what the folders above give (§5.1), so the node answers NONE while the folder above
         it stays readable and the mount is unchanged.
         """
         hidden = file_node(OWNER, self.folder, "hidden.bin", b"secret")
@@ -344,6 +344,9 @@ class TestWebDAVPut(IntegrationTestCase):
     def setUp(self):
         super().setUp()
         frappe.set_user("Administrator")
+        frappe.db.set_value("Drive Root", self.root, "quota_bytes", 0, update_modified=False)
+        frappe.db.set_single_value("Drive Disk Settings", "default_personal_quota", 0)
+        frappe.clear_document_cache("Drive Disk Settings", "Drive Disk Settings")
         self.base_name = f"Put-{frappe.generate_hash(length=6)}"
         self.base = folder_node(OWNER, self.root, self.base_name)
         frappe.db.commit()

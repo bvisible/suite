@@ -1,9 +1,11 @@
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { RecordingStateOutput } from './client/generated'
 
 export type Platform = 'win' | 'mac' | 'linux' | 'unknown'
 
 export interface ParticipantPreview {
   user_id: string
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   full_name: string
   avatar_url?: string
   has_video: boolean
@@ -11,6 +13,7 @@ export interface ParticipantPreview {
   is_guest?: boolean
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 export interface PresenceTokenResponse {
   restricted_preview?: boolean
   auth_token?: string
@@ -62,9 +65,11 @@ export interface JoinUserData {
   audio_enabled?: boolean
   video_enabled?: boolean
   is_guest?: boolean
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   isHost?: boolean
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 export interface JoinPayload {
   status?: JoinStatus
   lobby_token?: string
@@ -87,6 +92,7 @@ export interface JoinPayload {
   recording?: RecordingStateOutput
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 export interface JoinRoomMediaState {
   audio_enabled?: boolean
   video_enabled?: boolean
@@ -96,6 +102,7 @@ export function isUnknownRecord(value: unknown): value is Record<string, unknown
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 type JoinStatus =
   'waiting_for_approval' | 'pending' | 'joined' | 'admitted' | 'rejected' | 'banned' | 'expired'
 

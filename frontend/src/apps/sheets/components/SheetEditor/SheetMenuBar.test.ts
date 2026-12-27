@@ -1,7 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, type SetupContext } from 'vue'
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  ref,
+  Teleport,
+  useTemplateRef,
+  watch,
+  type SetupContext,
+} from 'vue'
 
 import SheetMenuBar, { type SheetMenu } from './SheetMenuBar.vue'
+import { focusReturner } from './useContextMenu.js'
 
 const subContent = vi.hoisted((): Record<string, unknown>[] => [])
 
@@ -97,31 +108,12 @@ describe('SheetMenuBar', () => {
     expect(root.querySelector('nav')!.getAttribute('aria-label')).toBe('Spreadsheet menus')
   })
 
-  it('opens a menu, runs the chosen item and closes', async () => {
-    const { list, zoomIn } = menus()
-    const root = mountBar(list)
-    press(trigger(root, 'View'), 'Enter')
-    await settle()
-    expect(openMenu()).not.toBeNull()
-
-    menuItem('Zoom in')!.click()
-    await settle()
-    expect(zoomIn).toHaveBeenCalledOnce()
-    expect(openMenu()).toBeNull()
-  })
-
-  it('leaves the page live while a menu is open, so the other labels can be hovered', async () => {
+  it('switches to the hovered label while a menu is open, without a click', async () => {
     const root = mountBar(menus().list)
     pointerDown(trigger(root, 'File'))
     await settle()
     expect(openLabels()).toEqual(['Download as CSV'])
     expect(document.body.style.pointerEvents).not.toBe('none')
-  })
-
-  it('switches to the hovered label while a menu is open, without a click', async () => {
-    const root = mountBar(menus().list)
-    pointerDown(trigger(root, 'File'))
-    await settle()
     hover(trigger(root, 'Edit'))
     await settle()
     expect(openLabels()).toEqual(['Find and replace'])
@@ -234,11 +226,56 @@ describe('SheetMenuBar', () => {
     trigger(root, 'View').focus()
     press(trigger(root, 'View'), 'Enter')
     await settle()
+    expect(openMenu()).not.toBeNull()
     menuItem('Zoom in')!.click()
     await settle()
+    expect(openMenu()).toBeNull()
     expect(zoomIn).toHaveBeenCalledOnce()
     expect(document.activeElement).not.toBe(trigger(root, 'View'))
     expect(itemRan).toHaveBeenCalledOnce()
+  })
+
+  it('leaves focus in a box the item opened, as Insert → Note does', async () => {
+    const noteOpen = ref(false)
+    const NoteBox = defineComponent(() => {
+      const box = useTemplateRef<HTMLTextAreaElement>('box')
+      watch(box, (el) => el?.focus())
+      return () =>
+        h(Teleport, { to: 'body' }, [
+          h('div', { 'data-dismissable-layer': '' }, [
+            h('textarea', { ref: 'box', 'aria-label': 'Note' }),
+          ]),
+        ])
+    })
+    const itemRan = vi.fn()
+    const list = [
+      {
+        key: 'insert',
+        label: 'Insert',
+        options: [{ label: 'Note', onClick: () => (noteOpen.value = true) }],
+      },
+    ]
+    const root = document.createElement('div')
+    document.body.append(root)
+    const app = createApp({
+      setup: () => () => [
+        h(SheetMenuBar, { menus: list, onItemRan: itemRan }),
+        noteOpen.value && h(NoteBox),
+      ],
+    })
+    app.mount(root)
+    cleanup = () => {
+      app.unmount()
+      root.remove()
+    }
+    trigger(root, 'Insert').focus()
+    press(trigger(root, 'Insert'), 'Enter')
+    await settle()
+    menuItem('Note')!.click()
+    await settle()
+    expect(openMenu()).toBeNull()
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Note')
+    expect(itemRan).not.toHaveBeenCalled()
   })
 
   it('leaves the label after an item in a submenu has run', async () => {
@@ -304,5 +341,105 @@ describe('SheetMenuBar', () => {
     menuItem('Zoom in')!.click()
     await settle()
     expect(zoomIn).toHaveBeenCalledOnce()
+  })
+
+  describe('opened from the keyboard shortcut', () => {
+    function mountWithRef(list: SheetMenu[], onItemRan?: () => void) {
+      const root = document.createElement('div')
+      document.body.append(root)
+      const grid = document.createElement('button')
+      grid.setAttribute('aria-label', 'Grid')
+      root.append(grid)
+      const bar = ref<{ openByKey: (key: string, restore: () => void) => boolean } | null>(null)
+      const app = createApp({
+        setup: () => () => h(SheetMenuBar, { ref: bar, menus: list, onItemRan }),
+      })
+      const host = document.createElement('div')
+      root.append(host)
+      app.mount(host)
+      cleanup = () => {
+        app.unmount()
+        root.remove()
+      }
+      grid.focus()
+      return { root, grid, bar }
+    }
+
+    it('opens the menu with focus inside it; arrows move, Escape goes back to the grid', async () => {
+      const { list, exportCsv } = menus()
+      const itemRan = vi.fn()
+      const { grid, bar } = mountWithRef(list, itemRan)
+      expect(bar.value!.openByKey('edit', focusReturner(grid))).toBe(true)
+      await settle()
+      expect(openLabels()).toEqual(['Find and replace'])
+      expect(openMenu()!.contains(document.activeElement)).toBe(true)
+      press(document.activeElement!, 'ArrowDown')
+      await settle()
+      expect(document.activeElement?.textContent?.trim()).toBe('Find and replace')
+      press(document.activeElement!, 'ArrowRight')
+      await settle()
+      expect(openLabels()).toEqual(['Zoom in'])
+      press(document.activeElement!, 'Escape')
+      await settle()
+      expect(openMenu()).toBeNull()
+      expect(document.activeElement).toBe(grid)
+      expect(exportCsv).not.toHaveBeenCalled()
+      expect(itemRan).not.toHaveBeenCalled()
+    })
+
+    it('still says an item ran, so the grid takes focus back', async () => {
+      const { list, zoomIn } = menus()
+      const itemRan = vi.fn()
+      const { grid, bar } = mountWithRef(list, itemRan)
+      bar.value!.openByKey('view', focusReturner(grid))
+      await settle()
+      menuItem('Zoom in')!.click()
+      await settle()
+      expect(zoomIn).toHaveBeenCalledOnce()
+      expect(itemRan).toHaveBeenCalledOnce()
+    })
+
+    it('opens nothing for a menu the bar does not have', async () => {
+      const list = menus().list.filter((m) => m.key !== 'insert')
+      const { bar } = mountWithRef(list)
+      expect(bar.value!.openByKey('insert', vi.fn())).toBe(false)
+      expect(bar.value!.openByKey('tools', vi.fn())).toBe(false)
+      await settle()
+      expect(openMenu()).toBeNull()
+    })
+
+    it('opens the folded Menu when the header is too narrow for the six labels', async () => {
+      const { root, bar } = mountWithRef(menus().list)
+      root.querySelector<HTMLElement>('.sn-menubar-wide')!.style.display = 'none'
+      expect(bar.value!.openByKey('edit', vi.fn())).toBe(true)
+      await settle()
+      expect(openLabels()).toEqual(['File', 'Edit', 'View', 'Insert', 'Format', 'Data'])
+    })
+
+    it('keeps the first place to go back to when a second menu key is pressed', async () => {
+      const { grid, bar } = mountWithRef(menus().list)
+      bar.value!.openByKey('file', focusReturner(grid))
+      await settle()
+      bar.value!.openByKey('edit', focusReturner(document.activeElement))
+      await settle()
+      expect(openLabels()).toEqual(['Find and replace'])
+      press(document.activeElement!, 'Escape')
+      await settle()
+      expect(openMenu()).toBeNull()
+      expect(document.activeElement).toBe(grid)
+    })
+
+    it('leaves focus where a press outside the menu put it', async () => {
+      const { root, grid, bar } = mountWithRef(menus().list)
+      const input = document.createElement('input')
+      root.append(input)
+      bar.value!.openByKey('edit', focusReturner(grid))
+      await settle()
+      pointerDown(input)
+      input.focus()
+      await settle()
+      expect(openMenu()).toBeNull()
+      expect(document.activeElement).toBe(input)
+    })
   })
 })

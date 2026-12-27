@@ -8,7 +8,7 @@
       @click="action.onClick"
     >
       <template #icon>
-        <component :is="action.icon" class="icon max-sm:!h-[18px] max-sm:!w-[18px]" />
+        <span :class="action.icon" class="icon max-sm:!size-4.5" aria-hidden="true" />
       </template>
     </Button>
   </DefineAction>
@@ -21,7 +21,7 @@
       <template v-if="!isMobile" #default>
         <Button variant="ghost" :tooltip="laterLabel" :aria-label="laterLabel">
           <template #icon>
-            <BellPlus class="icon" />
+            <span class="lucide-bell-plus icon" aria-hidden="true" />
           </template>
         </Button>
       </template>
@@ -35,7 +35,7 @@
       <template v-if="!isMobile" #default>
         <Button variant="ghost" :tooltip="laterLabel" :aria-label="laterLabel">
           <template #icon>
-            <Clock class="icon" />
+            <span class="lucide-clock icon" aria-hidden="true" />
           </template>
         </Button>
       </template>
@@ -48,7 +48,7 @@
       @click="emit('unsnooze')"
     >
       <template #icon>
-        <AlarmClockOff class="icon" />
+        <span class="lucide-alarm-clock-off icon" aria-hidden="true" />
       </template>
     </Button>
   </DefineLater>
@@ -62,26 +62,26 @@
       @click="$router.push(backRoute)"
     >
       <template #icon>
-        <ChevronLeft class="icon max-sm:!h-[18px] max-sm:!w-[18px]" />
+        <span class="lucide-chevron-left icon max-sm:!size-4.5" aria-hidden="true" />
       </template>
     </Button>
     <div class="flex min-w-0 flex-1 items-center gap-4 max-sm:justify-end max-sm:gap-2">
-      <template v-if="thread?.length">
+      <LockedActions v-if="thread?.length" :locked>
         <div class="flex min-w-0 items-center gap-2 max-sm:gap-1.5">
           <div v-if="visibleActions.length" class="flex items-center space-x-2">
             <ReuseAction v-for="action in visibleActions" :key="action.label" :action />
           </div>
           <Divider v-if="visibleActions.length && !inDrafts && !isMobile" v-bind="GROUP_LINE" />
           <div v-if="!inDrafts && !isMobile" class="flex items-center space-x-2">
-            <AdaptiveDropdown :options="moveToOptions" :title="__('Move To')">
+            <AdaptiveDropdown :options="moveToOptions" :title="__('Move to')">
               <Button
                 variant="ghost"
                 class="max-sm:!h-8 max-sm:!w-8 touch-target"
-                :tooltip="__('Move To')"
-                :aria-label="__('Move To')"
+                :tooltip="__('Move to')"
+                :aria-label="__('Move to')"
               >
                 <template #icon>
-                  <FolderInput class="icon max-sm:!h-[18px] max-sm:!w-[18px]" />
+                  <span class="lucide-folder-input icon max-sm:!size-4.5" aria-hidden="true" />
                 </template>
               </Button>
             </AdaptiveDropdown>
@@ -97,7 +97,7 @@
                 :aria-label="__('Folders')"
               >
                 <template #icon>
-                  <Folders class="icon max-sm:!h-[18px] max-sm:!w-[18px]" />
+                  <span class="lucide-folders icon max-sm:!size-4.5" aria-hidden="true" />
                 </template>
               </Button>
             </AdaptiveDropdown>
@@ -111,13 +111,18 @@
             <Button
               v-if="pinnable"
               variant="ghost"
-              :tooltip="pinned ? __('Unpin') : __('Pin to Top')"
-              :aria-label="pinned ? __('Unpin') : __('Pin to Top')"
+              :tooltip="pinned ? __('Unpin') : __('Pin to top')"
+              :aria-label="pinned ? __('Unpin') : __('Pin to top')"
               @click="emit('setPinned', !pinned, pinFolder)"
             >
               <template #icon>
-                <Pin v-if="pinned" class="icon" :style="PINNED_PIN_STYLE" />
-                <Pin v-else class="icon" />
+                <span
+                  v-if="pinned"
+                  class="lucide-pin icon"
+                  :style="PINNED_PIN_STYLE"
+                  aria-hidden="true"
+                />
+                <span v-else class="lucide-pin icon" aria-hidden="true" />
               </template>
             </Button>
           </div>
@@ -127,7 +132,7 @@
               v-if="!inDrafts"
               v-model:open="moveToOpen"
               :options="moveToOptions"
-              :title="__('Move To')"
+              :title="__('Move to')"
             />
             <AdaptiveDropdown
               v-if="!inDrafts && folderOptions.length"
@@ -144,36 +149,36 @@
             :aria-label="__('More')"
           >
             <template #icon>
-              <Ellipsis class="icon max-sm:!h-[18px] max-sm:!w-[18px]" />
+              <span class="lucide-ellipsis icon max-sm:!size-4.5" aria-hidden="true" />
             </template>
           </Button>
         </AdaptiveDropdown>
-      </template>
+      </LockedActions>
       <ThreadActionsOutline v-else-if="!failed" class="animate-pulse" :drafts="inDrafts" />
       <div v-if="threads.includes(threadID) && !isMobile" class="!ml-auto flex space-x-2">
         <Button
           variant="ghost"
-          :tooltip="__('Previous Conversation (↑/K)')"
-          :aria-label="__('Previous Conversation')"
+          :tooltip="__('Previous conversation (↑/K)')"
+          :aria-label="__('Previous conversation')"
           aria-keyshortcuts="ArrowUp K"
           :disabled="threadID === threads[0]"
           @click="emit('prevThread')"
         >
           <template #icon>
-            <ChevronUp class="icon" />
+            <span class="lucide-chevron-up icon" aria-hidden="true" />
           </template>
         </Button>
 
         <Button
           variant="ghost"
-          :tooltip="__('Next Conversation (↓/J)')"
-          :aria-label="__('Next Conversation')"
+          :tooltip="__('Next conversation (↓/J)')"
+          :aria-label="__('Next conversation')"
           aria-keyshortcuts="ArrowDown J"
           :disabled="threadID === threads.at(-1) && !canGoNext"
           @click="emit('nextThread')"
         >
           <template #icon>
-            <ChevronDown class="icon" />
+            <span class="lucide-chevron-down icon" aria-hidden="true" />
           </template>
         </Button>
       </div>
@@ -192,30 +197,10 @@
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
 import { Button, Checkbox, Divider } from 'frappe-ui'
-import { Icon } from 'frappe-ui/experimental'
-import {
-  AlarmClockOff,
-  Archive,
-  ArchiveRestore,
-  BellPlus,
-  ChevronDown,
-  ChevronLeft,
-  ChevronUp,
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  Ellipsis,
-  FolderInput,
-  Folders,
-  Mail as MailIcon,
-  Pin,
-  PinOff,
-  Printer,
-  Trash2,
-} from 'lucide-vue-next'
-import { computed, h, ref, type Component } from 'vue'
+import { computed, h, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
+import LockedActions from '@/apps/mail/components/LockedActions.vue'
 import ReminderMenu from '@/apps/mail/components/ReminderMenu.vue'
 import SnoozeMenu from '@/apps/mail/components/SnoozeMenu.vue'
 import ThreadActionsOutline from '@/apps/mail/components/ThreadActionsOutline.vue'
@@ -226,7 +211,7 @@ import type { Mail, MailboxData } from '@/apps/mail/types'
 import { getIcon, getMailboxName, isMac } from '@/apps/mail/utils'
 import { injectAccountScope } from '@/apps/mail/utils/accountScope'
 import { useScreenSize } from '@/apps/mail/utils/composables'
-import { folderTicks } from '@/apps/mail/utils/folderTicks'
+import { filedOf, folderTicks } from '@/apps/mail/utils/folderTicks'
 import { canMoveToMailbox, commonMailboxIds } from '@/apps/mail/utils/mailboxTargets'
 import { archivable, holdsReceivedMail, unarchivable } from '@/apps/mail/utils/receivedMail'
 import { GROUP_LINE } from '@/apps/mail/utils/toolbarGroups'
@@ -238,9 +223,11 @@ import {
   UNIFIED_THREAD_ROUTE,
 } from '@/apps/mail/utils/unifiedFolders'
 import AdaptiveDropdown from '@/platform/feedback/AdaptiveDropdown.vue'
+import { NamedIcon } from '@/platform/named-icon'
 
-const { thread, threads, threadsLoading, canGoNext, remindable } = defineProps<{
+const { thread, threads, threadsLoading, canGoNext, remindable, locked } = defineProps<{
   thread: Mail[]
+  locked?: boolean
   threads: string[]
   threadsLoading?: boolean
   canGoNext?: boolean
@@ -349,8 +336,8 @@ const moreSheetOptions = computed(() => {
     ? []
     : [
         {
-          label: __('Move To'),
-          icon: FolderInput,
+          label: __('Move to'),
+          icon: 'lucide-folder-input',
           onClick: () => (moveToOpen.value = true),
           drillsIn: true,
         },
@@ -358,7 +345,7 @@ const moreSheetOptions = computed(() => {
           ? [
               {
                 label: __('Folders'),
-                icon: Folders,
+                icon: 'lucide-folders',
                 onClick: () => (foldersOpen.value = true),
                 drillsIn: true,
               },
@@ -374,38 +361,40 @@ const laterOptions = computed(() => [
     ? [
         {
           label: laterLabel.value,
-          icon: remindOnly.value ? BellPlus : Clock,
+          icon: remindOnly.value ? 'lucide-bell-plus' : 'lucide-clock',
           onClick: () => (laterOpen.value = true),
           drillsIn: true,
         },
       ]
     : []),
   ...(inSnoozed.value
-    ? [{ label: __('Unsnooze'), icon: AlarmClockOff, onClick: () => emit('unsnooze') }]
+    ? [{ label: __('Unsnooze'), icon: 'lucide-alarm-clock-off', onClick: () => emit('unsnooze') }]
     : []),
   ...(pinnable.value
     ? [
         {
-          label: pinned.value ? __('Unpin') : __('Pin to Top'),
-          icon: pinned.value ? PinOff : Pin,
+          label: pinned.value ? __('Unpin') : __('Pin to top'),
+          icon: pinned.value ? 'lucide-pin-off' : 'lucide-pin',
           onClick: () => emit('setPinned', !pinned.value, pinFolder.value),
         },
       ]
     : []),
-  ...(!inDrafts.value ? [{ label: __('Print'), icon: Printer, onClick: () => emit('print') }] : []),
+  ...(!inDrafts.value
+    ? [{ label: __('Print'), icon: 'lucide-printer', onClick: () => emit('print') }]
+    : []),
 ])
 
 const moreActions = computed((): Action[] => [
   {
-    label: __('Mark as Unread (U)'),
+    label: __('Mark as unread (U)'),
     onClick: () => emit('setSeen', false),
-    icon: MailIcon,
+    icon: 'lucide-mail',
     condition: () => !inDrafts.value,
   },
   {
     label: __('Archive (E)'),
     onClick: () => emit('archiveThread'),
-    icon: Archive,
+    icon: 'lucide-archive',
     condition: () =>
       !inDrafts.value &&
       archivable(
@@ -416,7 +405,7 @@ const moreActions = computed((): Action[] => [
   {
     label: __('Unarchive'),
     onClick: () => emit('unarchiveThread'),
-    icon: ArchiveRestore,
+    icon: 'lucide-archive-restore',
     condition: () =>
       !inDrafts.value &&
       unarchivable(
@@ -427,7 +416,7 @@ const moreActions = computed((): Action[] => [
   {
     label: __('Mark as Junk (!)'),
     onClick: () => emit('setSpamStatus', true),
-    icon: CircleAlert,
+    icon: 'lucide-circle-alert',
     condition: () =>
       !inDrafts.value &&
       holdsReceived.value &&
@@ -438,7 +427,7 @@ const moreActions = computed((): Action[] => [
   {
     label: __('Mark as Not Junk'),
     onClick: () => emit('setSpamStatus', false),
-    icon: CircleCheck,
+    icon: 'lucide-circle-check',
     condition: () => threadMailboxes.value.includes(mailboxIds.value.junk),
   },
   {
@@ -447,25 +436,25 @@ const moreActions = computed((): Action[] => [
       route.name === UNIFIED_THREAD_ROUTE
         ? emit('deleteThread')
         : emit('moveThread', mailboxIds.value.trash),
-    icon: Trash2,
+    icon: 'lucide-trash-2',
     condition: () => !inDrafts.value && !threadMailboxes.value.includes(mailboxIds.value.trash),
   },
   {
     label: __('Discard (Delete)'),
     onClick: () => emit('deleteThread'),
-    icon: Trash2,
+    icon: 'lucide-trash-2',
     condition: () => inDrafts.value,
   },
   {
-    label: __('Delete Conversation (Shift+Delete)'),
+    label: __('Delete conversation (Shift+Delete)'),
     onClick: () => emit('deleteThread'),
-    icon: Trash2,
+    icon: 'lucide-trash-2',
     condition: () => threadMailboxes.value.includes(mailboxIds.value.trash),
   },
   {
     label: isMac ? __('Print (⌘+P)') : __('Print (Ctrl+P)'),
     onClick: () => emit('print'),
-    icon: Printer,
+    icon: 'lucide-printer',
     condition: () => !inDrafts.value && !isMobile.value,
   },
 ])
@@ -492,7 +481,7 @@ const fileableFolders = computed(() =>
 const folderOptions = computed(() => {
   const mails = (thread ?? []).filter((mail: Mail) => mail.id)
   const ticks = folderTicks(
-    [mails],
+    [filedOf(mails)],
     fileableFolders.value.map((m) => m.id),
   )
   return fileableFolders.value.map((mailbox, i) => {
@@ -529,14 +518,14 @@ const moveToOptions = computed(() =>
 
 const getMailboxOption = (mailbox: MailboxData, emitName: 'moveThread') => ({
   label: getMailboxName(mailbox),
-  icon: h(Icon, { name: getIcon(mailbox), class: FOLDER_ICON_COLOR_MAP[mailbox.color!] }),
+  icon: h(NamedIcon, { name: getIcon(mailbox), class: FOLDER_ICON_COLOR_MAP[mailbox.color!] }),
   onClick: () => emit(emitName, mailbox.id),
 })
 
 interface Action {
   label: string
   onClick: () => void
-  icon: typeof ChevronUp | Component
+  icon: string
   condition: () => boolean
 }
 </script>

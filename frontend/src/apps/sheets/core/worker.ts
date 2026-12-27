@@ -1,10 +1,12 @@
-import init, { type ExtendedCellStyle } from '@ironcalc/wasm'
+import type { ExtendedCellStyle } from '@ironcalc/wasm'
 
+import { cellKey, cellOfKey } from '../utils/cells.js'
 import type { ViewportResult } from './client.js'
+import { dayFirstCode, dayFirstShown, shownInput, toDayFirst } from './date-order.js'
 import { MAX_FIND_RESULTS, MAX_VIEWPORT_CELLS } from './limits.js'
 import { createWorkbook, WorkbookError, type Workbook } from './workbook.js'
 
-export type ReadWhat = 'display' | 'input' | 'style'
+export type ReadWhat = 'display' | 'input' | 'style' | 'numFmt'
 
 export interface ApplyResult {
   id: string | null
@@ -18,6 +20,7 @@ export interface CellRead {
   display?: string
   input?: string
   style?: ExtendedCellStyle
+  numFmt?: string
 }
 
 export interface ErrorBody {
@@ -69,6 +72,24 @@ function optStr(obj: unknown, key: string): string | undefined {
   return v
 }
 
+function placeKey(row: number, col: number): number {
+  return cellKey(row - 1, col - 1)
+}
+
+function placeOf(key: number): [row: number, col: number] {
+  const { row, col } = cellOfKey(key)
+  return [row + 1, col + 1]
+}
+
+function isCellList(v: unknown): v is number[] {
+  return Array.isArray(v) && v.length % 2 === 0 && v.every((n) => Number.isInteger(n) && n >= 1)
+}
+
+export function bytesIn(response: WorkerResponse): ArrayBuffer[] {
+  const bytes = 'result' in response ? field(response.result, 'bytes') : undefined
+  return isBytes(bytes) && bytes.buffer instanceof ArrayBuffer ? [bytes.buffer] : []
+}
+
 function isBytes(v: unknown): v is Uint8Array {
   return Object.prototype.toString.call(v) === '[object Uint8Array]'
 }
@@ -92,7 +113,34 @@ function errorBody(e: unknown): ErrorBody {
   return isWasmTrap(e) || e instanceof EngineBrokenError ? { message, fatal: true } : { message }
 }
 
-export function createWorkerHost(): WorkerHost {
+function shownReads(
+  w: Workbook,
+  isDayFirst: boolean,
+): Pick<Workbook, 'getDisplayValue' | 'getInput' | 'getStyle'> {
+  if (isDayFirst) return dayFirstReads(w)
+  return {
+    getDisplayValue: (sheet, row, col) => w.getDisplayValue(sheet, row, col),
+    getInput: (sheet, row, col) => shownInput(w.getInput(sheet, row, col), 'mdy'),
+    getStyle: (sheet, row, col) => w.getStyle(sheet, row, col),
+  }
+}
+
+function dayFirstReads(w: Workbook): Pick<Workbook, 'getDisplayValue' | 'getInput' | 'getStyle'> {
+  return {
+    getDisplayValue(sheet, row, col) {
+      const shown = w.getDisplayValue(sheet, row, col)
+      if (!/^\d{1,2}[-/.]\d/.test(shown) || !w.isNumber(sheet, row, col)) return shown
+      return dayFirstShown(shown, w.getStyle(sheet, row, col).style.num_fmt)
+    },
+    getInput: (sheet, row, col) => shownInput(w.getInput(sheet, row, col), 'dmy'),
+    getStyle(sheet, row, col) {
+      const read = w.getStyle(sheet, row, col)
+      return { ...read, style: { ...read.style, num_fmt: dayFirstCode(read.style.num_fmt) } }
+    },
+  }
+}
+
+export function createWorkerHost(open: typeof createWorkbook = createWorkbook): WorkerHost {
   let wb: Workbook | null = null
   let broken: string | null = null
 
@@ -114,7 +162,8 @@ export function createWorkerHost(): WorkerHost {
     if (name !== undefined) opts.name = name
     if (locale !== undefined) opts.locale = locale
     if (timezone !== undefined) opts.timezone = timezone
-    wb = createWorkbook(opts)
+    wb = open(opts)
+    watched = null
     return { version: wb.getVersion(), sheets: wb.getSheets() }
   }
 
@@ -123,7 +172,7 @@ export function createWorkerHost(): WorkerHost {
     if (!isBytes(bytes)) throw new ProtocolError('"bytes" must be a Uint8Array')
     const startVersion = workbook().getVersion() + 1
     const dropDefinedNames = field(p, 'dropDefinedNames') === true
-    wb = createWorkbook({ loadBytes: bytes, startVersion, dropDefinedNames })
+    wb = open({ loadBytes: bytes, startVersion, dropDefinedNames })
     return { version: wb.getVersion(), sheets: wb.getSheets() }
   }
 
@@ -158,29 +207,39 @@ export function createWorkerHost(): WorkerHost {
       throw new ProtocolError(`range exceeds ${MAX_VIEWPORT_CELLS} cells`)
     }
     const includeStyles = field(p, 'includeStyles') === true
+    const includeNumFmts = field(p, 'includeNumFmts') === true
     const includeInputs = field(p, 'includeInputs') === true
     const includeNumbers = field(p, 'includeNumbers') === true
+    const read = shownReads(w, field(p, 'dayFirst') === true)
 
     const values: string[][] = []
     const styles: ExtendedCellStyle[][] = []
+    const numFmts: string[][] = []
     const inputs: string[][] = []
     const numbers: number[] = []
     for (let r = r1; r <= r2; r++) {
       const valueRow: string[] = []
       const styleRow: ExtendedCellStyle[] = []
+      const numFmtRow: string[] = []
       const inputRow: string[] = []
       for (let c = c1; c <= c2; c++) {
-        valueRow.push(w.getDisplayValue(sheet, r, c))
-        if (includeStyles) styleRow.push(w.getStyle(sheet, r, c))
-        if (includeInputs) inputRow.push(w.getInput(sheet, r, c))
+        valueRow.push(read.getDisplayValue(sheet, r, c))
+        if (includeStyles || includeNumFmts) {
+          const style = read.getStyle(sheet, r, c)
+          if (includeStyles) styleRow.push(style)
+          if (includeNumFmts) numFmtRow.push(style.style.num_fmt)
+        }
+        if (includeInputs) inputRow.push(read.getInput(sheet, r, c))
         if (includeNumbers && w.isNumber(sheet, r, c)) numbers.push(r - r1, c - c1)
       }
       values.push(valueRow)
       if (includeStyles) styles.push(styleRow)
+      if (includeNumFmts) numFmts.push(numFmtRow)
       if (includeInputs) inputs.push(inputRow)
     }
     const result: ViewportResult = { values }
     if (includeStyles) result.styles = styles
+    if (includeNumFmts) result.numFmts = numFmts
     if (includeInputs) result.inputs = inputs
     if (includeNumbers) result.numbers = numbers
     return result
@@ -196,22 +255,31 @@ export function createWorkerHost(): WorkerHost {
     const wantDisplay = what.includes('display')
     const wantInput = what.includes('input')
     const wantStyle = what.includes('style')
+    const wantNumFmt = what.includes('numFmt')
+    const read = shownReads(w, field(p, 'dayFirst') === true)
 
     return {
       cells: cells.map((cell: unknown): CellRead => {
         const row = int(cell, 'row'),
           col = int(cell, 'col')
         const out: CellRead = { row, col }
-        if (wantDisplay) out.display = w.getDisplayValue(sheet, row, col)
-        if (wantInput) out.input = w.getInput(sheet, row, col)
-        if (wantStyle) out.style = w.getStyle(sheet, row, col)
+        if (wantDisplay) out.display = read.getDisplayValue(sheet, row, col)
+        if (wantInput) out.input = read.getInput(sheet, row, col)
+        if (wantStyle || wantNumFmt) {
+          const style = read.getStyle(sheet, row, col)
+          if (wantStyle) out.style = style
+          if (wantNumFmt) out.numFmt = style.style.num_fmt
+        }
         return out
       }),
     }
   }
 
   function onFindCells(p: unknown) {
-    return { cells: workbook().findInputs(str(p, 'sheet'), str(p, 'query'), MAX_FIND_RESULTS) }
+    const shown = field(p, 'dayFirst') === true ? toDayFirst : undefined
+    const limit = field(p, 'all') === true ? Infinity : MAX_FIND_RESULTS
+    const cells = workbook().findInputs(str(p, 'sheet'), str(p, 'query'), limit, shown)
+    return { cells }
   }
 
   function onFormulaCells(p: unknown) {
@@ -222,8 +290,51 @@ export function createWorkerHost(): WorkerHost {
     return { cells: workbook().usedCells(str(p, 'sheet')) }
   }
 
+  function onUsedAndFormulaCells(p: unknown) {
+    return workbook().usedAndFormulaCells(str(p, 'sheet'))
+  }
+
+  let watched: { sheet: string; shown: Map<number, string | null> } | null = null
+  function onChangedDisplays(p: unknown) {
+    const sheet = str(p, 'sheet')
+    const cells = field(p, 'cells')
+    if (cells !== undefined && !isCellList(cells))
+      throw new ProtocolError('"cells" must be a list of row and column numbers')
+    const changed: number[] = []
+    if (watched?.sheet !== sheet) watched = { sheet, shown: new Map() }
+    const { shown } = watched
+    if (cells) {
+      const next = new Map<number, string | null>()
+      for (let i = 0; i < cells.length; i += 2) {
+        const key = placeKey(cells[i]!, cells[i + 1]!)
+        next.set(key, shown.get(key) ?? null)
+      }
+      for (const key of shown.keys()) if (!next.has(key)) changed.push(...placeOf(key))
+      watched.shown = next
+    }
+    const w = workbook()
+    for (const [key, was] of watched.shown) {
+      const [row, col] = placeOf(key)
+      const now = w.getDisplayValue(sheet, row, col)
+      if (now === was) continue
+      watched.shown.set(key, now)
+      changed.push(row, col)
+    }
+    return { cells: changed }
+  }
+
   function onRangeStats(p: unknown) {
     return workbook().rangeStats(
+      str(p, 'sheet'),
+      int(p, 'r1'),
+      int(p, 'c1'),
+      int(p, 'r2'),
+      int(p, 'c2'),
+    )
+  }
+
+  function onNumberSpan(p: unknown) {
+    return workbook().numberSpan(
       str(p, 'sheet'),
       int(p, 'r1'),
       int(p, 'c1'),
@@ -256,8 +367,14 @@ export function createWorkerHost(): WorkerHost {
           return { reqId: id, result: onRestore(payload) }
         case 'usedCells':
           return { reqId: id, result: onUsedCells(payload) }
+        case 'usedAndFormulaCells':
+          return { reqId: id, result: onUsedAndFormulaCells(payload) }
+        case 'changedDisplays':
+          return { reqId: id, result: onChangedDisplays(payload) }
         case 'rangeStats':
           return { reqId: id, result: onRangeStats(payload) }
+        case 'numberSpan':
+          return { reqId: id, result: onNumberSpan(payload) }
         case 'findCells':
           return { reqId: id, result: onFindCells(payload) }
         case 'formulaCells':
@@ -274,33 +391,4 @@ export function createWorkerHost(): WorkerHost {
   }
 
   return { handle }
-}
-
-if (
-  typeof DedicatedWorkerGlobalScope !== 'undefined' &&
-  self instanceof DedicatedWorkerGlobalScope
-) {
-  const scope = self
-  const host = createWorkerHost()
-  const ready = init()
-
-  scope.onmessage = (event: MessageEvent<unknown>) => {
-    void ready.then(
-      () => {
-        const response = host.handle(event.data)
-        const bytes = 'result' in response ? field(response.result, 'bytes') : undefined
-        scope.postMessage(
-          response,
-          isBytes(bytes) && bytes.buffer instanceof ArrayBuffer ? [bytes.buffer] : [],
-        )
-      },
-      (e: unknown) => {
-        const reqId = field(event.data, 'reqId')
-        scope.postMessage({
-          reqId: typeof reqId === 'number' ? reqId : -1,
-          error: { message: `wasm failed to load: ${e instanceof Error ? e.message : String(e)}` },
-        })
-      },
-    )
-  }
 }

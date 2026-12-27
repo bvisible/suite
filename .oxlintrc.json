@@ -83,6 +83,7 @@
     "**/dist/**",
     "**/coverage/**",
     "frappe-ui/**",
+    "flock/**",
     "frontend/public/**",
     "frontend/packages/collab-prosemirror/**",
     "frontend/auto-imports.d.ts",
@@ -94,20 +95,6 @@
     {
       "name": "anti-slop",
       "specifier": "./tools/oxlint/anti-slop/index.ts"
-    }
-  ],
-  "overrides": [
-    {
-      "files": ["suite/meet/recorder-server/src/integration/RecorderSharedStage.integration.ts"],
-      "rules": {
-        "promise/no-multiple-resolved": "warn"
-      }
-    },
-    {
-      "files": ["e2e/meet/load/run.mjs"],
-      "rules": {
-        "no-unsafe-finally": "warn"
-      }
     }
   ]
 }

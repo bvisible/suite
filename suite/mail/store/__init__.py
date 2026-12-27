@@ -34,6 +34,10 @@ class Entity(Enum):
     IDENTITY = "identity"
     MAILBOX = "mailbox"
     EMAIL = "email"
+    EMAIL_PREVIEW = "email_preview"
+    EMAIL_REACTION = "email_reaction"
+    KEPT_THREAD = "kept_thread"
+    INDEX_OWED = "index_owed"
     EMAIL_ACCESS = "email_access"
     EVICTED_EMAIL = "evicted_email"
 
@@ -84,7 +88,7 @@ def get_email_address_index(account: str) -> EmailAddressIndex:
     return EmailAddressIndex(get_account_namespace(account))
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def destroy_data_store() -> None:
     """Delete every mail data store for the current site. System Manager only.
 
@@ -99,7 +103,7 @@ def destroy_data_store() -> None:
     destroy_namespace(get_data_base_path(), MAIL_NAMESPACE)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def destroy_blob_store() -> None:
     """Delete every mail blob store for the current site. System Manager only.
 
@@ -114,7 +118,7 @@ def destroy_blob_store() -> None:
     destroy_namespace(get_blob_base_path(), MAIL_NAMESPACE)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def destroy_search_index() -> None:
     """Delete every mail search index for the current site. System Manager only.
 
@@ -172,7 +176,7 @@ def rebuild_email_address_index(account: str, in_background: bool = True) -> Non
         index.index_addresses(_contact_addresses(batch))
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def rebuild_all_email_address_indexes() -> None:
     """Rebuild the email-address index for every JMAP account. System Manager only.
 

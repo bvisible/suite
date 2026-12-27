@@ -13,7 +13,7 @@ import { downloaded, realEditors, realtime, rooms, signedIn, stored } from './wr
 
 export type Versions = DocumentSession['versions']
 
-export const ANA = { id: 'ana@example.com', full_name: 'Ana Silva', user_image: null }
+export const ANA = { id: 'ana@example.com', full_name: 'Ana Silva', user_image: null, email: null }
 export type Comments = DocumentSession['comments']
 
 export type EditorElement = HTMLElement & { editor: TiptapEditor }
@@ -47,6 +47,7 @@ function surfaceSession(
     credentials: {
       context: {},
       heldContext: {},
+      heldContextFor: () => ({}),
       fetch,
       fetchHeld: fetch,
       group: () => [],
@@ -60,10 +61,14 @@ export async function mountedSurface(
   comments?: Comments,
   access = ref({ role: 50 }),
   state = ref<DocumentSession['state']['value']>('Active'),
+  focused = false,
 ) {
   const session = surfaceSession(versions, comments, access, state)
-  const surface = { render: () => h(WriterSurface, { session }) }
-  const routes = [{ path: '/d/:node', component: surface }]
+  const surface = { render: () => h(WriterSurface, { session, focused }) }
+  const routes = [
+    { path: '/d/:node', component: surface },
+    { path: '/away', component: { render: () => null } },
+  ]
   const history = createMemoryHistory()
   const router = createRouter({ history, routes })
   await router.push(path)

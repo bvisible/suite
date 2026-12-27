@@ -90,8 +90,9 @@ vi.mock('@/apps/calendar/components/Modals/ShareCalendarModal.vue', () => ({
 }))
 //// Neoffice — the switch of any calendar is the server's (useCalendarActions.ts), upstream kept this one in the browser.
 vi.mock('@/api', () => ({
-  api: { calendar: { calendars: {} } },
+  api: { calendar: { calendars: {} }, suite: { frappeAccount: { get: {} } } },
   client: { mutation: vi.fn(async () => undefined) },
+  useQuery: () => ({ data: undefined }),
 }))
 vi.mock('frappe-ui', () => ({
   toast: { create: vi.fn() },
@@ -247,9 +248,15 @@ it('hides a read-only calendar from its menu, then offers to show it again', asy
   const root = mount()
   const menu = () => Array.from(calendarRow(root, 'Company').querySelectorAll('li'))
   expect(menu().map((line) => line.textContent)).toEqual(['Hide'])
-  menu()[0].click()
-  await nextTick()
-  expect(menu().map((line) => line.textContent)).toEqual(['Show'])
+  //// Neoffice — the server keeps the switch of every calendar, a read-only one's included: the client turns the row
+  //// (client/optimisticReads.ts), which upstream kept in this browser.
+  state.calendars[2].visible = 0
+  app.unmount()
+  expect(
+    Array.from(calendarRow(mount(), 'Company').querySelectorAll('li')).map(
+      (line) => line.textContent,
+    ),
+  ).toEqual(['Show'])
 })
 it('asks about deleting the calendar whose edit dialog Delete was pressed in', async () => {
   listCalendars()

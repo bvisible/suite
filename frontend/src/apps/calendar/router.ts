@@ -19,6 +19,8 @@ const resolveShortcut = (
   }
 
   switch (name) {
+    case 'calendar-date-shortcut':
+      return { ...defaultRoute, params: { ...params, accountId } }
     case 'calendar-month-shortcut':
       return { name: 'calendar-month', params: { accountId, ...params } }
     case 'calendar-week-shortcut':

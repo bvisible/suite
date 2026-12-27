@@ -42,6 +42,7 @@ import DeleteCalendarModal from '@/apps/calendar/components/Modals/DeleteCalenda
 import ShareCalendarModal from '@/apps/calendar/components/Modals/ShareCalendarModal.vue'
 import CalendarSettingsRow from '@/apps/calendar/components/Settings/CalendarSettingsRow.vue'
 import { useCalendarActions } from '@/apps/calendar/composables/useCalendarActions'
+import { useFrappeSite } from '@/apps/calendar/composables/useFrappeSite'
 import { userStore } from '@/apps/calendar/stores/user'
 //// Neoffice — EXTERNAL_ACCOUNT: what comes from outside is apart. The dates of the ERP have a page of their own.
 import { calendarsByOwner, EXTERNAL_ACCOUNT } from '@/apps/calendar/utils/calendars'
@@ -53,12 +54,13 @@ import { translate as __ } from '@/platform/translation'
 
 const store = userStore()
 const { calendars } = store
+const frappeSite = useFrappeSite()
 const groups = computed(() => {
   //// Neoffice — the person's calendars, without the dates of the ERP (`virtual` rows, maintenance#1428), which have a page
   //// of their own; those from outside (Google, Outlook, Apple) apart from those a colleague shares.
   const listed = (calendars.data ?? []).filter((calendar) => !isErpCalendar(calendar))
   const outside = listed.filter((calendar) => calendar.account === EXTERNAL_ACCOUNT)
-  const { own, shared } = calendarsByOwner(
+  const { own, shared, frappe } = calendarsByOwner(
     listed.filter((calendar) => calendar.account !== EXTERNAL_ACCOUNT),
     store.accountId,
   )
@@ -67,6 +69,7 @@ const groups = computed(() => {
     { key: 'own', title: __('Mine', null, 'Calendars'), calendars: own },
     { key: 'shared', title: __('Shared with me', null, 'Calendars'), calendars: shared },
     { key: 'outside', title: __('From outside', null, 'Calendars'), calendars: outside },
+    { key: 'frappe', title: frappeSite.value, calendars: frappe },
   ].filter((group) => group.key === 'own' || group.calendars.length)
 })
 const { isMobile } = useScreenSize()

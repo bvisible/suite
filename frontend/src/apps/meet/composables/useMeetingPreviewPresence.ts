@@ -1,3 +1,4 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 import { io, type Socket } from 'socket.io-client'
 import { computed, onUnmounted, readonly, ref } from 'vue'
 
@@ -13,7 +14,7 @@ import type {
   PresenceTokenResponse,
 } from '../types'
 
-export function useMeetingPreviewPresence(meetingId: string) {
+export function useMeetingPreviewPresence(meetingId: string, enabled = true) {
   const participants = ref<ParticipantPreview[]>([])
   const isCurrentUserPresent = ref(false)
   const error = ref<string | null>(null)
@@ -62,7 +63,7 @@ export function useMeetingPreviewPresence(meetingId: string) {
     }
   }
 
-  if (session.isLoggedIn) {
+  if (enabled && session.isLoggedIn) {
     fetchPresenceToken()
   }
 

@@ -46,10 +46,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function mount(users: InstanceType<typeof UsersBar>['$props']['users']) {
+function mount(
+  users: InstanceType<typeof UsersBar>['$props']['users'],
+  onPick?: (id: string) => void,
+) {
   const root = document.createElement('div')
   document.body.appendChild(root)
-  const app = createApp({ setup: () => () => h(UsersBar, { users }) })
+  const app = createApp({ setup: () => () => h(UsersBar, { users, onPick }) })
   app.mount(root)
   cleanup = () => {
     app.unmount()
@@ -108,5 +111,33 @@ describe('UsersBar', () => {
     )
 
     expect(rows).toEqual([['Ada Lovelace', 'ada@x.com'], ['Administrator']])
+  })
+  it('hands back the person whose avatar is clicked, when the page can go to them', () => {
+    const onPick = vi.fn()
+    const root = mount(
+      [
+        { name: 'Ada Lovelace', id: 'ada@x.com', color: '#000', idleSince: null },
+        { name: 'Bo Chen', id: 'bo@x.com', color: '#000', idleSince: null },
+      ],
+      onPick,
+    )
+    const bo = root.querySelectorAll<HTMLElement>('.peer-slot')[1]!
+
+    expect(bo.tagName).toBe('BUTTON')
+    expect(bo.getAttribute('aria-label')).toBe('Go to Bo Chen')
+    bo.click()
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('bo@x.com')
+  })
+  it('marks each person in the list as a pick, so the page can tell a pick from other clicks', () => {
+    const names = ['Ada Lovelace', 'Bo Chen', 'Cy Diaz', 'Di Evans']
+    const root = mount(
+      names.map((name, i) => ({ name, id: `p${i}@x.com`, color: '#000', idleSince: null })),
+      vi.fn(),
+    )
+
+    const picks = [...root.querySelectorAll('.menu li')].map(
+      (row) => row.querySelector('[data-peer-pick]')?.textContent ?? '',
+    )
+    expect(picks.map((text, i) => text.includes(names[i]!))).toEqual(names.map(() => true))
   })
 })

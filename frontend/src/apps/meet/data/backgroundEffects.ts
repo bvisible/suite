@@ -34,6 +34,7 @@ interface BackgroundImage {
   }
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 export function readBackgroundEffectPreferences(blurIntensityFallback = 4) {
   const blurEnabled = readBoolean('backgroundEffects.blur')
   const imageEnabled = readBoolean('backgroundEffects.image')

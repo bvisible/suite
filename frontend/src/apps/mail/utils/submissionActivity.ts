@@ -1,6 +1,7 @@
 import { formatDateTime, fromNow } from '@/apps/mail/utils/datetime'
 import {
   priorityLabel,
+  suppressedExplanation,
   type RecipientState,
   type StatusTheme,
   type SubmissionDetails,
@@ -48,7 +49,7 @@ export const statusSummary = (s: SubmissionDetails): string => {
 
 export const activityEntries = (s: SubmissionDetails): ActivityEntry[] => {
   if (s.status === 'cancelled') return [cancelledEntry(s)]
-  if (s.status === 'scheduled') return [releaseEntry(s)]
+  if (s.status === 'scheduled') return [releaseEntry(s), ...refusedEntries(s)]
 
   const entries = [releasedEntry(s)]
   for (const recipient of s.recipients_status) {
@@ -85,7 +86,7 @@ const recipientCount = (s: SubmissionDetails) => {
 
 const cancelledEntry = (s: SubmissionDetails): ActivityEntry => ({
   key: 'cancelled',
-  title: __('Delivery cancelled'),
+  title: __('Delivery canceled'),
   detail: s.email_deleted ? __('The message itself was deleted afterwards') : undefined,
   theme: 'gray',
 })
@@ -109,6 +110,22 @@ const releasedEntry = (s: SubmissionDetails): ActivityEntry => ({
   ].join(' · '),
   theme: 'gray',
 })
+
+const refusedEntries = (s: SubmissionDetails): ActivityEntry[] =>
+  s.recipients_status.filter((r) => r.status === 'failed').map(failedEntry)
+
+const failedEntry = (r: RecipientState): ActivityEntry => ({
+  key: `recipient:${r.email}`,
+  theme: 'red',
+  title: __('Delivery failed for {0}', [r.email]),
+  detail: failedDetail(r),
+  reply: r.reason || r.smtp_reply,
+})
+
+const failedDetail = (r: RecipientState) => {
+  if (r.suppressed) return suppressedExplanation()
+  return r.retries ? __('Gave up after {0} retries', [String(r.retries)]) : undefined
+}
 
 const nextAttemptEntry = (time: string): ActivityEntry => ({
   key: 'next-attempt',
@@ -142,13 +159,7 @@ const recipientEntry = (r: RecipientState): ActivityEntry | null => {
         reply: r.reason || r.smtp_reply,
       }
     case 'failed':
-      return {
-        key,
-        theme: 'red',
-        title: __('Delivery failed for {0}', [r.email]),
-        detail: r.retries ? __('Gave up after {0} retries', [retries]) : undefined,
-        reply: r.reason || r.smtp_reply,
-      }
+      return failedEntry(r)
     case 'sent':
       return {
         key,

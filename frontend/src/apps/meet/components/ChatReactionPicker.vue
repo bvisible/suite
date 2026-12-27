@@ -16,6 +16,7 @@ import { Button } from 'frappe-ui'
 import EmojiPicker from '@/platform/emoji-picker/EmojiPicker.vue'
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { isChatReaction } from '../../../../../suite/meet/types/chatReactions'
 
 const { size = 'xs' } = defineProps<{ size?: 'xs' | 'md' }>()

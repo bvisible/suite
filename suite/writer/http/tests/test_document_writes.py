@@ -4,24 +4,28 @@ from __future__ import annotations
 
 import base64
 import gzip
+import io
 import json
 import os
 import re
 import tempfile
 import threading
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 import frappe
 import pycrdt
 from bs4 import BeautifulSoup
-from frappe.utils import now_datetime
+from frappe.tests.test_api import make_request
+from frappe.utils import get_test_client, now_datetime
 from frappe.utils.logging import connection_for
 from frappe.utils.synchronization import filelock
+from PIL import Image
 
 from suite import content, drive
+from suite.api.test_people import token_for
 from suite.content import capacity, checker, convert, copies, jobs, scheduling, steps
 from suite.content.http import routes
 from suite.tests.utils import ensure_user
@@ -39,7 +43,15 @@ from suite.writer.content.tests.support import OUTSIDER, READER, WRITER, call_ro
 from suite.writer.http import routes as writer_routes
 
 
+def png() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(out, "PNG")
+    return out.getvalue()
+
+
 class TestDocumentWrites(DriveCallbackCase):
+    CLIENT = get_test_client(use_cookies=False)
+
     def setUp(self):
         super().setUp()
         if not checker.usable_node(convert.NODE_MIN) or not writer_content.CONVERTER_BUILD.is_file():
@@ -58,6 +70,11 @@ class TestDocumentWrites(DriveCallbackCase):
         self.addCleanup(self.delete_document, node)
         self.addCleanup(self.delete_log, node)
         return node
+
+    def create_uncompacted(self, markdown: str) -> str:
+        """Create a document with no compaction queued, so the CI worker can't recount a doc row the test sets."""
+        with patch.object(scheduling, "request_compaction"):
+            return self.create(markdown)
 
     def body_of(self, node: str) -> str:
         frame = read_open(call_route(routes.document_get, node).get_data())
@@ -264,7 +281,7 @@ class TestDocumentWrites(DriveCallbackCase):
         )
 
     def test_a_replace_asked_again_after_a_refusal_keeps_one_version_of_the_head(self):
-        node = self.create("First.")
+        node = self.create_uncompacted("First.")
         room = self.doc_row(node).state_bytes
         self.set_doc(node, state_bytes=capacity.STATE_MAX)
 
@@ -625,7 +642,7 @@ class TestDocumentWrites(DriveCallbackCase):
         self.assertEqual(self.blocks_of(node), "<paragraph>First.</paragraph>")
 
     def test_a_full_document_refuses_the_write_and_names_no_retry(self):
-        node = self.create("First.")
+        node = self.create_uncompacted("First.")
         self.set_doc(node, state_bytes=capacity.STATE_MAX)
 
         with self.assertRaisesRegex(WriteRefused, "doc_full") as refused:
@@ -634,7 +651,7 @@ class TestDocumentWrites(DriveCallbackCase):
         self.assertNotIn("retry_ms", self.answer_of(refused.exception))
 
     def test_a_document_waiting_for_room_answers_busy_and_when_to_retry(self):
-        node = self.create("First.")
+        node = self.create_uncompacted("First.")
         room = {"state_bytes": capacity.STATE_MAX - 1, "tail_rows": 1}
         self.set_doc(node, **room, next_compaction_at=None, last_compaction_ms=None)
 
@@ -732,6 +749,52 @@ class TestDocumentWrites(DriveCallbackCase):
         )
         self.assertEqual(actors, [WRITER, OUTSIDER])
 
+    def append_by_key(self, node: str, markdown: str) -> None:
+        headers = {"Authorization": self.key, "X-Frappe-Agent": "Claude"}
+        sent = {"method": "POST", "headers": headers, "json": {"markdown": markdown, "mode": "append"}}
+        path = f"/api/suite/writer/documents/{node}/body"
+        response = make_request(target=self.CLIENT.open, args=(path,), kwargs=sent)
+        frappe.db.rollback()
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+
+    def type_in_a_tab(self, node: str) -> None:
+        self.push_edit(node, lambda body: body.children[0].children[0].insert(0, "Typed. "))
+
+    def sweep_at(self, at: datetime) -> None:
+        frappe.set_user("Administrator")
+        with self.frozen_clock(at), patch.object(scheduling, "enqueue"):
+            jobs.sweep()
+
+        frappe.set_user(WRITER)
+
+    def test_the_automatic_version_of_a_mixed_run_credits_whoever_sent_the_most(self):
+        frappe.set_user("Administrator")
+        self.key = token_for(WRITER)
+        frappe.db.commit()
+        frappe.set_user(WRITER)
+        node = self.create("First.")
+        start = now_datetime().replace(microsecond=0) + timedelta(hours=1)
+        with self.frozen_clock(start):
+            self.type_in_a_tab(node)
+
+        with self.frozen_clock(start + timedelta(minutes=1)):
+            self.append_by_key(node, "Second.")
+            self.append_by_key(node, "Third.")
+            self.type_in_a_tab(node)
+
+        self.sweep_at(start + timedelta(minutes=10))
+        with self.frozen_clock(start + timedelta(minutes=11)):
+            self.append_by_key(node, "Fourth.")
+            self.type_in_a_tab(node)
+            self.type_in_a_tab(node)
+
+        self.sweep_at(start + timedelta(minutes=20))
+
+        agents = frappe.get_all(
+            "Drive Node Version", filters={"node": node, "kind": "auto"}, pluck="agent_name", order_by="seq"
+        )
+        self.assertEqual(agents, [None, None, "Claude", None])
+
     def test_a_tabs_edit_made_before_an_append_lands_with_it(self):
         node = self.create("First.")
 
@@ -792,6 +855,47 @@ class TestDocumentWrites(DriveCallbackCase):
 
         self.assertRegex(self.blocks_of(node), r'<image [^>]*src="https://example\.com/chart\.png"')
 
+    def uploaded(self, file_name: str, data: bytes) -> str:
+        file = frappe.get_doc(
+            {"doctype": "File", "file_name": file_name, "content": data, "is_private": 1}
+        ).insert()
+        frappe.db.commit()
+        # //// Neoffice — `delete_doc_if_exists(ignore_permissions=)` is not in Frappe 15; the cleanup runs as the member
+        self.addCleanup(frappe.delete_doc, "File", file.name, ignore_permissions=True, ignore_missing=True)
+        return file.name
+
+    def test_a_picture_naming_an_uploaded_file_becomes_the_documents_own(self):
+        upload = self.uploaded("chart.png", png())
+
+        node = self.create(f"![A chart]({upload})\n\n![Again]({upload})")
+
+        self.assertFalse(frappe.db.exists("File", upload))
+        (picture,) = writer_drive.SPEC.used_nodes(self.docname_of(node))
+        self.assertEqual(frappe.db.get_value("Drive Node", picture, "parent_node"), node)
+        src = embed(picture)
+        self.assertEqual(self.body_of(node).count(f'src="{src}"'), 2)
+
+    def test_a_refused_replace_keeps_the_uploaded_file(self):
+        node = self.create_uncompacted("First.")
+        upload = self.uploaded("chart.png", png())
+        self.set_doc(node, state_bytes=capacity.STATE_MAX)
+
+        with self.assertRaisesRegex(WriteRefused, "doc_full"):
+            writer_routes.document_write(node, f"![A chart]({upload})", "replace")
+
+        frappe.db.rollback()
+        self.assertTrue(frappe.db.exists("File", upload))
+
+    def test_a_picture_naming_another_members_file_takes_nothing(self):
+        frappe.set_user(OUTSIDER)
+        upload = self.uploaded("chart.png", png())
+        frappe.set_user(WRITER)
+
+        node = self.create(f"![A chart]({upload})")
+
+        self.assertEqual(frappe.db.get_value("File", upload, "owner"), OUTSIDER)
+        self.assertIn(f'src="{upload}"', self.body_of(node))
+
     def test_fenced_code_keeps_its_language(self):
         node = self.create("```python\nx = 1\n```")
 
@@ -845,19 +949,12 @@ class TestDocumentWrites(DriveCallbackCase):
         self.assertIn("<table>", before)
         self.assertIn('<codeBlock language="python">', before)
 
-    def test_a_read_after_typing_in_a_tab_gives_the_new_text(self):
-        node = self.create("First.")
-        self.push_edit(node, lambda body: body.children[0].children[0].insert(6, " Typed."))
-
-        self.assertEqual(self.markdown_of(node), "First. Typed.")
-
-    def test_a_read_saves_nothing(self):
+    def test_a_read_after_typing_in_a_tab_gives_the_new_text_without_saving(self):
         node = self.create("First.")
         self.push_edit(node, lambda body: body.children[0].children[0].insert(6, " Typed."))
         before = self.saved_of(node)
 
-        self.markdown_of(node)
-
+        self.assertEqual(self.markdown_of(node), "First. Typed.")
         self.assertEqual(self.saved_of(node), before)
 
     def test_a_tab_pushes_while_a_read_is_open(self):

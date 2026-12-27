@@ -19,7 +19,12 @@ for (const { name } of CALENDAR_COLORS) {
   CalendarColorMap[name] = {
     color,
     border: color,
+    //// Neoffice — the words stay grey, as before frappe-ui drew them in the calendar's ink; the outline of a date not
+    //// settled yet is darkened, for the light ones to be seen on white.
+    line: `color-mix(in srgb, ${color} 60%, var(--ink-gray-9))`,
+    title: 'var(--ink-gray-8)',
     subtext: 'var(--ink-gray-6)',
+    muted: 'var(--ink-gray-5)',
     bg: wash(color, 12),
     bgActive: wash(color, 20),
   }
@@ -27,7 +32,10 @@ for (const { name } of CALENDAR_COLORS) {
 CalendarColorMap[LATE_COLOR] = {
   color: 'var(--ink-red-6)',
   border: 'var(--ink-red-6)',
+  line: 'var(--outline-red-6)',
+  title: 'var(--ink-gray-8)',
   subtext: 'var(--ink-gray-6)',
+  muted: 'var(--ink-gray-5)',
   bg: 'var(--surface-red-1)',
   bgActive: 'var(--surface-red-2)',
 }

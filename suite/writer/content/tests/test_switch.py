@@ -54,6 +54,9 @@ class TestWriterSwitch(IntegrationTestCase):
 
     def test_a_fresh_install_turns_writer_on(self):
         remove_writers_row()
+        for path in frappe.get_hooks("drive_content_types"):
+            spec = frappe.get_attr(path)
+            frappe.db.delete(spec.doctype, {spec.node_field: ["is", "not set"]})
 
         with (
             patch("suite.mail.install.after_install"),
@@ -74,29 +77,15 @@ class TestWriterSwitch(IntegrationTestCase):
         self.assertEqual([row for row in rows() if row[0] == APP], [(APP, "on")])
         self.assertEqual([row for row in rows() if row[0] != APP], others)
 
-    def test_the_patch_turning_writer_on_pauses_its_conversion(self):
-        remove_writers_row()
-
-        turn_collaboration_on.execute()
-
-        self.assertFalse(convert.may_convert(APP))
-
-    def test_conversion_starts_once_the_owner_unpauses_it(self):
-        remove_writers_row()
-        turn_collaboration_on.execute()
-
-        settings = frappe.get_single("Suite Collab Settings")
-        next(row for row in settings.apps if row.app == APP).conversion_paused = 0
-        settings.save(ignore_permissions=True)
-
-        self.assertTrue(convert.may_convert(APP))
-
     def test_the_patch_run_again_leaves_an_unpaused_writer_unpaused(self):
         remove_writers_row()
         turn_collaboration_on.execute()
+        self.assertFalse(convert.may_convert(APP))
+
         settings = frappe.get_single("Suite Collab Settings")
         next(row for row in settings.apps if row.app == APP).conversion_paused = 0
         settings.save(ignore_permissions=True)
+        self.assertTrue(convert.may_convert(APP))
 
         turn_collaboration_on.execute()
 

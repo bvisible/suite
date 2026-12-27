@@ -30,6 +30,7 @@
                 'sn-tab-cell--dragged': tabDragName === name,
                 'sn-tab-cell--pivot': isPivotSheet(name),
               }"
+              :data-sheet-tab="name"
               :draggable="!readOnly && !isRenaming(name)"
               @dragstart="emit('drag-start', $event, name)"
               @dragend="emit('drag-end')"
@@ -42,29 +43,42 @@
                 :icon-left="isPivotSheet(name) ? 'lucide-layout' : undefined"
                 class="sn-tab-trigger"
                 :class="{ 'sn-tab-trigger--renaming': isRenaming(name) }"
+                :aria-description="peersHint(name)"
                 @mousedown="emit('tab-mousedown', $event, name)"
-                @click="emit('tab-click', name)"
+                @click="name !== currentSheet && emit('tab-click', name, $event)"
                 @dblclick="!readOnly && startRenaming(name)"
                 @contextmenu.prevent="emit('tab-menu', $event, name)"
               >
                 <template v-if="peersBySubSheet.get(name)?.length" #suffix>
-                  <span class="sn-tab-peers">
-                    <span
+                  <span class="sn-tab-peers" aria-hidden="true">
+                    <Tooltip
                       v-for="p in peersBySubSheet.get(name)!.slice(0, 3)"
                       :key="p.user"
-                      class="sn-tab-peer-dot sn-peer"
-                      :style="colourStyle(p.colour)"
-                      :title="p.full_name"
-                    />
-                    <span
-                      v-if="peersBySubSheet.get(name)!.length > 3"
-                      class="sn-tab-peer-more"
-                      :title="__('{0} more', [String(peersBySubSheet.get(name)!.length - 3)])"
-                      >+{{ peersBySubSheet.get(name)!.length - 3 }}</span
+                      :text="p.full_name"
                     >
+                      <span
+                        class="sn-tab-peer-dot sn-peer"
+                        :style="colourStyle(p.colour)"
+                        @click.stop="emit('peer-click', p.user)"
+                      />
+                    </Tooltip>
+                    <Tooltip
+                      v-if="peersBySubSheet.get(name)!.length > 3"
+                      :text="__('{0} more', [String(peersBySubSheet.get(name)!.length - 3)])"
+                    >
+                      <span class="sn-tab-peer-more"
+                        >+{{ peersBySubSheet.get(name)!.length - 3 }}</span
+                      >
+                    </Tooltip>
                   </span>
                 </template>
               </TabTrigger>
+              <span
+                v-if="tabColor(name)"
+                class="sn-tab-colour"
+                :style="{ backgroundColor: tabColor(name) }"
+                aria-hidden="true"
+              />
               <input
                 v-if="isRenaming(name)"
                 v-model="renamedLabel"
@@ -97,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { Button, TabList, Tabs, TabTrigger, toast, vOnOutsideClick } from 'frappe-ui'
+import { Button, TabList, Tabs, TabTrigger, toast, Tooltip, vOnOutsideClick } from 'frappe-ui'
 import { nextTick, ref, watch } from 'vue'
 
 import { colourStyle, type PeerColour } from '@/platform/collab/colours'
@@ -115,6 +129,7 @@ const props = defineProps<{
   tabDragName: string | null
   peersBySubSheet: Map<string, Peer[]>
   selectionStats: SelectionStats | null
+  tabColor: (name: string) => string | undefined
   renameSheet: (from: string, to: string) => boolean
 }>()
 const emit = defineEmits<{
@@ -124,10 +139,19 @@ const emit = defineEmits<{
   'drag-over': [e: DragEvent, name: string]
   'tab-drop': [e: DragEvent, name: string]
   'tab-mousedown': [e: MouseEvent, name: string]
-  'tab-click': [name: string]
+  'tab-click': [name: string, e: MouseEvent]
   'rename-end': []
   'tab-menu': [e: MouseEvent, name: string]
+  'peer-click': [user: string]
 }>()
+
+function peersHint(name: string) {
+  const peers = props.peersBySubSheet.get(name)
+  if (!peers?.length) return undefined
+  return __('Here: {0}. Open the tab menu to go to them.', [
+    peers.map((p) => p.full_name).join(', '),
+  ])
+}
 
 const orderVersion = ref(0)
 watch(
@@ -191,7 +215,8 @@ function submitRename() {
 
 function leaveRename() {
   if (!renamingName.value) return
-  applyRename()
+  if (!applyRename() && !renameRejected.value)
+    toast.error(__('A sheet with this name already exists'))
   stopRenaming(false)
 }
 
@@ -208,8 +233,7 @@ function formatStat(n: number) {
 .sn-bottom {
   display: flex;
   align-items: stretch;
-  height: 36px;
-  border-top: 1px solid var(--outline-gray-1);
+  @apply h-9 border-t border-t-outline-gray-1;
   background: var(--surface-base);
   flex-shrink: 0;
   overflow: hidden;
@@ -223,7 +247,7 @@ function formatStat(n: number) {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  padding: 0 6px;
+  @apply py-0 px-1.5;
 }
 .sn-tabs-track::-webkit-scrollbar {
   display: none;
@@ -232,8 +256,7 @@ function formatStat(n: number) {
 .sn-tab-cell {
   display: grid;
   flex-shrink: 0;
-  min-width: 40px;
-  max-width: 240px;
+  @apply min-w-10 max-w-60;
 }
 .sn-tab-cell > * {
   grid-area: 1 / 1;
@@ -248,6 +271,13 @@ function formatStat(n: number) {
 .sn-tab-trigger > :deep(*) {
   max-width: 100%;
 }
+.sn-tab-colour {
+  @apply rounded-1;
+  align-self: end;
+  height: 3px;
+  @apply my-0 mx-1.5;
+  pointer-events: none;
+}
 .sn-tab-trigger--renaming {
   opacity: 0;
 }
@@ -257,34 +287,35 @@ function formatStat(n: number) {
 
 .sn-tab-name-field,
 .sn-tab-name-field:focus {
-  @apply w-0 min-w-full rounded-[7px] border-0 bg-transparent px-2 py-0 text-base leading-tighter text-ink-gray-8 shadow-none outline-none ring-1 ring-inset ring-outline-gray-3;
+  @apply w-0 min-w-full rounded-4 border-0 bg-transparent px-2 py-0 text-base leading-tighter text-ink-gray-8 shadow-none outline-none ring-1 ring-inset ring-outline-gray-3;
 }
 .sn-tab-name-field--rejected,
 .sn-tab-name-field--rejected:focus {
   @apply ring-outline-red-3;
 }
 .sn-tab-cell--pivot .sn-tab-name-field {
-  padding-left: 32px;
+  @apply pl-8;
 }
 
 .sn-tab-peers {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  @apply gap-0.5;
 }
 .sn-tab-peer-dot {
+  @apply rounded-full;
   display: inline-block;
   width: 7px;
   height: 7px;
-  border-radius: 50%;
   background: var(--rc-tint);
   box-shadow: inset 0 0 0 1px var(--rc-ink);
+  cursor: pointer;
 }
 .sn-tab-peer-more {
-  font-size: 9px;
+  @apply text-2xs;
   font-weight: 600;
   color: var(--ink-gray-7);
-  margin-left: 2px;
+  @apply ml-0.5;
   line-height: 1;
 }
 
@@ -293,33 +324,30 @@ function formatStat(n: number) {
   display: flex;
   align-items: center;
   align-self: center;
-  margin-left: 8px;
+  @apply ml-2;
 }
 .sn-tab-add :deep(svg) {
   display: block;
   position: relative;
-  top: 1px;
+  @apply top-px;
 }
 
 .sn-tab-drop-mark {
   flex-shrink: 0;
-  width: 2px;
-  height: 16px;
+  @apply w-0.5 h-4;
   margin: 0 -3px;
   background: var(--ink-gray-9);
 }
 
 .sn-stats {
+  @apply text-2xs;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 14px;
-  font-size: 11px;
-  letter-spacing: 0.02em;
+  @apply gap-3.5 py-0 px-3.5;
   color: var(--ink-gray-6);
   flex-shrink: 0;
   white-space: nowrap;
-  border-left: 1px solid var(--outline-gray-2);
+  @apply border-l border-l-outline-gray-2;
   height: 100%;
 }
 </style>

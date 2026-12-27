@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { Participant } from '../utils/media/ParticipantManager'
 import type { PinnedTile } from './useGridLayout'
 import { useLayout } from './useLayout'

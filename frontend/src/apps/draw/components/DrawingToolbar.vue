@@ -1,18 +1,5 @@
 <script setup lang="ts">
 import { Button, Dropdown, Tooltip, TooltipProvider } from 'frappe-ui'
-import {
-  ArrowRight,
-  Circle,
-  Diamond,
-  Eraser,
-  ImagePlus,
-  LassoSelect,
-  Minus,
-  MousePointer2,
-  Pencil,
-  Square,
-  Type,
-} from 'lucide-vue-next'
 import { computed, defineComponent, h } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
@@ -22,19 +9,19 @@ import type { DrawingTool } from '../canvas/tools'
 
 const tools: ReadonlyArray<{
   label: string
-  icon?: typeof Square
+  icon?: string
   value: DrawingTool
   shortcut?: string
 }> = [
-  { label: __('Select'), icon: MousePointer2, value: 'select', shortcut: 'Escape' },
-  { label: __('Rectangle'), icon: Square, value: 'rectangle', shortcut: 'R' },
-  { label: __('Diamond'), icon: Diamond, value: 'diamond', shortcut: 'D' },
-  { label: __('Ellipse'), icon: Circle, value: 'ellipse', shortcut: 'O' },
-  { label: __('Line'), icon: Minus, value: 'line', shortcut: 'L' },
-  { label: __('Arrows'), icon: ArrowRight, value: 'arrow', shortcut: 'A' },
-  { label: __('Draw'), icon: Pencil, value: 'draw', shortcut: 'P' },
-  { label: __('Eraser'), icon: Eraser, value: 'eraser', shortcut: 'E' },
-  { label: __('Text'), icon: Type, value: 'text', shortcut: 'T' },
+  { label: __('Select'), icon: 'lucide-mouse-pointer-2', value: 'select', shortcut: 'V' },
+  { label: __('Rectangle'), icon: 'lucide-square', value: 'rectangle', shortcut: 'R' },
+  { label: __('Diamond'), icon: 'lucide-diamond', value: 'diamond', shortcut: 'D' },
+  { label: __('Ellipse'), icon: 'lucide-circle', value: 'ellipse', shortcut: 'O' },
+  { label: __('Line'), icon: 'lucide-minus', value: 'line', shortcut: 'L' },
+  { label: __('Arrows'), icon: 'lucide-arrow-right', value: 'arrow', shortcut: 'A' },
+  { label: __('Draw'), icon: 'lucide-pencil', value: 'draw', shortcut: 'P' },
+  { label: __('Eraser'), icon: 'lucide-eraser', value: 'eraser', shortcut: 'E' },
+  { label: __('Text'), icon: 'lucide-type', value: 'text', shortcut: 'T' },
 ]
 
 const props = defineProps<{ activeTool: DrawingTool | null }>()
@@ -51,9 +38,9 @@ const LaserPointerIcon = defineComponent(
 const overflowTools = computed(() =>
   (
     [
-      { value: 'image', label: __('Insert Image'), icon: ImagePlus },
+      { value: 'image', label: __('Insert Image'), icon: 'lucide-image-plus' },
       { value: 'laser', label: __('Laser Pointer'), icon: LaserPointerIcon },
-      { value: 'lasso', label: __('Lasso Select'), icon: LassoSelect },
+      { value: 'lasso', label: __('Lasso Select'), icon: 'lucide-lasso-select' },
     ] as const
   ).map(({ value, ...tool }) => ({
     ...tool,
@@ -72,12 +59,11 @@ const overflowTools = computed(() =>
           :key="tool.label"
           :text="
             tool.value === 'select'
-              ? 'Pointer - Esc'
+              ? 'Pointer - V'
               : tool.shortcut
                 ? `${tool.label} - ${tool.shortcut}`
                 : tool.label
           "
-          placement="top"
         >
           <Button
             class="drawing-tool"
@@ -115,7 +101,7 @@ const overflowTools = computed(() =>
 <style scoped>
 .drawing-toolbar {
   position: absolute;
-  top: 12px;
+  @apply top-3;
   right: 0;
   left: 0;
   z-index: 1;
@@ -127,32 +113,23 @@ const overflowTools = computed(() =>
 .drawing-toolbar__surface {
   display: flex;
   align-items: center;
-  gap: 5px;
+  @apply gap-1 h-9 p-1 rounded-5;
   max-width: calc(100% - 32px);
-  height: 36px;
-  padding: 3px;
   overflow-x: auto;
   scrollbar-width: none;
-  border: 1px solid var(--outline-elevation-2);
-  border-radius: 10px;
   background: var(--surface-elevation-2);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--draw-panel-shadow);
   pointer-events: auto;
 }
 
 .drawing-toolbar__surface :deep(button) {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 6px;
+  @apply size-7 min-w-7 p-0 rounded-3;
   pointer-events: auto;
 }
 
 .drawing-toolbar__surface :deep(button svg),
 .drawing-toolbar__surface :deep(button [class*='lucide-']) {
-  width: 16px;
-  height: 16px;
+  @apply size-4;
 }
 
 .drawing-toolbar__surface :deep(button.drawing-tool svg) {
@@ -167,13 +144,11 @@ const overflowTools = computed(() =>
 
 @media (pointer: coarse) {
   .drawing-toolbar__surface {
-    height: 52px;
+    @apply h-13;
   }
 
   .drawing-toolbar__surface :deep(button) {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
+    @apply size-11 min-w-11;
   }
 }
 </style>

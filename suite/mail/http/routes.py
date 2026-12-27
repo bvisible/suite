@@ -36,6 +36,8 @@ from suite.mail.api.admin import (
     add_member_to_groups,
     add_member_to_mailing_lists,
     change_member_password,
+    convert_group_to_member,
+    convert_member_to_group,
     delete_account_requests,
     delete_domain,
     delete_groups,
@@ -94,14 +96,25 @@ from suite.mail.api.contacts import (
     get_contact_cards,
     get_contacts,
 )
+from suite.mail.api.credentials import (
+    create_member_credential,
+    create_own_credential,
+    get_member_credentials,
+    get_own_credentials,
+    renew_member_suite_login,
+    revoke_member_credential,
+    revoke_own_credential,
+)
 from suite.mail.api.mail import (
     SyncedChanges,
+    act_on_conversations,
     add_mails_to_mailbox,
     allow_screening_senders,
     attach_drive_files,
     block_senders,
     cancel_reply_reminder,
     clear_list,
+    count_junk_and_trash_matches,
     create_mail,
     create_mailbox,
     delete_mail,
@@ -113,6 +126,7 @@ from suite.mail.api.mail import (
     fetch_mail_as_eml,
     file_mails,
     get_all_inbox_unread_count,
+    get_conversation_action_progress,
     get_delivery_status,
     get_email_suggestions,
     get_global_screened_addresses,
@@ -124,7 +138,6 @@ from suite.mail.api.mail import (
     get_reply_reminder,
     get_screened_addresses,
     get_tab_counts,
-    get_thread,
     get_threads,
     get_unified_folders,
     get_unified_tab_counts,
@@ -132,8 +145,10 @@ from suite.mail.api.mail import (
     get_unsubscribe_options,
     junk_senders_inbox_mail,
     move_mails,
+    open_conversation,
     pin_mails,
     react,
+    read_messages,
     remind_if_no_reply,
     remove_mails_from_mailbox,
     restore_returned_mail,
@@ -147,6 +162,7 @@ from suite.mail.api.mail import (
     set_mails_spam_status,
     snooze_mails,
     sync_changes,
+    undo_conversation_action,
     undo_screening_verdict,
     unscreen_email_addresses,
     unsnooze_mails,
@@ -213,6 +229,7 @@ from suite.mail.http.calendar import (
 from suite.mail.http.contacts import CONTRACT_ROUTES as CONTACT_CONTRACT_ROUTES
 from suite.mail.http.contacts import ROUTES as CONTACT_ROUTES
 from suite.mail.http.contacts import book, contact, update_book, update_contact
+from suite.mail.http.credentials import CONTRACT_ROUTES as CREDENTIAL_CONTRACT_ROUTES
 from suite.mail.http.exchanges import CONTRACT_ROUTES as EXCHANGE_CONTRACT_ROUTES
 from suite.mail.http.exchanges import ROUTES as EXCHANGE_ROUTES
 from suite.mail.http.exchanges import exchange, exchange_attachment, exchange_list
@@ -314,7 +331,9 @@ def inbox_summary() -> InboxSummary:
     }
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+@frappe.whitelist(
+    allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], rate_limit=None
+)
 def unknown() -> None:
     raise frappe.DoesNotExistError(_("That Mail address does not exist"))
 
@@ -609,6 +628,7 @@ ROUTES += PREFERENCE_ROUTES
 
 
 CONTRACT_ROUTES += ADMIN_ACTION_CONTRACT_ROUTES
+CONTRACT_ROUTES += CREDENTIAL_CONTRACT_ROUTES
 
 
 ROUTES += IDENTITY_ROUTES

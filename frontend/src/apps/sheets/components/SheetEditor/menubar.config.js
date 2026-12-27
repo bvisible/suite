@@ -2,18 +2,39 @@ import { translate as __ } from '@/platform/translation'
 
 const item = (label, icon, onClick, extra = {}) => ({ label, icon, onClick, ...extra })
 
-function forAccess(groups, { mayEdit, readOnly }) {
+function heldOption(o, holdEdit) {
+  const onClick = o.onClick && holdEdit(o.onClick)
+  const submenu = o.submenu?.map((entry) =>
+    Array.isArray(entry.options)
+      ? { ...entry, options: entry.options.map((child) => heldOption(child, holdEdit)) }
+      : heldOption(entry, holdEdit),
+  )
+  return { ...o, ...(onClick && { onClick }), ...(submenu && { submenu }) }
+}
+
+function forAccess(groups, { mayEdit, readOnly, canArrange, holdEdit }) {
   return groups
     .map((g) => ({
       ...g,
       options: g.options
         .filter((o) => mayEdit || !o.write)
-        .map((o) => (o.write && readOnly ? { ...o, disabled: true } : o)),
+        .map((o) => {
+          const isBlocked = (o.write && readOnly) || (o.arranges && canArrange === false)
+          if (isBlocked) return { ...o, disabled: true }
+          return o.write && holdEdit ? heldOption(o, holdEdit) : o
+        }),
     }))
     .filter((g) => g.options.length > 0)
 }
 
 const submenu = (label, icon, groups, extra = {}) => ({ label, icon, submenu: groups, ...extra })
+
+export function phoneMenuItems(menus) {
+  return menus
+    .flatMap((m) => m.options)
+    .flatMap((g) => g.options ?? [g])
+    .filter((o) => o.phone)
+}
 
 export function buildMenuBar(a) {
   const file = [
@@ -29,23 +50,52 @@ export function buildMenuBar(a) {
             item(__('CSV'), 'lucide-upload', a.importCSV),
             item(__('XLSX'), 'lucide-upload', a.importXLSX),
           ],
-          { write: true },
+          { write: true, arranges: true },
         ),
-        submenu(__('Download'), 'lucide-download', [
-          item(__('CSV'), 'lucide-download', a.downloadCSV),
-          item(__('XLSX'), 'lucide-download', a.downloadXLSX),
-        ]),
-        submenu(__('Print'), 'lucide-printer', [
-          item(__('This sheet'), 'lucide-printer', () => a.print('sheet')),
-          item(__('All sheets'), 'lucide-printer', () => a.print('all')),
-        ]),
+        submenu(
+          __('Download'),
+          'lucide-download',
+          [
+            item(__('CSV'), 'lucide-download', a.downloadCSV),
+            item(__('XLSX'), 'lucide-download', a.downloadXLSX),
+          ],
+          { phone: true },
+        ),
+        submenu(
+          __('Print'),
+          'lucide-printer',
+          [
+            item(__('This sheet'), 'lucide-printer', () => a.print('sheet')),
+            item(__('All sheets'), 'lucide-printer', () => a.print('all')),
+          ],
+          { phone: true },
+        ),
       ],
     },
     { group: 'Document', hideLabel: true, options: a.file.document },
     {
       group: 'Settings',
       hideLabel: true,
-      options: a.openAiSettings ? [item(__('AI settings'), 'lucide-cpu', a.openAiSettings)] : [],
+      options: [
+        ...(a.setDayFirst
+          ? [
+              submenu(
+                __('Date order'),
+                'lucide-calendar',
+                [
+                  item(__('Day first (31/12/2026)'), undefined, () => a.setDayFirst(true), {
+                    selected: a.isDayFirst,
+                  }),
+                  item(__('Month first (12/31/2026)'), undefined, () => a.setDayFirst(false), {
+                    selected: !a.isDayFirst,
+                  }),
+                ],
+                { write: true },
+              ),
+            ]
+          : []),
+        ...(a.openAiSettings ? [item(__('AI settings'), 'lucide-cpu', a.openAiSettings)] : []),
+      ],
     },
     { group: 'Remove', hideLabel: true, options: a.file.remove },
   ]
@@ -63,7 +113,12 @@ export function buildMenuBar(a) {
       group: 'Cells',
       hideLabel: true,
       options: [
-        item(__('Find and replace'), 'lucide-text-search', a.openFindReplace),
+        item(
+          a.mayEdit ? __('Find and replace') : __('Find'),
+          'lucide-text-search',
+          a.openFindReplace,
+          { phone: true },
+        ),
         submenu(
           __('Paste special'),
           'lucide-clipboard',
@@ -81,10 +136,16 @@ export function buildMenuBar(a) {
       group: 'Rows and columns',
       hideLabel: true,
       options: [
-        item(__('Delete rows'), 'lucide-trash-2', a.deleteRows, { write: true }),
-        item(__('Delete columns'), 'lucide-trash-2', a.deleteCols, { write: true }),
-        item(__('Move column left'), 'lucide-chevron-left', a.moveColLeft, { write: true }),
-        item(__('Move column right'), 'lucide-chevron-right', a.moveColRight, { write: true }),
+        item(__('Delete rows'), 'lucide-trash-2', a.deleteRows, { write: true, arranges: true }),
+        item(__('Delete columns'), 'lucide-trash-2', a.deleteCols, { write: true, arranges: true }),
+        item(__('Move column left'), 'lucide-chevron-left', a.moveColLeft, {
+          write: true,
+          arranges: true,
+        }),
+        item(__('Move column right'), 'lucide-chevron-right', a.moveColRight, {
+          write: true,
+          arranges: true,
+        }),
       ],
     },
   ]
@@ -134,6 +195,12 @@ export function buildMenuBar(a) {
           a.toggleShowFormulas,
         ),
         item(
+          a.gridlinesHidden ? __('Show gridlines') : __('Hide gridlines'),
+          'lucide-grid-3x3',
+          a.toggleGridlines,
+          { write: true },
+        ),
+        item(
           a.notesCount ? __('Notes ({0})', [a.notesCount]) : __('Notes'),
           'lucide-sticky-note',
           a.toggleNotes,
@@ -154,7 +221,7 @@ export function buildMenuBar(a) {
         item(__('Column left'), 'lucide-arrow-left', a.insertColLeft),
         item(__('Column right'), 'lucide-arrow-right', a.insertColRight),
         item(__('Columns…'), 'lucide-plus', a.insertCols),
-      ].map((o) => ({ ...o, write: true })),
+      ].map((o) => ({ ...o, write: true, arranges: true })),
     },
     {
       group: 'Objects',
@@ -182,7 +249,11 @@ export function buildMenuBar(a) {
       group: 'Number',
       hideLabel: true,
       options: [
-        submenu(__('Number'), 'lucide-hash', a.numberFormatOptions),
+        submenu(
+          __('Number'),
+          'lucide-hash',
+          a.numberFormatOptions.filter((g) => g.group !== 'Currency'),
+        ),
         submenu(__('Currency'), 'lucide-dollar-sign', a.currencyOptions),
         item(__('Percent'), 'lucide-percent', () => a.numberFormat('percentage')),
         item(__('Thousands separator'), 'lucide-hash', () => a.numberFormat('number')),
@@ -232,7 +303,10 @@ export function buildMenuBar(a) {
         item(__('Sort and filter this column'), 'lucide-arrow-down-wide-narrow', a.sortColumn, {
           write: true,
         }),
-        item(__('Sort range…'), 'lucide-arrow-up-down', a.sortRange, { write: true }),
+        item(__('Sort range…'), 'lucide-arrow-up-down', a.sortRange, {
+          write: true,
+          arranges: true,
+        }),
         item(
           a.filterOn ? __('Remove filter') : __('Create a filter'),
           'lucide-funnel',

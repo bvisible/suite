@@ -6,6 +6,7 @@ import {
   //// Neoffice — no carriedVisibility, see the end.
   defaultCalendar,
   destinationOptions,
+  drawnAsDraft,
   onShownCalendar,
   type CalendarRow,
 } from '@/apps/calendar/utils/calendars'
@@ -124,5 +125,12 @@ describe('onShownCalendar', () => {
 
   it('draws an event on two calendars where either is shown', () => {
     expect(drawn({ calendars: ['acc|birthdays', 'acc|mine'] })).toBe(true)
+  })
+})
+
+describe('drawnAsDraft', () => {
+  it('draws leave awaiting approval as a draft, but never a tentative event from the mail server', () => {
+    expect(drawnAsDraft({ account: 'frappe', status: 'Tentative' })).toBe(true)
+    expect(drawnAsDraft({ account: 'acc', status: 'Tentative' })).toBe(false)
   })
 })

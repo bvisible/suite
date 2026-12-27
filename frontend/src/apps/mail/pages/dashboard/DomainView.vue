@@ -25,7 +25,7 @@
         :badge-label="badge.label"
         :badge-theme="badge.theme"
       >
-        <template #icon><Globe class="h-5 w-5" /></template>
+        <template #icon><span class="lucide-globe h-5 w-5" aria-hidden="true" /></template>
         <template #meta>
           <template v-for="(entry, index) in metaEntries" :key="entry.text">
             <span v-if="index" class="text-ink-gray-4">·</span>
@@ -37,7 +37,7 @@
           </template>
         </template>
         <template #actions>
-          <Button :label="__('Edit')" @click="showEdit = true" />
+          <Button v-if="!domain.data.is_hosted" :label="__('Edit')" @click="showEdit = true" />
           <Button
             :label="__('Verify DNS')"
             icon-left="lucide-circle-check"
@@ -50,6 +50,7 @@
             align="end"
           />
           <Dropdown
+            v-if="!domain.data.is_hosted"
             :options="dropdownOptions"
             :button="{ icon: 'lucide-more-horizontal' }"
             :aria-label="__('More')"
@@ -61,7 +62,7 @@
         v-if="domain.data.status !== 'Active'"
         class="bg-surface-blue-1 flex items-start gap-3 rounded-4 border p-4"
       >
-        <Info class="text-ink-blue-5 mt-0.5 h-4 w-4 shrink-0" />
+        <span class="lucide-info text-ink-blue-5 mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div class="space-y-1">
           <h3 class="text-base font-medium">{{ BANNER.title }}</h3>
           <p class="text-ink-gray-5 text-sm">{{ BANNER.message }}</p>
@@ -90,8 +91,6 @@
   />
 </template>
 <script setup lang="ts">
-import Globe from '~icons/lucide/globe'
-import Info from '~icons/lucide/info'
 import { Button, dialog, Dropdown, Tooltip, usePageMeta } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -121,6 +120,7 @@ type DomainData = {
   description: string
   status: DomainStatus
   is_enabled: boolean
+  is_hosted: boolean
   catch_all_address?: string
   sub_addressing: boolean
   allow_relaying: boolean
@@ -265,6 +265,11 @@ const metaEntries = computed(() => {
     text: string
     tooltip?: string
   }[] = []
+  if (data?.is_hosted)
+    entries.push({
+      text: __('Set up for you'),
+      tooltip: __('This domain is set up for you and cannot be changed or deleted.'),
+    })
   if (data?.description)
     entries.push({
       text: data.description,

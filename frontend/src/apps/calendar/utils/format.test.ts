@@ -181,7 +181,7 @@ describe('in French', () => {
   })
 
   it('names a week as the reader writes a date', () => {
-    expect(weekSpanLabel('2026-12-21', '2026-12-27').label).toBe('Dec 21 – 27')
+    expect(weekSpanLabel('2026-12-21', '2026-12-27').label).toBe('21 – 27 Dec')
     expect(french(() => weekSpanLabel('2026-12-21', '2026-12-27').label)).toBe('21 – 27 déc.')
     expect(french(() => weekSpanLabel('2026-12-28', '2027-01-03'))).toEqual({
       label: '28 déc. – 3 janv.',

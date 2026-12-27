@@ -1,5 +1,14 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import type { ClientState, KeyPackage, MLSMessage, PrivateKeyPackage, Welcome } from 'ts-mls'
+import {
+  defaultCredentialTypes,
+  nodeTypes,
+  type ClientState,
+  type KeyPackage,
+  type MlsMessage,
+  type PrivateKeyPackage,
+  type Welcome,
+} from 'ts-mls'
 import { describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 
@@ -9,6 +18,7 @@ import {
   installActiveEpochState,
   wipeActiveEpochState,
 } from '../E2EEEpochStateStore'
+import { TsMlsEpochProtocolProvider } from '../EpochProtocolProvider'
 
 function createController(options: { isHost?: boolean } = {}) {
   const sendE2EEEpochEnvelope = vi.fn()
@@ -19,7 +29,7 @@ function createController(options: { isHost?: boolean } = {}) {
   const addMultipleMembers = vi.fn(async (state: unknown, joiningMembers: unknown[]) => {
     expect(Array.isArray(joiningMembers)).toBe(true)
     return {
-      commit: fromAny<MLSMessage, unknown>({ id: 'commit' }),
+      commit: fromAny<MlsMessage, unknown>({ id: 'commit' }),
       welcome: fromAny<Welcome, unknown>({ id: 'welcome' }),
       epoch: {
         epochNumber: 2,
@@ -48,7 +58,7 @@ function createController(options: { isHost?: boolean } = {}) {
   }))
   const processCommit = vi.fn()
   const removeMember = vi.fn(async (state: unknown, leafIndex: number) => ({
-    commit: fromAny<MLSMessage, unknown>({ id: 'commit' }),
+    commit: fromAny<MlsMessage, unknown>({ id: 'commit' }),
     epoch: {
       epochNumber: 3,
       state: fromAny<ClientState, unknown>(state),
@@ -89,6 +99,7 @@ function createController(options: { isHost?: boolean } = {}) {
       joinFromWelcome,
       processCommit,
       exportMeetingSecret: vi.fn(),
+      members: (state: ClientState) => TsMlsEpochProtocolProvider.prototype.members(state),
     },
   })
   return {
@@ -102,6 +113,8 @@ function createController(options: { isHost?: boolean } = {}) {
     createGenesisEpoch,
   }
 }
+
+const rawKey = (fill: number) => btoa(String.fromCharCode(...new Uint8Array(32).fill(fill)))
 
 describe('E2EEEpochSignalingController', () => {
   it('rejects malformed epoch envelopes before processing', async () => {
@@ -356,22 +369,28 @@ describe('E2EEEpochSignalingController', () => {
   it('authors a remove commit when a remove-only commit-request arrives', async () => {
     const mockTree: unknown[] = [
       {
-        nodeType: 'leaf',
+        nodeType: nodeTypes.leaf,
         leaf: {
           credential: {
-            credentialType: 'basic',
-            identity: new TextEncoder().encode(JSON.stringify({ senderId: 7, userId: 'user-1' })),
+            credentialType: defaultCredentialTypes.basic,
+            identity: new TextEncoder().encode(
+              JSON.stringify({ senderId: 7, userId: 'user-1', signingPubKey: rawKey(1) }),
+            ),
           },
+          signaturePublicKey: new Uint8Array([7]),
         },
       },
       undefined,
       {
-        nodeType: 'leaf',
+        nodeType: nodeTypes.leaf,
         leaf: {
           credential: {
-            credentialType: 'basic',
-            identity: new TextEncoder().encode(JSON.stringify({ senderId: 9, userId: 'user-2' })),
+            credentialType: defaultCredentialTypes.basic,
+            identity: new TextEncoder().encode(
+              JSON.stringify({ senderId: 9, userId: 'user-2', signingPubKey: rawKey(2) }),
+            ),
           },
+          signaturePublicKey: new Uint8Array([9]),
         },
       },
       undefined,

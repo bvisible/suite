@@ -269,6 +269,55 @@ class TestSlidesMedia(IntegrationTestCase):
         self.assertEqual(frappe.db.get_value("Drive Node", picture, "parent_node"), node_of(self.deck.name))
         self.assertIn(picture, slides_drive.used_nodes(self.deck.name))
 
+    def test_a_legacy_slide_thumbnail_keeps_the_media_behind_its_old_address_in_use(self):
+        behind_file_row, behind_blob_url, not_shown = (
+            self.upload(content=encoded(gradient((size, size))))["file_url"] for size in (8, 16, 24)
+        )
+        old_address = f"/private/files/thumbnail-{frappe.generate_hash(length=8)}.webp"
+        frappe.get_doc(
+            {
+                "doctype": "File",
+                "file_name": old_address.rsplit("/", 1)[1],
+                "file_url": old_address,
+                "is_private": 1,
+                "blob": frappe.db.get_value("Drive Node", behind_file_row, "blob"),
+                "attached_to_doctype": "Presentation",
+                "attached_to_name": self.deck.name,
+            }
+        ).db_insert()
+        blob_url = (
+            f"/private/files/{frappe.db.get_value('Drive Node', behind_blob_url, 'blob')}/thumbnail.webp"
+        )
+        frappe.db.set_value("Slide", self.deck.slides[0].name, "thumbnail", old_address)
+        frappe.get_doc(
+            {
+                "doctype": "Slide",
+                "parent": self.deck.name,
+                "parenttype": "Presentation",
+                "parentfield": "slides",
+                "idx": len(self.deck.slides) + 1,
+                "elements": "[]",
+                "thumbnail": blob_url,
+            }
+        ).db_insert()
+
+        used = slides_drive.used_nodes(self.deck.name)
+
+        self.assertLessEqual({behind_file_row, behind_blob_url}, used)
+        self.assertNotIn(not_shown, used)
+
+    def test_a_picture_the_owner_uploaded_first_is_added_by_its_file_name(self):
+        picture = frappe.get_doc(
+            {"doctype": "File", "file_name": "banner.png", "content": encoded(gradient()), "is_private": 1}
+        ).insert()
+
+        answer = media.add(self.deck.name, file=picture.name)
+
+        _stream, mime = drive.read_file(answer["file_url"])
+        self.assertEqual(answer["file_name"], "banner.webp")
+        self.assertEqual(mime, "image/webp")
+        self.assertFalse(frappe.db.exists("File", picture.name))
+
     def test_a_reader_cannot_add_media(self):
         share(self.deck.name, READER)
 

@@ -1,3 +1,4 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 const DEFAULT_STALL_TIMEOUT_MS = 15_000
 const DEFAULT_AUDIO_STALL_TIMEOUT_MS = 8_000
 const DEFAULT_MIN_CONSUMER_AGE_MS = 3000

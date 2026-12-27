@@ -4,7 +4,7 @@ import { computed, reactive, ref, watch } from 'vue'
 
 //// Neoffice — client, takeHiddenHere: see `calendars` below.
 import { api, client, useQuery, type OutputOf } from '@/api'
-import { calendarColor, takeHiddenHere } from '@/apps/calendar/utils/calendars'
+import { calendarColor, calendarLabel, takeHiddenHere } from '@/apps/calendar/utils/calendars'
 //// Neoffice — the dates of the ERP come in the list of calendars as calendars of their own (maintenance#1428).
 import { isErpCalendar } from '@/apps/calendar/utils/erpDates'
 import { useSession } from '@/platform/session'
@@ -162,7 +162,7 @@ export const userStore = defineStore('calendar-user', () => {
         //// something to search in, to import into or to export (maintenance#1428).
         .filter((cal) => !isErpCalendar(cal))
         .map((cal) => ({
-          label: cal._name,
+          label: calendarLabel(cal).label,
           description:
             cal.account === accountId.value
               ? undefined
@@ -184,13 +184,26 @@ export const userStore = defineStore('calendar-user', () => {
         value: option.value.split('|')[1],
       }))
 
+  //// Neoffice — who organizes a new event on a calendar kept in Neoffice (maintenance#1387): the account has no mail
+  //// identity to send from, so upstream's rule (an identity both sendable and attendable) is empty there and no event
+  //// could be saved. Its own participant identity organizes, and nothing is sent anyway.
   const organizerIdentity = computed<ParticipantIdentity | undefined>(() => {
+    if (isLocal.value) {
+      const own: ParticipantIdentity[] = participantIdentities.data ?? []
+      return own.find((i) => i.default) ?? own[0]
+    }
     const sendable = new Set<string>((identities.data ?? []).map((i: { email: string }) => i.email))
     const candidates: ParticipantIdentity[] = (participantIdentities.data ?? []).filter((i) =>
       sendable.has(i.email),
     )
     return candidates.find((i) => i.default) ?? candidates[0]
   })
+
+  const ownEmails = computed(() =>
+    [...(identities.data ?? []), ...(participantIdentities.data ?? [])].map(
+      (identity) => identity.email,
+    ),
+  )
 
   const loadForEventForm = async () => {
     if (userQuery.data === undefined) await loadUser().catch(() => undefined)
@@ -220,5 +233,6 @@ export const userStore = defineStore('calendar-user', () => {
     calendarOptions,
     accountCalendarOptions,
     organizerIdentity,
+    ownEmails,
   }
 })

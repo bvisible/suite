@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { useNow } from '@vueuse/core'
-import { Button, TabButtons, toast, useKeyboardShortcut } from 'frappe-ui'
-import { Calendar, CalendarActiveEvent, calendarDaySpan } from 'frappe-ui/experimental'
+import { useEventListener, useMediaQuery, useMutationObserver, useNow } from '@vueuse/core'
+import { Button, Dropdown, TabButtons, toast, useKeyboardShortcut } from 'frappe-ui'
+import {
+  Calendar,
+  CalendarActiveEvent,
+  calendarDaySpan,
+  type CalendarCellClickData,
+  type CalendarMode,
+} from 'frappe-ui/experimental'
 import {
   computed,
   inject,
@@ -14,7 +20,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryValue } from 'vue-router'
 
 import { api, useMutation, useQuery } from '@/api'
 import type { SearchCalendarEventsWithSharedInput } from '@/apps/calendar/client/generated'
@@ -25,22 +31,42 @@ import { LATE_COLOR } from '@/apps/calendar/utils/palette'
 import '@/apps/calendar/neodeskLook.css' //// Neoffice — Neodesk's look: the title in Forum, today in clay (board 11)
 
 import AppSidebar from '@/apps/calendar/components/AppSidebar.vue'
+import DatesFirstDialog from '@/apps/calendar/components/DatesFirst/DatesFirstDialog.vue'
+import type { DatesFirstStart, Kind } from '@/apps/calendar/components/DatesFirst/kinds'
+import type { EditedEvent } from '@/apps/calendar/components/DatesFirst/useEventUpdate'
 //// Neoffice — the card of a date of the ERP: read-only, with the way to its document (maintenance#1428).
 import ErpDateDetail from '@/apps/calendar/components/ErpDateDetail.vue'
 import EventDetail from '@/apps/calendar/components/EventDetail.vue'
 import EventPopover from '@/apps/calendar/components/EventPopover.vue'
+import FrappeConnectDialog from '@/apps/calendar/components/FrappeConnectDialog.vue'
 import EventDetailSheet from '@/apps/calendar/components/mobile/EventDetailSheet.vue'
 import MobileCalendar from '@/apps/calendar/components/mobile/MobileCalendar.vue'
 import MobileSearch from '@/apps/calendar/components/mobile/MobileSearch.vue'
-import EventModal from '@/apps/calendar/components/Modals/EventModal.vue'
 import RecurringScopeModal from '@/apps/calendar/components/Modals/RecurringScopeModal.vue'
+import QuickCreate from '@/apps/calendar/components/QuickCreate.vue'
+import TimeOffGround from '@/apps/calendar/components/TimeOffGround.vue'
+import { TIME_OFF_HOURS, timeOffIcons } from '@/apps/calendar/components/timeOffIcons'
+import { openBookingPageForm } from '@/apps/calendar/composables/bookingPageForm'
 import { useCalendarSearchFilters } from '@/apps/calendar/composables/useCalendarSearchFilters'
 import { useEmailParticipants } from '@/apps/calendar/composables/useEmailParticipants'
+import { useGuestCopy } from '@/apps/calendar/composables/useGuestCopy'
+import {
+  isQuickRow,
+  QUICK_HELD_ID,
+  QUICK_ROW_ID,
+  useQuickCreate,
+} from '@/apps/calendar/composables/useQuickCreate'
 import { userStore } from '@/apps/calendar/stores/user'
 import { raiseToast } from '@/apps/calendar/utils'
 import {
   canEditEvent,
   calendarColor as colorOf,
+  defaultCalendar,
+  drawnAsDraft,
+  FRAPPE_ACCOUNT,
+  FRAPPE_HOLIDAYS,
+  FRAPPE_LEAVE,
+  isFromFrappe,
   //// Neoffice — see handleUpdateEvent.
   isKeptInNeoffice,
   onShownCalendar,
@@ -48,12 +74,21 @@ import {
 //// Neoffice — the card of an event stays beside the menu of Neoffice (utils/cardSide.ts).
 import { besideTheMenu } from '@/apps/calendar/utils/cardSide'
 import { draggedDuration, fromEventZone, shiftedMasterStart } from '@/apps/calendar/utils/datetime'
+import calendarDayjs from '@/apps/calendar/utils/dayjs'
+import { monthGridSpan } from '@/apps/calendar/utils/dayRange'
 import { eventRowId, sameEvent, serverEventId } from '@/apps/calendar/utils/eventIdentity'
-import { eventPeople, eventPlace, eventRowDescription } from '@/apps/calendar/utils/eventMeta'
+import {
+  awaitsReply,
+  eventPeople,
+  eventPlace,
+  eventRowDescription,
+  givesTimeBack,
+} from '@/apps/calendar/utils/eventMeta'
 //// Neoffice — and gridClock, the reader's clock for the grid.
 import { eventLastDay, gridClock, isAllDayEvent } from '@/apps/calendar/utils/eventTime'
 //// Neoffice — upstream's weekSpanLabel import is gone with headerTitle: see `title` below (board 11).
 import { gridEventFields, type GridEvent } from '@/apps/calendar/utils/eventWrite'
+import { organisedByNote } from '@/apps/calendar/utils/guestCopy'
 import { rememberCalendarView } from '@/apps/calendar/utils/lastView'
 import {
   isViewRoute,
@@ -64,8 +99,14 @@ import {
   viewForRoute,
   type MobileView,
 } from '@/apps/calendar/utils/mobileView'
-import { notifyActions } from '@/apps/calendar/utils/notifyActions'
-//// Neoffice — Neodesk's title (board 11, utils/pageTitle.ts) in place of upstream's weekSpanLabel (« Aug 23 – 29 »).
+//// Neoffice — proposedStart: see handleOpenEvent.
+import { proposedStart, type NewEventDraft } from '@/apps/calendar/utils/newEventDraft'
+import {
+  invitesOthers,
+  notifyActions,
+  notifyUpdateModal,
+} from '@/apps/calendar/utils/notifyActions'
+//// Neoffice — Neodesk's title (board 11, utils/pageTitle.ts) in place of upstream's weekSpanLabel (« 23 – 29 Aug »).
 import { pageTitle as neodeskTitle } from '@/apps/calendar/utils/pageTitle'
 import { reanchoredRule } from '@/apps/calendar/utils/recurrence'
 import {
@@ -73,18 +114,22 @@ import {
   scopeOptions,
   type RecurringScope,
 } from '@/apps/calendar/utils/recurringScope'
+import { isOwnTimeOff, isTimeOff, TIME_OFF } from '@/apps/calendar/utils/timeOff'
+import { weekStart } from '@/apps/calendar/utils/weekStart'
 import { useScreenSize } from '@/composables/useScreenSize'
+import { refusalText } from '@/platform/feedback'
 import AdaptiveDialog from '@/platform/feedback/AdaptiveDialog.vue'
+import { useFrappeAccount } from '@/platform/frappe-account'
 import { LoadFailed } from '@/platform/load-failed'
 import { appDocumentTitle, usePageTitle } from '@/platform/page-meta'
 import { userTimeZone } from '@/platform/time-zone'
 import { translate as __ } from '@/platform/translation'
-import { TransportError } from '@/platform/transport'
 import { useRootStore } from '@/stores/root'
 
 const dayjs = inject('$dayjs')
 
 const store = userStore()
+const organisedElsewhere = useGuestCopy()
 const { participantIdentities } = store
 const { isMobile } = useScreenSize()
 
@@ -92,12 +137,17 @@ const route = useRoute()
 const router = useRouter()
 
 const calendarRef = useTemplateRef('calendar')
-const calendarConfig = {
+//// Neoffice — upstream writes it in the template; here for `timeFormat`, below.
+const calendarConfig = computed(() => ({
   isEditMode: true,
   enableShortcuts: false,
+  labelsOutsideBox: true,
+  hideEmptyAllDay: true,
+  eventIcons: timeOffIcons,
+  weekStart: weekStart.value,
   //// Neoffice — the grid's hours on the reader's clock: frappe-ui draws `3 pm` unless told `24h` (maintenance#1321).
   timeFormat: gridClock(),
-}
+}))
 
 const mobileDate = ref(routeDate(route.params).format('YYYY-MM-DD'))
 const mobileView = ref<MobileView>(viewForRoute(route.name))
@@ -246,12 +296,11 @@ const transformEvent = (event) => {
     role: getEventRole(event),
     isAllDay,
     isFullDay: isAllDay,
-    isDraft: !!event.draft,
+    isDraft: drawnAsDraft(event),
     venue: eventPlace(event),
     participant: eventPeople(event),
-    isDeclined: !!event.participants?.some(
-      (p) => p.participation_status === 'DECLINED' && isOwnEmail(p.email),
-    ),
+    isDeclined: givesTimeBack(event, isOwnEmail),
+    isUnanswered: awaitsReply(event, isOwnEmail),
   }
 }
 
@@ -275,16 +324,7 @@ const { calendars } = store
 const onVisibleCalendar = computed(() => onShownCalendar(calendars.data))
 watch(
   () => calendars.error,
-  (error) =>
-    error &&
-    raiseToast(
-      (error instanceof TransportError &&
-      error.type !== 'NetworkError' &&
-      error.type !== 'AbortError'
-        ? __(error.message)
-        : null) || __('Could not load calendars'),
-      'error',
-    ),
+  (error) => error && raiseToast(refusalText(error, __('Could not load calendars')), 'error'),
 )
 
 //// Neoffice — the colour the server says, for the dates of the ERP too (suite/calendar/palette.py).
@@ -340,7 +380,25 @@ watch(
   () => store.accountId,
   () => (heldRows.value = undefined),
 )
-const eventRows = computed(() => heldRows.value)
+const { connectedAs: frappeConnectedAs } = useFrappeAccount()
+useQuery(api.calendar.bookingPages.list, () => (isMobile.value ? {} : false))
+const frappeEvents = useQuery(api.calendar.frappeAccount.events, () => {
+  if (!store.accountId || !frappeConnectedAs.value) return false
+  const { from, to } = windowFor(anchorMonth.value)
+  return { from: from.format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD') }
+})
+const heldFrappeRows = shallowRef<ReturnType<typeof transformEvent>[]>([])
+watch(
+  () => frappeEvents.data,
+  (data) => {
+    if (data) heldFrappeRows.value = data.map(transformEvent)
+  },
+  { immediate: true },
+)
+watch(frappeConnectedAs, (connected) => {
+  if (!connected) heldFrappeRows.value = []
+})
+const eventRows = computed(() => heldRows.value && [...heldRows.value, ...heldFrappeRows.value])
 const todayEvents = useQuery(api.calendar.events.sharedWindow, () => {
   if (!store.accountId) return false
   const start = dayjs(now.value).startOf('day')
@@ -361,11 +419,50 @@ const reloadEvents = () => {
   todayEvents.refetch().catch(() => {})
 }
 
-const withCalendarColor = (event) => ({
-  ...event,
-  //// Neoffice — a date of the ERP that is late draws in red whatever its source's colour (maintenance#1428).
-  color: event.virtual && event.late ? LATE_COLOR : calendarColor(event.calendars[0]?.calendar),
+const withCalendarColor = (event) => {
+  const row = {
+    ...event,
+    //// Neoffice — a date of the ERP that is late draws in red whatever its source's colour (maintenance#1428).
+    color: event.virtual && event.late ? LATE_COLOR : calendarColor(event.calendars[0]?.calendar),
+  }
+  if (isFromFrappe(event)) return { ...row, type: event.calendars[0]?.calendar_id }
+  if (!isTimeOff(event)) return row
+  return { ...row, type: row.isAllDay ? TIME_OFF : TIME_OFF_HOURS }
+}
+
+const holidaysShown = computed(
+  () =>
+    !!frappeConnectedAs.value &&
+    !!calendars.data?.some(
+      (calendar) => calendar.visible && calendar.name === `${FRAPPE_ACCOUNT}|${FRAPPE_HOLIDAYS}`,
+    ),
+)
+const yearsOnShow = computed(() => {
+  if (isMobile.value) {
+    const { first, last } = monthGridSpan(mobileDate.value)
+    return [...new Set([first.slice(0, 4), last.slice(0, 4)])]
+  }
+  const range = visibleRange.value
+  if (!range) return []
+  return [...new Set([range.startDate.slice(0, 4), range.endDate.slice(0, 4)])]
 })
+const daysOffQuery = (index: number) =>
+  useQuery(api.calendar.frappeAccount.leaveDaysOff, () => {
+    const year = yearsOnShow.value[index]
+    return holidaysShown.value && year ? { year } : false
+  })
+const daysOffInYears = [daysOffQuery(0), daysOffQuery(1)]
+const dayOffRows = computed(() =>
+  daysOffInYears
+    .flatMap((year) => year.data?.days_off ?? [])
+    .map((day) => ({ fromDate: day, toDate: day, isAllDay: true })),
+)
+
+const takesTheDay = (row: {
+  account?: string
+  status?: string | null
+  keywords?: string[] | null
+}) => isOwnTimeOff(row, store.accountId) || (isFromFrappe(row) && row.status !== 'Tentative')
 
 const eventsPending = computed(() => events.isFetching || (!eventRows.value && !events.error))
 
@@ -383,14 +480,7 @@ watch(
   (status) => {
     if (status !== 'pending') searchSettled.value = true
     if (eventSearch.error)
-      raiseToast(
-        (eventSearch.error instanceof TransportError &&
-        eventSearch.error.type !== 'NetworkError' &&
-        eventSearch.error.type !== 'AbortError'
-          ? __(eventSearch.error.message)
-          : null) || __('Could not search events'),
-        'error',
-      )
+      raiseToast(refusalText(eventSearch.error, __('Could not search events')), 'error')
   },
 )
 
@@ -444,8 +534,10 @@ const visibleTodayEvents = computed(
 )
 
 const showEditEvent = ref(false)
+const editKey = ref(0)
+const EDIT_START = { day: new Date(), kind: 'event' as const }
 
-const event = reactive({})
+const event = reactive<{ calendarEvent?: EditedEvent; [key: string]: unknown }>({})
 
 const withActualTitle = (event) => ({ ...event, title: event.actualTitle })
 //// Neoffice — a date of the ERP opens its document in the desk, not the event form (maintenance#1428).
@@ -454,13 +546,34 @@ const openErpDocument = (event) => {
   if (route) window.location.assign(route)
 }
 
+const SLOT_TIME_FORMATS = ['h:mm a', 'h a', 'HH:mm']
+
 const handleOpenEvent = async (e) => {
   //// Neoffice — a date of the ERP opens its document (maintenance#1428).
   if (e.calendarEvent?.virtual) return openErpDocument(e.calendarEvent)
+  if (!e.calendarEvent) {
+    const time =
+      !e.isFullDay && e.time ? calendarDayjs(e.time, SLOT_TIME_FORMATS).format('HH:mm') : null
+    //// Neoffice — no hour was named: the next one is proposed with its day, which is tomorrow after eleven at night
+    //// (utils/newEventDraft.ts). Upstream kept today's date and ten in the morning, hours already gone.
+    const day = calendarDayjs(e.date).format('YYYY-MM-DD')
+    const proposed = time || e.isFullDay ? null : proposedStart(day)
+    const nextDay = proposed && proposed.date !== day ? proposed : null
+    return openDatesFirst({
+      //// Neoffice — `nextDay`: see above.
+      day: calendarDayjs(nextDay?.date ?? e.date).toDate(),
+      time: nextDay?.time ?? time,
+      allDay: e.isFullDay === true,
+      kind: 'event',
+    })
+  }
   if (e.calendarEvent && !canEditEvent(e.calendarEvent, calendars.data)) return
+  if (isMobile.value) await closeEventDetail()
   Object.keys(event).forEach((key) => delete event[key])
   Object.assign(event, e, e.calendarEvent && { calendarEvent: withActualTitle(e.calendarEvent) })
+  editKey.value += 1
   showEditEvent.value = true
+  if (isMobile.value) return
 
   await closeEventDetail()
 
@@ -484,6 +597,136 @@ const sheetEvent = computed(() =>
     ? null
     : selectedCalendarEvent.value,
 )
+
+const {
+  slot: quickSlot,
+  anchor: quickAnchor,
+  opened: quickOpened,
+  rows: quickRows,
+  open: openQuick,
+  close: closeQuick,
+  hold: holdQuick,
+  release: releaseQuick,
+  moveTo: moveQuick,
+  draft: quickDraft,
+} = useQuickCreate(() => colorOf(store.calendars.data, `${FRAPPE_ACCOUNT}|${FRAPPE_LEAVE}`))
+
+const gridEvents = computed(() => [...visibleEvents.value, ...quickRows.value])
+
+let popoverOpenAtPress = false
+useEventListener(
+  window,
+  'pointerdown',
+  () => (popoverOpenAtPress = !!cardAnchor.value || !!quickSlot.value),
+  { capture: true },
+)
+
+//// Neoffice — of the open account only: `store.calendars` lists the colleagues' calendars too, and a default of theirs was
+//// named with our account.
+const quickDefault = () => {
+  const fallback = defaultCalendar(
+    store.calendars.data?.filter((cal) => cal.account === store.accountId),
+  )
+  if (!fallback) return undefined
+  const calendar = `${store.accountId}|${fallback.id}`
+  return { calendar, color: colorOf(store.calendars.data, calendar) }
+}
+
+const openQuickCreate = (e: CalendarCellClickData) => {
+  if (popoverOpenAtPress) return
+  if (!store.organizerIdentity) return handleOpenEvent(e)
+  const cell = e.e?.currentTarget instanceof Element ? e.e.currentTarget : null
+  openQuick(
+    {
+      date: calendarDayjs(e.date).format('YYYY-MM-DD'),
+      time:
+        !e.isFullDay && e.time ? calendarDayjs(e.time, SLOT_TIME_FORMATS).format('HH:mm') : null,
+      allDay: e.isFullDay === true,
+    },
+    cell,
+    quickDefault(),
+  )
+}
+
+const quickSaved = async () => {
+  await Promise.all([events.refetch(), todayEvents.refetch()]).catch(() => {})
+  closeQuick()
+}
+
+const quickCreate = useTemplateRef('quickCreate')
+const keepQuickDraft = async () => {
+  const keeping = quickCreate.value?.keepAsDraft()
+  if (!keeping) return
+  holdQuick()
+  if (await keeping) await Promise.all([events.refetch(), todayEvents.refetch()]).catch(() => {})
+  releaseQuick()
+}
+
+const quickMoreOptions = ({
+  kind,
+  ...extras
+}: Pick<NewEventDraft, 'participants' | 'meet'> & { kind: Kind }) => {
+  const made = quickSlot.value
+  if (!made) return
+  const draft = { ...quickDraft(), ...extras }
+  closeQuick()
+  openDatesFirst({
+    day: calendarDayjs(made.date).toDate(),
+    time: made.isAllDay ? null : made.startTime,
+    allDay: made.isAllDay,
+    kind,
+    draft,
+    switchable: true,
+  })
+}
+
+const quickSide = computed((): 'bottom' | 'left' =>
+  visibleRange.value?.view === 'Day' ? 'bottom' : 'left',
+)
+
+watch(visibleRange, () => {
+  const made = quickSlot.value
+  if (!made) return
+  if (onPage(made.date)) anchorQuickToPill()
+  else closeQuick()
+})
+
+const onPage = (date: string) => {
+  const range = visibleRange.value
+  return !!range && date >= range.startDate && date <= range.endDate
+}
+
+let quickAnchorRun = 0
+const anchorQuickToPill = async () => {
+  const run = (quickAnchorRun += 1)
+  CalendarActiveEvent.value = QUICK_ROW_ID
+  for (let frame = 0; frame < ANCHOR_FRAMES; frame += 1) {
+    await nextTick()
+    const pill = activePill()
+    if (pill && quickSlot.value) quickAnchor.value = pill
+    await new Promise(requestAnimationFrame)
+    if (run !== quickAnchorRun || !quickSlot.value) return
+    if (frame >= 2 && quickAnchor.value?.isConnected) break
+  }
+  quickAnchor.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
+watch(
+  () => [
+    quickOpened.value,
+    quickSlot.value?.isAllDay,
+    quickSlot.value?.date,
+    quickSlot.value?.kind,
+  ],
+  () => {
+    const made = quickSlot.value
+    if (!made) return
+    if (onPage(made.date)) return anchorQuickToPill()
+    calendarRef.value?.setCalendarDate(made.date)
+  },
+)
+watch(quickSlot, (made) => {
+  if (!made && CalendarActiveEvent.value === QUICK_ROW_ID) CalendarActiveEvent.value = ''
+})
 
 const handleEventClick = ({ calendarEvent }) =>
   router.replace({
@@ -517,6 +760,26 @@ const editFromDetail = () => handleOpenEvent({ calendarEvent: openEvent.value })
 
 //// Neoffice — upstream's splitYear (« August 2026 » → month and year apart) is gone with headerTitle: the title is
 //// Neodesk's, `title` below (utils/pageTitle.ts).
+
+const roomyHeader = useMediaQuery('(min-width: 1280px)')
+const labelledCreate = useMediaQuery('(max-width: 767px), (min-width: 832px)')
+const newButton = computed(() =>
+  labelledCreate.value
+    ? { iconLeft: 'lucide-calendar-plus', label: __('Create') }
+    : { icon: 'lucide-calendar-plus', 'aria-label': __('Create') },
+)
+
+type ViewMode = { label: string; value: CalendarMode; iconLeft: string }
+
+const viewTabs = (modes: ViewMode[]) => modes.map((mode) => ({ ...mode, label: __(mode.label) }))
+
+const viewMenu = (modes: ViewMode[], active: CalendarMode, pick: (view: CalendarMode) => void) =>
+  viewTabs(modes).map((mode) => ({
+    label: mode.label,
+    icon: mode.iconLeft,
+    selected: mode.value === active,
+    onClick: () => pick(mode.value),
+  }))
 
 let rangeSettle: ReturnType<typeof setTimeout> | null = null
 
@@ -553,13 +816,22 @@ const newEventDate = () => {
   return range.view === 'Month' ? start.add(1, 'week').startOf('month').toDate() : start.toDate()
 }
 
-const openNewEventFromRoute = (flag) => {
+const openTimeOff = (date: Date) => openDatesFirst({ day: date, kind: 'time-off' })
+
+const showDatesFirst = ref(false)
+const datesFirst = ref<{ key: number; start: DatesFirstStart } | null>(null)
+const openDatesFirst = (start: DatesFirstStart) => {
+  datesFirst.value = { key: (datesFirst.value?.key ?? 0) + 1, start }
+  showDatesFirst.value = true
+}
+
+const openNewEventFromRoute = async (flag) => {
   if (!flag) return
   const { new: _new, ...query } = route.query
-  router.replace({ query })
-  handleOpenEvent({
-    date: isMobile.value ? dayjs(mobileDate.value).toDate() : newEventDate(),
-  })
+  await router.replace({ query })
+  const date = isMobile.value ? dayjs(mobileDate.value).toDate() : newEventDate()
+  if (flag === 'time-off') openTimeOff(date)
+  else handleOpenEvent({ date })
 }
 
 watch(() => route.query.new, openNewEventFromRoute)
@@ -574,6 +846,22 @@ const unregisterPaletteGroups = useRootStore().registerPaletteGroups('calendar-v
         icon: 'lucide-calendar-plus',
         keywords: ['create', 'add'],
         run: () => handleOpenEvent({ date: newEventDate() }),
+      },
+      {
+        id: 'calendar-time-off',
+        label: 'Time off',
+        enterHint: 'add time off',
+        icon: 'lucide-calendar-off',
+        keywords: ['out of office', 'ooo', 'leave', 'holiday', 'vacation', 'away', 'busy'],
+        run: () => openTimeOff(newEventDate()),
+      },
+      {
+        id: 'calendar-new-booking-page',
+        label: 'New booking page',
+        enterHint: 'create booking page',
+        icon: 'lucide-calendar-clock',
+        keywords: ['create', 'add', 'booking', 'scheduling', 'appointment', 'link'],
+        run: () => openBookingPageForm(),
       },
     ],
   },
@@ -601,6 +889,7 @@ useKeyboardShortcut([
 const toggleEventDetail = (calendarEvent, anchor: Element | null = null, viaRail = false) => {
   //// Neoffice — no card on a phone: a date of the ERP opens its document (maintenance#1428).
   if (calendarEvent.virtual && isMobile.value) return openErpDocument(calendarEvent)
+  if (isQuickRow(calendarEvent.id)) return
   clickedAnchor.value = anchor
   if (sameEvent(openEvent.value, calendarEvent)) return closeEventDetail()
   if (!viaRail) return handleEventClick({ calendarEvent })
@@ -622,6 +911,16 @@ const pillOf = (e: Event) => (e.target instanceof Element ? e.target.closest(PIL
 const rowOf = (e: Event) => (e.currentTarget instanceof Element ? e.currentTarget : null)
 
 const activePill = () => gridRef.value?.querySelector('.event.active, .calendar-row.active') ?? null
+
+useMutationObserver(
+  gridRef,
+  () => {
+    if (!quickSlot.value || quickAnchor.value?.isConnected) return
+    const pill = activePill()
+    if (pill) quickAnchor.value = pill
+  },
+  { childList: true, subtree: true },
+)
 
 const ANCHOR_FRAMES = 20
 const ANCHOR_FRAME_CEILING = 180
@@ -752,27 +1051,33 @@ watch(
   { immediate: true },
 )
 
+let closedEdit: LocationQueryValue | LocationQueryValue[] = null
 watch(
   () => showEditEvent.value,
   (val) => {
     if (val) return
-    if (route.query.edit) {
-      const { edit: _edit, editRecurrence: _rec, account: _account, ...query } = route.query
-      router.replace({ query })
-    }
+    closedEdit = route.query.edit ?? null
+    if (route.query.edit) void clearEditQuery()
   },
 )
+function clearEditQuery() {
+  const { edit: _edit, editRecurrence: _rec, account: _account, ...query } = route.query
+  return router.replace({ query })
+}
 
 watch(
   [() => eventRows.value, () => route.query.edit, () => route.query.editRecurrence],
   ([data, id, recurrence]) => {
     if (!id) {
+      closedEdit = null
       if (showEditEvent.value && event.calendarEvent) showEditEvent.value = false
       return
     }
-    if (showEditEvent.value) return
+    if (showEditEvent.value || id === closedEdit) return
     const match = findLinkedEvent([data], id, recurrence)
-    if (match) handleOpenEvent({ calendarEvent: match })
+    if (!match) return
+    if (isMobile.value) void clearEditQuery().then(() => handleOpenEvent({ calendarEvent: match }))
+    else handleOpenEvent({ calendarEvent: match })
   },
   { immediate: true },
 )
@@ -810,9 +1115,18 @@ const handleUpdate = (e) => {
     toast.info(__('This date comes from Neoffice: open the document to change it.'))
     return revertUpdate()
   }
+  if (e.id === QUICK_HELD_ID) return revertUpdate()
+  if (e.id === QUICK_ROW_ID) {
+    moveQuick(e)
+    return anchorQuickToPill()
+  }
   if (!canEditEvent(e, calendars.data)) {
     revertUpdate()
     return toast.info(__("This event can't be edited"))
+  }
+  if (organisedElsewhere(e)) {
+    revertUpdate()
+    return toast.info(organisedByNote(e))
   }
   Object.assign(eventToBeUpdated, withActualTitle(e))
   eventToBeUpdated.masterTimeZone = e.time_zone
@@ -840,11 +1154,8 @@ const handleUpdateEvent = () => {
   else submitEvent(false)
 }
 
-const hasParticipantsOtherThanUser = computed(
-  () =>
-    eventToBeUpdated.participants?.some((p) =>
-      participantIdentities.data.every((i) => i.email !== p.email),
-    ) ?? false,
+const hasParticipantsOtherThanUser = computed(() =>
+  invitesOthers(eventToBeUpdated.participants, participantIdentities.data),
 )
 
 const submitEvent = (sendEmail: boolean) => {
@@ -903,20 +1214,10 @@ const instanceStart = () => {
 }
 
 const onEventSaved = {
-  onSuccess: () => {
-    raiseToast(__('Event updated'), 'success')
-    reloadEvents()
-  },
+  onSuccess: () => raiseToast(__('Event updated'), 'success'),
   onError: (error) => {
     revertUpdate()
-    raiseToast(
-      (error instanceof TransportError &&
-      error.type !== 'NetworkError' &&
-      error.type !== 'AbortError'
-        ? __(error.message)
-        : null) || __('Could not update the event'),
-      'error',
-    )
+    raiseToast(refusalText(error, __('Could not update the event')), 'error')
   },
 }
 
@@ -987,11 +1288,7 @@ const recurringScopeModalProps = computed(() => ({
   loading: editEvent.isPending || editEventInstance.isPending || splitSeries.isPending,
 }))
 
-const NOTIFY_MODAL_OPTIONS = {
-  title: __('Notify participants'),
-  icon: 'lucide-bell',
-  message: __('Send an email to let attendees know this event has been updated?'),
-}
+const NOTIFY_MODAL_OPTIONS = notifyUpdateModal()
 </script>
 
 <template>
@@ -1022,11 +1319,11 @@ const NOTIFY_MODAL_OPTIONS = {
         <Calendar
           ref="calendar"
           :config="calendarConfig"
-          :events="visibleEvents"
+          :events="gridEvents"
           :loading="eventsPending"
           :on-click="({ e, calendarEvent }) => toggleEventDetail(calendarEvent, pillOf(e))"
           :on-dbl-click="(event) => handleOpenEvent(event)"
-          :on-cell-click="(event) => handleOpenEvent(event)"
+          :on-cell-click="openQuickCreate"
           @update="handleUpdate"
           @range-change="(range) => (visibleRange = range)"
         >
@@ -1042,10 +1339,15 @@ const NOTIFY_MODAL_OPTIONS = {
             }"
           >
             <!-- //// Neoffice — flex-wrap: at a narrow window (the grid beside the rail leaves ~400 px at the
-						     //// phone's breakpoint) the steps, the title, the four views and « Event » did not fit on one
+						     //// phone's breakpoint) the steps, the title, the views and « Event » did not fit on one
 						     //// line and the views ran off the screen; they now go under it (maintenance#1392). -->
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-y-2">
-              <div class="flex items-center gap-x-1">
+            <header class="mb-4 flex min-h-8 flex-wrap items-center gap-2">
+              <Button
+                :label="__('Today')"
+                :tooltip="__('Go to today (T)')"
+                @click="setCalendarDate()"
+              />
+              <div class="flex shrink-0">
                 <Button
                   variant="ghost"
                   icon="lucide-chevron-left"
@@ -1054,43 +1356,44 @@ const NOTIFY_MODAL_OPTIONS = {
                 />
                 <Button
                   variant="ghost"
-                  :label="__('Today')"
-                  :tooltip="__('Go to today (T)')"
-                  @click="setCalendarDate()"
-                />
-                <Button
-                  variant="ghost"
                   icon="lucide-chevron-right"
                   :tooltip="__('Next (→)')"
                   @click="increment"
                 />
-                <!-- //// Neoffice — the month in Forum and the week beside it, Neodesk's title (board 11). -->
-                <div class="flex items-baseline gap-2 px-2">
-                  <span class="neo-cal-title text-ink-gray-9">{{
-                    title(currentMonthYear).title
-                  }}</span>
-                  <!-- //// Neoffice — the title's second part, in Neodesk's look (board 11): see `title` above. -->
-                  <span v-if="title(currentMonthYear).sub" class="text-base text-ink-gray-5">
-                    {{ title(currentMonthYear).sub }}
-                  </span>
-                </div>
               </div>
-              <div class="flex items-center gap-x-2">
+              <!-- //// Neoffice — the month in Forum and the week beside it, Neodesk's title (board 11): see `title`. -->
+              <h1 class="flex min-w-0 items-baseline gap-2">
+                <span class="neo-cal-title truncate text-ink-gray-9">
+                  {{ title(currentMonthYear).title }}
+                </span>
+                <!-- //// Neoffice — the title's second part, in Neodesk's look (board 11). -->
+                <span v-if="title(currentMonthYear).sub" class="text-base text-ink-gray-5">
+                  {{ title(currentMonthYear).sub }}
+                </span>
+              </h1>
+              <div class="ml-auto flex shrink-0 items-center gap-2">
                 <TabButtons
+                  v-if="roomyHeader"
                   size="md"
-                  :options="enabledModes"
+                  :options="viewTabs(enabledModes)"
                   :model-value="activeView"
                   @update:model-value="(view) => updateActiveView(view)"
                 />
+                <Dropdown v-else :options="viewMenu(enabledModes, activeView, updateActiveView)">
+                  <Button
+                    :icon-left="enabledModes.find((mode) => mode.value === activeView)?.iconLeft"
+                    icon-right="lucide-chevron-down"
+                    :label="__(activeView)"
+                  />
+                </Dropdown>
                 <Button
                   variant="subtle"
-                  icon-left="lucide-calendar-plus"
-                  :label="__('Event')"
+                  v-bind="newButton"
                   :tooltip="__('New event (E)')"
                   @click="handleOpenEvent({ date: newEventDate() })"
                 />
               </div>
-            </div>
+            </header>
           </template>
 
           <template #event-description="{ calendarEvent, date }">
@@ -1125,6 +1428,24 @@ const NOTIFY_MODAL_OPTIONS = {
           @email-participants="emailParticipants"
         />
       </EventPopover>
+      <EventPopover
+        :open="!!quickSlot"
+        :anchor="quickAnchor"
+        :side="quickSide"
+        glides
+        @outside="keepQuickDraft"
+        @close="closeQuick"
+      >
+        <QuickCreate
+          v-if="quickSlot"
+          ref="quickCreate"
+          :key="quickOpened"
+          v-model="quickSlot"
+          @saved="quickSaved"
+          @more="quickMoreOptions"
+          @close="closeQuick"
+        />
+      </EventPopover>
     </div>
 
     <MobileSearch
@@ -1148,7 +1469,6 @@ const NOTIFY_MODAL_OPTIONS = {
       :selected="mobileDate"
       :now="now"
       :loading="eventsPending"
-      :calendar-color="calendarColor"
       @select-date="(date) => (mobileDate = date)"
       @select-view="(view) => (mobileView = view)"
       @select-event="openEventRow"
@@ -1164,10 +1484,25 @@ const NOTIFY_MODAL_OPTIONS = {
     @reload-events="reloadEvents"
     @email-participants="emailParticipants"
   />
-  <!-- //// Neoffice — sent to the body, as upstream does from a mail (NewEventDialog.vue): on a phone the bar of the Neoffice menu stands above the whole page and hid the head of the form, « Save » with it. -->
-  <Teleport to="body">
-    <EventModal v-model="showEditEvent" :selected-event="event" @reload-events="reloadEvents" />
-  </Teleport>
+  <DatesFirstDialog
+    v-if="event.calendarEvent"
+    :key="`edit-${editKey}`"
+    v-model:open="showEditEvent"
+    :start="EDIT_START"
+    :event="event.calendarEvent"
+    @saved="reloadEvents"
+  />
+  <TimeOffGround
+    :rows="[...visibleEvents.filter(takesTheDay), ...dayOffRows]"
+    :day-in-view="visibleRange?.view === 'Day' ? visibleRange.startDate : null"
+  />
+  <DatesFirstDialog
+    v-if="datesFirst"
+    :key="datesFirst.key"
+    v-model:open="showDatesFirst"
+    :start="datesFirst.start"
+    @saved="reloadEvents"
+  />
   <RecurringScopeModal
     v-model="showRecurringEventModal"
     v-bind="recurringScopeModalProps"
@@ -1178,4 +1513,5 @@ const NOTIFY_MODAL_OPTIONS = {
     v-bind="NOTIFY_MODAL_OPTIONS"
     :actions="notifyActions(submitEvent, isMobile)"
   />
+  <FrappeConnectDialog />
 </template>

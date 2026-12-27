@@ -68,6 +68,14 @@ vi.mock('frappe-ui', async () => {
     Skeleton: passthrough,
   }
 })
+vi.mock('@/apps/calendar', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    calendarArea: {
+      icon: defineComponent({ setup: () => () => h('svg', { 'data-app-icon': 'calendar' }) }),
+    },
+  }
+})
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     push: state.push,
@@ -121,13 +129,38 @@ vi.mock('@/api', async () => ({
       downloadNotification('notice-4', 'Ready'),
       downloadNotification('notice-5', 'Failed'),
       downloadNotification('notice-6', 'Expired'),
+      agentNotification(),
       {
         name: 'recording-ready',
         read: 0,
         creation: null,
-        message: { subject: 'Recording ready', detail: null, url: '/d/video' },
+        message: {
+          subject: 'Recording ready',
+          detail: null,
+          url: '/d/video',
+          names: [],
+          actor: null,
+          app: null,
+        },
       },
-      expiredSinceLoaded(),
+      {
+        name: 'calendar-invite',
+        read: 0,
+        creation: null,
+        message: {
+          subject: '{0} invited you to {1}',
+          detail: 'Tue 2 Dec, 3:00 PM',
+          url: '/calendar/account/ih/day/2026/12/2?event=bc1',
+          names: ['Priya Shah', 'Design review'],
+          actor: {
+            id: 'priya@northwind.test',
+            full_name: 'Priya Shah',
+            user_image: null,
+            email: 'priya@northwind.test',
+          },
+          app: 'calendar',
+        },
+      },
     ],
     status: 'success',
     error: null,
@@ -163,10 +196,19 @@ describe('Notifications bell', () => {
       expect(row.textContent).not.toMatch(/share_add|share add|theo@northwind\.test/)
     }
   })
+  it('names the agent a change came through, then the person, and no path', () => {
+    const row = notificationRows(mount()).find((button) =>
+      button.textContent?.includes('Budget notes'),
+    )
+
+    expect(row?.textContent).toContain('Claude for Theo Williams edited Budget notes')
+    expect(row?.textContent).not.toMatch(/\bvia\b/)
+    expect(row?.querySelector('[data-avatar]')?.getAttribute('data-avatar')).toBe('Theo Williams')
+  })
   it('marks only unread rows, with a dot, and sets just the person and the item apart', () => {
     const rows = notificationRows(mount())
     const [unread, , read] = rows
-    expect(unread?.className).not.toMatch(/bg-surface-amber/)
+    expect(unread?.className).not.toMatch(/bg-surface-red/)
     expect(unread?.querySelector('[aria-label="Unread"]')).not.toBeNull()
     expect(read?.querySelector('[aria-label="Unread"]')).toBeNull()
     expect(
@@ -228,6 +270,7 @@ describe('Notifications bell', () => {
       button.textContent?.includes('Talks.zip is ready to download'),
     )
 
+    expect(row?.textContent).toMatch(/2 KB · Available until \S/)
     row?.click()
     await vi.waitFor(() => expect(assign).toHaveBeenCalled())
 
@@ -250,11 +293,25 @@ describe('Notifications bell', () => {
     await vi.waitFor(() => expect(state.push).toHaveBeenCalledWith('/d/video'))
   })
 
-  it("shows a ready zip's size and until when it can be downloaded", () => {
+  it('reads a Calendar invite with its sender and event set apart, and opens the event', async () => {
+    state.markRead.mockResolvedValue({ read: 1 })
     const row = notificationRows(mount()).find((button) =>
-      button.textContent?.includes('Talks.zip is ready to download'),
+      button.textContent?.includes('Design review'),
     )
-    expect(row?.textContent).toMatch(/2 KB · Available until \S/)
+
+    expect(row?.textContent).toContain('Priya Shah invited you to Design review')
+    expect(row?.textContent).toContain('Tue 2 Dec, 3:00 PM')
+    expect(
+      [...(row?.querySelectorAll('.font-medium') ?? [])].map((part) => part.textContent),
+    ).toEqual(['Priya Shah', 'Design review'])
+    expect(row?.querySelector('[data-avatar]')?.getAttribute('data-avatar')).toBe('Priya Shah')
+    expect(row?.querySelector('[data-app-icon="calendar"]')).not.toBeNull()
+
+    row?.click()
+    await vi.waitFor(() =>
+      expect(state.push).toHaveBeenCalledWith('/calendar/account/ih/day/2026/12/2?event=bc1'),
+    )
+    expect(state.markRead).toHaveBeenCalledWith({ notifications: ['calendar-invite'] })
   })
   it('says why a download could not be prepared', () => {
     const row = notificationRows(mount()).find((button) =>
@@ -278,18 +335,26 @@ describe('Notifications bell', () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
-  it('a ready zip that expired after the list loaded opens nothing', async () => {
+  it('does not download a ready zip that expires after the list loads', async ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'))
     state.markRead.mockResolvedValue({ read: 1 })
     const assign = vi.fn()
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign })
-    const row = notificationRows(mount()).at(-1)
-    expect(row?.textContent).toContain('Expired')
-
-    row?.click()
-    await vi.waitFor(() =>
-      expect(state.markRead).toHaveBeenCalledWith({ notifications: ['notice-7'] }),
+    const row = notificationRows(mount()).find((button) =>
+      button.textContent?.includes('Talks.zip is ready to download'),
     )
+    expect(row?.textContent).toContain('Available until')
 
+    vi.setSystemTime(new Date('2026-01-02T12:00:01Z'))
+    row?.click()
+    await nextTick()
+    expect(state.markRead).toHaveBeenCalledWith({ notifications: ['notice-4'] })
     expect(assign).not.toHaveBeenCalled()
   })
 
@@ -406,6 +471,10 @@ function commentNotification() {
     mentions: ['theo@northwind.test'],
   })
 }
+function agentNotification() {
+  const edit = notification('notice-7', 'edit', 'Budget notes', {})
+  return { ...edit, activity: { ...edit.activity, agent: { via: 'MCP', name: 'Claude' } } }
+}
 function readNotification(...args: Parameters<typeof notification>) {
   return { ...notification(...args), read: 1 }
 }
@@ -439,10 +508,6 @@ function notification(
       detail,
     },
   }
-}
-function expiredSinceLoaded() {
-  const row = downloadNotification('notice-7', 'Ready')
-  return { ...row, download: { ...row.download, expires_at: '2020-01-01T00:00:00Z' } }
 }
 function downloadNotification(name: string, status: 'Ready' | 'Failed' | 'Expired') {
   const ready = status === 'Ready'

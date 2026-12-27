@@ -12,8 +12,10 @@ from frappe.utils import get_system_timezone
 
 from suite.composition.http import BadRequest, Route
 from suite.mail.doctype.user_account.user_account import get_user_personal_jmap_account
-from suite.meet import links
-from suite.meet.api import meeting, recording, recordings, schedule
+from suite.meet import content_share, links
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+from suite.meet.api import activity, chat, keys, media, meeting, recording, recordings, schedule
 from suite.meet.doctype.meet_room.meet_room import MeetRoom
 from suite.meet.http import shapes
 
@@ -52,6 +54,82 @@ class RoomRef(TypedDict):
     meeting_id: str
 
 
+class MediaConnection(RoomRef):
+    connection_id: str
+    call_id: NotRequired[str | None]
+    guest_id: NotRequired[str]
+    guest_session_token: NotRequired[str]
+    guest_name: NotRequired[str]
+    switch_from: NotRequired[str]
+    action: NotRequired[str]
+    target: NotRequired[str]
+
+
+class ChatConnection(RoomRef):
+    call_id: str
+    connection_id: str
+    guest_id: NotRequired[str]
+    guest_session_token: NotRequired[str]
+
+
+class ChatSend(ChatConnection):
+    message: str
+    reply_to_id: NotRequired[str]
+    client_id: NotRequired[str]
+
+
+class ChatEdit(ChatConnection):
+    message_id: str
+    message: str
+
+
+class ChatReaction(ChatConnection):
+    message_id: str
+    emoji: str
+    active: bool
+
+
+class ChatPin(ChatConnection):
+    message_id: str
+    action: Literal["pin", "unpin"]
+
+
+class ActivityReaction(ChatConnection):
+    emoji: str
+
+
+class ActivityHand(ChatConnection):
+    raised: bool
+    target: NotRequired[str]
+
+
+class PollCreate(ChatConnection):
+    question: str
+    options: list[str]
+
+
+class PollVote(ChatConnection):
+    poll_id: str
+    option_id: str
+
+
+class KeyOffer(ChatConnection):
+    sender_id: int
+    key_package: str
+
+
+class KeyCommit(ChatConnection):
+    epoch: int
+    joined: list[int]
+    commit: NotRequired[str]
+    welcome: NotRequired[str]
+
+
+class KeyChangesQuery(ChatConnection):
+    after: int
+
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 class GuestRoomRef(RoomRef):
     guest_id: str
     guest_session_token: str
@@ -63,6 +141,33 @@ class GuestJoin(RoomRef):
     guest_session_token: NotRequired[str]
 
 
+class ContentShareStart(RoomRef):
+    node: str
+    role: Literal["view", "edit"]
+    replace: NotRequired[bool]
+
+
+class ContentShareNew(RoomRef):
+    content_doctype: Literal["Writer Document", "Sheet", "Presentation", "Drawing"]
+    role: Literal["view", "edit"]
+    replace: NotRequired[bool]
+
+
+class ContentShareRole(RoomRef):
+    share: str
+    role: Literal["view", "edit"]
+
+
+class ContentShareRef(RoomRef):
+    share: str
+
+
+class ContentShareCurrent(RoomRef):
+    guest_id: NotRequired[str]
+    guest_session_token: NotRequired[str]
+
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 class RecordingSelection(RoomRef):
     video_enabled: NotRequired[bool]
     transcription_enabled: NotRequired[bool]
@@ -332,7 +437,7 @@ ROUTES: tuple[Route, ...] = (
 )
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def room_preview(meeting_id: str) -> shapes.Preview:
     try:
         return {"title": meeting.get_public_meeting_preview(meeting_id)["title"]}
@@ -358,6 +463,12 @@ recording_stop = recording.stop
 calendar_meeting = schedule.create_scheduled_meeting
 room_link = schedule.create_meet_link
 recording_list = recordings.get_recordings
+content_share_start = content_share.start
+content_share_start_new = content_share.start_new
+content_share_role = content_share.set_role
+content_share_stop = content_share.stop
+content_share_keep_alive = content_share.keep_alive
+content_share_current = content_share.current
 
 
 @frappe.whitelist(methods=["POST"])
@@ -434,7 +545,9 @@ def _duration(start: str, end: str) -> str:
     return f"PT{seconds}S"
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+@frappe.whitelist(
+    allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], rate_limit=None
+)
 def unknown() -> None:
     raise frappe.DoesNotExistError(_("That Meet address does not exist"))
 
@@ -448,10 +561,99 @@ def _required_text(value: Given, name: str) -> str:
 def room_document(name: str) -> shapes.RoomDocument:
     doc = frappe.get_doc("Meet Room", name)
     doc.check_permission("read")
-    return doc.as_dict()
+    result = doc.as_dict()
+    result.pop("media_call", None)
+    return result
+
+
+media_route = media.route
+media_enter = media.enter
+media_renew = media.renew
+media_status = media.status
+media_leave = media.leave
+media_control = media.control
+chat_history = chat.history
+chat_send = chat.send
+chat_edit = chat.edit
+chat_react = chat.react
+chat_pin = chat.pin
+activity_react = activity.react
+activity_hand = activity.hand
+activity_create_poll = activity.create_poll
+activity_vote = activity.vote
+keys_offer = keys.offer
+keys_commit = keys.commit
+keys_changes = keys.changes
 
 
 CONTRACT_ROUTES = (
+    *(
+        Route(
+            "POST",
+            f"/api/v2/method/suite.meet.api.media.{action}",
+            f"media_{action}",
+            body=RoomRef if action == "route" else MediaConnection,
+            output=dict,
+            kind="mutation",
+            allow_guest=action != "control",
+            public_name=f"media.{action}",
+        )
+        for action in ("route", "enter", "renew", "status", "leave", "control")
+    ),
+    *(
+        Route(
+            "POST",
+            f"/api/v2/method/suite.meet.api.chat.{action}",
+            f"chat_{action}",
+            body=body,
+            output=output,
+            kind="mutation",
+            allow_guest=True,
+            public_name=f"chat.{action}",
+        )
+        for action, body, output in (
+            ("history", ChatConnection, chat.Snapshot),
+            ("send", ChatSend, chat.SentMessage),
+            ("edit", ChatEdit, chat.ChatResult),
+            ("react", ChatReaction, chat.ChatResult),
+            ("pin", ChatPin, chat.ChatResult),
+        )
+    ),
+    *(
+        Route(
+            "POST",
+            f"/api/v2/method/suite.meet.api.activity.{action}",
+            f"activity_{action}",
+            body=body,
+            output=output,
+            kind="mutation",
+            allow_guest=True,
+            public_name=f"activity.{action}",
+        )
+        for action, body, output in (
+            ("react", ActivityReaction, chat.ChatResult),
+            ("hand", ActivityHand, chat.ChatResult),
+            ("create_poll", PollCreate, activity.Poll),
+            ("vote", PollVote, chat.ChatResult),
+        )
+    ),
+    *(
+        Route(
+            "POST",
+            f"/api/v2/method/suite.meet.api.keys.{action}",
+            f"keys_{action}",
+            body=body,
+            output=output,
+            kind="mutation",
+            allow_guest=True,
+            public_name=f"keys.{action}",
+        )
+        for action, body, output in (
+            ("offer", KeyOffer, keys.KeyResult),
+            ("commit", KeyCommit, keys.KeyResult),
+            ("changes", KeyChangesQuery, keys.KeyChanges),
+        )
+    ),
     Route(
         "GET",
         "/api/v2/document/Meet Room/{name}",
@@ -603,6 +805,66 @@ default_invite_room = schedule.default_invite_room
 set_default_invite_room = schedule.set_default_invite_room
 
 ROUTES += (
+    Route(
+        "POST",
+        "content-shares",
+        "content_share_start",
+        body=ContentShareStart,
+        output=content_share.ContentShare,
+        errors=(content_share.ContentShareActive, frappe.PermissionError, frappe.DoesNotExistError),
+        kind="mutation",
+        public_name="contentShares.start",
+    ),
+    Route(
+        "POST",
+        "content-shares/new",
+        "content_share_start_new",
+        body=ContentShareNew,
+        output=content_share.ContentShare,
+        errors=(content_share.ContentShareActive, frappe.PermissionError, frappe.DoesNotExistError),
+        kind="mutation",
+        public_name="contentShares.startNew",
+    ),
+    Route(
+        "POST",
+        "content-shares/role",
+        "content_share_role",
+        body=ContentShareRole,
+        output=content_share.ContentShare,
+        errors=(content_share.LinkStuck, frappe.PermissionError, frappe.DoesNotExistError),
+        kind="mutation",
+        public_name="contentShares.setRole",
+    ),
+    Route(
+        "POST",
+        "content-shares/stop",
+        "content_share_stop",
+        body=ContentShareRef,
+        output=type(None),
+        errors=(frappe.PermissionError, frappe.DoesNotExistError),
+        kind="mutation",
+        public_name="contentShares.stop",
+    ),
+    Route(
+        "POST",
+        "content-shares/keep-alive",
+        "content_share_keep_alive",
+        body=ContentShareRef,
+        output=bool,
+        kind="mutation",
+        public_name="contentShares.keepAlive",
+    ),
+    Route(
+        "POST",
+        "content-shares/current",
+        "content_share_current",
+        allow_guest=True,
+        body=ContentShareCurrent,
+        output=content_share.ContentShare | None,
+        errors=(frappe.PermissionError,),
+        kind="mutation",
+        public_name="contentShares.current",
+    ),
     Route(
         "GET",
         "rooms/default-invite",
