@@ -17,6 +17,7 @@ from frappe.www.login import _generate_temporary_login_link
 from werkzeug.exceptions import HTTPException
 
 from suite.composition import access
+from suite.drive.http.tests import local_attribute  # //// Neoffice — see _open_email_link
 from suite.suite_core import security
 from suite.suite_core.account_state import write as write_account_state
 from suite.suite_core.security import challenges, policy, recovery_codes, totp
@@ -627,7 +628,9 @@ class TestSignIn(IntegrationTestCase):
         set_request(method="GET", path="/api/method/frappe.www.login.login_via_key")
         handler = frappe.get_hooks("override_whitelisted_methods")["frappe.www.login.login_via_key"][-1]
         frappe.local.response = frappe._dict()
-        with patch.object(frappe.local, "request_ip", frappe.generate_hash(), create=True):
+        # //// Neoffice — `patch.object(…, create=True)` deletes `request_ip` when it ends, and every later test of the
+        # //// process then died on « AttributeError: request_ip » (seen on Frappe 16): set and put back instead.
+        with local_attribute("request_ip", frappe.generate_hash()):
             frappe.get_attr(handler)(key=key)
         self.assertIsNone(frappe.cache.get_value(f"one_time_login_key:{key}"))
         return frappe.local.response["location"]
@@ -678,7 +681,7 @@ class TestSignIn(IntegrationTestCase):
         with (
             patch("frappe.twofactor.two_factor_is_enabled", return_value=True),
             patch("frappe.twofactor.get_verification_method", return_value="OTP App"),
-            patch.object(frappe.local, "request_ip", frappe.generate_hash(), create=True),
+            local_attribute("request_ip", frappe.generate_hash()),  # //// Neoffice — see _open_email_link
             patch.object(frappe.local, "login_manager", create=True) as manager,
         ):
             access.login_via_key(key=link.split("key=")[1])

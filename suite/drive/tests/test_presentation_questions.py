@@ -15,6 +15,7 @@ from frappe.utils import get_datetime
 
 from suite.drive._core.access import grant
 from suite.drive._core.roles import READ
+from suite.drive.http.tests import local_attribute
 from suite.drive.presentation import api
 from suite.drive.presentation import questions as asking
 from suite.drive.webdav.tests.utils import (
@@ -577,7 +578,7 @@ class TestQuestions(FrappeTestCase):
         with (
             patch.object(asking, "transcriber", return_value=listen),
             patch.object(frappe.local, "request", request, create=True),
-            patch.object(frappe.local, "request_ip", _fresh_ip(), create=True),
+            local_attribute("request_ip", _fresh_ip()),
             as_role("Guest"),
         ):
             self.assertEqual(api.transcribe(visit=self.visit), {"ok": True, "text": "Combien de comptes ?"})
@@ -595,7 +596,7 @@ class TestQuestions(FrappeTestCase):
             patch.object(asking, "transcriber", return_value=listen),
             patch.object(asking, "names_of", return_value=(["Neoffice"], set())),
             patch.object(frappe.local, "request", request, create=True),
-            patch.object(frappe.local, "request_ip", _fresh_ip(), create=True),
+            local_attribute("request_ip", _fresh_ip()),
             as_role("Guest"),
         ):
             self.assertEqual(
