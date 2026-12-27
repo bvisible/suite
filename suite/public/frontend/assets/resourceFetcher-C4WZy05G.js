@@ -1,0 +1,1 @@
+import{t as e}from"./frappeRequest-Dv1pf6Ig.js";import{n as t}from"./config-DpPv3xhL.js";t(`resourceFetcher`,e);
