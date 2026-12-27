@@ -54495,3 +54495,13 @@ msgstr "« {0} » se trouvait dans un dossier placé à la corbeille. Choisiss
 #: suite/calendar/doctype/calendar_booking/calendar_booking.json
 msgid "Calendar Booking"
 msgstr "Prise de rendez-vous"
+
+#: frontend/src/composition/admin/LocalUsersView.vue
+msgctxt "Accounts"
+msgid "Guests"
+msgstr "Invités"
+
+#: frontend/src/apps/calendar/components/DatesFirst/DatesFirstEvent.vue
+msgctxt "Calendar event"
+msgid "Guests"
+msgstr "Invités"

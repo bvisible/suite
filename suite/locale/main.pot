@@ -15870,8 +15870,13 @@ msgstr ""
 msgid "Guest realtime subscription failed: {0}"
 msgstr ""
 
-#: frontend/src/apps/calendar/components/DatesFirst/DatesFirstEvent.vue:364
-#: frontend/src/composition/admin/LocalUsersView.vue:74
+#: frontend/src/composition/admin/LocalUsersView.vue:75
+msgctxt "Accounts"
+msgid "Guests"
+msgstr ""
+
+#: frontend/src/apps/calendar/components/DatesFirst/DatesFirstEvent.vue:365
+msgctxt "Calendar event"
 msgid "Guests"
 msgstr ""
 

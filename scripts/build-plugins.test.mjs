@@ -98,6 +98,22 @@ test('a module listed for its effect and a style asked for with a query stay in 
   assert.ok(built.includes('.look'))
 })
 
+//// Neoffice — added test: the address of our own calls (frontend/src/boot/resourceFetcher.ts) is asked for as main.ts does,
+//// with a `.catch(…)` that upstream's check does not see. Dropped, the agenda's private address and the search answered 404.
+test('the module that gives our own calls their address stays in the build', async (t) => {
+  const output = await bundle(
+    t,
+    {
+      'main.ts': `import('./boot/resourceFetcher').catch((error: unknown) => console.error(error))`,
+      'library.ts': `const config = {}\nexport const setConfig = (key, value) => { config[key] = value }`,
+      'boot/resourceFetcher.ts': `import { setConfig } from '../library'\nsetConfig('our own calls', 1)`,
+    },
+    (root) => [appSideEffects(root)],
+  )
+
+  assert.ok(output.some((file) => file.code?.includes('our own calls')))
+})
+
 test('the build refuses to drop a module imported only for its effect', async (t) => {
   for (const statement of [
     `import './install'`,

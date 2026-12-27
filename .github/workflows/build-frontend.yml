@@ -100,6 +100,13 @@ jobs:
       - name: Build
         run: pnpm run build:force
 
+      # //// Neoffice — a script the build judged without effect comes out empty, and the page goes on without it: the calls of
+      # //// our own screens answered 404 that way (27.12.2026; scripts/vite-app-side-effects.mjs holds the list to complete).
+      - name: No script of the build is empty
+        run: |
+          empty=$(find suite/public/frontend/assets -name '*.js' -size -2c)
+          if [ -n "$empty" ]; then echo "::error::Empty scripts, dropped by the build: $empty"; exit 1; fi
+
       - name: Commit artifacts
         run: |
           git config user.name "github-actions[bot]"
