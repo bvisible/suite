@@ -1,27 +1,27 @@
 {
   "wordcraft": {
-    "version": "0.22.0+ac89c82",
-    "url": "https://github.com/bvisible/wordcraft/releases/download/web-0.22.0-ac89c82/wordcraft-web-0.22.0.zip",
-    "sha256": "f5f8e9f84098ba4c2b449b31788cdac5e3634a114df3e094d0d98eb45a1b667c"
+    "version": "0.22.0+1810bba",
+    "url": "https://github.com/bvisible/wordcraft/releases/download/web-0.22.0-1810bba/wordcraft-web-0.22.0.zip",
+    "sha256": "999db39b0507ee4d34ac3106dc83fa770d80d84a36912c396e3a4d0795c3ff1f"
   },
   "gridcraft": {
-    "version": "0.20.0+fffb4f4",
-    "url": "https://github.com/bvisible/gridcraft/releases/download/web-0.20.0-fffb4f4/gridcraft-web-0.20.0.zip",
-    "sha256": "3102876313a5f08c6f6753eea1c3197ee584589220cde6316cc45caf1316055e"
+    "version": "0.20.0+93c5fcd",
+    "url": "https://github.com/bvisible/gridcraft/releases/download/web-0.20.0-93c5fcd/gridcraft-web-0.20.0.zip",
+    "sha256": "bc4ae4743df7c23f569547f6a32951cf32dae89cebc4fbd900f53e1c222af8dd"
   },
   "deckcraft": {
-    "version": "0.20.0+64e28f5",
-    "url": "https://github.com/bvisible/deckcraft/releases/download/web-0.20.0-64e28f5/deckcraft-web-0.20.0.zip",
-    "sha256": "99582e28978bbd4864bf030e842312407133894721adebf157dbae99317c6fcc"
+    "version": "0.21.0+ca0b921",
+    "url": "https://github.com/bvisible/deckcraft/releases/download/web-0.21.0-ca0b921/deckcraft-web-0.21.0.zip",
+    "sha256": "759cc80816c23b46709e3dc953dfebe8f6fdcf41cc77528877452eea688645ce"
   },
   "pdfcraft": {
-    "version": "0.23.2+5459689",
-    "url": "https://github.com/bvisible/pdfcraft/releases/download/web-0.23.2-5459689/pdfcraft-web-0.23.2.zip",
-    "sha256": "ce28ea8895a4c299842b741a72c004ba093de37b1ce042adb84800379a027cf2"
+    "version": "0.23.2+2e7194b",
+    "url": "https://github.com/bvisible/pdfcraft/releases/download/web-0.23.2-2e7194b/pdfcraft-web-0.23.2.zip",
+    "sha256": "de9eaf1ebdcbe21f484882bfc2c2dd8bc54224a5d23ed88047f8ecfe8da1754a"
   },
   "mailcraft": {
-    "version": "0.19.0+10dbb48",
-    "url": "https://github.com/bvisible/mailcraft/releases/download/web-0.19.0-10dbb48/mailcraft-web-0.19.0.zip",
-    "sha256": "fe5ae02f9559469e2e22b70f048e2fe1082159a843bc71b9a38059d56dc0f0cc"
+    "version": "0.19.0+c9293fb",
+    "url": "https://github.com/bvisible/mailcraft/releases/download/web-0.19.0-c9293fb/mailcraft-web-0.19.0.zip",
+    "sha256": "72a35995201cc69da0f8d188cae1740280e68e74a99f2e96f69e786b70280994"
   }
 }
