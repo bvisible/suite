@@ -60,7 +60,10 @@ def production_server() -> Iterator[None]:
         return config
 
     with (
-        patch.object(frappe, "in_test", False),
+        # //// Neoffice — Frappe 16 keeps the test mode on the module (`frappe.in_test`), Frappe 15 in `frappe.flags`; the
+        # //// first patch needs `create=True` on 15, which has no such name. Drop both lines of this pair when the fleet is on 16.
+        patch.object(frappe, "in_test", False, create=True),
+        patch.dict(frappe.local.flags, {"in_test": False}),
         patch.object(frappe, "_dev_server", 0),
         patch.object(frappe, "get_site_config", site_config),  # //// Neoffice — see above
         patch.dict(os.environ),
