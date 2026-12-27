@@ -24,9 +24,9 @@ from frappe.tests.roles import as_role
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from suite.drive.http.tests import local_attribute
 from suite.mail.api import jmap as jmap_api
 from suite.mail.doctype.push_subscription.push_subscription import get_push_url_token
+from suite.tests.local_attribute import local_attribute
 
 FRONTEND = Path(frappe.get_app_path("suite")).parent / "frontend" / "src" / "apps"
 
