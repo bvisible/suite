@@ -30,7 +30,11 @@
             />
             <span class="flex-1 truncate text-left">{{ sheetLabel(item.label) }}</span>
             <component :is="item.slots.suffix" v-if="item.slots?.suffix" />
-            <ChevronRight v-if="item.drillsIn" class="text-ink-gray-5 h-4 w-4 shrink-0" />
+            <span
+              v-if="item.drillsIn"
+              class="lucide-chevron-right text-ink-gray-5 h-4 w-4 shrink-0"
+              aria-hidden="true"
+            />
             <Switch
               v-if="item.switch"
               :model-value="!!item.switchValue"
@@ -38,7 +42,11 @@
               tabindex="-1"
               aria-hidden="true"
             />
-            <Check v-if="item.selected" class="text-ink-gray-6 h-4 w-4 shrink-0" />
+            <span
+              v-if="item.selected"
+              class="lucide-check text-ink-gray-6 h-4 w-4 shrink-0"
+              aria-hidden="true"
+            />
           </button>
         </template>
       </div>
@@ -48,12 +56,11 @@
 
 <script setup lang="ts">
 import { BottomSheet, Switch } from 'frappe-ui'
-import { Icon as FeatherIcon } from 'frappe-ui/experimental'
-import { Check, ChevronRight } from 'lucide-vue-next'
 import { computed, h, isVNode, type Component, type VNode } from 'vue'
 
 import { useScreenSize } from '@/composables/useScreenSize'
 import { Dropdown } from '@/platform/feedback'
+import { NamedIcon } from '@/platform/named-icon'
 import { stripShortcutHint } from '@/utils/actionLabel'
 
 interface BaseItem {
@@ -74,7 +81,7 @@ type OptionItem = BaseItem &
     | { switch: true; switchValue?: boolean; onClick?: (on: boolean) => void }
   )
 
-type Options = (OptionItem | { group: string; options: OptionItem[] })[]
+type Options = (OptionItem | { group: string; hideLabel?: boolean; options: OptionItem[] })[]
 
 defineOptions({ inheritAttrs: false })
 
@@ -95,7 +102,7 @@ const groups = computed(() => {
   for (const entry of options ?? []) {
     if (entry && 'options' in entry) {
       const items = visible(entry.options ?? [])
-      if (items.length) grouped.push({ label: entry.group, items })
+      if (items.length) grouped.push({ label: entry.hideLabel ? '' : entry.group, items })
     } else if (entry) {
       flat.push(entry)
     }
@@ -110,7 +117,7 @@ const rowCount = computed(() =>
 const iconOf = (icon: OptionItem['icon']) => {
   if (typeof icon === 'string' && icon.startsWith('lucide-'))
     return h('span', { class: icon, 'aria-hidden': 'true' })
-  if (typeof icon === 'string') return h(FeatherIcon, { name: icon })
+  if (typeof icon === 'string') return h(NamedIcon, { name: icon })
   if (isVNode(icon)) return () => icon
   return icon
 }

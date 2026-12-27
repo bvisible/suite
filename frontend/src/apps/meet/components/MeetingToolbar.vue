@@ -12,8 +12,10 @@
         class="col-start-2 flex items-center gap-1.5 pointer-events-auto transition-all duration-500 px-2 py-1"
         role="toolbar"
         :aria-label="__('Meeting controls')"
-        @mouseenter="onMouseEnter"
-        @mouseleave="onMouseLeave"
+        @mouseenter="onPointerEnter"
+        @mouseleave="onPointerLeave"
+        @focusin="onFocusIn"
+        @focusout="onFocusOut"
       >
         <ToolbarButton
           :variant="isMicOn ? 'default' : 'muted'"
@@ -35,8 +37,30 @@
           <MeetCameraOffIcon v-else />
         </ToolbarButton>
 
+        <Dropdown
+          v-if="presentOptions.length > 1"
+          v-model:open="isPresentOpen"
+          :options="presentOptions"
+        >
+          <ToolbarButton
+            :variant="isScreenSharing ? 'muted' : 'default'"
+            :show-tooltip="isVisible"
+            :title="__('Present')"
+          >
+            <MeetPresentPauseIcon v-if="isScreenSharing" />
+            <MeetPresentIcon v-else />
+          </ToolbarButton>
+        </Dropdown>
         <ToolbarButton
-          v-if="canScreenShare()"
+          v-else-if="canShareDocument && !canScreenShare()"
+          :show-tooltip="isVisible"
+          :title="__('Share a file')"
+          @click="$emit('share-document')"
+        >
+          <MeetPresentIcon />
+        </ToolbarButton>
+        <ToolbarButton
+          v-else-if="canScreenShare()"
           :variant="isScreenSharing ? 'muted' : 'default'"
           :show-tooltip="isVisible"
           :title="__('Toggle screen share')"
@@ -46,7 +70,9 @@
           <MeetPresentIcon v-else />
         </ToolbarButton>
 
+        <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
         <ToolbarButton
+          v-if="!mediaOnly || mediaActivityEnabled"
           :variant="isHandRaised ? 'muted' : 'default'"
           :show-tooltip="isVisible"
           :title="__('Raise hand')"
@@ -55,7 +81,9 @@
           <MeetHandIcon />
         </ToolbarButton>
 
+        <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
         <ReactionPicker
+          v-if="!mediaOnly || mediaActivityEnabled"
           :is-open="isReactionPickerOpen"
           @select="handleReactionSelect"
           @update:open="updateReactionPickerOpen"
@@ -115,13 +143,17 @@
         class="col-start-3 flex items-center justify-self-end gap-1.5 pointer-events-auto transition-all duration-500 px-2 py-1"
         role="group"
         :aria-label="__('Meeting side panels')"
-        @mouseenter="onMouseEnter"
-        @mouseleave="onMouseLeave"
+        @mouseenter="onPointerEnter"
+        @mouseleave="onPointerLeave"
+        @focusin="onFocusIn"
+        @focusout="onFocusOut"
       >
+        <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
         <MeetingInfoPopover
           v-if="!isMobile"
           v-model:open="showMeetingInfo"
           :meeting-id="meetingId"
+          :allow-encryption="!mediaOnly || mediaEncrypted"
           :show-tooltip="isVisible"
         />
 
@@ -140,8 +172,9 @@
           />
         </ToolbarButton>
 
+        <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
         <ToolbarButton
-          v-if="!isMobile"
+          v-if="!isMobile && (!mediaOnly || mediaChatEnabled)"
           :active="isChatOpen"
           :show-tooltip="isVisible"
           variant="default"
@@ -159,10 +192,12 @@
     </div>
   </div>
 
+  <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
   <SettingsDialog
     v-model:open="showSettingsDialog"
     :meeting-id="meetingId"
     :is-preview="false"
+    :enable-encryption-for-next-call="mediaOnly"
     @device-changed="$emit('device-changed', $event)"
   />
   <!-- //// Neoffice — i18n: text a person reads goes through __() (#1316) -->
@@ -173,23 +208,28 @@
     size="sm"
   >
     <template #default>
-      <MeetingInfoContent :meeting-id="meetingId" :show-heading="false" />
+      <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
+      <MeetingInfoContent
+        :meeting-id="meetingId"
+        :show-heading="false"
+        :allow-encryption="!mediaOnly || mediaEncrypted"
+      />
     </template>
   </Dialog>
 </template>
 
 <script setup lang="ts">
-import LucideBug from '~icons/lucide/bug'
-import LucideCaptions from '~icons/lucide/captions'
-import LucideCaptionsOff from '~icons/lucide/captions-off'
 import { Button, Dialog, Dropdown } from 'frappe-ui'
 import { computed, onMounted, onScopeDispose, onUnmounted, ref, watch, type Component } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 import { useRootStore } from '@/stores/root'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useE2EEState } from '../composables/useE2EEState'
+import { useOwnsKeyboard } from '../composables/useKeyboardShortcuts'
 import { useResponsiveGrid } from '../composables/useResponsiveGrid'
+import { useToolbarReveal } from '../composables/useToolbarReveal'
 import { autoHideToolbar } from '../data/mediaPreferences'
 import MeetCameraIcon from '../icons/MeetCameraIcon.vue'
 import MeetCameraOffIcon from '../icons/MeetCameraOffIcon.vue'
@@ -220,6 +260,11 @@ interface MoreOption {
 
 const props = defineProps<{
   isChatOpen: boolean
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  mediaOnly?: boolean
+  mediaEncrypted?: boolean
+  mediaChatEnabled?: boolean
+  mediaActivityEnabled?: boolean
   isPeopleOpen?: boolean
   hasUnread?: boolean
   lobbyUserCount?: number
@@ -240,6 +285,9 @@ const props = defineProps<{
   canManageRecording?: boolean
   recordingStatus?: string
   recordingLoading?: boolean
+  canShareDocument?: boolean
+  focused?: boolean
+  headerHeld?: boolean
   //// Neoffice — the notes of the call (a "séance"): the button, whether they run, whether a request is in flight
   canTakeNotes?: boolean
   notesActive?: boolean
@@ -263,15 +311,31 @@ const emit = defineEmits<{
   'update:isReactionPickerOpen': [value: boolean]
   'visibility-change': [visible: boolean]
   'manage-recording': []
+  'share-document': []
   //// Neoffice — the host asks to take, or to end, the notes of the call
   'manage-notes': []
 }>()
 
 const { isMobile } = useResponsiveGrid()
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const { isContextReady: isE2EEContextReady } = useE2EEState()
 
-const moreOptions = computed(() => [
-  ...(props.canManageRecording
+const captionOptions = () =>
+  props.areCaptionsAvailable
+    ? [
+        {
+          icon: props.isCaptionsEnabled ? 'lucide-captions-off' : 'lucide-captions',
+          label: props.isCaptionsEnabled ? __('Disable captions') : __('Enable captions'),
+          onClick: () => {
+            emit('toggle-captions')
+            resetHideTimer()
+          },
+        },
+      ]
+    : []
+
+const recordingOptions = () =>
+  props.canManageRecording
     ? [
         {
           icon: ['Recording', 'Interrupted', 'Stopping'].includes(props.recordingStatus || '')
@@ -291,19 +355,9 @@ const moreOptions = computed(() => [
           },
         },
       ]
-    : []),
-  ...(props.areCaptionsAvailable
-    ? [
-        {
-          icon: props.isCaptionsEnabled ? LucideCaptionsOff : LucideCaptions,
-          label: props.isCaptionsEnabled ? __('Disable captions') : __('Enable captions'),
-          onClick: () => {
-            emit('toggle-captions')
-            resetHideTimer()
-          },
-        },
-      ]
-    : []),
+    : []
+
+const diagnosticOptions = () => [
   {
     icon: 'lucide-activity',
     label: props.statsVisible ? __('Hide stats for nerds') : __('Stats for nerds'),
@@ -313,89 +367,146 @@ const moreOptions = computed(() => [
     },
   },
   {
-    icon: LucideBug,
+    icon: 'lucide-bug',
     label: __('Report an issue'),
     onClick: () => {
       emit('report-problem')
-      resetHideTimer(true)
-    },
-  },
-  {
-    icon: props.isFullscreen ? 'lucide-minimize' : 'lucide-maximize',
-    label: props.isFullscreen ? __('Exit full screen') : __('Enter full screen'),
-    onClick: () => {
-      emit('toggle-fullscreen')
       resetHideTimer()
     },
   },
-  ...(isMobile.value
+]
+
+const presentOptions = computed(() => {
+  if (!props.canShareDocument || (!canScreenShare() && !props.isScreenSharing)) return []
+  return [
+    {
+      icon: props.isScreenSharing ? 'lucide-monitor-off' : 'lucide-monitor-up',
+      label: props.isScreenSharing ? __('Stop sharing screen') : __('Share screen'),
+      onClick: () => emit('toggle-screen-share'),
+    },
+    {
+      icon: 'lucide-file-text',
+      label: __('Share a file'),
+      onClick: () => emit('share-document'),
+    },
+  ]
+})
+
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+const moreOptions = computed(() =>
+  props.mediaOnly
     ? [
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        ...(isMobile.value
+          ? [
+              {
+                icon: 'lucide-info',
+                label: __('Meeting information'),
+                onClick: () => {
+                  showMeetingInfo.value = true
+                },
+              },
+              { icon: 'lucide-users', label: __('People'), onClick: () => emit('toggle-people') },
+              ...(props.mediaChatEnabled
+                ? [
+                    {
+                      icon: 'lucide-message-square',
+                      label: __('Chat'),
+                      onClick: () => emit('toggle-chat'),
+                    },
+                  ]
+                : []),
+            ]
+          : []),
+        ...recordingOptions(),
+        ...captionOptions(),
+        ...diagnosticOptions(),
         {
-          icon: 'lucide-info',
-          label: __('Meeting information'),
+          icon: props.isFullscreen ? 'lucide-minimize' : 'lucide-maximize',
+          label: props.isFullscreen ? __('Exit full screen') : __('Enter full screen'),
+          onClick: () => emit('toggle-fullscreen'),
+        },
+        { icon: 'lucide-settings', label: __('Settings'), onClick: openSettings },
+      ]
+    : [
+        ...recordingOptions(),
+        ...captionOptions(),
+        ...diagnosticOptions(),
+        {
+          //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+          icon: props.isFullscreen ? 'lucide-minimize' : 'lucide-maximize',
+          label: props.isFullscreen ? __('Exit full screen') : __('Enter full screen'),
           onClick: () => {
-            showMeetingInfo.value = true
+            //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+            emit('toggle-fullscreen')
             resetHideTimer()
           },
         },
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        ...(isMobile.value
+          ? [
+              {
+                icon: 'lucide-info',
+                label: __('Meeting information'),
+                onClick: () => {
+                  showMeetingInfo.value = true
+                  resetHideTimer()
+                },
+              },
+              {
+                icon: 'lucide-users',
+                label: __('People'),
+                onClick: () => {
+                  emit('toggle-people')
+                },
+              },
+              {
+                icon: 'lucide-message-square',
+                label: __('Chat'),
+                //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+                onClick: () => {
+                  emit('toggle-chat')
+                },
+              },
+            ]
+          : []),
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         {
-          icon: 'lucide-users',
-          label: __('People'),
-          onClick: () => {
-            emit('toggle-people')
-          },
+          icon: 'lucide-settings',
+          label: __('Settings'),
+          onClick: openSettings,
         },
-        {
-          icon: 'lucide-message-square',
-          label: __('Chat'),
-          onClick: () => {
-            emit('toggle-chat')
-          },
-        },
-      ]
-    : []),
-  {
-    icon: 'lucide-settings',
-    label: __('Settings'),
-    onClick: openSettings,
-  },
-])
+      ],
+)
 
-const isVisible = ref(true)
 const isMoreOpen = ref(false)
 const isMoreTooltipMuted = ref(false)
+const isPresentOpen = ref(false)
 watch(isMoreOpen, (open) => {
   if (open) isMoreTooltipMuted.value = true
 })
-const isHovering = ref(false)
+const isPointerInside = ref(false)
+const isFocusWithin = ref(false)
 const showMeetingInfo = ref(false)
 const showSettingsDialog = ref(false)
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const showMeetingInfoWhenE2EEReady = ref(false)
-let hideTimeout = null
-
-const showControls = () => {
-  isVisible.value = true
-  resetHideTimer()
-}
-
-const resetHideTimer = (force = false) => {
-  if (hideTimeout) {
-    clearTimeout(hideTimeout)
-    hideTimeout = null
-  }
-
-  if (!autoHideToolbar.value) {
-    return
-  }
-
-  if (!force && (isHovering.value || props.isReactionPickerOpen)) {
-    return
-  }
-
-  hideTimeout = setTimeout(() => {
-    isVisible.value = false
-  }, 10000)
-}
+const ownsKeyboard = useOwnsKeyboard()
+const reveal = useToolbarReveal({
+  autoHide: () => autoHideToolbar.value,
+  focused: () => !!props.focused,
+  held: () =>
+    isPointerInside.value ||
+    isFocusWithin.value ||
+    isMoreOpen.value ||
+    isPresentOpen.value ||
+    showMeetingInfo.value ||
+    !!props.headerHeld ||
+    !!props.isReactionPickerOpen,
+})
+const isVisible = reveal.isVisible
+const showControls = reveal.show
+const resetHideTimer = reveal.scheduleHide
 
 function openSettings() {
   showSettingsDialog.value = true
@@ -418,22 +529,36 @@ const unregisterPaletteGroups = useRootStore().registerPaletteGroups('meet-meeti
 ])
 onScopeDispose(unregisterPaletteGroups)
 
-const handleActivity = () => {
-  showControls()
+const handleActivity = (event) => {
+  const touch = event.touches?.[0]
+  reveal.onActivity(touch ?? (typeof event.clientY === 'number' ? event : undefined))
 }
 
-const onMouseEnter = () => {
-  isHovering.value = true
-  if (hideTimeout) {
-    clearTimeout(hideTimeout)
-    hideTimeout = null
-  }
-  isVisible.value = true
+const onPointerEnter = () => {
+  isPointerInside.value = true
+  reveal.onEnter()
 }
 
-const onMouseLeave = () => {
-  isHovering.value = false
-  resetHideTimer()
+const onPointerLeave = () => {
+  isPointerInside.value = false
+  reveal.onLeave()
+}
+
+const onFocusIn = () => {
+  isFocusWithin.value = true
+  reveal.onEnter()
+}
+
+const onFocusOut = (event: FocusEvent) => {
+  const next = event.relatedTarget
+  if (
+    next instanceof Node &&
+    event.currentTarget instanceof Node &&
+    event.currentTarget.contains(next)
+  )
+    return
+  isFocusWithin.value = false
+  reveal.onLeave()
 }
 
 const handleShortcut = (event) => {
@@ -444,13 +569,18 @@ const handleShortcut = (event) => {
     return
   }
 
-  if ((event.ctrlKey || event.metaKey) && ['d', 'e'].includes(event.key.toLowerCase())) {
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    ['d', 'e'].includes(event.key.toLowerCase()) &&
+    ownsKeyboard()
+  ) {
     showControls()
   }
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const handleHostE2EEEnabled = () => {
-  showMeetingInfoWhenE2EEReady.value = true
+  if (!props.mediaOnly) showMeetingInfoWhenE2EEReady.value = true
 }
 
 const showMeetingInfoForReadyE2EE = () => {
@@ -461,9 +591,9 @@ const showMeetingInfoForReadyE2EE = () => {
 const handleReactionSelect = (emoji) => {
   emit('toggle-reactions', emoji)
 
-  isHovering.value = false
+  isPointerInside.value = false
   updateReactionPickerOpen(false)
-  resetHideTimer(true)
+  resetHideTimer()
 }
 
 const updateReactionPickerOpen = (value) => {
@@ -472,45 +602,32 @@ const updateReactionPickerOpen = (value) => {
 
 watch(isVisible, (val) => emit('visibility-change', val))
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 watch([showMeetingInfoWhenE2EEReady, isE2EEContextReady], ([shouldShow, ready]) => {
   if (shouldShow && ready) {
     showMeetingInfoForReadyE2EE()
   }
 })
 
-watch(autoHideToolbar, (shouldAutoHide) => {
-  if (!shouldAutoHide) {
-    if (hideTimeout) {
-      clearTimeout(hideTimeout)
-      hideTimeout = null
-    }
-    isVisible.value = true
-  } else {
-    resetHideTimer()
-  }
-})
-
 onMounted(() => {
   resetHideTimer()
 
-  document.addEventListener('mousemove', handleActivity)
+  document.addEventListener('mousemove', handleActivity, true)
   document.addEventListener('mousedown', handleActivity)
   document.addEventListener('touchstart', handleActivity)
   document.addEventListener('touchmove', handleActivity)
   document.addEventListener('keydown', handleShortcut)
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   document.addEventListener('meet:e2ee-host-enabled', handleHostE2EEEnabled)
 })
 
 onUnmounted(() => {
-  if (hideTimeout) {
-    clearTimeout(hideTimeout)
-  }
-
-  document.removeEventListener('mousemove', handleActivity)
+  document.removeEventListener('mousemove', handleActivity, true)
   document.removeEventListener('mousedown', handleActivity)
   document.removeEventListener('touchstart', handleActivity)
   document.removeEventListener('touchmove', handleActivity)
   document.removeEventListener('keydown', handleShortcut)
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   document.removeEventListener('meet:e2ee-host-enabled', handleHostE2EEEnabled)
 })
 </script>

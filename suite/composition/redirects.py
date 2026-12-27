@@ -107,6 +107,7 @@ ROWS: tuple[Row, ...] = (
     Row("/suite/home"),
     Row("/suite/setup"),
     Row("/suite/welcome"),
+    Row("/suite/security-setup"),
     Row("/suite/load-error"),
 )
 

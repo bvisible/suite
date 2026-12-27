@@ -4,12 +4,16 @@
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import logging
+
 import frappe
 
 
 def record(action: str, target: str | None, outcome: str) -> None:
     try:
-        frappe.logger("suite_admin", allow_site=True).info(
+        logger = frappe.logger("suite_admin", allow_site=True)
+        logger.setLevel(logging.INFO)
+        logger.info(
             {
                 "actor": frappe.session.user,
                 "action": action,

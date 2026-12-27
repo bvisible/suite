@@ -31,6 +31,7 @@ from frappe.utils import (
     get_datetime,
     get_files_path,
     get_url,
+    get_user_display_id,
     now,
     random_string,
     time_diff_in_seconds,
@@ -77,7 +78,7 @@ from suite.mail.utils.validation import (
 from suite.suite_core import suite_email
 from suite.utils import log_error, reconnect_on_failure
 from suite.utils.dt import parse_iso_datetime
-from suite.utils.file import compress_directory, extract_compressed_file
+from suite.utils.file import compress_directory, extract_compressed_file, require_readable_file
 from suite.utils.permissions import OwnerFromUser
 from suite.utils.user import is_administrator
 from suite.utils.validation import parse_json
@@ -427,7 +428,7 @@ class ExportWriter:
         out_dir: str,
         mailbox_map: dict[str, str],
     ) -> None:
-        """Writes the exported emails in the specified format."""
+        """Writes the exported messages in the specified format."""
 
         writers = {
             "jmap": cls._jmap,
@@ -463,7 +464,7 @@ class ExportWriter:
 
     @staticmethod
     def _jmap(emails: list[ExportEmail], out_dir: str, *args, **kwargs) -> None:
-        """Writes the exported emails in JMAP format."""
+        """Writes the exported messages in JMAP format."""
 
         blobs = os.path.join(out_dir, "blobs")
         os.makedirs(blobs, exist_ok=True)
@@ -473,7 +474,7 @@ class ExportWriter:
 
     @staticmethod
     def _mbox(emails: list[ExportEmail], out_dir: str, mailbox_map: dict[str, str]) -> None:
-        """Writes the exported emails in MBOX format."""
+        """Writes the exported messages in MBOX format."""
 
         def from_line(sender: dict[str, str], received_at: datetime) -> bytes:
             """Generates the From line for MBOX format."""
@@ -493,7 +494,7 @@ class ExportWriter:
 
     @staticmethod
     def _maildir(emails: list[ExportEmail], out_dir: str, *args, **kwargs) -> None:
-        """Writes the exported emails in Maildir format."""
+        """Writes the exported messages in Maildir format."""
 
         for dir in ("tmp", "new", "cur"):
             os.makedirs(os.path.join(out_dir, dir), exist_ok=True)
@@ -507,7 +508,7 @@ class ExportWriter:
 
     @staticmethod
     def _maildir_nested(emails: list[ExportEmail], out_dir: str, mailbox_map: dict[str, str]) -> None:
-        """Writes the exported emails in Nested Maildir format."""
+        """Writes the exported messages in Nested Maildir format."""
 
         def mailbox_to_root(mailbox_name: str) -> str:
             """Converts mailbox name to nested Maildir root path."""
@@ -617,6 +618,8 @@ class MailExchange(OwnerFromUser, Document):
 
         if self.operation == "Import":
             self.validate_import()
+            if self.import_file and not self.flags.get("ignore_permissions"):
+                require_readable_file(self.import_file)
         elif self.operation == "Export":
             self.validate_export()
 
@@ -635,7 +638,9 @@ class MailExchange(OwnerFromUser, Document):
 
         if not is_jmap_configured(self.user):
             frappe.throw(
-                _("User {0} does not have JMAP settings configured.").format(frappe.bold(self.user)),
+                _("User {0} does not have JMAP settings configured.").format(
+                    frappe.bold(get_user_display_id(self.user))
+                ),
                 frappe.PermissionError,
             )
 
@@ -757,7 +762,7 @@ class MailExchange(OwnerFromUser, Document):
             )
             logger.debug("export-enqueued", job_id=job_id, format=self.export_format)
 
-    @frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+    @frappe.whitelist(methods=["POST"])
     def retry(self) -> None:
         """Retry the import or export."""
 
@@ -827,10 +832,10 @@ class MailExchange(OwnerFromUser, Document):
                 self.import_format, base_dir, mailbox_map, self.import_metadata_dict
             )
             logger.info("import-metadata-loaded", emails=len(meta), max_import=self.max_import)
-            self._log_output(_("Found {0} email(s) to import.").format(len(meta)))
+            self._log_output(_("Found {0} message(s) to import.").format(len(meta)))
 
             if not meta:
-                frappe.throw(_("No emails found for import."))
+                frappe.throw(_("No messages found for import."))
             if len(meta) > self.max_import:
                 frappe.throw(_("Import limit exceeded."))
 
@@ -845,7 +850,9 @@ class MailExchange(OwnerFromUser, Document):
             clear_sync_state(self.account, type="email")
 
             logger.info("import-completed", emails=len(imported))
-            self._log_output(_("Import completed successfully. {0} email(s) imported.").format(len(imported)))
+            self._log_output(
+                _("Import completed successfully. {0} message(s) imported.").format(len(imported))
+            )
             kwargs.update({"status": "Completed"})
         except Exception:
             logger.exception("import-failed")
@@ -884,7 +891,7 @@ class MailExchange(OwnerFromUser, Document):
             limit = min(total, cint(self.export_limit or total))
             logger.info("export-query-resolved", total=total, limit=limit, max_export=self.max_export)
             self._log_output(
-                _("Found {0} email(s) matching the filter; exporting up to {1}.").format(total, limit)
+                _("Found {0} message(s) matching the filter; exporting up to {1}.").format(total, limit)
             )
 
             if limit > self.max_export:
@@ -894,7 +901,7 @@ class MailExchange(OwnerFromUser, Document):
                 "ids"
             ]
             if not ids:
-                frappe.throw(_("No emails found for export."))
+                frappe.throw(_("No messages found for export."))
 
             properties = ["id", "from", "blobId", "keywords", "mailboxIds", "messageId", "receivedAt"]
             emails = [
@@ -914,7 +921,7 @@ class MailExchange(OwnerFromUser, Document):
                 emails = list(unique_emails.values())
                 logger.debug("export-deduplicated", fetched=fetched, unique=len(emails))
                 self._log_output(
-                    _("Removed {0} duplicate(s); {1} unique email(s) remain.").format(
+                    _("Removed {0} duplicate(s); {1} unique message(s) remain.").format(
                         fetched - len(emails), len(emails)
                     )
                 )
@@ -928,12 +935,12 @@ class MailExchange(OwnerFromUser, Document):
             self._export_batches(client, emails, out_dir, mailbox_map, logger)
 
             self._log_output(
-                _("Packaging exported emails into a {0} archive.").format(self.export_archive_type)
+                _("Packaging exported messages into a {0} archive.").format(self.export_archive_type)
             )
             self._attach_export(out_dir)
 
             logger.info("export-completed", emails=len(emails))
-            self._log_output(_("Export completed successfully. {0} email(s) exported.").format(len(emails)))
+            self._log_output(_("Export completed successfully. {0} message(s) exported.").format(len(emails)))
             kwargs.update({"status": "Completed"})
         except Exception:
             logger.exception("export-failed")
@@ -1028,22 +1035,22 @@ class MailExchange(OwnerFromUser, Document):
                 logger.warning("import-email-not-created", creation_id=creation_id, reason=str(error))
 
             logger.debug("import-batch-processed", batch=len(batch), imported=len(imported), total=total)
-            self._log_output(_("Staged {0} of {1} email(s).").format(len(imported), total))
+            self._log_output(_("Staged {0} of {1} message(s).").format(len(imported), total))
 
         if total and not imported:
-            frappe.throw(_("Import failed: the server rejected all {0} email(s).").format(total))
+            frappe.throw(_("Import failed: the server rejected all {0} message(s).").format(total))
 
         return imported
 
     def _move_to_target_mailboxes(
         self, client: SuiteJMAPClient, imported: dict[str, dict[str, bool]], logger: ExchangeLogger
     ) -> None:
-        """Moves the staged emails into their destination mailboxes, replacing the staging mailbox.
+        """Moves the staged messages into their destination mailboxes, replacing the staging mailbox.
 
         This is the commit step: until it runs, every email lives only in the staging mailbox, so a
         failure up to this point rolls back cleanly."""
 
-        self._log_output(_("Moving {0} email(s) into the destination folder(s).").format(len(imported)))
+        self._log_output(_("Moving {0} message(s) into the destination folder(s).").format(len(imported)))
         updates = {email_id: {"mailboxIds": mailbox_ids} for email_id, mailbox_ids in imported.items()}
         total = len(updates)
         try:
@@ -1055,9 +1062,9 @@ class MailExchange(OwnerFromUser, Document):
                 logger.warning("import-emails-possibly-moved", moved=moved, total=total)
                 self._log_output(
                     _(
-                        "The mail server did not confirm the move. {0} of {1} email(s) are known to "
+                        "The mail server did not confirm the move. {0} of {1} message(s) are known to "
                         "have been moved into the destination folder(s); some of the rest may have "
-                        "been moved as well. Moved email(s) remain in the account."
+                        "been moved as well. Moved message(s) remain in the account."
                     ).format(moved, total)
                 )
             elif moved and never_applied(e):
@@ -1067,7 +1074,7 @@ class MailExchange(OwnerFromUser, Document):
                 logger.warning("import-emails-partially-moved", moved=moved, total=total)
                 self._log_output(
                     _(
-                        "At least {0} of {1} email(s) were moved into the destination folder(s) before the "
+                        "At least {0} of {1} message(s) were moved into the destination folder(s) before the "
                         "import failed, and remain there."
                     ).format(moved, total)
                 )
@@ -1082,7 +1089,7 @@ class MailExchange(OwnerFromUser, Document):
             logger.warning(
                 "import-email-not-moved", count=len(result.not_updated), moved=moved, reasons=reasons
             )
-            message = _("Failed to move {0} email(s) into the destination folder(s): {1}").format(
+            message = _("Failed to move {0} message(s) into the destination folder(s): {1}").format(
                 len(result.not_updated),
                 format_set_error(next(iter(result.not_updated.values()))),
             )
@@ -1099,7 +1106,7 @@ class MailExchange(OwnerFromUser, Document):
         """What a move that stopped short leaves behind, when the server said exactly how far it got."""
 
         return _(
-            "{0} of {1} email(s) were already moved into the destination folder(s) and remain there; "
+            "{0} of {1} message(s) were already moved into the destination folder(s) and remain there; "
             "the rest were not imported."
         ).format(moved, total)
 
@@ -1141,7 +1148,7 @@ class MailExchange(OwnerFromUser, Document):
         if limit is not None and (crowded := [row for row in meta if len(row.mailbox_ids) > limit]):
             frappe.throw(
                 _(
-                    "The import files {0} email(s) in more folders than this account allows for "
+                    "The import files {0} message(s) in more folders than this account allows for "
                     "one email ({1})."
                 ).format(len(crowded), limit)
             )
@@ -1171,7 +1178,7 @@ class MailExchange(OwnerFromUser, Document):
     ) -> None:
         """Deletes the staging mailbox and every email still staged in it, undoing a failed import."""
 
-        self._log_output(_("Rolling back: removing the staging folder and any staged emails."))
+        self._log_output(_("Rolling back: removing the staging folder and any staged messages."))
         try:
             with client.batch() as b:
                 h = b.mail.mailbox.set(destroy=[staging_mailbox_id], onDestroyRemoveEmails=True)
@@ -1229,7 +1236,7 @@ class MailExchange(OwnerFromUser, Document):
 
             exported += len(export_emails)
             logger.debug("export-batch-written", batch=len(export_emails), exported=exported, total=total)
-            self._log_output(_("Exported {0} of {1} email(s).").format(exported, total))
+            self._log_output(_("Exported {0} of {1} message(s).").format(exported, total))
 
     def _build_mailbox_map(self, mailboxes: list[dict]) -> dict[str, str]:
         """Builds a mapping of mailbox IDs to their full paths."""

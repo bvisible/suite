@@ -21,7 +21,7 @@
           class="absolute inset-0 bg-black bg-opacity-20 flex items-center justify-center"
         >
           <div v-if="isLoadingPreview" class="text-white text-center">
-            <lucide-loader class="mx-auto mb-2 w-8 h-8 animate-spin" />
+            <span class="lucide-loader mx-auto mb-2 w-8 h-8 animate-spin" aria-hidden="true" />
             <p class="text-sm">{{ __('Loading preview…') }}</p>
           </div>
           <div v-else-if="previewError" class="px-4 text-center space-y-3">
@@ -122,14 +122,14 @@
                   : 'bg-[radial-gradient(circle_at_center,theme(colors.blue.300),theme(colors.blue.400),theme(colors.blue.600))]'
               "
             >
-              <lucide-circle-user-round class="w-8 h-8 text-ink-gray-9" />
+              <span class="lucide-circle-user-round w-8 h-8 text-ink-gray-9" aria-hidden="true" />
             </div>
 
             <div
               v-else-if="option.isAddButton"
               class="absolute inset-0 bg-surface-gray-2 flex items-center justify-center border-2 border-dashed border-outline-gray-2 hover:border-outline-gray-3 transition-colors"
             >
-              <lucide-plus class="w-8 h-8 text-ink-gray-5" />
+              <span class="lucide-plus w-8 h-8 text-ink-gray-5" aria-hidden="true" />
             </div>
 
             <img
@@ -141,14 +141,14 @@
             />
 
             <div v-else class="absolute inset-0 bg-surface-gray-1 flex items-center justify-center">
-              <lucide-circle-user-round class="w-8 h-8 text-ink-gray-5" />
+              <span class="lucide-circle-user-round w-8 h-8 text-ink-gray-5" aria-hidden="true" />
             </div>
 
             <div
               v-if="selectedBackgroundOption === option.name"
               class="absolute top-1 right-1 w-5 h-5 bg-surface-gray-9 rounded-full flex items-center justify-center"
             >
-              <lucide-check class="w-3 h-3 text-ink-gray-1" />
+              <span class="lucide-check w-3 h-3 text-ink-gray-1" aria-hidden="true" />
             </div>
 
             <div
@@ -156,7 +156,7 @@
               class="absolute top-1 right-1 w-5 h-5 bg-surface-gray-5 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer hover:bg-surface-gray-6"
               @click.stop="handleDeleteCustomImage(option.name)"
             >
-              <lucide-x class="w-3 h-3 text-ink-gray-9" />
+              <span class="lucide-x w-3 h-3 text-ink-gray-9" aria-hidden="true" />
             </div>
           </div>
 
@@ -172,7 +172,7 @@
     <div class="bg-surface-amber-2 border border-outline-amber-2 rounded-6 p-3 mt-4">
       <div class="flex">
         <div class="flex-shrink-0">
-          <lucide-alert-triangle class="h-5 w-5 text-ink-amber-5" />
+          <span class="lucide-alert-triangle h-5 w-5 text-ink-amber-5" aria-hidden="true" />
         </div>
         <div class="ml-3">
           <p class="text-sm text-ink-amber-8">
@@ -201,7 +201,9 @@ import {
   useBackgroundEffects,
   type BackgroundEffectOptions,
 } from '../../composables/useBackgroundEffects'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useMeetingContext } from '../../composables/useMeetingContext'
+import { useMeetingStage } from '../../composables/useMeetingStage'
 import {
   addCustomBackgroundImage,
   allBackgroundOptions,
@@ -241,9 +243,21 @@ const props = withDefaults(
   },
 )
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const meetingContext = useMeetingContext()
-const isInMeeting = computed(() => !!meetingContext?.isInMeeting?.value)
-const processedStream = computed(() => meetingContext?.processedStream.value || null)
+const meetingStage = useMeetingStage()
+const stageVideoTrack = computed(() => {
+  const track = meetingStage?.tracks?.localVideo()
+  return track?.readyState === 'live' ? track : null
+})
+const stageVideoStream = computed(() =>
+  stageVideoTrack.value ? new MediaStream([stageVideoTrack.value]) : null,
+)
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+const isInMeeting = computed(() => !!meetingContext?.isInMeeting?.value || !!stageVideoStream.value)
+const processedStream = computed(
+  () => meetingContext?.processedStream.value ?? stageVideoStream.value,
+)
 const onBackgroundEffectsChanged = meetingContext?.onBackgroundEffectsChanged
 
 const videoPreviewRef = ref<HTMLVideoElement | null>(null)
@@ -378,10 +392,12 @@ async function startVideoPreview(deviceId: string) {
 
     if (
       isInMeeting.value &&
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       processedStream.value
         ?.getVideoTracks()
         .some((track) => track.readyState === 'live' && track.enabled)
     ) {
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       previewStream.value = processedStream.value
       if (videoPreviewRef.value) {
         videoPreviewRef.value.srcObject = previewStream.value
@@ -581,9 +597,11 @@ watch(
     autoFramingPausedLocal,
   ],
   () => {
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     const shouldUpdateMeeting =
       isInMeeting.value && typeof onBackgroundEffectsChanged === 'function'
     const shouldUpdatePreview =
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       !isInMeeting.value || isPreviewStreamDedicated || !processedStream.value
 
     if (shouldUpdateMeeting) {
@@ -679,6 +697,7 @@ onUnmounted(() => {
   stopBackgroundProcessing()
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 watch([() => props.isVisible, selectedCameraId, processedStream], ([isVisible, deviceId]) => {
   if (!isMounted) return
   if (!isVisible) {

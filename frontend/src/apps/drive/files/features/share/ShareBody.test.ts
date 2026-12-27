@@ -18,6 +18,7 @@ interface MenuItem {
 
 vi.mock('frappe-ui', async () => ({
   ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Avatar')),
+  ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Badge')),
   ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Button')),
   ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Checkbox')),
   ...(await import('../../../../../../../node_modules/frappe-ui/src/components/Combobox')),
@@ -57,13 +58,31 @@ vi.mock('frappe-ui', async () => ({
         ]),
   }),
 }))
+const viewer = vi.hoisted(() => ({ member: true }))
+vi.mock('@/platform/session', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/platform/session')>()
+  const { computed } = await import('vue')
+  return {
+    ...original,
+    useSession: () => {
+      const session = original.useSession()
+      return {
+        ...session,
+        capabilities: computed(() => ({ ...session.capabilities.value, member: viewer.member })),
+      }
+    },
+  }
+})
 vi.mock('@/platform/feedback', () => ({
   confirm: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 
 let cleanup: (() => void) | undefined
-afterEach(() => cleanup?.())
+afterEach(() => {
+  cleanup?.()
+  viewer.member = true
+})
 
 const grant = (principal: string, role: number, extra: Partial<DriveGrant> = {}): DriveGrant => ({
   name: `g-${principal}`,
@@ -117,12 +136,12 @@ function server(inherited: GrantList['inherited'] = [], kind = 'file') {
   return { local, writes, transport }
 }
 
-async function mount(transport: Transport) {
+async function mount(transport: Transport, allowPublicLinks = true) {
   const state = useShare('doc', { client: testClient(transport) })
   await state.load()
   const root = document.createElement('div')
   document.body.append(root)
-  const app = createApp({ setup: () => () => h(ShareBody, { state }) })
+  const app = createApp({ setup: () => () => h(ShareBody, { state, allowPublicLinks }) })
   app.mount(root)
   cleanup = () => {
     app.unmount()
@@ -201,6 +220,47 @@ it('changes the org access from one role menu, with a check on the current role 
   choose(org, 'Remove')
   await vi.waitFor(() => expect(row(org).textContent).toContain('Not shared'))
   expect(local.has('$GENERAL')).toBe(false)
+})
+
+it('tags a Guest and offers them Edit at most, while a member can be given Manage', async () => {
+  const person = (id: string, full_name: string, is_guest: boolean) => ({
+    id,
+    full_name,
+    user_image: null,
+    email: id,
+    is_guest,
+  })
+  const { local, transport } = server()
+  local.set(
+    'zoe@partner.test',
+    grant('zoe@partner.test', 20, { person: person('zoe@partner.test', 'Zoe Park', true) }),
+  )
+  local.set(
+    'leo@northwind.test',
+    grant('leo@northwind.test', 20, { person: person('leo@northwind.test', 'Leo Das', false) }),
+  )
+  const { row, items } = await mount(transport)
+
+  expect(row('zoe@partner.test').textContent).toContain('Guest')
+  expect(items('zoe@partner.test').slice(0, 3)).toEqual(['View', 'Comment Selected', 'Edit'])
+  expect(items('zoe@partner.test')).not.toContain('Manage')
+  expect(row('leo@northwind.test').textContent).not.toContain('Guest')
+  expect(items('leo@northwind.test')).toContain('Manage')
+})
+
+it('tells a Guest they cannot share, without offering a Retry that cannot succeed', async () => {
+  viewer.member = false
+  const { transport } = server()
+  const refusing: Transport = {
+    request: async (operation, input) => {
+      if (operation.id !== 'node_get') throw new Error('Guests cannot share items')
+      return transport.request(operation, input)
+    },
+  }
+  const { root } = await mount(refusing)
+
+  expect(root.textContent).toContain('Guests cannot share items.')
+  expect(root.textContent).not.toContain('Could not load who has access')
 })
 
 it('asks before deleting a live link, and deletes an expired link at once', async () => {
@@ -320,4 +380,71 @@ it('offers no role choice on access a folder gives, only denying it here', async
   await vi.waitFor(() =>
     expect(writes).toContainEqual({ id: 'node_put_grant', principal: '$GROUP:Design', role: 0 }),
   )
+})
+
+it('pauses public and link access while public links are off, offering only to remove it', async () => {
+  vi.mocked(confirm).mockResolvedValueOnce(true)
+  const { local, writes, transport } = server()
+  local.set('$PUBLIC', grant('$PUBLIC', 10))
+  local.set('$LINK:live', grant('$LINK:live', 20, { name: 'live', url: '/l/live' }))
+  const { root, row, items, choose } = await mount(transport, false)
+  const pub = 'Public on the web'
+  const link = 'Anyone with this link'
+
+  expect(root.textContent).toContain('Public links are turned off for this workspace.')
+  expect(
+    [...root.querySelectorAll('button')].map((item) => item.textContent?.trim()),
+  ).not.toContain('Create link')
+  expect(root.querySelector('[aria-label="Add people or groups"]')).not.toBeNull()
+  for (const name of [pub, link]) {
+    expect(row(name).textContent).toContain('Paused — public links are off')
+    expect(row(name).querySelector('[aria-label^="Access for"]')).toBeNull()
+  }
+  expect(root.querySelector('[role="switch"]')).toBeNull()
+  expect(root.querySelector('[aria-label^="Copy link"]')).toBeNull()
+  expect(items(pub)).toEqual(['Remove'])
+  expect(items(link)).toEqual(['Delete link'])
+
+  choose(link, 'Delete link')
+  await vi.waitFor(() => expect(writes).toEqual([{ id: 'grant_delete', principal: 'live' }]))
+  choose(pub, 'Remove')
+  await vi.waitFor(() => expect(root.textContent).not.toContain(pub))
+  expect(writes).toContainEqual({ id: 'node_delete_grant', principal: '$PUBLIC' })
+  expect(local.size).toBe(0)
+})
+
+it('handles expired, inherited, and denied public/link rows cleanly while public links are off', async () => {
+  const { local, writes, transport } = server([
+    {
+      grant: grant('$PUBLIC', 10, { name: 'folder-pub', node: 'folder' }),
+      redacted: false,
+      source_node: 'folder',
+      source_title: 'Handbook',
+    },
+  ])
+  local.set('$LINK:blocked', grant('$LINK:blocked', 0, { name: 'deny-link' }))
+  const { root, items, choose } = await mount(transport, false)
+  const pub = 'Public on the web'
+  const link = 'Anyone with this link'
+
+  expect(root.querySelector('[role="switch"]')).toBeNull()
+  expect(items(pub)).toEqual(['Block public access here'])
+  expect(items(link)).toEqual(['Remove deny'])
+
+  choose(pub, 'Block public access here')
+  await vi.waitFor(() =>
+    expect(writes).toContainEqual({ id: 'node_put_grant', principal: '$PUBLIC', role: 0 }),
+  )
+  choose(link, 'Remove deny')
+  await vi.waitFor(() =>
+    expect(writes).toContainEqual({ id: 'grant_delete', principal: 'deny-link' }),
+  )
+  expect(confirm).not.toHaveBeenCalled()
+
+  cleanup?.()
+  const expired = server()
+  expired.local.set('$PUBLIC', grant('$PUBLIC', 10, { expires_on: '2020-01-01' }))
+  const expiredView = await mount(expired.transport, false)
+  expect(expiredView.root.querySelector('[role="switch"]')).toBeNull()
+  expect(expiredView.items(pub)).toEqual(['Remove'])
 })

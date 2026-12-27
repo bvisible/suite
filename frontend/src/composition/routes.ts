@@ -1,14 +1,27 @@
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue'
-import type { RouteMeta, RouteRecordRaw } from 'vue-router'
+import { useRoute, type RouteMeta, type RouteRecordRaw } from 'vue-router'
 
+import { loadBookingManagePage, loadBookingPage } from '@/apps/calendar'
 import { RECOVERY_COPIES_TITLE } from '@/apps/drive'
-import { areaDefinitions } from '@/composition/appRegistry'
+import { areaDefinitions, findArea } from '@/composition/appRegistry'
 import type { PhoneChromeOwner, ShellFrame } from '@/platform/contracts'
 import AppLoadErrorView from '@/shell/AppLoadErrorView.vue'
+import AreaFrameSkeleton from '@/shell/AreaFrameSkeleton.vue'
 
 const RouteLoading = defineComponent({
   name: 'RouteLoading',
   setup: () => () => h('div', { class: 'h-full min-h-0 w-full min-w-0' }),
+})
+
+const AreaLoading = defineComponent({
+  name: 'AreaLoading',
+  setup() {
+    const route = useRoute()
+    return () => {
+      const area = findArea(String(route.meta.area ?? ''))
+      return area ? h(AreaFrameSkeleton, { area }) : h(RouteLoading)
+    }
+  },
 })
 
 function areaMeta(
@@ -40,13 +53,8 @@ function phoneHomeAt(target: unknown) {
   return area?.to
 }
 
-function placeholder(
-  path: string,
-  name: string,
-  meta: RouteMeta,
-  component: Component = RouteLoading,
-): RouteRecordRaw {
-  return { path, name, component, meta }
+function placeholder(path: string, name: string, meta: RouteMeta): RouteRecordRaw {
+  return { path, name, component: AreaLoading, meta }
 }
 
 export const canonicalRoutes: RouteRecordRaw[] = [
@@ -95,9 +103,9 @@ export const canonicalRoutes: RouteRecordRaw[] = [
     areaMeta('calendar', 'Calendar', { scroll: 'content' }),
   ),
   placeholder(
-    '/people/:pathMatch(.*)*',
+    '/contacts/:pathMatch(.*)*',
     'area-placeholder-people',
-    areaMeta('people', 'People', { scroll: 'content' }),
+    areaMeta('people', 'Contacts', { scroll: 'content' }),
   ),
   placeholder(
     '/meet/:pathMatch(.*)*',
@@ -141,11 +149,62 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/book/:slug',
+    name: 'calendar-booking-page',
+    component: loadBookingPage,
+    props: true,
+    meta: { frame: 'none', scroll: 'content', allowGuest: true, title: 'Book a time' },
+  },
+  {
+    path: '/book/:slug/:token',
+    name: 'calendar-booking-manage',
+    component: loadBookingManagePage,
+    props: (route) => ({
+      slug: route.params.slug,
+      token: route.params.token,
+      action: typeof route.query.do === 'string' ? route.query.do : undefined,
+    }),
+    meta: { frame: 'none', scroll: 'content', allowGuest: true, title: 'Your booking' },
+  },
+  {
+    //// Neoffice — upstream: Suite's own sign-in page. The site has one already (Frappe's, with the site's look, its
+    //// language and the portal's accounts), so a move to `/login` inside the app leaves it for that page, whole.
+    //// Remove with refuse_suites_own_sign_in (suite/suite_core/neoffice.py), when Suite's page becomes the site's.
+    path: '/login',
+    name: 'suite-login',
+    component: RouteLoading,
+    beforeEnter: (to) => {
+      window.location.replace(to.fullPath)
+      return false
+    },
+    meta: {
+      frame: 'none',
+      scroll: 'content',
+      allowGuest: true,
+      title: 'Sign in',
+    },
+  },
+  {
+    path: '/suite/security-setup',
+    name: 'suite-security-setup',
+    component: () => import('@/composition/auth/SecuritySetupView.vue'),
+    meta: {
+      frame: 'none',
+      scroll: 'content',
+      title: 'Secure your account',
+      onboarding: true,
+    },
+  },
+  {
     path: '/suite/welcome',
     name: 'suite-welcome',
     component: () => import('@/composition/onboarding/JoinView.vue'),
     //// Neoffice — Neoffice's name in the tab, not upstream's « Frappe Suite » (#1316).
     meta: { frame: 'none', scroll: 'content', title: 'Welcome to Neoffice', onboarding: true },
+  },
+  {
+    path: '/people/:pathMatch(.*)*',
+    redirect: (to) => to.fullPath.replace(/^\/people/i, '/contacts'),
   },
   {
     path: '/draw',

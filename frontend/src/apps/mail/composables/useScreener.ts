@@ -3,8 +3,9 @@ import { computed, effectScope, reactive, ref, watch } from 'vue'
 
 import { api, client, type InputOf } from '@/api'
 import { userStore } from '@/apps/mail/stores/user'
-import { afterUndos, raiseToast } from '@/apps/mail/utils'
+import { afterUndos, matchesScreenedValue, raiseToast } from '@/apps/mail/utils'
 import { useUndo } from '@/apps/mail/utils/composables'
+import { undoActed, type Acted } from '@/apps/mail/utils/conversationActs'
 import { translate as __ } from '@/platform/translation'
 import { TransportError } from '@/platform/transport'
 
@@ -74,7 +75,10 @@ const createShared = () => {
     () => decided.clear(),
   )
   const isDecided = (account: string, email: string) =>
-    decided.has(keyOf(account, email)) || decided.has(keyOf(account, `@${email.split('@').pop()}`))
+    [...decided].some((key) => {
+      const [owner, value] = key.split('\n')
+      return owner === account && matchesScreenedValue(email, value)
+    })
 
   const waitingSenders = (item?: Screenable, account?: string): string[] => {
     const owner = account ?? item?.account ?? store.accountId
@@ -214,7 +218,11 @@ const createShared = () => {
 
   const deny = async (
     emails: string[],
-    { account = store.accountId, mails = [] }: { account?: string; mails?: SavedMail[] } = {},
+    {
+      account = store.accountId,
+      mails = [],
+      junking,
+    }: { account?: string; mails?: SavedMail[]; junking?: () => Promise<Acted> } = {},
   ) => {
     decide(account, emails)
     let putBack = (): Promise<unknown> => Promise.resolve()
@@ -223,13 +231,17 @@ const createShared = () => {
         await client.mutation(api.mail.screener.reject, { account, from_emails: emails }),
       ).flat()
       const rest = mails.filter((mail) => !junked.includes(mail.id))
+      let acted: Acted | undefined
       putBack = () =>
         Promise.all([
-          reverseVerdict(account, emails, junked),
+          (acted ? undoActed(acted) : Promise.resolve()).then(() =>
+            reverseVerdict(account, emails, junked),
+          ),
           rest.length &&
             client.mutation(api.mail.messages.setFolders, { account, mails: rest }, afterUndos),
         ]).then(settled)
       try {
+        acted = await junking?.()
         const blocked = await client.mutation(api.mail.screening.block, {
           account,
           from_emails: emails,

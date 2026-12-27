@@ -1,5 +1,6 @@
 import type { Socket } from 'socket.io-client'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { api, client } from '@/api'
 
 import { isUnknownRecord, normalizeJoinPayload, type JoinPayload } from '../types'
@@ -86,6 +87,7 @@ export function createGuestRealtimeLifecycle({
   socket,
   meetingId,
   readSession,
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   onActiveStatus,
   onTerminalStatus,
   onError,
@@ -120,6 +122,7 @@ export function createGuestRealtimeLifecycle({
     realtimeAcknowledged = false
   }
 
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const stop = () => {
     unsubscribe()
     if (subscriptionRetryTimeout) {
@@ -144,12 +147,14 @@ export function createGuestRealtimeLifecycle({
     stop()
   }
 
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const handleAcknowledgement = (value: unknown) => {
     if (!isUnknownRecord(value) || typeof value.ok !== 'boolean') {
       // //// Neoffice — i18n: text a person reads goes through __() (#1316)
       onError(new Error(__('Invalid guest subscription acknowledgement')))
       return
     }
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     const status = normalizeStatus(value.status)
     if (value.ok) {
       subscriptionRetryCount = 0
@@ -163,6 +168,7 @@ export function createGuestRealtimeLifecycle({
       if (subscribedSession) void onActiveStatus(status, subscribedSession)
       return
     }
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     if (status === 'rejected' || status === 'banned' || status === 'expired') {
       handleTerminalStatus(status)
       return
@@ -188,6 +194,7 @@ export function createGuestRealtimeLifecycle({
     onError(new Error(__('Guest realtime subscription failed: {0}', [reason])))
   }
 
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const subscribe = () => {
     const session = readSession()
     if (!socket || !isActiveSession(session)) return
@@ -196,11 +203,13 @@ export function createGuestRealtimeLifecycle({
       subscriptionRetryTimeout = null
     }
     if (
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       subscribedSession &&
       (subscribedSession.guestId !== session.guestId ||
         subscribedSession.guestSessionToken !== session.guestSessionToken)
     )
       unsubscribe()
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     subscribedSession = { ...session }
     socket.emit(
       'guest_subscribe',
@@ -249,6 +258,7 @@ export function createGuestRealtimeLifecycle({
     if (matchesSubscribedSession(value)) handleTerminalStatus('rejected')
   }
   function handleReconnect() {
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     subscriptionRetryCount = 0
     subscribe()
   }

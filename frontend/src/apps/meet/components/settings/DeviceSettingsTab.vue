@@ -25,7 +25,7 @@
               :placeholder="__('Camera access required')"
             >
               <template #prefix>
-                <lucide-camera class="mr-2 h-4 w-4 text-ink-gray-7" />
+                <span class="lucide-camera mr-2 h-4 w-4 text-ink-gray-7" aria-hidden="true" />
               </template>
             </FormControl>
             <button
@@ -62,7 +62,7 @@
               :placeholder="__('Microphone access required')"
             >
               <template #prefix>
-                <lucide-mic class="mr-2 h-4 w-4 text-ink-gray-7" />
+                <span class="lucide-mic mr-2 h-4 w-4 text-ink-gray-7" aria-hidden="true" />
               </template>
               <template #suffix>
                 <AudioIndicator
@@ -108,7 +108,7 @@
             :placeholder="__('Select speaker')"
           >
             <template #prefix>
-              <lucide-speaker class="mr-2 h-4 w-4 text-ink-gray-7" />
+              <span class="lucide-speaker mr-2 h-4 w-4 text-ink-gray-7" aria-hidden="true" />
             </template>
           </FormControl>
 
@@ -128,8 +128,6 @@
 </template>
 
 <script setup lang="ts">
-import LucideCamera from '~icons/lucide/camera'
-import LucideSpeaker from '~icons/lucide/speaker'
 import { Button, FormControl, LoadingText, Tooltip } from 'frappe-ui'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 

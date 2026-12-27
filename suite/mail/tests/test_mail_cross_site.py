@@ -25,6 +25,7 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from suite.mail.api import jmap as jmap_api
+from suite.mail.doctype.push_subscription.push_subscription import get_push_url_token
 
 FRONTEND = Path(frappe.get_app_path("suite")).parent / "frontend" / "src" / "apps"
 
@@ -217,17 +218,26 @@ class TestPushNotification(UnitTestCase):
             RequestAs(
                 "POST",
                 path="/api/method/suite.mail.api.jmap.push_notification",
-                query_string={"user": quote(self.user)},
+                # //// Neoffice — since the merge of 27.12.2026 a push carries the token of the user's own subscription URL,
+                # //// and the answer is the same for every push: what is done is what is read here.
+                query_string={"user": quote(self.user), "token": get_push_url_token(self.user)},
                 data=json.dumps(payload),
                 content_type="application/json",
             ),
             # the endpoint refuses a user that is not an enabled account of the site (upstream v0.1.0)
             patch.object(jmap_api.frappe.db, "get_value", side_effect=self.enabled_user),
+            # its limit counts per user and per address (suite/mail/patches/add_push_notification_rate_limit.py)
+            patch.object(frappe.local, "request_ip", "203.0.113.9", create=True),
             patch.object(jmap_api, "get_push_subscription_keys", return_value=None),
             patch.object(jmap_api, "is_jmap_push_notifications_frozen", return_value=False),
             patch.object(
                 jmap_api,
                 "is_jmap_account_belongs_to_user",
+                side_effect=lambda account, user: user == self.user and account in linked,
+            ),
+            patch.object(
+                jmap_api,
+                "holds_account",
                 side_effect=lambda account, user: user == self.user and account in linked,
             ),
             patch.object(jmap_api, "enqueue_fetch_changes") as fetch,
@@ -247,7 +257,7 @@ class TestPushNotification(UnitTestCase):
             },
         }
         result, fetch, mailboxes, identities, _ = self.push(payload, linked={"own"})
-        self.assertEqual(result["status"], "processed")
+        self.assertEqual(result["status"], "received")
         fetch.assert_not_called()
         mailboxes.assert_not_called()
         identities.assert_not_called()
@@ -283,23 +293,26 @@ class TestMailScreens(UnitTestCase):
     def test_forward_and_quote_headers_escape_the_senders_text(self):
         source = self.read("mail/components/MailThread.vue")
         header = source[source.index("const getForwardHeader") : source.index("const getForwardedBody")]
-        for raw in ("[mail.subject || '']", "[recipients.to]", "[recipients.cc]", "${mail.from_name}"):
+        # //// Neoffice — upstream escapes them itself since the merge of 27.12.2026: ours (`headerText`) is gone.
+        for raw in ("[mail.subject || '']", "[recipients.to]", "[recipients.cc]", "[mail.from_name"):
             self.assertNotIn(raw, header)
         for escaped in (
-            "headerText(mail.subject)",
-            "headerText(recipients.to)",
-            "headerText(mail.from_name)",
+            "escapeHtml(mail.subject || '')",
+            "escapeHtml(recipients.to)",
+            "escapeHtml(recipients.cc)",
+            "escapeHtml(mail.from_name ? `${mail.from_name} <${mail.from_email}>` : mail.from_email)",
         ):
             self.assertIn(escaped, header)
-        self.assertIn("headerText(mail.from_email)])}", source)
+        self.assertIn("escapeHtml(mail.from_email)])}", source)
 
     def test_an_attachment_opens_in_a_tab_only_as_a_type_that_cannot_script(self):
         source = self.read("mail/composables/useComposeMail.ts")
-        self.assertRegex(source, r"getAttachmentUrl\(\s*blob_id,\s*inlineSafeType\(type\)")
-        pattern = re.search(r"const INLINE_SAFE_TYPE =\s*/(.+)/i\s*\n", source).group(1)
-        allowed = re.compile(pattern, re.I)
+        # //// Neoffice — upstream's own list of types since the merge of 27.12.2026: ours (`inlineSafeType`) is gone.
+        self.assertIn("if (!OPENS_IN_TAB.has(mime)) {", source)
+        listed = re.search(r"const OPENS_IN_TAB = new Set\(\[(.+?)\]\)", source, re.S).group(1)
+        allowed = set(re.findall(r"'([^']+)'", listed))
         for kept in ("image/png", "image/jpeg", "application/pdf", "text/plain", "video/mp4", "audio/mpeg"):
-            self.assertTrue(allowed.match(kept), kept)
+            self.assertIn(kept, allowed)
         for refused in (
             "text/html",
             "image/svg+xml",
@@ -307,7 +320,7 @@ class TestMailScreens(UnitTestCase):
             "text/xml",
             "application/javascript",
         ):
-            self.assertFalse(allowed.match(refused), refused)
+            self.assertNotIn(refused, allowed)
 
     def test_the_mail_frame_takes_messages_from_itself_and_opens_links_without_an_opener(self):
         source = self.read("mail/components/EmailContent.vue")

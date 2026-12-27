@@ -11,7 +11,11 @@
     >
       <div class="flex shrink-0 items-center gap-1.5">
         <template v-for="(chip, index) in chips" :key="index">
-          <ArrowRight v-if="index" class="text-ink-gray-4 size-3 shrink-0 stroke-1.5" />
+          <span
+            v-if="index"
+            class="lucide-arrow-right text-ink-gray-4 size-3 shrink-0 stroke-1.5"
+            aria-hidden="true"
+          />
           <DateChip :month="chip.month" :day="chip.day" />
         </template>
       </div>
@@ -28,23 +32,26 @@
       </div>
     </component>
     <div class="flex shrink-0 items-center justify-end sm:ml-auto">
+      <Button
+        v-if="!invite.exists"
+        class="max-sm:w-full"
+        :class="PHONE_ACTION"
+        :label="__('Add to Calendar')"
+        :loading="addInvite.isPending"
+        @click="addInviteSubmit()"
+      />
       <TabButtons
-        v-if="invite.participant"
-        class="max-sm:w-full max-sm:[&>div>[data-slot=tab-button]]:flex-1 max-sm:[&>div]:w-full max-sm:[&>div]:p-0.5 max-sm:[&_[data-slot=tab-button]>span]:h-10 max-sm:[&_[data-slot=tab-button]>span]:w-full"
+        v-else-if="invite.participant"
+        class="max-sm:w-full max-sm:[&>div>[data-slot=tab-button]]:flex-1 max-sm:[&>div]:w-full max-sm:[&_[data-slot=tab-button]>span]:w-full"
+        :class="PHONE_ACTION_TABS"
         :options="RSVP_OPTIONS"
         :model-value="selectedResponse"
         @update:model-value="handleRsvp"
       />
       <Button
-        v-else-if="!invite.exists"
-        class="max-sm:!h-10 max-sm:w-full"
-        :label="__('Add to Calendar')"
-        :loading="addInvite.isPending"
-        @click="addInviteSubmit()"
-      />
-      <Button
         v-else
-        class="max-sm:!h-10 max-sm:w-full"
+        class="max-sm:w-full"
+        :class="PHONE_ACTION"
         variant="outline"
         :label="__('View in Calendar')"
         @click="viewInCalendar"
@@ -55,18 +62,23 @@
 
 <script setup lang="ts">
 import { Button, TabButtons } from 'frappe-ui'
-import { ArrowRight } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { api, useMutation, useQuery, type OutputOf } from '@/api'
 import DateChip from '@/apps/calendar/components/DateChip.vue'
 import dayjs from '@/apps/calendar/utils/dayjs'
-import { eventLastDay, formatEventWhen, isAllDayEvent } from '@/apps/calendar/utils/eventTime'
-import { eventDayRoute, useUpcomingEvents } from '@/apps/mail/composables/useUpcomingEvents'
+import {
+  eventLastDay,
+  eventRoute,
+  formatEventWhen,
+  isAllDayEvent,
+} from '@/apps/calendar/utils/eventTime'
+import { useUpcomingEvents } from '@/apps/mail/composables/useUpcomingEvents'
 import type { Attachment } from '@/apps/mail/types'
 import { raiseToast } from '@/apps/mail/utils'
 import { useScreenSize } from '@/apps/mail/utils/composables'
+import { PHONE_ACTION, PHONE_ACTION_TABS } from '@/platform/phone-width'
 import { userTimeZone } from '@/platform/time-zone'
 import { translate as __ } from '@/platform/translation'
 
@@ -218,7 +230,7 @@ const handleRsvp = (response?: string | number) => {
 const canViewEvent = computed(() => !!invite.value?.exists && !!invite.value.event.id)
 const viewInCalendar = () => {
   const event = invite.value?.event
-  if (canViewEvent.value && event) router.push(eventDayRoute(event, account))
+  if (canViewEvent.value && event) router.push(eventRoute(event, account))
 }
 
 const isOpen = computed(
@@ -228,7 +240,7 @@ const isOpen = computed(
 const openEventDetail = (e: MouseEvent) => {
   const event = invite.value?.event
   if (!canViewEvent.value || !event) return
-  if (isMobile.value) router.push(eventDayRoute(event, account))
+  if (isMobile.value) router.push(eventRoute(event, account))
   else if (isOpen.value) selectedEvent.value = null
   else if (e.currentTarget instanceof Element)
     openEvent(

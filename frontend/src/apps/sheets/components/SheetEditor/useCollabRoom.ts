@@ -1,38 +1,29 @@
 import { toast } from 'frappe-ui'
 import { computed, shallowRef } from 'vue'
-import * as Y from 'yjs'
 
-import type { api, OutputOf } from '@/api'
-import { type CollabSession, type LostAccess, type RoomStatus } from '@/platform/collab'
+import { type CollabSession, type LostAccess } from '@/platform/collab'
 import { GUEST_USER } from '@/platform/collab/colours'
 import { fullName } from '@/platform/collab/names'
 import { useSession } from '@/platform/session'
+import { userTimeZone } from '@/platform/time-zone'
 import { translate as __ } from '@/platform/translation'
 
-import {
-  bannerFor,
-  editingStateOf,
-  hasUnsentWork,
-  notUpgradedBanner,
-  saveStateOf,
-  undoneChangeNotice,
-  upgradingBanner,
-} from '../../collab/messages'
-import { readPresence, sendSelection } from '../../collab/presence'
-import { restoreVersion, type RestoreNotice } from '../../collab/restore'
-import { openSheetRoom, type SheetRoom } from '../../collab/room'
-import {
-  selectionFromIds,
-  selectionToIds,
-  type SavedSelection,
-  type Selection,
-} from '../../collab/selection'
-import type { GlueStores } from '../../collab/stores'
-import { createUndo, type Undo } from '../../collab/undo'
-import type { WorkbookClient } from '../../core/client'
-
-type RemoteChange = Parameters<Parameters<SheetRoom['glue']['onRemote']>[0]>[0]
-export type SheetConversion = OutputOf<typeof api.sheets.documents.conversion>
+import type { WorkbookClient, WorkerPort } from '../../core/client'
+import { dateOrderIn } from '../../core/date-order'
+import type { SheetCell } from '../../engine/types'
+import type { GlueStores } from '../../sync/editor/glueStores'
+import type {
+  Banner,
+  OpenedSync,
+  RemoteChange,
+  RestoreNotice,
+  Selection,
+  SheetSync,
+  SyncStatus,
+  TypedInputs,
+} from '../../sync/editor/sheetSync'
+import { openNewSync } from '../../sync/editor/start'
+import { showFailure } from './feedback'
 
 export interface CollabRoomOptions {
   session: CollabSession
@@ -40,13 +31,27 @@ export interface CollabRoomOptions {
   getSelection: () => Selection | null
   onRemote: (change: RemoteChange) => void
   onReopen: () => void
-  readConversion: () => Promise<SheetConversion>
-  open?: typeof openSheetRoom
-  retryMs?: number
+  onStillPreparing?: () => void
+  startEngine: (port: WorkerPort) => Promise<WorkbookClient>
+  open?: typeof openNewSync
+  maxRetryMs?: number
   commitSoonMs?: number
 }
 
-const CONVERSION_RETRY_MS = 5000
+function notConvertedBanner(source: string | null): Banner {
+  const text = source
+    ? __("{0} couldn't be converted to a sheet. It's shown read-only and nothing was changed.", [
+        source,
+      ])
+    : __(
+        "This spreadsheet couldn't be converted to a sheet. It's shown read-only and nothing was changed.",
+      )
+  return { text }
+}
+
+const FIRST_RETRY_MS = 500
+const RETRY_GROWTH = 1.5
+const MAX_RETRY_MS = 5000
 const COMMIT_SOON_MS = 2000
 
 export function useCollabRoom({
@@ -55,228 +60,290 @@ export function useCollabRoom({
   getSelection,
   onRemote,
   onReopen,
-  readConversion,
-  open = openSheetRoom,
-  retryMs = CONVERSION_RETRY_MS,
+  onStillPreparing,
+  startEngine,
+  open = openNewSync,
+  maxRetryMs = MAX_RETRY_MS,
   commitSoonMs = COMMIT_SOON_MS,
 }: CollabRoomOptions) {
-  const sheet = shallowRef<SheetRoom | null>(null)
-  const status = shallowRef<RoomStatus | null>(null)
-  const conversion = shallowRef<SheetConversion | null>(null)
+  const sync = shallowRef<SheetSync | null>(null)
+  const status = shallowRef<SyncStatus | null>(null)
+  const failedImport = shallowRef<{ source: string | null } | null>(null)
+  const preparing = shallowRef(false)
   const canUndo = shallowRef(false)
   const canRedo = shallowRef(false)
   const presenceTick = shallowRef(0)
-  const me = useSession().user.value?.id ?? GUEST_USER
-  let undo: Undo | null = null
-  let offs: (() => void)[] = []
+  const isDayFirst = shallowRef(false)
+  const refused = shallowRef<{ cells: SheetCell[] } | null>(null)
+  const holds = shallowRef(0)
+  const suiteSession = useSession()
+  const me = suiteSession.user.value?.id ?? GUEST_USER
+  let stopListening: (() => void) | null = null
   let closed = false
+  let stopWaiting = () => {}
   let retry: ReturnType<typeof setTimeout> | undefined
+  let waits = 0
   let commitSoon: ReturnType<typeof setTimeout> | null = null
   let commitThisTask: Promise<void> | null = null
   let localDepth = 0
   let opening: Promise<unknown> | null = null
 
-  function openRoom(client: WorkbookClient): Promise<'live' | 'disabled' | 'unconverted'> {
-    const run = openNow(client)
+  function openRoom(): Promise<OpenedSync['state']> {
+    const run = openNow()
     opening = run.catch(() => {})
     return run
   }
 
-  async function openNow(client: WorkbookClient): Promise<'live' | 'disabled' | 'unconverted'> {
-    const opened = await open({ session, client, stores: getStores() })
-    if (opened.state !== 'live') {
-      if (opened.state === 'unconverted') {
-        conversion.value = { state: 'pending' }
-        void waitForConversion()
-      }
-      return opened.state
-    }
+  async function openNow(): Promise<OpenedSync['state']> {
+    const newSheetOrder = dateOrderIn(userTimeZone(suiteSession))
+    waits = 0
+    const opened = await open({
+      session,
+      stores: getStores(),
+      getSelection,
+      newSheetOrder,
+      startEngine,
+      keepWaiting,
+    })
+    preparing.value = false
+    if (opened.state !== 'live') return opened.state
     if (closed) {
-      await opened.sheet.close()
+      await opened.sync.close()
       return 'disabled'
     }
-    attach(opened.sheet)
+    attach(opened.sync)
     return 'live'
   }
 
-  async function waitForConversion() {
-    const answer = await readConversion().catch(() => null)
-    if (closed) return
-    if (answer?.state === 'converted') return onReopen()
-    if (answer) conversion.value = answer
-    if (answer?.state !== 'refused') retry = setTimeout(() => void waitForConversion(), retryMs)
+  async function keepWaiting(): Promise<boolean> {
+    preparing.value = true
+    onStillPreparing?.()
+    await new Promise<void>((resolve) => {
+      stopWaiting = resolve
+      retry = setTimeout(resolve, retryAfter(waits++))
+    })
+    return !closed
   }
 
-  function attach(s: SheetRoom) {
-    sheet.value = s
-    const { room, glue, doc } = s
-    status.value = room.status
+  function retryAfter(attempt: number): number {
+    return Math.min(maxRetryMs, Math.round(FIRST_RETRY_MS * RETRY_GROWTH ** attempt))
+  }
+
+  function attach(s: SheetSync) {
+    sync.value = s
+    status.value = s.status
     let isNoticeShown = false
-    offs.push(
-      room.onChange(() => {
-        status.value = room.status
-        const st = room.status
-        const notice = undoneChangeNotice(st)
-        if (notice && !isNoticeShown) {
+    const readDateOrder = () => (isDayFirst.value = s.isDayFirst)
+    const readUndo = () => {
+      canUndo.value = s.canUndo
+      canRedo.value = s.canRedo
+    }
+    readDateOrder()
+    readUndo()
+    stopListening = s.listen({
+      status() {
+        const now = s.status
+        status.value = now
+        if (now.undoneChange && !isNoticeShown) {
           isNoticeShown = true
-          toast.warning(notice)
+          toast.warning(now.undoneChange)
         }
-        if (st.isReopenNeeded && (notice || !st.unsentCount || st.isKeptOnDevice)) onReopen()
-      }),
-    )
-    offs.push(
-      glue.onRemote((change) => {
+        if (now.shouldReopen) onReopen()
+      },
+      remote(change) {
         onRemote(change)
         presenceTick.value++
-      }),
-    )
-    if (room.presence) offs.push(room.presence.onChange(() => presenceTick.value++))
-    undo = createUndo({ doc, glue, getSelection })
-    const flags = () => {
-      canUndo.value = !!undo?.canUndo()
-      canRedo.value = !!undo?.canRedo()
-    }
-    offs.push(undo.onChange(flags))
-    flags()
+      },
+      people: () => presenceTick.value++,
+      undo: readUndo,
+      dateOrder: readDateOrder,
+      refused: (cells) => (refused.value = { cells }),
+    })
   }
 
-  const isLive = computed(() => sheet.value !== null)
+  const isLive = computed(() => sync.value !== null)
 
   function dispatch(cmd: unknown) {
-    const s = sheet.value
+    const s = sync.value
     if (!s) return
-    s.glue.dispatch(cmd)
-    if (localDepth) return
+    s.dispatch(cmd)
+    if (localDepth || isHeld()) return
     commitSoon ??= setTimeout(() => void commit(), commitSoonMs)
   }
+
+  const server = () => sync.value?.server ?? null
 
   function cancelCommitSoon() {
     if (commitSoon) clearTimeout(commitSoon)
     commitSoon = null
   }
 
+  const isHeld = () => holds.value > 0 && !!sync.value?.splitsLargeChanges && !closed
+
   function commit(): Promise<void> {
-    if (!sheet.value) return Promise.resolve()
+    if (!isHeld()) return commitNow()
+    cancelCommitSoon()
+    return Promise.resolve()
+  }
+
+  function commitNow(): Promise<void> {
+    if (!sync.value) return Promise.resolve()
     cancelCommitSoon()
     commitThisTask ??= Promise.resolve().then(() => {
       commitThisTask = null
-      const s = sheet.value
-      return s?.glue.commit().catch((e) => console.error('[sheets] collab commit failed', e))
+      const s = sync.value
+      return s?.commit().catch((e) => showFailure(__("Couldn't save your last change"), e))
     })
     return commitThisTask
   }
 
-  function localOnly<T>(fn: () => T): T {
-    const s = sheet.value
-    if (!s) return fn()
+  async function holdCommits<T>(run: () => Promise<T>): Promise<T> {
+    if (!holds.value) await commit()
+    holds.value++
+    try {
+      return await run()
+    } finally {
+      try {
+        if (holds.value === 1) await commitNow()
+      } finally {
+        holds.value--
+      }
+    }
+  }
+
+  function showPivot(id: string, table: readonly unknown[][], write: () => void) {
+    const s = sync.value
+    if (!s) return write()
     localDepth++
     try {
-      return s.glue.localOnly(fn)
+      s.showPivot(id, table, write)
     } finally {
       localDepth--
     }
   }
 
   async function step(which: 'undo' | 'redo') {
-    if (!undo) return null
-    const result = await (which === 'undo' ? undo.undo() : undo.redo())
+    const result = await sync.value?.[which]()
+    if (!result) return null
     if (result.refused === 'edited') toast.info(__("Can't undo: someone else edited it"))
     if (result.refused === 'partial')
       toast.info(__("Some cells weren't undone: someone else edited them"))
     return result
   }
 
-  const saveState = computed(() => (status.value ? saveStateOf(status.value) : null))
-  const hasUnsent = () => !!status.value && hasUnsentWork(status.value)
+  const saveState = computed(() => {
+    const now = status.value?.saveState ?? null
+    return holds.value && now !== 'failed' ? 'saving' : now
+  })
+  const canArrange = computed(() => status.value?.canArrange ?? true)
+  const hasUnsent = () => !!status.value?.hasUnsent
   const editingState = computed(() => {
-    if (conversion.value) return 'closed'
-    return status.value ? editingStateOf(status.value) : 'editing'
+    if (preparing.value || failedImport.value) return 'closed'
+    return status.value?.editingState ?? 'editing'
   })
   const banner = computed(() => {
-    if (conversion.value?.state === 'refused')
-      return notUpgradedBanner(conversion.value.outcome ?? null, conversion.value.reason ?? null)
-    if (conversion.value) return upgradingBanner()
-    return status.value ? bannerFor(status.value) : null
+    if (failedImport.value) return notConvertedBanner(failedImport.value.source)
+    return status.value?.banner ?? null
   })
 
   const presence = computed(() => {
     void presenceTick.value
-    const s = sheet.value
-    if (!s?.room.presence) return { users: [], cursors: new Map() }
-    return readPresence(s.room.presence, s.doc, me, (user) => ({ fullName: fullName(user) }))
+    const person = (user: string) => ({ fullName: fullName(user) })
+    return sync.value?.people(me, person) ?? { users: [], cursors: new Map(), followers: 0 }
   })
   const users = computed(() => presence.value.users)
   const cursors = computed(() => presence.value.cursors)
-
-  let selIds: SavedSelection | null = null
+  const followers = computed(() => presence.value.followers)
 
   function shareSelection(sel: Selection | null) {
-    const s = sheet.value
-    if (!s) return
-    selIds = selectionToIds(s.doc, sel)
-    if (s.room.presence) sendSelection(s.room.presence, s.doc, sel)
+    sync.value?.shareSelection(sel)
+  }
+
+  function shareTyping() {
+    sync.value?.shareTyping()
+  }
+
+  function shareView(view: Selection | null) {
+    sync.value?.shareView(view)
+  }
+
+  function shareFollowing(pid: number | null) {
+    sync.value?.shareFollowing(pid)
   }
 
   function followSelection(): Selection | null {
-    const s = sheet.value
     const was = getSelection()
-    const now = s && selectionFromIds(s.doc, selIds)
+    const now = sync.value?.sharedSelection()
     if (!now || !was || now.sheet !== was.sheet) return null
     const same = now.r0 === was.r0 && now.c0 === was.c0 && now.r1 === was.r1 && now.c1 === was.c1
     return same ? null : now
   }
 
-  async function restore(seq: number, bytes: Uint8Array): Promise<RestoreNotice> {
-    const s = sheet.value
+  async function restore(seq: number, bytes: () => Promise<Uint8Array>): Promise<RestoreNotice> {
+    const s = sync.value
     if (!s) return { isRestored: false, message: __('The version was not restored') }
     await commit()
-    await s.glue.settled()
-    return restoreVersion(s.room, seq, bytes)
+    return s.restore(seq, bytes)
   }
 
-  function docState(): Uint8Array | null {
-    const s = sheet.value
-    return s ? Y.encodeStateAsUpdate(s.doc) : null
+  function setDayFirst(next: boolean) {
+    sync.value?.setDayFirst(next)
+  }
+
+  function typedInputs(name: string): TypedInputs | null {
+    return sync.value?.typedInputs(name) ?? null
+  }
+
+  async function docState(): Promise<Uint8Array | null> {
+    return (await sync.value?.docState()) ?? null
   }
 
   async function flush() {
-    const s = sheet.value
+    const s = sync.value
     if (!s) return
     await commit()
-    await s.glue.settled()
-    await s.room.flush()
+    await s.flush()
   }
 
   async function loseAccess(lost: LostAccess) {
     await commit()
-    await sheet.value?.room.loseAccess(lost)
+    await sync.value?.loseAccess(lost)
   }
   async function regainAccess(mayEdit: () => boolean) {
-    await sheet.value?.room.regainAccess(mayEdit)
+    await sync.value?.regainAccess(mayEdit)
+  }
+
+  function showFailedImport(source: string | null) {
+    failedImport.value = { source }
   }
 
   async function close() {
     closed = true
     clearTimeout(retry)
-    if (sheet.value) await commit()
+    stopWaiting()
+    if (sync.value) await commit()
     cancelCommitSoon()
     await opening
-    for (const off of offs) off()
-    offs = []
-    undo?.stop()
-    undo = null
-    const s = sheet.value
-    sheet.value = null
+    stopListening?.()
+    stopListening = null
+    const s = sync.value
+    sync.value = null
     await s?.close()
   }
 
   return {
     open: openRoom,
     isLive,
-    conversion,
+    isDayFirst,
+    setDayFirst,
+    preparing,
+    showFailedImport,
     dispatch,
+    server,
     commit,
-    localOnly,
+    refused,
+    holdCommits,
+    showPivot,
     undo: () => step('undo'),
     redo: () => step('redo'),
     canUndo,
@@ -285,12 +352,18 @@ export function useCollabRoom({
     saveState,
     hasUnsent,
     editingState,
+    canArrange,
     banner,
     users,
     cursors,
     shareSelection,
+    shareTyping,
+    followers,
+    shareView,
+    shareFollowing,
     followSelection,
     restore,
+    typedInputs,
     docState,
     flush,
     loseAccess,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { generateMeetingSecret } from '../e2ee'
 import {
   AES_GCM_TAG_SIZE,
@@ -13,6 +14,7 @@ import {
   getClearPrefixSize,
   hasFrameMagic,
   MIN_SIGNED_ENCRYPTED_FRAME_SIZE,
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   REPLAY_WINDOW,
 } from '../frameCodec'
 
@@ -32,6 +34,7 @@ describe('frameCodec: constants', () => {
       FRAME_MAGIC.length + FRAME_HEADER_TOTAL + AES_GCM_TAG_SIZE + 1,
     )
   })
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
   it('REPLAY_WINDOW is the conservative main-thread default (3); worker overrides to 100', () => {
     expect(REPLAY_WINDOW).toBe(3)
@@ -125,6 +128,7 @@ describe('frameCodec: buildSignedFramePayload', () => {
 
 describe('frameCodec: chain key derivations (pure crypto smoke)', () => {
   it('deriveFrameKey produces a usable AES-GCM key', async () => {
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     const secret = await generateMeetingSecret()
     const key = await deriveFrameKey(secret, 7, 'video', 0)
     expect(key.algorithm.name).toBe('AES-GCM')

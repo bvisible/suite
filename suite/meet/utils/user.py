@@ -6,11 +6,15 @@
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
-# //// Neoffice — `re` is no longer imported: the guest-name check below reads characters, not a pattern (#1194)
 import frappe
+import regex
 from frappe.utils.caching import redis_cache
 
 from suite.meet import guest_access
+
+_GUEST_NAME = regex.compile(
+    r"(?=.*[\p{L}\p{N}])[\p{L}\p{M}\p{N}\s.()'\N{RIGHT SINGLE QUOTATION MARK}\-\u200c\u200d]+", regex.DOTALL
+)
 
 
 def is_guest_user(user_id: str) -> bool:
@@ -68,11 +72,7 @@ def validate_guest_name(guest_name: str) -> tuple[bool, str | None]:
     if len(guest_name) > 50:
         return False, "Guest name must be at most 50 characters"
 
-    # //// Neoffice — upstream allowed ASCII letters only (`^[a-zA-Z0-9\s'\-]+$`): « Invité », « Zoë », « Müller »
-    # //// were refused at the door of the meeting (neoffice-maintenance#1194). Any letter or digit of any
-    # //// script, spaces, hyphens and both apostrophes (the typed ' and the typographic U+2019); still nothing that
-    # //// markup is made of (<, >, &, quotes).
-    if not all(char.isalnum() or char.isspace() or char in "'\u2019-" for char in guest_name):
+    if not _GUEST_NAME.fullmatch(guest_name):
         return False, "Guest name contains invalid characters"
 
     return True, None

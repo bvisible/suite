@@ -6,12 +6,14 @@ export const FRAME_HEADER_TOTAL = FRAME_HEADER_FIXED_SIZE + FRAME_SIGNATURE_SIZE
 export const AES_GCM_TAG_SIZE = 16
 const MIN_FRAME_PLAINTEXT_SIZE = 1
 export const FRAME_MAGIC = new Uint8Array([0x4d, 0x45, 0x32, 0x45])
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 export const EMPTY_FRAME_MAGIC = new Uint8Array(0)
 export const MIN_SIGNED_ENCRYPTED_FRAME_SIZE =
   FRAME_MAGIC.byteLength + FRAME_HEADER_TOTAL + AES_GCM_TAG_SIZE + MIN_FRAME_PLAINTEXT_SIZE
 const FRAME_GENERATION_KEYFRAME_FLAG = 0x80000000
 const FRAME_GENERATION_MASK = 0x7fffffff
 const VIDEO_CLEAR_PREFIX_SIZE = 1
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 export const REPLAY_WINDOW = 3
 
 type E2EEFrameHeader = {

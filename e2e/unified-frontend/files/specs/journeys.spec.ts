@@ -17,7 +17,7 @@ import {
 	type DriveNode,
 } from "../../helpers/drive";
 
-import { PERSON, personContext } from "../../helpers/person";
+import { ensurePerson, personContext } from "../../helpers/person";
 
 function ensureOrganizationRoot(): void {
 	const bench = process.env.BENCH_PATH ?? "/home/faris/benches/suite-bench";
@@ -111,7 +111,7 @@ test("dropping a file on a folder row uploads into that folder, not the open fol
 	expect(content.ok()).toBe(true);
 	expect(await content.text()).toBe("Dropped file content\n");
 	await row.getByText(destination.title, { exact: true }).click();
-	await expect(page.getByText("dropped.txt", { exact: true })).toBeVisible();
+	await expect(page.locator("[data-node]").getByText("dropped.txt", { exact: true })).toBeVisible();
 });
 
 test("a file moves from My files to Organization files and back through the picker", async ({ page }) => {
@@ -179,7 +179,9 @@ test("a share link still opens after logout while private folders require sign-i
 		await expect(page.getByText(inside.title, { exact: true })).toBeVisible();
 		await expect(page.getByTestId("guest-frame")).toHaveCount(0);
 		await page.getByRole("button", { name: "Account", exact: true }).click();
+		const reloaded = page.waitForEvent("load");
 		await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
+		await reloaded;
 		await expect
 			.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "user_id")?.value)
 			.toBe("Guest");
@@ -203,7 +205,7 @@ test("a share link still opens after logout while private folders require sign-i
 test("another user's rename refreshes an open shared folder without navigation", async ({ page, browser, baseURL }) => {
 	if (!baseURL) throw new Error("Playwright baseURL is required");
 	const context = await personContext(browser, baseURL);
-	await grantRole(api, home.name, PERSON, 10);
+	await grantRole(api, home.name, ensurePerson(), 10);
 	const file = await uploadFile(
 		api,
 		home.name,

@@ -49,7 +49,7 @@
 
 <script setup lang="ts">
 import { Button, FormControl } from 'frappe-ui'
-import { onMounted, useTemplateRef } from 'vue'
+import { nextTick, onMounted, useTemplateRef } from 'vue'
 
 import { useUnlockForm } from './unlockForm'
 
@@ -59,9 +59,18 @@ const emit = defineEmits<{ unlocked: [] }>()
 const form = useUnlockForm(() => props.node)
 const field = useTemplateRef<HTMLElement>('field')
 
-onMounted(() => field.value?.querySelector('input')?.focus())
+onMounted(focusPassword)
 
 async function open() {
-  if (await form.submit()) emit('unlocked')
+  if (await form.submit()) {
+    emit('unlocked')
+    return
+  }
+  await nextTick()
+  if (!form.disabled.value) focusPassword()
+}
+
+function focusPassword() {
+  field.value?.querySelector('input')?.focus()
 }
 </script>

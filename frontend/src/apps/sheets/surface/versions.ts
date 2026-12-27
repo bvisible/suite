@@ -1,12 +1,10 @@
-import * as Y from 'yjs'
-
 import { api, client } from '@/api'
 import { versionAuthor, type DocumentSession, type DocumentVersion } from '@/apps/drive'
 import { translate as __ } from '@/platform/translation'
 import { TransportError } from '@/platform/transport'
 
-import { changedCells, type ChangedCell } from '../collab/changes'
-import { readStoredVersion, writeVersionToCopy } from '../collab/restore'
+import type { ChangedCell } from '../sync/editor/sheetSync'
+import { isOnNewSync } from '../sync/versionKind'
 import { stampLabel } from './records'
 
 export interface VersionPreview {
@@ -29,23 +27,9 @@ export async function readPreview(
   bytes: Uint8Array<ArrayBuffer>,
   current: Uint8Array | null,
 ): Promise<VersionPreview> {
-  const stored = await readStoredVersion(bytes)
-  if (!stored) throw new Error(__("This version can't be shown."))
-  const changes = current && 'state' in stored ? listChanges(stored.state, current) : null
-  return { version, bytes, changes }
-}
-
-function listChanges(versionState: Uint8Array, currentState: Uint8Array): ChangedCell[] {
-  const version = new Y.Doc()
-  const current = new Y.Doc()
-  try {
-    Y.applyUpdate(version, versionState)
-    Y.applyUpdate(current, currentState)
-    return changedCells(version, current)
-  } finally {
-    version.destroy()
-    current.destroy()
-  }
+  if (!isOnNewSync(bytes)) return { version, bytes, changes: null }
+  const { changesIn } = await import('../sync/editor/versions')
+  return { version, bytes, changes: current && (await changesIn(bytes, current)) }
 }
 
 export function nextStep(step: number | null, delta: 1 | -1, count: number): number | null {
@@ -57,30 +41,30 @@ export function nextStep(step: number | null, delta: 1 | -1, count: number): num
 export async function copyFromVersion(
   session: DocumentSession,
   folder: string,
-  bytes: Uint8Array,
   title: string,
-  write: typeof writeVersionToCopy = writeVersionToCopy,
+  version: number,
 ): Promise<{ name: string; title: string }> {
-  const stored = await readStoredVersion(bytes)
-  if (!stored || !('state' in stored)) {
+  const copy = await session.copy(folder, title)
+  const made = { name: copy.name, title: copy.title }
+  const { fillCopy } = await import('../sync/editor/versions')
+  const filled = await fillCopy(session, copy.name, version).catch(() => 'unanswered' as const)
+  if (filled === 'filled') return made
+  await discardCopy(copy.name, typeof filled === 'object' ? filled.refused : undefined)
+  return made
+}
+
+async function discardCopy(node: string, refused?: string): Promise<never> {
+  await client
+    .mutation(api.drive.nodes.trash, { node, state: 'Trashed' }, { silent: true })
+    .catch(() => {})
+  if (refused === 'old_version') {
     throw new Error(
-      __("This version is from before editing together, so a copy can't be made from it."),
+      __(
+        "This version can't be copied. It's from before the sheet moved to the new format, and it couldn't be converted.",
+      ),
     )
   }
-  const copy = await session.copy(folder, title)
-  const target = {
-    nodeId: copy.name,
-    credentials: session.credentials,
-    title: { value: copy.title },
-  }
-  const isWritten = await write(target, stored.state).catch(() => false)
-  if (!isWritten) {
-    await client
-      .mutation(api.drive.nodes.trash, { node: copy.name, state: 'Trashed' }, { silent: true })
-      .catch(() => {})
-    throw new Error(__('The copy could not be made. Try again in a moment.'))
-  }
-  return { name: copy.name, title: copy.title }
+  throw new Error(__('The copy could not be made. Try again in a moment.'))
 }
 
 const KIND_LABELS = new Map<string, () => string>(

@@ -14,9 +14,9 @@ function setup(over: Partial<EditorOptions> = {}) {
       el.focus()
       el.setSelectionRange(v.length, v.length)
     },
-    hide() {
+    hide: vi.fn(() => {
       el.value = ''
-    },
+    }),
     getValue: () => el.value,
   }
   let keyPicking = false
@@ -42,6 +42,7 @@ function setup(over: Partial<EditorOptions> = {}) {
     picker,
     autocomplete,
     activeCell: () => ({ r: 2, c: 3 }),
+    selectMaster: vi.fn(),
     cellRect: () => ({ x: 10, y: 20, w: 100, h: 21 }),
     formatAt: () => ({}),
     getZoom: () => 2,
@@ -54,6 +55,7 @@ function setup(over: Partial<EditorOptions> = {}) {
     onCommit: (v) => {
       commits.push(v)
     },
+    hasFinalValue: () => true,
     onCancel: vi.fn(),
     leave: (m) => {
       moves.push(m)
@@ -101,7 +103,7 @@ describe('opening', () => {
   })
 
   it('keeps a number right-aligned when editing it in place', () => {
-    const fmt = { autoAlign: 'right' }
+    const fmt = { drawnAlign: 'right' }
     const alignOn = (value: string, mode?: 'edit') => {
       const h = setup({ formatAt: () => fmt })
       h.editor.open(value, mode)
@@ -113,7 +115,7 @@ describe('opening', () => {
   })
 
   it("uses the cell's own alignment over the automatic one", () => {
-    const h = setup({ formatAt: () => ({ align: 'center', autoAlign: 'right' }) })
+    const h = setup({ formatAt: () => ({ align: 'center', drawnAlign: 'right' }) })
     h.editor.open('7')
     expect(vi.mocked(h.overlay.position).mock.calls[0][4].align).toBe('center')
   })
@@ -141,13 +143,20 @@ describe('keys', () => {
     expect(h.opts.focusGrid).toHaveBeenCalled()
   })
 
-  it('Ctrl+Enter inserts a newline instead of committing', () => {
-    h.editor.open('ab')
-    h.el.setSelectionRange(1, 1)
-    h.press('Enter', { ctrlKey: true })
-    expect(h.el.value).toBe('a\nb')
-    expect(h.commits).toEqual([])
-  })
+  it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey'] as const)(
+    '%s+Enter replaces the selection with a newline and keeps editing',
+    (mod) => {
+      h.editor.open('abcd')
+      h.el.setSelectionRange(1, 3)
+      h.press('Enter', { [mod]: true })
+      expect(h.el.value).toBe('a\nd')
+      expect(h.el.selectionStart).toBe(2)
+      expect(h.el.selectionEnd).toBe(2)
+      expect(h.commits).toEqual([])
+      expect(h.moves).toEqual([])
+      expect(h.editor.isOpen()).toBe(true)
+    },
+  )
 
   it('Tab and Shift+Tab commit and move sideways', () => {
     h.editor.open('a')
@@ -295,5 +304,168 @@ describe('blur', () => {
     h.editor.commit()
     h.el.dispatchEvent(new Event('blur'))
     expect(h.commits).toEqual(['x'])
+  })
+})
+
+describe('closing after a commit', () => {
+  function held(over: Partial<EditorOptions> = {}) {
+    let final = false
+    const h = setup({ hasFinalValue: () => final, ...over })
+    return { ...h, makeFinal: () => (final = true) }
+  }
+
+  it.each([
+    ['Enter', (h: ReturnType<typeof setup>) => h.press('Enter')],
+    ['Tab', (h: ReturnType<typeof setup>) => h.press('Tab')],
+    ['a click away', (h: ReturnType<typeof setup>) => h.el.dispatchEvent(new Event('blur'))],
+  ])('after %s the editor stays until the cell has its final value', (_, leave) => {
+    const h = held()
+    h.editor.open('')
+    h.type('1234')
+    leave(h)
+    expect(h.commits).toEqual(['1234'])
+    expect(h.editor.isOpen()).toBe(false)
+    h.editor.afterRender()
+    expect(h.overlay.hide).not.toHaveBeenCalled()
+    expect(h.el.style.pointerEvents).toBe('none')
+    h.makeFinal()
+    h.editor.afterRender()
+    expect(h.overlay.hide).toHaveBeenCalledTimes(1)
+    expect(h.el.style.pointerEvents).toBe('')
+  })
+
+  it('hides on the first paint when the value is already final', () => {
+    const h = setup({ hasFinalValue: () => true })
+    h.editor.open('same')
+    h.press('Enter')
+    h.editor.afterRender()
+    expect(h.overlay.hide).toHaveBeenCalledTimes(1)
+  })
+
+  it('a reference pick that repaints as it ends does not close the editor early', () => {
+    let editor: ReturnType<typeof setup>['editor'] | null = null
+    let written = false
+    const h = setup({
+      render: () => editor?.afterRender(),
+      onCommit: () => {
+        written = true
+      },
+      hasFinalValue: () => !written,
+    })
+    editor = h.editor
+    vi.mocked(h.picker.clear).mockImplementation(() => h.opts.render())
+    h.editor.open('=')
+    h.type('=A1')
+    h.press('Enter')
+    expect(h.overlay.hide).not.toHaveBeenCalled()
+  })
+
+  it('hides at once when the grid is cleared for another sheet', () => {
+    const h = held()
+    h.editor.open('1')
+    h.press('Enter')
+    h.editor.releaseOverlay()
+    expect(h.overlay.hide).toHaveBeenCalledTimes(1)
+    h.makeFinal()
+    h.editor.afterRender()
+    expect(h.overlay.hide).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives up waiting after a short limit', () => {
+    vi.useFakeTimers()
+    try {
+      const h = held()
+      h.editor.open('=SLOW()')
+      h.press('Enter')
+      vi.advanceTimersByTime(199)
+      expect(h.overlay.hide).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(h.overlay.hide).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('hides at once when the text was never shown', () => {
+    const h = held()
+    h.editor.open('12/11/2026')
+    h.editor.commit(false)
+    expect(h.overlay.hide).toHaveBeenCalledTimes(1)
+  })
+
+  it('opening again in the meantime keeps the new editor', () => {
+    vi.useFakeTimers()
+    try {
+      const h = held()
+      h.editor.open('1')
+      h.press('Enter')
+      h.editor.open('2')
+      h.makeFinal()
+      h.editor.afterRender()
+      vi.advanceTimersByTime(500)
+      expect(h.overlay.hide).not.toHaveBeenCalled()
+      expect(h.el.value).toBe('2')
+      expect(h.el.style.pointerEvents).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays on its own cell, in the same look, when the grid scrolls', () => {
+    let active = { r: 2, c: 3 }
+    let drawnAlign = 'left'
+    const h = held({
+      activeCell: () => active,
+      cellRect: (r) => ({ x: 10, y: r * 21, w: 100, h: 21 }),
+      formatAt: () => ({ drawnAlign }),
+    })
+    h.editor.open('5', 'edit')
+    h.press('Enter')
+    active = { r: 3, c: 3 }
+    drawnAlign = 'right'
+    vi.mocked(h.overlay.position).mockClear()
+    h.editor.reposition()
+    expect(h.overlay.position).toHaveBeenCalledWith(
+      10,
+      42,
+      100,
+      21,
+      { drawnAlign: 'left', align: 'left' },
+      2,
+    )
+  })
+})
+
+describe('F4 while typing a formula', () => {
+  it('toggles $ on the reference at the caret, A1 → $A$1 → A$1', () => {
+    const h = setup()
+    h.editor.open('=A1*2', 'edit')
+    h.el.setSelectionRange(3, 3)
+    h.press('F4')
+    expect(h.el.value).toBe('=$A$1*2')
+    expect(h.el.selectionStart).toBe(5)
+    expect(h.opts.onInput).toHaveBeenLastCalledWith('=$A$1*2')
+    h.press('F4')
+    expect(h.el.value).toBe('=A$1*2')
+    expect(h.editor.isOpen()).toBe(true)
+  })
+
+  it('ends a keyboard pick first, then toggles the picked reference', () => {
+    const h = setup()
+    h.editor.open('=')
+    h.press('ArrowDown')
+    expect(h.picker.isKeyPicking()).toBe(true)
+    h.el.value = '=D4'
+    h.el.setSelectionRange(3, 3)
+    h.press('F4')
+    expect(h.picker.keyCommit).toHaveBeenCalled()
+    expect(h.el.value).toBe('=$D$4')
+  })
+
+  it('does nothing in plain text', () => {
+    const h = setup()
+    h.editor.open('A1', 'edit')
+    h.press('F4')
+    expect(h.el.value).toBe('A1')
   })
 })

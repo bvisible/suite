@@ -7,7 +7,7 @@
   >
     <FormControl v-model="search" :placeholder="__('Search')" class="sm:w-80">
       <template #prefix>
-        <FeatherIcon name="search" class="text-ink-gray-5 w-4" />
+        <NamedIcon name="search" class="text-ink-gray-5 w-4" />
       </template>
     </FormControl>
 
@@ -46,22 +46,16 @@
 
 <script setup lang="ts">
 import { Badge, FormControl, usePageMeta } from 'frappe-ui'
-import {
-  Icon as FeatherIcon,
-  ListEmptyState,
-  ListHeader,
-  ListRow,
-  ListRows,
-  ListView,
-} from 'frappe-ui/experimental'
+import { ListEmptyState, ListHeader, ListRow, ListRows, ListView } from 'frappe-ui/experimental'
 import { computed, ref } from 'vue'
 
 import AddAddressBookModal from '@/apps/people/components/Modals/AddAddressBookModal.vue'
 import { userStore } from '@/apps/people/stores/user'
 import { DashboardLayout } from '@/platform/dashboard'
+import { NamedIcon } from '@/platform/named-icon'
 import { appPageMeta } from '@/platform/page-meta'
 
-usePageMeta(() => appPageMeta(__('Address Books'), 'People'))
+usePageMeta(() => appPageMeta(__('Address Books'), 'Contacts'))
 
 const { addressBooks } = userStore()
 

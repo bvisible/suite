@@ -1,6 +1,4 @@
 import type { CalendarMode } from 'frappe-ui/experimental'
-import { Columns3, Grid3x3, Rows3, SquareSquare } from 'lucide-vue-next'
-import type { Component } from 'vue'
 
 import dayjs from '@/apps/calendar/utils/dayjs'
 
@@ -8,17 +6,23 @@ export type MobileView = 'agenda' | 'day' | 'week' | 'month'
 
 const VIEWS: Record<
   MobileView,
-  { mode: CalendarMode; route: string; icon: Component; label: () => string }
+  { mode: CalendarMode; route: string; icon: string; label: () => string }
 > = {
-  day: { mode: 'Day', route: 'calendar-day', icon: SquareSquare, label: () => __('Day') },
-  week: { mode: 'Week', route: 'calendar-week', icon: Columns3, label: () => __('Week') },
-  month: { mode: 'Month', route: 'calendar-month', icon: Grid3x3, label: () => __('Month') },
+  day: { mode: 'Day', route: 'calendar-day', icon: 'lucide-square-square', label: () => __('Day') },
+  week: { mode: 'Week', route: 'calendar-week', icon: 'lucide-columns-3', label: () => __('Week') },
+  month: {
+    mode: 'Month',
+    route: 'calendar-month',
+    icon: 'lucide-grid-3x3',
+    label: () => __('Month'),
+  },
   //// Neoffice — the context of the view's name: a bare « Agenda » is « Ordre du jour » in ERPNext's French, and every
   //// app's translations land in one dictionary (the same context as the desktop's picker, neoffice-calendar-i18n.ts).
   agenda: {
     mode: 'Agenda',
     route: 'calendar-agenda',
-    icon: Rows3,
+    icon: 'lucide-rows-3',
+    //// Neoffice — with a context: another app translates « Agenda » too, and the last one installed wins.
     label: () => __('Agenda', null, 'Calendar view'),
   },
 }

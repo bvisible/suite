@@ -7,7 +7,7 @@ import { unpackSheet } from './sheet-codec'
 
 export const MAX_ROW = 1048576
 export const MAX_COL = 16384
-const MAX_NAME = 31
+export const MAX_NAME = 31
 const BAD_NAME_CHAR = /[[\]:*?/\\]/
 const BAD_NAME_CHARS = new RegExp(BAD_NAME_CHAR, 'g')
 const FIRST_SHEET = 'Sheet1'
@@ -87,7 +87,10 @@ export function ironcalcSheetNames(names: string[]) {
   return out
 }
 
-export function planLegacySheet(data: unknown): LegacyPlan | null {
+export function planLegacySheet(
+  data: unknown,
+  readDate = (typed: string) => typed,
+): LegacyPlan | null {
   const snap = unpackSheet(data)
   if (!snap || typeof snap !== 'object') return null
   const sheets = 'sheets' in snap ? snap.sheets : undefined
@@ -129,6 +132,7 @@ export function planLegacySheet(data: unknown): LegacyPlan | null {
         for (const [from, to] of Object.entries(renamed))
           input = renameSheetInFormula(input, from, to)
       }
+      input = readDate(input)
       const row = pos.row + 1
       const col = pos.col + 1
       subs.push(command('setInput', { sheet, row, col, input }))

@@ -48,7 +48,7 @@ class TestOutgoingPlaintext(StalwartIntegrationTestCase):
             message="Mail did not arrive.",
         )
         with self.set_user(self.receiver.email):
-            eml = bytes(fetch_mail_as_eml(thread["messages"][-1]["name"]).get_data())
+            eml = bytes(fetch_mail_as_eml(self.row_message(self.receiver, thread)["name"]).get_data())
         return message_from_bytes(eml, policy=policy.default)
 
     @staticmethod
@@ -71,24 +71,19 @@ class TestOutgoingPlaintext(StalwartIntegrationTestCase):
 
         return self.body_part(message, "text/plain").get_content().replace("\r\n", "\n")
 
-    def test_send_carries_a_text_alternative(self):
+    def test_send_carries_a_flowed_text_alternative(self):
         message = self.delivered()
         self.assertEqual(message.get_content_type(), "multipart/alternative")
         self.assertEqual([p.get_content_type() for p in message.iter_parts()], ["text/plain", "text/html"])
 
-    def test_text_part_declares_format_flowed(self):
-        text = self.body_part(self.delivered(), "text/plain")
+        text = self.body_part(message, "text/plain")
         self.assertEqual(text.get_param("format"), "flowed")
         self.assertEqual(text.get_param("delsp"), "no")
         self.assertEqual((text.get_content_charset() or "").lower(), "utf-8")
 
-    def test_content_type_is_not_duplicated(self):
-        text = self.body_part(self.delivered(), "text/plain")
         self.assertEqual(len(text.get_all("Content-Type") or []), 1)
 
-    def test_text_part_keeps_the_shape_of_the_message(self):
-        body = self.text_body(self.delivered())
-
+        body = self.text_body(message)
         self.assertGreater(len(body.splitlines()), 5, "body arrived as one run: " + repr(body))
         self.assertIn("- First item", body)
         self.assertIn("- Second item", body)
@@ -96,8 +91,6 @@ class TestOutgoingPlaintext(StalwartIntegrationTestCase):
         self.assertIn("<https://example.com/docs/spec>", body)
         self.assertRegex(body, r"Regards,\n *Alex")
 
-    def test_soft_breaks_survive_transport(self):
-        body = self.text_body(self.delivered())
         wrapped = [line for line in body.splitlines() if line.endswith(" ")]
         self.assertTrue(wrapped, "no soft line breaks reached the reader: " + repr(body))
 
@@ -110,18 +103,7 @@ class TestOutgoingPlaintext(StalwartIntegrationTestCase):
         self.assertEqual(self.body_part(message, "text/plain").get_param("format"), "flowed")
 
     def _text_file(self) -> str:
-        return (
-            frappe.get_doc(
-                {
-                    "doctype": "File",
-                    "file_name": "note-" + unique_name("f") + ".txt",
-                    "content": "attached",
-                    "is_private": 1,
-                }
-            )
-            .insert(ignore_permissions=True)
-            .file_url
-        )
+        return self.create_file(self.sender, "note-" + unique_name("f") + ".txt", "attached").file_url
 
     def test_signature_is_introduced_by_the_separator(self):
         html = (
@@ -153,7 +135,7 @@ class TestOutgoingPlaintext(StalwartIntegrationTestCase):
             timeout=60,
             message="Text-only mail did not arrive.",
         )
-        message = thread["messages"][-1]
+        message = self.row_message(self.receiver, thread)
 
         self.assertFalse(message["html_body"], "a text-only body must not arrive as HTML")
         self.assertIn("Line one", message["text_body"])

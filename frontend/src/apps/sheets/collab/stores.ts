@@ -2,14 +2,11 @@ import * as Y from 'yjs'
 
 import type { ChartSnapshot } from '../engine/charts'
 import type { CommentsSnapshot } from '../engine/comments'
-import type { CfSnapshot } from '../engine/cond-format'
-import type { Format, FormatSheet, FormatsSnapshot } from '../engine/formats'
-import type { MergeSnapshot } from '../engine/merge'
+import type { Format, FormatSheet } from '../engine/formats'
 import type { NamedRangesSnapshot } from '../engine/named-ranges'
-import type { PivotEngine, PivotSnapshot } from '../engine/pivot'
-import type { ProtectionSnapshot } from '../engine/protection'
-import type { SlicersSnapshot } from '../engine/slicers'
+import type { PivotSnapshot } from '../engine/pivot'
 import type { ValidationSnapshot } from '../engine/validation'
+import { STORE_NAMES, type GlueStores, type Store, type StoreName } from '../sync/editor/glueStores'
 import { cellId, parseCellId } from '../utils/cells'
 import {
   axis,
@@ -22,43 +19,6 @@ import {
   stateKey,
   type Axis,
 } from './schema'
-
-interface Store<S> {
-  snapshot(): S
-  restore(snap: S): void
-}
-
-export interface GlueStores {
-  formats?: Store<FormatsSnapshot>
-  comments?: Store<CommentsSnapshot>
-  validation?: Store<ValidationSnapshot>
-  merge?: Store<MergeSnapshot>
-  protection?: Store<ProtectionSnapshot>
-  sortFilter?: Store<Record<string, unknown>>
-  view?: Store<Record<string, unknown>>
-  condFormat?: Store<CfSnapshot>
-  slicers?: Store<SlicersSnapshot>
-  charts?: Store<ChartSnapshot>
-  pivot?: Pick<PivotEngine, 'snapshot' | 'restore' | 'list' | 'setExtent'>
-  namedRanges?: Store<NamedRangesSnapshot>
-}
-
-export type StoreName = keyof GlueStores
-
-export const STORE_NAMES: readonly StoreName[] = [
-  'formats',
-  'comments',
-  'validation',
-  'merge',
-  'protection',
-  'sortFilter',
-  'view',
-  'condFormat',
-  'slicers',
-  'charts',
-  'pivot',
-  'namedRanges',
-]
 
 export interface SheetRef {
   id: string
@@ -124,6 +84,8 @@ const ROOTS_OF: Record<StoreName, EntryRoot[]> = {
   protection: ['sheetState'],
   sortFilter: ['sheetState'],
   view: ['sheetState'],
+  hiddenGridlines: ['sheetState'],
+  tabColors: ['sheetState'],
   condFormat: ['condFormats'],
   slicers: ['slicers'],
   charts: ['charts'],
@@ -131,9 +93,23 @@ const ROOTS_OF: Record<StoreName, EntryRoot[]> = {
   namedRanges: ['names'],
 }
 
-const STATE_KEY = { merge: 'merge', protection: 'protection', sortFilter: 'filter', view: 'view' }
+const STATE_KEY = {
+  merge: 'merge',
+  protection: 'protection',
+  sortFilter: 'filter',
+  view: 'view',
+  hiddenGridlines: 'hiddenGridlines',
+  tabColors: 'tabColor',
+}
 type StateStore = keyof typeof STATE_KEY
-const STATE_STORES = ['merge', 'protection', 'sortFilter', 'view'] satisfies StateStore[]
+const STATE_STORES = [
+  'merge',
+  'protection',
+  'sortFilter',
+  'view',
+  'hiddenGridlines',
+  'tabColors',
+] satisfies StateStore[]
 const STATE_STORE_OF: Record<string, StateStore> = Object.fromEntries(
   STATE_STORES.map((s) => [STATE_KEY[s], s]),
 )

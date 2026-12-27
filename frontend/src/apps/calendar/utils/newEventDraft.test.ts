@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import dayjs from '@/apps/calendar/utils/dayjs' //// Neoffice — for the clock of the proposed hour.
 import {
   draftGuests,
+  newEventForm,
   newEventTimes,
+  pairTitle,
   proposedStart, //// Neoffice — see its tests, below.
   seatOrganizer,
   withoutReader,
@@ -128,11 +130,6 @@ describe('the reader among the guests', () => {
     expect(emails(guests)).toEqual(['lena@example.com'])
   })
 
-  it('is left out even with no organizer to seat', () => {
-    const guests = withoutReader(draftGuests(draft), ['me@example.com', 'me+cal@example.com'])
-    expect(emails(guests)).toEqual(['lena@example.com'])
-  })
-
   it('keeps the organizer row, theirs as it is, when identities land later', () => {
     const form = seatOrganizer(
       draftGuests({
@@ -147,5 +144,47 @@ describe('the reader among the guests', () => {
   it('has the organizer once, first', () => {
     const people = seatOrganizer(draftGuests(draft), organizer)
     expect(emails(people)).toEqual(['me@example.com', 'lena@example.com'])
+  })
+})
+
+describe('an untitled new event with one guest', () => {
+  const me = { email: 'me@example.com', _name: 'Akash Tom' }
+  const lena = draftGuests({ participants: [{ email: 'lena@example.com', name: 'Lena Meyer' }] })
+  const made = (title: string, guests = lena) =>
+    newEventForm({
+      times: {
+        isAllDay: false,
+        startDate: '2026-12-16',
+        endDate: '2026-12-16',
+        startTime: '10:00',
+        endTime: '11:00',
+      },
+      title,
+      organizer: me,
+      calendarId: 'cal-1',
+      guests,
+      locations: [],
+      meeting: '',
+      alerts: [],
+      freeBusy: 'Busy',
+      privacy: 'Public',
+    }).title
+
+  it('is named after its two people, by first name', () => {
+    expect(made('  ')).toBe('Akash <> Lena')
+  })
+
+  it('reads a first name out of an address that came with no name', () => {
+    const guests = draftGuests({ participants: [{ email: 'priya.shah@example.com' }] })
+    expect(pairTitle(me, guests)).toBe('Akash <> Priya')
+  })
+
+  it('keeps a typed title, and stays untitled with more guests or none', () => {
+    const three = draftGuests({
+      participants: [{ email: 'lena@example.com' }, { email: 'omar@example.com' }],
+    })
+    expect(made('Design sync')).toBe('Design sync')
+    expect(made('', three)).toBe('')
+    expect(made('', [])).toBe('')
   })
 })

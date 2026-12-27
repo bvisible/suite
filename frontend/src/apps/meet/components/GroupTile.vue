@@ -9,6 +9,7 @@
       @keydown.enter.prevent="$emit('click')"
       @keydown.space.prevent="$emit('click')"
     >
+      <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
       <AvatarGroup
         :participants="avatarParticipants"
         :error="null"

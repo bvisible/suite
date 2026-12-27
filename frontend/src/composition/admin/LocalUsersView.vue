@@ -7,12 +7,19 @@
   >
     <template v-if="!embedded" #actions>
       <Button
-        v-if="storage.data?.cloud"
+        v-if="storage.data?.has_mail_directory"
         variant="subtle"
         :label="__('Manage invitations')"
         route="/admin/users/invitations"
       />
-      <Button v-else variant="subtle" :label="__('Invite users')" @click="inviting = true" />
+      <template v-else>
+        <Button variant="subtle" :label="__('Invite users')" @click="inviting = true" />
+        <Button :label="__('Add user')" @click="adding = true">
+          <template #prefix>
+            <span class="lucide-user-plus size-4" aria-hidden="true" />
+          </template>
+        </Button>
+      </template>
     </template>
 
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -29,7 +36,30 @@
           </template>
         </FormControl>
       </div>
-      <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+      <div
+        v-if="selectedUsers.length"
+        class="flex w-full flex-wrap items-center gap-2 sm:w-auto"
+        role="toolbar"
+        :aria-label="__('Selected users')"
+      >
+        <span class="pr-1 text-base text-ink-gray-7 tabular-nums">{{
+          __('{0} selected', [selectedUsers.length])
+        }}</span>
+        <Button
+          v-if="selectedInState(false)"
+          icon-left="lucide-circle-play"
+          :label="__('Reactivate')"
+          @click="openLifecycle(true)"
+        />
+        <Button
+          v-if="selectedInState(true)"
+          icon-left="lucide-circle-off"
+          :label="__('Disable')"
+          @click="openLifecycle(false)"
+        />
+        <Button class="ml-auto" variant="ghost" :label="__('Done')" @click="selectedUsers = []" />
+      </div>
+      <div v-else class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
         <DashboardSkeletonText v-if="loading" class="flex-none text-sm" width="4rem" />
         <p v-else class="text-sm text-ink-gray-5">{{ __('{0} users', [filtered.length]) }}</p>
         <div class="min-w-0 flex-1 sm:w-40 sm:flex-none">
@@ -41,6 +71,7 @@
               { label: __('All roles'), value: 'all' },
               { label: __('Admins'), value: 'admin' },
               { label: __('Members'), value: 'user' },
+              { label: __('Guests'), value: 'guest' },
             ]"
           />
         </div>
@@ -58,32 +89,20 @@
       </div>
     </div>
 
-    <div v-if="selectedUsers.length" class="flex min-h-7 flex-wrap items-center gap-2">
-      <span class="pr-1 text-base text-ink-gray-7 tabular-nums">{{
-        __('{0} selected', [selectedUsers.length])
-      }}</span>
-      <Button
-        icon-left="lucide-circle-play"
-        :label="__('Reactivate')"
-        @click="openLifecycle(true)"
-      />
-      <Button icon-left="lucide-circle-off" :label="__('Disable')" @click="openLifecycle(false)" />
-      <Button class="ml-auto" variant="ghost" :label="__('Done')" @click="selectedUsers = []" />
-    </div>
-
     <LoadFailed
-      v-if="users.status === 'error'"
+      v-if="!loading && users.status === 'error'"
       :title="__('Could not load users')"
       :retry="() => users.refetch()"
     />
 
     <List
-      v-if="users.status !== 'error'"
+      v-if="loading || users.status !== 'error'"
       v-model:selection="selectedUsers"
+      :aria-busy="loading"
       selectable
       class="-mx-3 list-row-px-3 [--_list-row-height:3.5rem] sm:[--_list-row-height:2.75rem]"
       :columns="
-        storage.data?.cloud
+        storage.data?.has_combined_storage
           ? {
               base: ['minmax(0,1fr)', '4.5rem', '2rem'],
               sm: ['minmax(0,1fr)', 'minmax(0,1.2fr)', '10rem', '10rem', '3rem'],
@@ -98,7 +117,7 @@
         <ListHeaderCell>{{ __('User') }}</ListHeaderCell>
         <ListHeaderCell class="max-sm:hidden">{{ __('Email') }}</ListHeaderCell>
         <ListHeaderCell>{{ __('Status') }}</ListHeaderCell>
-        <ListHeaderCell v-if="storage.data?.cloud" class="max-sm:hidden">{{
+        <ListHeaderCell v-if="storage.data?.has_combined_storage" class="max-sm:hidden">{{
           __('Storage')
         }}</ListHeaderCell>
         <ListHeaderCell
@@ -110,32 +129,39 @@
           <ListCell>
             <Skeleton class="size-6 shrink-0 rounded-full" />
             <div class="ml-3 min-w-0 flex-1">
-              <DashboardSkeletonText class="text-base" width="40%" />
-              <DashboardSkeletonText class="text-p-sm sm:hidden" width="55%" />
+              <DashboardSkeletonText class="text-base" :width="item.nameWidth" />
+              <DashboardSkeletonText class="text-p-sm sm:hidden" :width="item.emailWidth" />
             </div>
           </ListCell>
           <ListCell class="max-sm:hidden">
-            <DashboardSkeletonText class="flex-1 text-base" width="60%" />
+            <DashboardSkeletonText class="text-base" :width="item.emailWidth" />
           </ListCell>
-          <ListCell><Skeleton class="h-5 w-14 rounded-4" /></ListCell>
-          <ListCell v-if="storage.data?.cloud" class="max-sm:hidden">
-            <div class="flex-1">
-              <DashboardSkeletonText class="text-p-sm" width="70%" />
-            </div>
+          <ListCell><Skeleton class="h-5 w-12 rounded-full" /></ListCell>
+          <ListCell v-if="storage.data?.has_combined_storage" class="max-sm:hidden">
+            <DashboardSkeletonText class="text-p-sm" width="4rem" />
           </ListCell>
-          <ListCell />
+          <ListCell class="justify-end">
+            <Skeleton class="size-7 rounded-4" />
+          </ListCell>
         </ListRow>
       </ListRows>
       <ListRows v-else v-slot="{ item: user }" :items="filtered" row-key="name">
-        <ListRow
-          :value="user.name"
-          :class="setupNote(user) ? '[--_list-row-height:auto] py-2' : undefined"
-        >
-          <ListCell>
+        <ListRow :value="user.name">
+          <ListCell
+            :class="detailsRoute(user) ? 'cursor-pointer' : undefined"
+            @click="openDetails(user, $event)"
+          >
             <Avatar :label="user.full_name" :image="user.user_image ?? undefined" size="sm" />
             <div class="ml-3 min-w-0">
               <div class="flex min-w-0 items-center gap-1.5">
-                <p class="truncate text-base text-ink-gray-8">{{ user.full_name }}</p>
+                <RouterLink
+                  v-if="detailsRoute(user)"
+                  :to="detailsRoute(user)!"
+                  class="truncate text-base text-ink-gray-8 focus-visible:underline focus-visible:outline-none"
+                  @click.stop
+                  >{{ user.full_name }}</RouterLink
+                >
+                <p v-else class="truncate text-base text-ink-gray-8">{{ user.full_name }}</p>
                 <Tooltip v-if="user.is_admin" :text="__('Admin')">
                   <span
                     class="lucide-shield-check size-3.5 shrink-0 text-ink-gray-5"
@@ -143,36 +169,46 @@
                     :aria-label="__('Admin')"
                   />
                 </Tooltip>
+                <Badge v-if="user.is_guest" :label="__('Guest')" theme="gray" size="sm" />
               </div>
               <p class="truncate text-p-sm text-ink-gray-5 sm:hidden">
                 {{ user.account || user.email }}
               </p>
             </div>
           </ListCell>
-          <ListCell class="max-sm:hidden">
+          <ListCell
+            class="max-sm:hidden"
+            :class="detailsRoute(user) ? 'cursor-pointer' : undefined"
+            @click="openDetails(user, $event)"
+          >
             <span class="truncate text-base text-ink-gray-6">{{ user.account || user.email }}</span>
           </ListCell>
-          <ListCell>
-            <div class="min-w-0">
+          <ListCell
+            :class="detailsRoute(user) ? 'cursor-pointer' : undefined"
+            @click="openDetails(user, $event)"
+          >
+            <div class="flex min-w-0 items-center gap-1.5">
               <Badge
                 :label="user.enabled ? __('Active') : __('Disabled')"
                 :theme="user.enabled ? 'green' : 'gray'"
                 variant="subtle"
               />
-              <p
-                v-if="setupNote(user)"
-                class="mt-1.5 flex min-w-0 items-center gap-1 text-p-sm text-ink-gray-6"
-                :title="setupNote(user)"
-              >
+              <Tooltip v-if="setupNote(user)" :text="setupNote(user)!.label">
                 <span
-                  class="lucide-triangle-alert size-3 shrink-0 text-ink-amber-6"
-                  aria-hidden="true"
+                  :class="setupNote(user)!.icon"
+                  class="size-3.5 shrink-0"
+                  role="img"
+                  :aria-label="setupNote(user)!.label"
                 />
-                <span class="truncate">{{ setupNote(user) }}</span>
-              </p>
+              </Tooltip>
             </div>
           </ListCell>
-          <ListCell v-if="storage.data?.cloud" class="max-sm:hidden">
+          <ListCell
+            v-if="storage.data?.has_combined_storage"
+            class="max-sm:hidden"
+            :class="detailsRoute(user) ? 'cursor-pointer' : undefined"
+            @click="openDetails(user, $event)"
+          >
             <StorageUsage v-if="userStorage(user)" :user="userStorage(user)!" />
           </ListCell>
           <ListCell class="justify-end" @click.stop>
@@ -212,7 +248,7 @@
               class="text-p-sm"
               :class="result.success ? 'text-ink-green-6' : 'text-ink-red-6'"
             >
-              {{ result.user }}:
+              {{ userEmail(result.user) }}:
               {{
                 result.success
                   ? lifecycleEnabled
@@ -273,11 +309,18 @@
       </p>
     </div>
 
-    <Dialog v-model:open="inviting" :title="__('Invite users')" :dismissible="!inviteStep?.loading">
+    <Dialog
+      v-model:open="inviting"
+      :title="__('Invite users')"
+      padding-top="12vh"
+      :dismissible="!inviteStep?.loading"
+    >
       <template #default>
         <InviteStep
           ref="inviteStep"
-          :description="__('Separate multiple email addresses with commas or new lines')"
+          allow-guest
+          :label="__('Email addresses')"
+          :description="__('Separate addresses with commas or new lines')"
           autofocus
           @sent="onInvitesSent"
         />
@@ -291,6 +334,36 @@
             :loading="inviteStep?.loading"
             :disabled="!inviteStep?.canSubmit"
             @click="inviteStep?.submit()"
+          />
+        </div>
+      </template>
+    </Dialog>
+
+    <Dialog v-model:open="adding" :title="__('Add user')" :dismissible="!createUser.isPending">
+      <template #default>
+        <form class="space-y-4" @submit.prevent="addUser">
+          <FormControl
+            v-model="newUser.email"
+            type="email"
+            :label="__('Email')"
+            :description="__('They sign in with this email and a temporary password.')"
+            autocomplete="off"
+          />
+          <FormControl v-model="newUser.firstName" :label="__('First name')" />
+          <FormControl v-model="newUser.lastName" :label="__('Last name (optional)')" />
+          <ErrorMessage :message="createUser.error?.message" />
+          <button type="submit" class="hidden" tabindex="-1" aria-hidden="true" />
+        </form>
+      </template>
+      <template #actions>
+        <div class="flex justify-end gap-2">
+          <Button :label="__('Cancel')" :disabled="createUser.isPending" @click="adding = false" />
+          <Button
+            variant="solid"
+            :label="__('Add user')"
+            :loading="createUser.isPending"
+            :disabled="!canAddUser"
+            @click="addUser"
           />
         </div>
       </template>
@@ -327,9 +400,13 @@
         <div class="space-y-4">
           <p class="text-p-base text-ink-gray-7">
             {{
-              __(
-                'Share this password privately. It is shown once, expires after seven days, and cannot be used by Mail clients. The user must change it before normal access.',
-              )
+              storage.data?.has_mail_directory
+                ? __(
+                    'Share this password privately. It is shown once, expires after seven days, and cannot be used by Mail clients. The user must change it before normal access.',
+                  )
+                : __(
+                    'Share this password privately. It is shown once and expires after seven days. The user must change it before normal access.',
+                  )
             }}
           </p>
           <FormControl v-model="credential" readonly :label="__('Temporary password')" />
@@ -435,11 +512,12 @@
         <div class="space-y-4">
           <template v-if="!transferResults">
             <Combobox
-              v-model="transferTarget"
+              :model-value="transferTarget"
               :label="__('Transfer to')"
               :options="transferTargetOptions"
               :placeholder="__('Choose a person or a shared Drive')"
               :disabled="previewPending || transfer.isPending"
+              @update:model-value="transferTarget = typeof $event === 'string' ? $event : null"
             />
             <p class="-mt-2 text-p-sm text-ink-gray-5">
               {{
@@ -573,7 +651,8 @@ import {
   Tooltip,
 } from 'frappe-ui'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
-import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, useTemplateRef, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { api, client, useMutation, useQuery, type OutputOf } from '@/api'
 import { loadStorageLimitDialog } from '@/apps/mail'
@@ -581,16 +660,20 @@ import { DashboardLayout, DashboardSkeletonText } from '@/platform/dashboard'
 import { Dropdown, failureText } from '@/platform/feedback'
 import { LoadFailed } from '@/platform/load-failed'
 import { useSession } from '@/platform/session'
+import { formatStorage } from '@/platform/storage-format'
 import { translate as __ } from '@/platform/translation'
 import InviteStep from '@/shell/InviteStep.vue'
 
-import { formatStorage } from './storageFormat'
 import StorageUsage from './StorageUsage.vue'
 
 type User = OutputOf<typeof api.suite.users.list>[number]
 
 const props = withDefaults(
-  defineProps<{ embedded?: boolean; status?: unknown; initialTransferUser?: string }>(),
+  defineProps<{
+    embedded?: boolean
+    status?: unknown
+    initialTransferUser?: string
+  }>(),
   {
     embedded: false,
   },
@@ -600,12 +683,16 @@ const StorageLimitDialog = defineAsyncComponent(loadStorageLimitDialog)
 const storageEditing = ref(false)
 const storageUsers = ref<string[]>([])
 const users = useQuery(api.suite.users.list)
+const storage = useQuery(api.suite.storage.get)
 const loading = computed(
   () =>
     (!users.data && users.status === 'pending') || (!storage.data && storage.status === 'pending'),
 )
-const SKELETON_ROWS = Array.from({ length: 8 }, (_, index) => ({ name: `skeleton-${index}` }))
-const storage = useQuery(api.suite.storage.get)
+const SKELETON_ROWS = Array.from({ length: 8 }, (_, index) => ({
+  name: `skeleton-${index}`,
+  nameWidth: `${32 + ((index * 13) % 24)}%`,
+  emailWidth: `${48 + ((index * 17) % 28)}%`,
+}))
 const change = useMutation(api.suite.users.update, { silent: true })
 defineSlots<{ lead?: () => unknown }>()
 const search = ref('')
@@ -625,6 +712,10 @@ function userStorage(user: User) {
   return storage.data?.users.find((entry) => entry.name === user.name)
 }
 const selectedUsers = ref<string[]>([])
+function selectedInState(enabled: boolean) {
+  const selected = new Set(selectedUsers.value)
+  return (users.data ?? []).some((user) => selected.has(user.name) && !!user.enabled === enabled)
+}
 const lifecycleOpen = ref(false)
 const lifecycleEnabled = ref(false)
 const lifecyclePending = ref(false)
@@ -638,7 +729,12 @@ function openLifecycle(enabled: boolean) {
 async function runLifecycle() {
   const targets = lifecycleResults.value.length
     ? lifecycleResults.value.filter((result) => !result.success).map((result) => result.user)
-    : [...selectedUsers.value]
+    : (users.data ?? [])
+        .filter(
+          (user) =>
+            selectedUsers.value.includes(user.name) && !!user.enabled !== lifecycleEnabled.value,
+        )
+        .map((user) => user.name)
   const enabled = lifecycleEnabled.value
   lifecyclePending.value = true
   try {
@@ -665,24 +761,59 @@ async function runLifecycle() {
 const filtered = computed(() =>
   (users.data ?? []).filter(
     (user) =>
-      (roleFilter.value === 'all' || user.is_admin === (roleFilter.value === 'admin')) &&
+      (roleFilter.value === 'all' || roleFilter.value === userRole(user)) &&
       !!user.enabled === (statusFilter.value === 'enabled') &&
       `${user.full_name} ${user.email} ${user.account ?? ''}`
         .toLowerCase()
         .includes(search.value.toLowerCase()),
   ),
 )
+function userRole(user: User) {
+  return user.is_admin ? 'admin' : user.is_guest ? 'guest' : 'user'
+}
 watch(filtered, (users) => {
   const names = new Set(users.map((user) => user.name))
   selectedUsers.value = selectedUsers.value.filter((name) => names.has(name))
 })
 
-function setupNote(user: User): string | undefined {
-  if (!storage.data?.cloud || user.setup_status === 'Active') return undefined
-  return user.setup_status
+const router = useRouter()
+function detailsRoute(user: User) {
+  if (!storage.data?.has_mail_directory || !user.account) return undefined
+  return { name: 'mail-account', params: { accountId: user.name } }
+}
+function openDetails(user: User, event: MouseEvent) {
+  const to = detailsRoute(user)
+  if (!to) return
+  event.stopPropagation()
+  if (event.metaKey || event.ctrlKey) window.open(router.resolve(to).href, '_blank')
+  else void router.push(to)
+}
+function setupNoteIcon(status: string): string {
+  switch (status) {
+    case 'Password change required':
+      return 'lucide-key-round text-ink-gray-5'
+    case 'Pending':
+      return 'lucide-clock text-ink-gray-5'
+    case 'Setup failed':
+    case 'Deletion failed':
+      return 'lucide-circle-alert text-ink-red-6'
+    default:
+      return 'lucide-triangle-alert text-ink-amber-6'
+  }
+}
+function setupNote(user: User): { label: string; icon: string } | undefined {
+  const owed = user.setup_status === 'Password change required'
+  if (user.setup_status === 'Active' || !(storage.data?.has_mail_directory || owed))
+    return undefined
+  return {
+    label: user.setup_status,
+    icon: setupNoteIcon(user.setup_status),
+  }
 }
 
 const inviting = ref(false)
+const adding = ref(false)
+defineExpose({ invite: () => (inviting.value = true), add: () => (adding.value = true) })
 const inviteStep = useTemplateRef<InstanceType<typeof InviteStep>>('inviteStep')
 function onInvitesSent(summary: string) {
   inviting.value = false
@@ -716,6 +847,25 @@ const credentialOpen = computed({
 })
 async function replaceCredential(user: string) {
   const result = await replacePassword.run({ user })
+  credential.value = result.temporary_password
+}
+
+const newUser = reactive({ email: '', firstName: '', lastName: '' })
+const createUser = useMutation(api.suite.users.create, { silent: true })
+const canAddUser = computed(() => !!newUser.email.trim() && !!newUser.firstName.trim())
+watch(adding, (open) => {
+  if (open) return
+  Object.assign(newUser, { email: '', firstName: '', lastName: '' })
+  createUser.reset()
+})
+async function addUser() {
+  if (!canAddUser.value || createUser.isPending) return
+  const result = await createUser.run({
+    email: newUser.email.trim(),
+    first_name: newUser.firstName.trim(),
+    last_name: newUser.lastName.trim(),
+  })
+  adding.value = false
   credential.value = result.temporary_password
 }
 
@@ -840,6 +990,10 @@ const me = computed(() => useSession().user.value?.id)
 function personName(email: string) {
   return users.data?.find((user) => user.name === email)?.full_name || email
 }
+
+function userEmail(user: string) {
+  return users.data?.find((entry) => entry.name === user)?.email || user
+}
 const itemsText = computed(() => {
   const preview = transferPreview.value
   if (!preview) return ''
@@ -940,7 +1094,7 @@ function userActions(user: User) {
     {
       label: __('Edit storage limit'),
       icon: 'lucide-hard-drive',
-      condition: () => !!storage.data?.cloud,
+      condition: () => !!storage.data?.has_combined_storage,
       onClick: () => {
         storageUsers.value = [user.name]
         storageEditing.value = true
@@ -949,8 +1103,14 @@ function userActions(user: User) {
     {
       label: user.is_admin ? __('Demote to member') : __('Make Admin'),
       icon: 'lucide-shield',
-      condition: () => (user.is_admin || !!user.enabled) && !lastAdmin(user),
+      condition: () => !user.is_guest && (user.is_admin || !!user.enabled) && !lastAdmin(user),
       onClick: () => confirmUserChange(user, 'role'),
+    },
+    {
+      label: user.is_guest ? __('Change to Member') : __('Change to Guest'),
+      icon: 'lucide-user-round-cog',
+      condition: () => user.is_guest || (!user.is_admin && !user.account),
+      onClick: () => confirmGuestChange(user),
     },
     {
       label: user.enabled ? __('Disable user') : __('Reactivate user'),
@@ -960,23 +1120,23 @@ function userActions(user: User) {
       onClick: () => confirmUserChange(user, 'enabled'),
     },
     {
-      label: __('Mail settings'),
-      icon: 'lucide-at-sign',
-      condition: () => !!storage.data?.cloud && !!user.account,
-      route: { name: 'mail-account', params: { accountId: user.name } },
+      label: __('View details'),
+      icon: 'lucide-user-round',
+      condition: () => !!detailsRoute(user),
+      route: detailsRoute(user),
     },
     {
       label: __('Replace temporary password'),
       icon: 'lucide-key-round',
       condition: () =>
-        !!storage.data?.cloud &&
-        !!user.account &&
-        !['Setup failed', 'Deletion failed'].includes(user.setup_status),
+        storage.data?.has_mail_directory
+          ? !!user.account && !['Setup failed', 'Deletion failed'].includes(user.setup_status)
+          : !!storage.data && user.name !== me.value,
       onClick: () =>
         dialog.confirm({
           title: __('Replace temporary password?'),
           message: __(
-            'Existing credentials will be revoked. Mail stays locked until the user changes the new password.',
+            'Existing credentials will be revoked. The user must change the new password before normal access.',
           ),
           confirmLabel: __('Replace password'),
           onConfirm: () => replaceCredential(user.name),
@@ -987,7 +1147,7 @@ function userActions(user: User) {
         user.setup_status === 'Setup failed' ? __('Retry Mail setup') : __('Recreate Mail account'),
       icon: 'lucide-refresh-cw',
       condition: () =>
-        !!storage.data?.cloud &&
+        !!storage.data?.has_mail_directory &&
         !user.enabled &&
         user.setup_status !== 'Deletion failed' &&
         (!user.account || user.setup_status === 'Setup failed'),
@@ -1006,7 +1166,7 @@ function userActions(user: User) {
           : __('Delete Mail account'),
       icon: 'lucide-trash-2',
       condition: () =>
-        !!storage.data?.cloud &&
+        !!storage.data?.has_mail_directory &&
         !user.enabled &&
         (!!user.account || user.setup_status === 'Deletion failed'),
       onClick: () => {
@@ -1028,6 +1188,26 @@ function userActions(user: User) {
 function lastAdmin(user: User) {
   const admins = (users.data ?? []).filter((entry) => entry.is_admin && entry.enabled)
   return user.name === me.value && admins.length === 1 && admins[0].name === user.name
+}
+
+function confirmGuestChange(user: User) {
+  const toGuest = !user.is_guest
+  dialog.confirm({
+    title: toGuest
+      ? __('Change {0} to Guest?', [user.full_name])
+      : __('Change {0} to Member?', [user.full_name]),
+    message: toGuest
+      ? __(
+          'They will see only what is shared with them, at most with Edit access, and cannot share. Their own files are kept.',
+        )
+      : __(
+          'They get company access back, and My files with the default storage limit if they have none.',
+        ),
+    confirmLabel: toGuest ? __('Change to Guest') : __('Change to Member'),
+    onConfirm: async () => {
+      await change.run({ user: user.name, is_guest: toGuest })
+    },
+  })
 }
 
 function confirmUserChange(user: User, kind: 'role' | 'enabled') {

@@ -55,6 +55,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -158,12 +162,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -229,6 +250,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -369,6 +401,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -470,6 +503,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -573,12 +610,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -644,6 +698,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -784,6 +849,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -870,6 +936,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -973,12 +1043,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -1044,6 +1131,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -1184,6 +1282,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -1283,6 +1382,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -1386,12 +1489,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -1457,6 +1577,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -1597,6 +1728,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -1864,6 +1996,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -1967,12 +2103,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -2038,6 +2191,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -2178,6 +2342,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -2252,6 +2417,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -2355,12 +2524,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -2426,6 +2612,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -2566,6 +2763,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -2649,6 +2847,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -2752,12 +2954,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -2823,6 +3042,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -2963,6 +3193,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -3043,6 +3274,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -3146,12 +3381,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -3217,6 +3469,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -3357,6 +3620,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -3441,6 +3705,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -3544,12 +3812,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -3615,6 +3900,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -3755,6 +4051,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -3834,6 +4131,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -3937,12 +4238,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -4008,6 +4326,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -4148,6 +4477,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -4251,12 +4581,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -4407,6 +4754,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -4533,6 +4884,17 @@
                   }
                 ],
                 "title": "Trash Root"
+              },
+              "trashed_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Trashed At"
               },
               "size": {
                 "title": "Size",
@@ -4673,6 +5035,7 @@
               "root",
               "state",
               "trash_root",
+              "trashed_at",
               "size",
               "mime",
               "url",
@@ -4707,12 +5070,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -4828,6 +5208,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -4931,12 +5315,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -5002,6 +5403,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -5142,6 +5554,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -5228,6 +5641,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -5331,12 +5748,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -5402,6 +5836,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -5542,6 +5987,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -6074,6 +6520,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -6177,12 +6627,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -6248,6 +6715,17 @@
               }
             ],
             "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
           },
           "size": {
             "title": "Size",
@@ -6388,6 +6866,7 @@
           "root",
           "state",
           "trash_root",
+          "trashed_at",
           "size",
           "mime",
           "url",
@@ -6408,6 +6887,430 @@
         "DriveConflict",
         "DriveOverQuota",
         "DriveFileTooLarge"
+      ],
+      "entity": {
+        "tag": "DriveNode",
+        "id": "name",
+        "version": "modified"
+      },
+      "nodeParams": [],
+      "stream": false,
+      "bytes": false
+    },
+    {
+      "id": "upload_from_file",
+      "kind": "mutation",
+      "publicName": "uploads.fromFile",
+      "page": null,
+      "envelope": "data",
+      "method": "POST",
+      "path": "uploads/from-file",
+      "pathParams": [],
+      "query": null,
+      "body": {
+        "description": "`POST /uploads/from-file`: a private File the caller uploaded, moved below `parent_node`.",
+        "properties": {
+          "parent_node": {
+            "title": "Parent Node",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parent_node",
+          "file"
+        ],
+        "title": "UploadFromFile",
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "AccessShape": {
+            "properties": {
+              "role": {
+                "title": "Role",
+                "type": "integer"
+              },
+              "via_link": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Via Link"
+              },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
+              "source_node": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Source Node"
+              },
+              "source_principal": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Source Principal"
+              },
+              "can_manage": {
+                "title": "Can Manage",
+                "type": "boolean"
+              }
+            },
+            "title": "AccessShape",
+            "type": "object"
+          },
+          "AudienceShape": {
+            "description": "How widely a node is shared. It names nobody, so any reader may see it.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "public",
+                  "organization",
+                  "link",
+                  "people"
+                ],
+                "title": "Kind",
+                "type": "string"
+              },
+              "people": {
+                "title": "People",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "people"
+            ],
+            "title": "AudienceShape",
+            "type": "object"
+          },
+          "BreadcrumbShape": {
+            "properties": {
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "title": {
+                "title": "Title",
+                "type": "string"
+              },
+              "kind": {
+                "title": "Kind",
+                "type": "string"
+              },
+              "role": {
+                "title": "Role",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name",
+              "title",
+              "kind",
+              "role"
+            ],
+            "title": "BreadcrumbShape",
+            "type": "object"
+          },
+          "Person": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "full_name": {
+                "title": "Full Name",
+                "type": "string"
+              },
+              "user_image": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "full_name",
+              "user_image",
+              "email",
+              "is_guest"
+            ],
+            "title": "Person",
+            "type": "object"
+          },
+          "PreviewShape": {
+            "properties": {
+              "url": {
+                "title": "Url",
+                "type": "string"
+              },
+              "expires": {
+                "title": "Expires",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "url",
+              "expires"
+            ],
+            "title": "PreviewShape",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "parent_node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Node"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "trash_root": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trash Root"
+          },
+          "trashed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashed At"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "mime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "content_doctype": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Doctype"
+          },
+          "content_docname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Docname"
+          },
+          "is_template": {
+            "title": "Is Template",
+            "type": "integer"
+          },
+          "owner": {
+            "$ref": "#/$defs/Person"
+          },
+          "creation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creation"
+          },
+          "modified": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified"
+          },
+          "content_modified": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Modified"
+          },
+          "access": {
+            "$ref": "#/$defs/AccessShape"
+          },
+          "audience": {
+            "$ref": "#/$defs/AudienceShape"
+          },
+          "breadcrumbs": {
+            "items": {
+              "$ref": "#/$defs/BreadcrumbShape"
+            },
+            "title": "Breadcrumbs",
+            "type": "array"
+          },
+          "contents_size": {
+            "title": "Contents Size",
+            "type": "integer"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PreviewShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "favourite": {
+            "title": "Favourite",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "kind",
+          "parent_node",
+          "root",
+          "state",
+          "trash_root",
+          "trashed_at",
+          "size",
+          "mime",
+          "url",
+          "content_doctype",
+          "content_docname",
+          "is_template",
+          "owner",
+          "creation",
+          "modified",
+          "content_modified"
+        ],
+        "title": "NodeShape",
+        "type": "object"
+      },
+      "errors": [
+        "DriveNotFound",
+        "DriveForbidden",
+        "DriveConflict",
+        "DriveOverQuota"
       ],
       "entity": {
         "tag": "DriveNode",
@@ -6514,6 +7417,16 @@
                 ],
                 "title": "Client"
               },
+              "agent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AgentShape"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "detail": {
                 "additionalProperties": true,
                 "title": "Detail",
@@ -6528,9 +7441,36 @@
               "at",
               "via_link",
               "client",
+              "agent",
               "detail"
             ],
             "title": "ActivityShape",
+            "type": "object"
+          },
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
             "type": "object"
           }
         },
@@ -6934,14 +7874,86 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
+            "type": "object"
+          },
+          "PrincipalAccessShape": {
+            "description": "The role one listed principal really holds on the node, and the grant that gives it.",
+            "properties": {
+              "principal": {
+                "title": "Principal",
+                "type": "string"
+              },
+              "role": {
+                "title": "Role",
+                "type": "integer"
+              },
+              "source_principal": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Source Principal"
+              },
+              "source_node": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Source Node"
+              },
+              "source_title": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Source Title"
+              }
+            },
+            "required": [
+              "principal",
+              "role",
+              "source_principal",
+              "source_node",
+              "source_title"
+            ],
+            "title": "PrincipalAccessShape",
             "type": "object"
           },
           "RedactedGrantShape": {
@@ -7011,6 +8023,13 @@
               "$ref": "#/$defs/InheritedGrantShape"
             },
             "title": "Inherited",
+            "type": "array"
+          },
+          "access": {
+            "items": {
+              "$ref": "#/$defs/PrincipalAccessShape"
+            },
+            "title": "Access",
             "type": "array"
           },
           "explain": {
@@ -7116,12 +8135,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -7323,12 +8359,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -7483,12 +8536,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -7736,6 +8806,10 @@
                 ],
                 "title": "Via Link"
               },
+              "own_role": {
+                "title": "Own Role",
+                "type": "integer"
+              },
               "source_node": {
                 "anyOf": [
                   {
@@ -7898,6 +8972,17 @@
                 ],
                 "title": "Trash Root"
               },
+              "trashed_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Trashed At"
+              },
               "size": {
                 "title": "Size",
                 "type": "integer"
@@ -8037,6 +9122,7 @@
               "root",
               "state",
               "trash_root",
+              "trashed_at",
               "size",
               "mime",
               "url",
@@ -8071,12 +9157,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -8179,6 +9282,32 @@
       "body": null,
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "Person": {
             "properties": {
               "id": {
@@ -8199,12 +9328,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -8246,6 +9392,16 @@
                 "title": "Actor",
                 "type": "string"
               },
+              "agent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AgentShape"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "person": {
                 "$ref": "#/$defs/Person"
               },
@@ -8284,6 +9440,7 @@
               "label",
               "pinned",
               "actor",
+              "agent",
               "person",
               "deleted_author",
               "size",
@@ -8366,6 +9523,32 @@
       },
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "Person": {
             "properties": {
               "id": {
@@ -8386,12 +9569,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -8433,6 +9633,16 @@
             "title": "Actor",
             "type": "string"
           },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AgentShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "person": {
             "$ref": "#/$defs/Person"
           },
@@ -8471,6 +9681,7 @@
           "label",
           "pinned",
           "actor",
+          "agent",
           "person",
           "deleted_author",
           "size",
@@ -8523,6 +9734,32 @@
       },
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "Person": {
             "properties": {
               "id": {
@@ -8543,12 +9780,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -8590,6 +9844,16 @@
             "title": "Actor",
             "type": "string"
           },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AgentShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "person": {
             "$ref": "#/$defs/Person"
           },
@@ -8628,6 +9892,7 @@
           "label",
           "pinned",
           "actor",
+          "agent",
           "person",
           "deleted_author",
           "size",
@@ -8742,6 +10007,32 @@
       },
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "Person": {
             "properties": {
               "id": {
@@ -8762,12 +10053,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -8809,6 +10117,16 @@
                 "title": "Actor",
                 "type": "string"
               },
+              "agent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AgentShape"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "person": {
                 "$ref": "#/$defs/Person"
               },
@@ -8847,6 +10165,7 @@
               "label",
               "pinned",
               "actor",
+              "agent",
               "person",
               "deleted_author",
               "size",
@@ -8903,6 +10222,32 @@
       "body": null,
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "CommentShape": {
             "properties": {
               "name": {
@@ -8935,6 +10280,16 @@
                   }
                 ],
                 "title": "Author Name"
+              },
+              "agent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AgentShape"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "person": {
                 "$ref": "#/$defs/Person"
@@ -8976,6 +10331,7 @@
               "content",
               "author",
               "author_name",
+              "agent",
               "mentions",
               "creation",
               "modified"
@@ -9003,12 +10359,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -9155,6 +10528,32 @@
       },
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "CommentShape": {
             "properties": {
               "name": {
@@ -9187,6 +10586,16 @@
                   }
                 ],
                 "title": "Author Name"
+              },
+              "agent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AgentShape"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "person": {
                 "$ref": "#/$defs/Person"
@@ -9228,6 +10637,7 @@
               "content",
               "author",
               "author_name",
+              "agent",
               "mentions",
               "creation",
               "modified"
@@ -9255,12 +10665,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -9382,6 +10809,32 @@
       },
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "CommentShape": {
             "properties": {
               "name": {
@@ -9414,6 +10867,16 @@
                   }
                 ],
                 "title": "Author Name"
+              },
+              "agent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AgentShape"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "person": {
                 "$ref": "#/$defs/Person"
@@ -9455,6 +10918,7 @@
               "content",
               "author",
               "author_name",
+              "agent",
               "mentions",
               "creation",
               "modified"
@@ -9482,12 +10946,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -9621,6 +11102,32 @@
       },
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "CommentShape": {
             "properties": {
               "name": {
@@ -9653,6 +11160,16 @@
                   }
                 ],
                 "title": "Author Name"
+              },
+              "agent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AgentShape"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "person": {
                 "$ref": "#/$defs/Person"
@@ -9694,6 +11211,7 @@
               "content",
               "author",
               "author_name",
+              "agent",
               "mentions",
               "creation",
               "modified"
@@ -9721,12 +11239,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -9848,6 +11383,32 @@
       },
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "Person": {
             "properties": {
               "id": {
@@ -9868,12 +11429,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -9910,6 +11488,16 @@
               }
             ],
             "title": "Author Name"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AgentShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "person": {
             "$ref": "#/$defs/Person"
@@ -9951,6 +11539,7 @@
           "content",
           "author",
           "author_name",
+          "agent",
           "mentions",
           "creation",
           "modified"
@@ -9995,6 +11584,32 @@
       },
       "output": {
         "$defs": {
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
+            "type": "object"
+          },
           "Person": {
             "properties": {
               "id": {
@@ -10015,12 +11630,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -10057,6 +11689,16 @@
               }
             ],
             "title": "Author Name"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AgentShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "person": {
             "$ref": "#/$defs/Person"
@@ -10098,6 +11740,7 @@
           "content",
           "author",
           "author_name",
+          "agent",
           "mentions",
           "creation",
           "modified"
@@ -10250,6 +11893,16 @@
                 ],
                 "title": "Client"
               },
+              "agent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AgentShape"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "detail": {
                 "additionalProperties": true,
                 "title": "Detail",
@@ -10264,9 +11917,36 @@
               "at",
               "via_link",
               "client",
+              "agent",
               "detail"
             ],
             "title": "ActivityShape",
+            "type": "object"
+          },
+          "AgentShape": {
+            "description": "The agent that made a change for its person: the path it came by and its name, when it gave one.",
+            "properties": {
+              "via": {
+                "title": "Via",
+                "type": "string"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              }
+            },
+            "required": [
+              "via",
+              "name"
+            ],
+            "title": "AgentShape",
             "type": "object"
           },
           "DownloadNotificationShape": {
@@ -10417,12 +12097,44 @@
                   }
                 ],
                 "title": "Url"
+              },
+              "names": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Names",
+                "type": "array"
+              },
+              "actor": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Person"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "app": {
+                "anyOf": [
+                  {
+                    "const": "calendar",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "App"
               }
             },
             "required": [
               "subject",
               "detail",
-              "url"
+              "url",
+              "names",
+              "actor",
+              "app"
             ],
             "title": "InboxMessage",
             "type": "object"
@@ -10553,12 +12265,29 @@
                   }
                 ],
                 "title": "User Image"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Email"
+              },
+              "is_guest": {
+                "title": "Is Guest",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "full_name",
-              "user_image"
+              "user_image",
+              "email",
+              "is_guest"
             ],
             "title": "Person",
             "type": "object"
@@ -11013,7 +12742,14 @@
         },
         "properties": {
           "personal": {
-            "$ref": "#/$defs/RootLocation"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RootLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "organization": {
             "anyOf": [

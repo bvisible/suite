@@ -44,7 +44,7 @@ const navigation = [
   { to: '/admin/storage', label: __('Storage'), icon: 'lucide-hard-drive' },
 ]
 const groups = computed(() => [
-  ...(storage.data?.cloud
+  ...(storage.data?.has_mail_directory
     ? [
         {
           label: __('Mail'),
@@ -60,7 +60,11 @@ const groups = computed(() => [
     : []),
   {
     label: __('Settings'),
-    items: [{ to: '/admin/settings', label: __('General'), icon: 'lucide-settings' }],
+    items: [
+      //// Neoffice — no « Security » page: it makes Suite's second factor compulsory, and nobody can set one up on this
+      //// site (refuse_suites_own_sign_in, suite/suite_core/neoffice.py, where the condition of removal is written).
+      { to: '/admin/settings', label: __('General'), icon: 'lucide-settings' },
+    ],
   },
 ])
 </script>

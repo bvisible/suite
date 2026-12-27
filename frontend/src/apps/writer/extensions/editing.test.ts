@@ -1,4 +1,5 @@
 import { Editor } from '@tiptap/core'
+import type { Node } from '@tiptap/pm/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { writerEditorExtensions } from '../editor-extensions'
@@ -32,6 +33,8 @@ function writerEditor(content: string) {
 
 const blocks = (editor: Editor) =>
   editor.getJSON().content?.map((block) => `${block.type}:${textOf(block)}`)
+
+const filledBlocks = (editor: Editor) => blocks(editor)?.filter((block) => block !== 'paragraph:')
 
 const textOf = (node: { text?: string; content?: object[] }): string =>
   node.text ?? (node.content ?? []).map(textOf).join('')
@@ -168,7 +171,7 @@ describe('pasting', () => {
       new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true }),
     )
     paste(editor, { 'text/plain': text })
-    expect(blocks(editor)?.slice(0, 2)).toEqual(['bulletList:item', 'orderedList:step'])
+    expect(filledBlocks(editor)).toEqual(['bulletList:item', 'orderedList:step'])
   })
 
   it('does not paste as it is after a Mod-Shift-v that pasted nothing', () => {
@@ -181,7 +184,54 @@ describe('pasting', () => {
 
     paste(editor, { 'text/plain': '- item\n1. step' })
 
-    expect(blocks(editor)?.slice(0, 2)).toEqual(['bulletList:item', 'orderedList:step'])
+    expect(filledBlocks(editor)).toEqual(['bulletList:item', 'orderedList:step'])
+  })
+})
+
+describe('adjacent lists', () => {
+  it('keeps pasted lists apart while typing elsewhere and after reopening', () => {
+    const editor = writerEditor('<p></p>')
+    editor.commands.setTextSelection(1)
+    const pasted = [
+      'Intro',
+      '1. Open\n2. Read',
+      '<!-- -->',
+      '1. Close\n2. Send',
+      '- Milk\n- Bread',
+      '* Screws\n* Nails',
+    ]
+    paste(editor, { 'text/plain': pasted.join('\n\n') })
+    editor.commands.insertContentAt(1, 'My ')
+
+    const separate = [
+      'paragraph:My Intro',
+      'orderedList:OpenRead',
+      'orderedList:CloseSend',
+      'bulletList:MilkBread',
+      'bulletList:ScrewsNails',
+      'paragraph:',
+    ]
+    expect(blocks(editor)).toEqual(separate)
+
+    const saved = editor.getHTML()
+    editor.destroy()
+    expect(blocks(writerEditor(saved))).toEqual(separate)
+  })
+
+  it('merges two lists when the text between them is deleted, and one undo brings it back', () => {
+    const list = (item: string) => `<ol><li><p>${item}</p></li></ol>`
+    const editor = writerEditor(`${list('one')}<p>gap</p>${list('two')}<p>end</p>`)
+    const gap = editor.state.doc.child(0).nodeSize
+    editor.commands.deleteRange({ from: gap, to: gap + editor.state.doc.child(1).nodeSize })
+    expect(blocks(editor)).toEqual(['orderedList:onetwo', 'paragraph:end'])
+
+    editor.commands.undo()
+    expect(blocks(editor)).toEqual([
+      'orderedList:one',
+      'paragraph:gap',
+      'orderedList:two',
+      'paragraph:end',
+    ])
   })
 })
 
@@ -256,5 +306,78 @@ describe('link and highlight look', () => {
     expect(editor.isActive('namedHighlight')).toBe(true)
     highlight()
     expect(editor.isActive('namedHighlight')).toBe(false)
+  })
+})
+
+function describeLine(block: Node) {
+  return `${block.type.name}:${block.textContent}`
+}
+
+function lines(editor: Editor) {
+  return editor.state.doc.children.flatMap((node) => {
+    if (node.type.name !== 'tab') return describeLine(node)
+
+    return [`tab ${node.attrs.id}`, ...node.children.map(describeLine)]
+  })
+}
+
+describe('the end of a tab', () => {
+  const nextTab = '<div data-tab-id="b"><p>bee</p></div>'
+  const embedCode = {
+    'text/plain': '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>',
+  }
+
+  it('types below an embed pasted on the last line, not in the next tab', () => {
+    const editor = writerEditor(`<div data-tab-id="a"><p>x</p></div>${nextTab}`)
+    editor.commands.setTextSelection(3)
+    paste(editor, embedCode)
+    editor.commands.insertContent('T')
+
+    expect(lines(editor)).toEqual([
+      'tab a',
+      'paragraph:x',
+      'iframe:',
+      'paragraph:T',
+      'tab b',
+      'paragraph:bee',
+    ])
+  })
+
+  it('types below an embed and a divider that end the first tab, and keeps the next tab', () => {
+    const editor = writerEditor(`<p>x</p>${nextTab}`)
+    editor.commands.setTextSelection(2)
+    paste(editor, embedCode)
+    editor.commands.insertContent('T')
+    editor.commands.setHorizontalRule()
+    editor.commands.insertContent('U')
+
+    expect(lines(editor)).toEqual([
+      'paragraph:x',
+      'iframe:',
+      'paragraph:T',
+      'horizontalRule:',
+      'paragraph:U',
+      'tab b',
+      'paragraph:bee',
+    ])
+  })
+
+  it('keeps a line below a video when Backspace removes the last one', () => {
+    const video = '<video src="/files/clip.mp4"></video><p></p>'
+    const editor = writerEditor(`${video}<div data-tab-id="a">${video}</div>${nextTab}`)
+    for (const lastLine of [6, 2]) {
+      editor.commands.setTextSelection(lastLine)
+      press(editor, 'Backspace')
+    }
+
+    expect(lines(editor)).toEqual([
+      'video:',
+      'paragraph:',
+      'tab a',
+      'video:',
+      'paragraph:',
+      'tab b',
+      'paragraph:bee',
+    ])
   })
 })

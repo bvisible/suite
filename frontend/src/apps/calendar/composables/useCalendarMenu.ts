@@ -40,7 +40,7 @@ export const useCalendarMenu = (look: CalendarLook, folded: Ref<string[]>) => {
   const dates = useNeofficeDates()
 
   const groups = computed<CalendarGroup[]>(() => {
-    const { own, shared } = calendarsByOwner(
+    const { own, shared, frappe } = calendarsByOwner(
       (store.calendars.data ?? []).filter((calendar) => !isErpCalendar(calendar)),
       store.accountId,
     )
@@ -48,7 +48,7 @@ export const useCalendarMenu = (look: CalendarLook, folded: Ref<string[]>) => {
       key: 'mine',
       label: __('My calendars'),
       count: '',
-      calendars: [...own, ...shared],
+      calendars: [...own, ...shared, ...frappe],
     }
     if (!dates.listed.value.length) return [mine]
     return [

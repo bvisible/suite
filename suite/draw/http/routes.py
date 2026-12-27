@@ -1,33 +1,27 @@
-"""Typed scene reads and writes. Creation and titles belong to Drive."""
+"""Typed reads of an old scene. Creation and titles belong to Drive; edits go through the content layer."""
 
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
-from typing import TypedDict
-
 import frappe
+from frappe.rate_limiter import rate_limit
 
 from suite import draw
 from suite.composition.http import Route
 
-
-class SaveDrawing(TypedDict):
-    content: str
-    base_modified: str
+READS_A_MINUTE = 300
+read_limit = rate_limit(limit=READS_A_MINUTE, seconds=60, ip_based=True, user_based=True)
 
 
-@frappe.whitelist(methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@read_limit
 def document(node: str) -> draw.DrawingBody:
     return draw.get_drawing(node)
 
 
-@frappe.whitelist(methods=["PUT"])
-def save_document(node: str, content: str, base_modified: str) -> draw.DrawingBody:
-    return draw.save_drawing(node, content, base_modified)
-
-
 @frappe.whitelist(allow_guest=True, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+@read_limit
 def unknown(**kwargs):
     raise draw.DrawingNotFound("Not found")
 
@@ -41,15 +35,6 @@ ROUTES = (
         kind="query",
         public_name="documents.get",
         errors=(draw.DrawingNotFound, frappe.PermissionError),
-    ),
-    Route(
-        "PUT",
-        "documents/{node}",
-        "save_document",
-        body=SaveDrawing,
-        output=draw.DrawingBody,
-        kind="mutation",
-        public_name="documents.save",
-        errors=(draw.DrawingNotFound, draw.DrawingConflict, frappe.PermissionError, frappe.ValidationError),
+        allow_guest=True,
     ),
 )

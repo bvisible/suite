@@ -3,9 +3,14 @@
     <TabButtons
       v-if="rootOptions.length > 1"
       :key="tabsKey"
-      v-model="rootKind"
+      :model-value="rootKind"
       :options="rootOptions"
       fluid
+      @update:model-value="
+        (value) => {
+          if (value === 'personal' || value === 'organization') rootKind = value
+        }
+      "
     />
     <div class="overflow-hidden rounded-6 border border-outline-gray-1">
       <div
@@ -26,7 +31,7 @@
           icon="lucide-folder-plus"
           :tooltip="__('New folder')"
           :aria-label="__('New folder')"
-          :disabled="newFolderTitle !== null"
+          :disabled="newFolderTitle !== null || noRoot"
           @click="startNewFolder"
         />
       </div>
@@ -34,7 +39,7 @@
         ref="listElement"
         tabindex="-1"
         class="h-72 overflow-y-auto overscroll-contain p-1.5 focus-visible:outline-none"
-        :aria-busy="rows.status === 'pending'"
+        :aria-busy="rows.status === 'pending' && !noRoot"
       >
         <form
           v-if="newFolderTitle !== null"
@@ -57,7 +62,13 @@
           class="px-2 pb-1.5"
           :message="createFolderMutation.error.message"
         />
-        <div v-if="rows.status === 'pending'" aria-hidden="true">
+        <p
+          v-if="noRoot"
+          class="flex h-full items-center justify-center px-4 text-center text-p-sm text-ink-gray-5"
+        >
+          {{ __('You have no folders to choose from') }}
+        </p>
+        <div v-else-if="rows.status === 'pending'" aria-hidden="true">
           <div
             v-for="width in SKELETON_WIDTHS"
             :key="width"
@@ -73,13 +84,13 @@
           :retry="() => rows.refetch()"
         />
         <p
-          v-else-if="!rows.rows.length && newFolderTitle === null"
+          v-else-if="!visibleRows.length && !rows.hasNext && newFolderTitle === null"
           class="flex h-full items-center justify-center px-4 text-center text-p-sm text-ink-gray-5"
         >
           {{ emptyLabel }}
         </p>
         <ul v-else :aria-label="listLabel(location?.label ?? __('this folder'))">
-          <li v-for="node in rows.rows" :key="node.name">
+          <li v-for="node in visibleRows" :key="node.name">
             <slot name="row" :node :open-folder="openFolder" />
           </li>
         </ul>
@@ -107,6 +118,7 @@ import { translate as __ } from '@/platform/translation'
 import { nodeIcon, nodeIconTint } from '../internal/icons'
 import { locationLabel, locationTitle } from '../internal/locations'
 import { useOpenedKey } from '../internal/openedKey'
+import { fetchHiddenPages } from './hiddenPages'
 import { SKELETON_BAR } from './listSkeleton'
 
 export interface BrowserLocation {
@@ -123,6 +135,7 @@ const props = withDefaults(
     startRoot?: 'personal' | 'organization' | null
     startFolder?: string | null
     type?: string
+    doctypes?: readonly string[]
     canOpen?: (folder: string) => boolean
     emptyLabel: string
     listLabel: (folder: string) => string
@@ -146,35 +159,31 @@ const tabsKey = useOpenedKey(listElement)
 const discovered = useQuery(api.drive.roots.list, {})
 const rootKind = ref<'personal' | 'organization'>('personal')
 const trail = ref<Array<{ node: string; title: string; access?: DriveAccess }>>([])
-const rootOptions = computed(() =>
-  [
-    { value: 'personal', label: __('My files') },
-    ...(discovered.data?.organization
-      ? [{ value: 'organization', label: locationLabel('organization') }]
-      : []),
-  ].filter(
-    (option) =>
-      !props.root ||
-      discovered.data?.[option.value === 'organization' ? 'organization' : 'personal']?.node ===
-        props.root,
-  ),
-)
+const rootOptions = computed(() => {
+  const roots = discovered.data
+  const options: Array<{ value: 'personal' | 'organization'; label: string }> = []
+  if (roots?.personal) options.push({ value: 'personal', label: __('My files') })
+  if (roots?.organization)
+    options.push({ value: 'organization', label: locationLabel('organization') })
+  return options.filter((option) => !props.root || roots?.[option.value]?.node === props.root)
+})
 watch(
   rootOptions,
   (options) => {
-    const only = options.length === 1 ? options[0]!.value : null
-    if (only === 'personal' || only === 'organization') rootKind.value = only
+    if (options.length === 1) rootKind.value = options[0]!.value
   },
   { immediate: true },
 )
 watch(
   [() => props.active, () => props.startRoot],
   () => {
-    if (props.active && !props.root) rootKind.value = props.startRoot ?? 'personal'
+    if (props.active && !props.root)
+      rootKind.value = props.startRoot ?? rootOptions.value[0]?.value ?? 'personal'
   },
   { immediate: true },
 )
 const selectedRoot = computed(() => discovered.data?.[rootKind.value] ?? null)
+const noRoot = computed(() => !!discovered.data && !rootOptions.value.length)
 
 const start = useQuery(api.drive.nodes.get, () =>
   props.active && props.startFolder
@@ -237,6 +246,23 @@ const rows = useInfiniteQuery(api.drive.nodes.children, () =>
         ascending: true,
       }
     : false,
+)
+const visibleRows = computed(() =>
+  props.doctypes
+    ? rows.rows.filter(
+        (node) =>
+          node.kind === 'folder' ||
+          (node.kind === 'document' &&
+            !!node.content_doctype &&
+            props.doctypes?.includes(node.content_doctype)),
+      )
+    : rows.rows,
+)
+fetchHiddenPages(
+  () => props.active && !!props.doctypes && !!location.value,
+  () => visibleRows.value.length,
+  rows,
+  () => [props.active, props.doctypes, location.value?.node],
 )
 
 const newFolderTitle = ref<string | null>(null)

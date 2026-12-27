@@ -20,6 +20,7 @@ describe('useScreenShareTiles', () => {
         displayScreenShares: fromPartial(displayScreenShares),
         pinTile,
         unpinTile,
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         resetGridLayout: vi.fn(),
       },
       getParticipantName: () => 'Alice',
@@ -50,6 +51,7 @@ describe('useScreenShareTiles', () => {
         displayScreenShares: fromPartial(displayScreenShares),
         pinTile: vi.fn(),
         unpinTile: vi.fn(),
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         resetGridLayout: vi.fn(),
       },
       getParticipantName: (id) => (id === 'user-2' ? 'Leo Park' : 'Maya Chen'),

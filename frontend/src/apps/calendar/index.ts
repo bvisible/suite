@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 
 import { api, useQuery } from '@/api'
 import CalendarIcon from '@/apps/calendar/AreaIcon.vue'
+import { calendarPaletteSearch } from '@/apps/calendar/paletteSearch'
 import { showEventReminder, type EventReminder } from '@/apps/calendar/reminders'
 import type { CreatedEvent, NewEventDraft } from '@/apps/calendar/utils/newEventDraft'
 import type { AreaDefinition } from '@/platform/contracts'
@@ -15,6 +16,7 @@ import { translate as __ } from '@/platform/translation'
 export { default as ParticipantSelector } from './components/ParticipantSelector.vue'
 export { userStore as useCalendarUserStore } from './stores/user'
 export { default as calendarDayjs } from './utils/dayjs'
+export { eventRoute } from './utils/eventTime'
 export {
   adjustScheduleEndTime,
   adjustScheduleStartTime,
@@ -34,6 +36,7 @@ export const calendarArea: AreaDefinition = {
   label: () => __('Calendar'),
   icon: CalendarIcon,
   to: '/calendar',
+  skeleton: { sidebarTitle: () => __('Calendar'), pane: 'calendar' },
   //// Neoffice — `calendar`, not `jmap`: a desk user without a mailbox has the calendar kept in Neoffice
   //// (suite/calendar/local.py), and the route guard (router.ts) gives it to them; gating on `jmap` hid the area from
   //// them and showed « Calendar is unavailable » (maintenance#1387).
@@ -46,6 +49,7 @@ export const calendarArea: AreaDefinition = {
     () => import('@/apps/calendar/components/mobile/CalendarTabBar.vue'),
   ),
   loadRoutes: () => import('@/apps/calendar/routes'),
+  paletteSearch: calendarPaletteSearch,
 }
 
 export function useNewEventDialog(): (draft: NewEventDraft) => Promise<CreatedEvent | undefined> {
@@ -80,6 +84,8 @@ export interface EventReminderOptions {
   connection?: Pick<Realtime, 'subscribe'>
 }
 
+const EVENT_REMINDER_DUPLICATE_WINDOW_MS = 15_000
+
 export function installEventReminders({
   open,
   session = useSession(),
@@ -91,11 +97,18 @@ export function installEventReminders({
       session.status.value === 'authenticated' && hasCapabilities(calendarArea.requires, session),
     (hasCalendar) => {
       stopListening?.()
+      const recentReminders = new Map<string, number>()
       stopListening = hasCalendar
-        ? connection.subscribe<EventReminder>(
-            'calendar_alert',
-            (reminder) => void showEventReminder(reminder, open),
-          )
+        ? connection.subscribe<EventReminder>('calendar_alert', (reminder) => {
+            const now = Date.now()
+            for (const [key, expiresAt] of recentReminders) {
+              if (expiresAt <= now) recentReminders.delete(key)
+            }
+            const key = JSON.stringify([reminder.path, reminder.title, reminder.body])
+            if (recentReminders.has(key)) return
+            recentReminders.set(key, now + EVENT_REMINDER_DUPLICATE_WINDOW_MS)
+            void showEventReminder(reminder, open)
+          })
         : undefined
     },
     { immediate: true },
@@ -107,3 +120,7 @@ export function installEventReminders({
 }
 
 export { calendarSettings } from '@/apps/calendar/settings'
+
+export const loadBookingPage = () => import('@/apps/calendar/booking/pages/BookingPage.vue')
+export const loadBookingManagePage = () =>
+  import('@/apps/calendar/booking/pages/BookingManagePage.vue')

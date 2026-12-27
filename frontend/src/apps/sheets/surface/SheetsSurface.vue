@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
 import { dialog, toast } from 'frappe-ui'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import {
   DriveDocumentHeader,
@@ -14,12 +14,16 @@ import {
   type DocumentSession,
   type DocumentVersion,
 } from '@/apps/drive'
-import type { ChangedCell } from '@/apps/sheets/collab/changes'
 import SheetEditor from '@/apps/sheets/components/SheetEditor/index.vue'
+import SheetNotice from '@/apps/sheets/components/SheetEditor/SheetNotice.vue'
+import { usePhone } from '@/apps/sheets/components/SheetEditor/usePhone'
+import { useHideShellPhoneNav } from '@/platform/phone-chrome'
 import { useHideRail } from '@/platform/rail'
 import { useSession } from '@/platform/session'
+import { openAreaShortcuts } from '@/platform/shortcuts'
 import { translate as __ } from '@/platform/translation'
 
+import type { ChangedCell } from '../sync/editor/sheetSync'
 import { createSheetAccess } from './access'
 import { cellCommentAnchors } from './commentPlaces'
 import { useDocumentLeaveGuard, type DocumentSaveState } from './navigation'
@@ -50,17 +54,25 @@ interface SheetEditorHandle {
   closeNotes(): void
   readonly hasLoadError: boolean
   readonly isCollab: boolean
-  restoreVersion(seq: string, bytes: Uint8Array): Promise<string>
+  restoreVersion(seq: string, bytes: () => Promise<Uint8Array>): Promise<string>
   loseAccess(lost: 'lost_edit' | 'lost_read'): Promise<void>
   regainAccess(mayEdit: () => boolean): Promise<void>
   whenLoaded(): Promise<void>
-  docState(): Uint8Array | null
+  docState(): Promise<Uint8Array | null>
   showChanges(cells: readonly ChangedCell[] | null): void
   exportXLSX(): Promise<void>
 }
 const props = defineProps<{
   session: DocumentSession
+  focused?: boolean
+  follow?: string | null
 }>()
+const emit = defineEmits<{ 'update:follow': [user: string | null] }>()
+const router = useRouter()
+
+function goHome() {
+  void router.push({ name: 'home' })
+}
 const editor = ref<SheetEditorHandle | null>(null)
 const panel = ref<DocumentPanel | null>(null)
 const bodyRevision = ref(0)
@@ -97,10 +109,10 @@ const preview = shallowRef<VersionPreview | null>(null)
 const previewStep = ref<number | null>(null)
 const picked = shallowRef<DocumentVersion | null>(null)
 let liveState: Uint8Array | null = null
+let liveIsCollab = false
 let previewPick = 0
 let pickLoad: Promise<void> = Promise.resolve()
 const sidePanel = useTemplateRef('sidePanel')
-const { width: menusWidth } = useElementSize(useTemplateRef('menusBox'))
 const panelDock = shallowRef<HTMLElement>()
 let scrolled: { list: Element; top: number } | null = null
 const account = useSession()
@@ -110,10 +122,15 @@ const canCopy = computed(
 const editorKey = computed(() =>
   preview.value ? `version-${preview.value.version.seq}` : `sheet-${bodyRevision.value}`,
 )
+const phone = usePhone()
+const mayEditHere = computed(() => access.writable.value && !phone.value)
 const editorWritable = computed(
-  () => access.writable.value && !restoring.value && preview.value === null,
+  () => mayEditHere.value && !restoring.value && preview.value === null,
 )
-useHideRail(() => access.readable.value && !editor.value?.hasLoadError)
+useHideRail(() => !props.focused && access.readable.value && !editor.value?.hasLoadError)
+useHideShellPhoneNav(
+  () => !props.focused && access.readable.value && !editor.value?.hasLoadError && !phone.value,
+)
 const cursor = computed<CellAnchor | null>(() =>
   editor.value
     ? {
@@ -156,6 +173,20 @@ function commentOnCell() {
 
 const header = useTemplateRef<{ focusTitle(): void }>('header')
 const documentActions = useDriveDocumentActions(props.session)
+const versionHistory = computed(() =>
+  props.session.panels.value.includes('versions')
+    ? [
+        {
+          label: __('Version history'),
+          icon: 'lucide-history',
+          onClick: () => showPanel('versions'),
+        },
+      ]
+    : [],
+)
+function openVersions() {
+  if (props.session.panels.value.includes('versions')) showPanel('versions')
+}
 const fileActions = computed(() => ({
   copy: documentActions.value.file,
   document: [
@@ -163,18 +194,13 @@ const fileActions = computed(() => ({
       ? [{ label: __('Rename'), icon: 'lucide-pencil', onClick: () => header.value?.focusTitle() }]
       : []),
     ...starAction(props.session),
-    ...(props.session.panels.value.includes('versions')
-      ? [
-          {
-            label: __('Version history'),
-            icon: 'lucide-history',
-            onClick: () => showPanel('versions'),
-          },
-        ]
-      : []),
+    ...versionHistory.value,
   ],
   remove: documentActions.value.remove,
 }))
+const menuSettings = [
+  { label: __('Keyboard shortcuts'), icon: 'lucide-keyboard', onClick: () => openAreaShortcuts() },
+]
 const menuPanels = computed(() => props.session.panels.value.filter((name) => name === 'comments'))
 
 const openComments = computed(() =>
@@ -224,7 +250,8 @@ async function loadPick(version: DocumentVersion, pick: number) {
   try {
     if (!preview.value) {
       await flushEdits()
-      liveState = editor.value?.docState() ?? null
+      liveIsCollab = editor.value?.isCollab === true
+      liveState = (await editor.value?.docState()) ?? null
     }
     const bytes = await fetchVersion(props.session, version.seq)
     const read = await readPreview(version, bytes, liveState)
@@ -295,10 +322,8 @@ function makeCopy(version: DocumentVersion) {
     ],
     confirmLabel: __('Make a copy'),
     onConfirm: async ({ values }) => {
-      const shown = preview.value?.version.seq === version.seq ? preview.value.bytes : null
-      const bytes = shown ?? (await fetchVersion(props.session, version.seq))
       const title = String(values.title ?? '').trim()
-      const copy = await copyFromVersion(props.session, folder.name, bytes, title)
+      const copy = await copyFromVersion(props.session, folder.name, title, version.seq)
       toast.success(__('Copy made'), {
         action: {
           label: __('Open'),
@@ -321,14 +346,28 @@ async function flushEdits() {
   }
 }
 async function restoreVersion(seq: string) {
+  const isLive = preview.value ? liveIsCollab : editor.value?.isCollab === true
+  if (isLive && globalThis.navigator?.onLine === false)
+    throw new Error(
+      __("You're offline, so the version was not restored. Try again when you're back online."),
+    )
   await leavePreview()
   await flushEdits()
+  if (isLive && !editor.value?.isCollab)
+    throw new Error(
+      __(
+        'The spreadsheet is not connected yet, so the version was not restored. Try again in a moment.',
+      ),
+    )
   restoring.value = true
   try {
     if (editor.value?.isCollab) {
-      const response = await props.session.credentials.fetch(props.session.versions.contentUrl(seq))
-      if (!response.ok) throw new Error(__('The version could not be read.'))
-      await editor.value.restoreVersion(seq, new Uint8Array(await response.arrayBuffer()))
+      await editor.value.restoreVersion(seq, async () => {
+        const url = props.session.versions.contentUrl(seq)
+        const response = await props.session.credentials.fetch(url)
+        if (!response.ok) throw new Error(__('The version could not be read.'))
+        return new Uint8Array(await response.arrayBuffer())
+      })
       return
     }
     await props.session.versions.restore(seq)
@@ -372,15 +411,18 @@ async function downloadChanges() {
     toast.error(__('Could not download your changes'))
   }
 }
-useDocumentLeaveGuard({
-  state: () => editor.value?.saveState ?? 'clean',
-  flush: async () => {
-    await editor.value?.flushSave()
+useDocumentLeaveGuard(
+  {
+    state: () => editor.value?.saveState ?? 'clean',
+    flush: async () => {
+      await editor.value?.flushSave()
+    },
+    retainRecovery: async () => {
+      await retainRecovery()
+    },
   },
-  retainRecovery: async () => {
-    await retainRecovery()
-  },
-})
+  props.focused,
+)
 </script>
 
 <template>
@@ -405,17 +447,23 @@ useDocumentLeaveGuard({
         :collab-session="preview ? undefined : session"
         :version="preview?.bytes"
         :open-comments="openComments"
-        :file-actions="fileActions"
+        :file-actions="focused ? undefined : fileActions"
+        :follow-user="follow ?? undefined"
+        :focused="focused"
+        @unfollow="emit('update:follow', null)"
+        @close="goHome"
         @reopen="bodyRevision += 1"
         @notes-opened="panel = null"
+        @open-versions="openVersions"
       >
-        <template
-          #header="{ viewOnly, status: EditorStatus, menus: EditorMenus, actions: EditorActions }"
-        >
+        <template #header="{ viewOnly, phoneMenu, status: EditorStatus, actions: EditorActions }">
+          <div v-if="focused" class="hidden">
+            <component :is="EditorActions" />
+          </div>
           <DriveDocumentHeader
+            v-else
             ref="header"
             class="sheets-header"
-            :style="{ '--sn-menus-w': `${menusWidth}px` }"
             :session="session"
             title-label="Spreadsheet title"
             :save-state="editor?.saveState ?? null"
@@ -425,9 +473,6 @@ useDocumentLeaveGuard({
           >
             <template #status>
               <component :is="EditorStatus" />
-              <div ref="menusBox" class="sheets-menus">
-                <component :is="EditorMenus" />
-              </div>
             </template>
             <template #actions>
               <component :is="EditorActions" />
@@ -437,7 +482,9 @@ useDocumentLeaveGuard({
                 :session="session"
                 :panels="menuPanels"
                 :panel="panel"
+                :settings="menuSettings"
                 :file="[]"
+                :discard="phone ? [...phoneMenu, ...versionHistory] : versionHistory"
                 :remove="[]"
                 @toggle-panel="togglePanel"
               />
@@ -449,7 +496,7 @@ useDocumentLeaveGuard({
           <SheetVersionBar
             :preview="preview"
             :step="previewStep"
-            :writable="access.writable.value"
+            :writable="mayEditHere"
             :can-copy="canCopy"
             :restoring="restoring"
             @exit="leavePreview"
@@ -457,6 +504,11 @@ useDocumentLeaveGuard({
             @copy="makeCopy(preview.version)"
             @restore="confirmRestore(preview.version)"
           />
+        </template>
+        <template v-else-if="phone && access.writable.value" #banner>
+          <SheetNotice icon="lucide-monitor" data-phone-notice>
+            {{ __('Editing is available on desktop') }}
+          </SheetNotice>
         </template>
 
         <template #aside>
@@ -471,7 +523,7 @@ useDocumentLeaveGuard({
           :comments="comments"
           :sheets="sheetNames"
           :can-comment="access.canComment.value"
-          :can-edit-document="access.writable.value"
+          :can-edit-document="mayEditHere"
           :go-to-cell="goToCell"
           :previewed-version="picked"
           :is-restoring-version="restoring"
@@ -487,6 +539,8 @@ useDocumentLeaveGuard({
   </div>
 </template>
 
+<style src="../layers.css"></style>
+
 <style scoped>
 :deep(.sn-root) {
   height: 100%;
@@ -497,20 +551,8 @@ useDocumentLeaveGuard({
   container: sn-topbar / inline-size;
   justify-content: space-between;
   background: var(--sn-bar-bg);
-  border-bottom-color: transparent;
   position: relative;
-  z-index: 10;
-}
-.sheets-header > :deep(div:has(> .document-title)) {
-  max-width: calc(50cqw - var(--sn-menus-w) / 2 - 12px);
-}
-.sheets-menus {
-  position: absolute;
-  inset: 1px 0 0;
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  margin-inline: auto;
+  z-index: var(--sn-z-topbar);
 }
 .sheets-header :deep(button:not(:disabled, .bg-surface-gray-10):hover) {
   background: var(--sn-bar-hover);

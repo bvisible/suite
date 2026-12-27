@@ -27,7 +27,7 @@ from suite.content import (
     trimming,
 )
 from suite.content.checkpoints import replace_start
-from suite.content.log import create, set_mode
+from suite.content.log import create, enabled, set_mode
 from suite.content.tables import KINDS, table
 from suite.writer import content as writer_content
 
@@ -44,7 +44,13 @@ def find_log(node: str) -> dict:
 @whitelist_for_tests(methods=["POST"])
 def enable_collab(node: str) -> dict:
     """Turn Writer's collaboration on and make `node`'s Writer document collaborative."""
-    set_mode(writer_content.APP, "on")
+    if not enabled(writer_content.APP):
+        try:
+            set_mode(writer_content.APP, "on")
+        except frappe.TimestampMismatchError:
+            frappe.db.rollback()
+            if not enabled(writer_content.APP):
+                set_mode(writer_content.APP, "on")
     frappe.db.set_value("Writer Document", {"node": node}, "collab", 1)
     if content.find(writer_content.APP, node) is None:
         create(writer_content.APP, node)
@@ -126,6 +132,15 @@ def release(node: str) -> dict:
     """Clear `node`'s hold as an admin does from the suspect list."""
     doc_id = find_log(node)["id"]
     suspect.release(writer_content.APP, doc_id)
+    return state(node)
+
+
+@whitelist_for_tests(methods=["POST"])
+def forget_report(node: str) -> dict:
+    """End the wait after `node`'s last suspect report, so the next one is heard at once."""
+    doc_id = find_log(node)["id"]
+    doc = Table(table(writer_content.APP, "doc"))
+    frappe.qb.update(doc).set(doc.suspect_reported_at, None).where(doc.id == doc_id).run()
     return state(node)
 
 

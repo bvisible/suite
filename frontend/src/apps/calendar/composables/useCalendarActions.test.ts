@@ -82,8 +82,8 @@ describe('a calendar something was written in', () => {
     await showWritten(undefined)
     expect(state.sent).not.toHaveBeenCalled()
 
+    //// Neoffice — the row itself is turned by the switch's own effect (client/optimisticReads.ts), not here.
     await showWritten('acc|b')
-    expect(hidden.visible).toBe(1)
     expect(state.sent.mock.calls).toEqual([['update', { account: 'acc', id: 'b', visible: true }]])
   })
 })

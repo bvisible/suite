@@ -16,13 +16,14 @@ function node(title = 'Budget', name = 'budget') {
     root: 'root',
     state: 'Active',
     trash_root: null,
+    trashed_at: null,
     size: 3,
     mime: 'text/plain',
     url: null,
     content_doctype: null,
     content_docname: null,
     is_template: 0,
-    owner: { id: 'alice', full_name: 'Alice', user_image: null },
+    owner: { id: 'alice', full_name: 'Alice', user_image: null, email: null, is_guest: false },
     creation: null,
     modified: null,
     content_modified: null,
@@ -161,6 +162,7 @@ describe('Suite API references and shared client', () => {
     const delayed = deferred<Response>()
     const members = ['alice', 'bob', 'cara'].map((name) => ({
       name,
+      email: `${name}@example.com`,
       full_name: name,
       user_image: '',
       last_active: null,
@@ -551,6 +553,22 @@ describe('Suite API references and shared client', () => {
     expect(renamed.title).toBe('Renamed')
     giveUp.abort()
     await sync
+  })
+
+  it('asks for the next reader without an answer the last reader held', async () => {
+    fetcher.mockImplementation(async () => {
+      const held = answer(node())
+      held.headers.set('ETag', 'W/"budget"')
+      return held
+    })
+    const read = () => engine.client.query(api.drive.nodes.get, { node: 'budget' })
+    await read()
+    await read()
+    engine.resetIdentity()
+    await read()
+
+    const asked = fetcher.mock.calls.map(([, init]) => new Headers(init?.headers))
+    expect(asked.map((headers) => headers.get('If-None-Match'))).toEqual([null, 'W/"budget"', null])
   })
 
   it('isolates identity and Drive links and scopes named and covered-node calls', async () => {

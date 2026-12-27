@@ -15,7 +15,7 @@ const scriptExtensions = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', 
 //// output, not source: its comments belong to the bundler and the libraries it bundles (about 13 000 of them in the
 //// six server bundles; the first push that touched Python after they were committed turned the linter red, 12.12.2026).
 const generatedOrVendored =
-  /^(?:frontend\/packages\/collab-prosemirror\/dist\/|tools\/oxlint\/anti-slop\/|suite\/public\/mail\/css\/email\.css$|suite\/public\/frontend\/|suite\/(?:writer|sheets|slides)\/content\/dist\/|suite\/www\/(?:suite\.html|service-worker\.js)$)/
+  /^(?:frontend\/packages\/collab-prosemirror\/dist\/|tools\/oxlint\/anti-slop\/|suite\/public\/mail\/css\/email\.css$|suite\/public\/frontend\/|suite\/(?:writer|sheets|slides|draw)\/content\/dist\/|suite\/www\/(?:suite\.html|service-worker\.js)$)/
 const supported = (path) =>
   !generatedOrVendored.test(path) &&
   (scriptExtensions.has(extname(path)) || /\.(py|vue|html|css)$/.test(path))
@@ -308,13 +308,16 @@ function requiredComment(path, start, text) {
   )
 }
 
-const [mode] = process.argv.slice(2)
-if (mode !== 'inventory' && mode !== 'check') {
-  console.error('Usage: node .github/scripts/comment-policy.mjs inventory | check')
+const [mode, ...requestedPaths] = process.argv.slice(2)
+if ((mode !== 'inventory' && mode !== 'check') || (mode === 'inventory' && requestedPaths.length)) {
+  console.error('Usage: node .github/scripts/comment-policy.mjs inventory | check [paths...]')
   process.exit(2)
 }
 
-const paths = [...new Set(git('ls-files', '-z', '--cached').split('\0'))].filter(supported)
+const candidates = requestedPaths.length
+  ? requestedPaths
+  : git('ls-files', '-z', '--cached').split('\0')
+const paths = [...new Set(candidates)].filter(supported)
 //// Neoffice — a file this fork adds (no upstream equivalent) says so in its first lines, as the markers rule asks, and is
 //// reviewed here, not by upstream's rule against prose: its comments are ours to write and to keep.
 const addedFile = (source) =>

@@ -81,6 +81,18 @@ class TestCalendarInvitesRsvp(StalwartIntegrationTestCase):
                 event_id,
                 "maybe-later",
             )
+            self.assertRaisesRegex(
+                frappe.ValidationError,
+                "Only a repeating event",
+                rsvp_calendar_event,
+                self.organizer_account,
+                event_id,
+                "declined",
+                recurrence_id="2026-10-05T14:00:00",
+            )
+        self.assertEqual(
+            self._participant(event_id, self.organizer.email)["participation_status"], "TENTATIVE"
+        )
         with self.set_user(self.attendee.email):
             self.assertRaises(
                 frappe.ValidationError,
@@ -183,7 +195,7 @@ class TestCalendarInvitesRsvp(StalwartIntegrationTestCase):
                 message="Custom invite email did not reach the attendee.",
             )
 
-            message = invite_thread["messages"][-1]
+            message = self.row_message(self.attendee, invite_thread)
             ics_attachments = [a for a in message["attachments"] if a["filename"].endswith(".ics")]
             self.assertTrue(ics_attachments, "Invite email carries no ICS attachment.")
             self.assertEqual(message["html_body"].count("token="), 3)

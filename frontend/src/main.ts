@@ -1,7 +1,7 @@
 import './index.css'
 
 import { createPinia } from 'pinia'
-import { createApp, type App as VueApp } from 'vue'
+import { createApp } from 'vue'
 
 import App from '@/App.vue'
 import { installEventReminders } from '@/apps/calendar'
@@ -20,7 +20,7 @@ import { useSession } from '@/platform/session'
 import { initializeTheme } from '@/platform/theme'
 import { installUserTimeZone } from '@/platform/time-zone'
 import { translationPlugin, ready as translationsReady } from '@/platform/translation'
-import router, { preloadPage } from '@/router'
+import router, { preloadAvailableAreas, preloadPage } from '@/router'
 
 //// Neoffice — before anything formats a date: dayjs reads English until told otherwise (#1316).
 setDateLocale()
@@ -44,6 +44,8 @@ await Promise.all([
   initSentry(app, router),
   translationsReady,
   import('@/boot/config').catch((error: unknown) => console.error(error)),
+  //// Neoffice — our own screens' calls (boot/resourceFetcher.ts).
+  import('@/boot/resourceFetcher').catch((error: unknown) => console.error(error)),
 ])
 
 installErrorLog(app)
@@ -52,14 +54,10 @@ installApiErrorHandler(app)
 app.use(createPinia())
 app.use(router)
 
-Promise.all([
-  router.isReady().catch(() => {}),
-  installLegacySprite(app).catch((error: unknown) => console.error(error)),
-]).then(() => {
-  app.mount('#app')
-})
-
-async function installLegacySprite(target: VueApp) {
-  const { spritePlugin } = await import('frappe-ui/experimental')
-  target.use(spritePlugin)
-}
+router
+  .isReady()
+  .catch(() => {})
+  .then(() => {
+    app.mount('#app')
+    preloadAvailableAreas()
+  })

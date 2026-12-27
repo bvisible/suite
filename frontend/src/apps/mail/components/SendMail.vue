@@ -26,7 +26,7 @@
         class="border-outline-gray-2 bg-surface-base fixed z-40 flex flex-col rounded-6 border shadow-xl"
         :class="
           minimised
-            ? 'bottom-4 right-4 w-[28rem] max-w-[calc(100vw-2rem)]'
+            ? 'bottom-4 right-4 w-112 max-w-[calc(100vw-2rem)]'
             : expanded
               ? 'inset-0 m-auto h-[min(85vh,760px)] w-[min(960px,calc(100vw-4rem))]'
               : 'bottom-4 right-4 max-h-[calc(100vh-2rem)] w-[600px] max-w-[calc(100vw-2rem)]'
@@ -50,8 +50,8 @@
           <Button
             v-if="!minimised"
             variant="ghost"
-            :aria-label="__('Minimise')"
-            :tooltip="__('Minimise')"
+            :aria-label="__('Minimize')"
+            :tooltip="__('Minimize')"
             @click.stop="minimised = true"
           >
             <template #icon><span class="lucide-minus size-4" aria-hidden="true" /></template>
@@ -81,7 +81,7 @@
           </Button>
         </header>
         <div v-show="!minimised" class="flex min-h-0 flex-1 flex-col">
-          <ComposeMailEditor
+          <LazyComposeMailEditor
             ref="composeMailEditor"
             v-model="show"
             :mail-details
@@ -102,7 +102,8 @@ import { useStorage } from '@vueuse/core'
 import { Button, usePortalTarget } from 'frappe-ui'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 
-import ComposeMailEditor from '@/apps/mail/components/ComposeMailEditor.vue'
+import type ComposeMailEditor from '@/apps/mail/components/ComposeMailEditor.vue'
+import { LazyComposeMailEditor } from '@/apps/mail/components/lazyComposeEditor'
 import { claimComposeWindow } from '@/apps/mail/composables/useComposeWindow'
 import type { ComposeMailData } from '@/apps/mail/types'
 import { provideAccountScope } from '@/apps/mail/utils/accountScope'
@@ -128,7 +129,7 @@ const emit = defineEmits(['reloadMails', 'discardMail', 'discardStarted'])
 const editor = useTemplateRef<InstanceType<typeof ComposeMailEditor>>('composeMailEditor')
 const overlayLayer = usePortalTarget()
 
-claimComposeWindow(show, () => editor.value?.mail?.id)
+claimComposeWindow(show, () => editor.value?.mail?.id || mailDetails?.id)
 
 defineExpose({ mail: computed(() => editor.value?.mail) })
 

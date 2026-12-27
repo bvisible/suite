@@ -1,16 +1,35 @@
 import { calendarSettings } from '@/apps/calendar'
 import { driveSettings } from '@/apps/drive'
 import { mailSettings } from '@/apps/mail'
+import { useSession } from '@/platform/session'
 import { translate as __ } from '@/platform/translation'
 import { accountSettings } from '@/shell/settings/accountSettings'
 import type { SettingsGroup, SettingsSectionIdsOf } from '@/shell/settings/settings'
 
 const [profile, preferences] = accountSettings.tabs
+profile.id satisfies 'account.profile'
 preferences.id satisfies 'account.preferences'
 const account = {
   ...accountSettings,
   tabs: [
-    profile,
+    {
+      ...profile,
+      body: () => import('@/composition/ProfileSettings.vue'),
+      sections: [
+        ...profile.sections,
+        {
+          id: 'frappe-account',
+          label: () => __('ERPNext account'),
+          keywords: () => __('frappe, hr, holidays, leave, connect'),
+          condition: () => !!useSession().capabilities.value.frappeAccount,
+        },
+        {
+          id: 'sessions',
+          label: () => __('Active sessions'),
+          keywords: () => __('sessions, devices, sign out, security'),
+        },
+      ],
+    },
     {
       ...preferences,
       body: () => import('@/composition/PreferencesSettings.vue'),
@@ -18,6 +37,21 @@ const account = {
         ...preferences.sections,
         { id: 'mail-locale', label: () => __('Mail locale') },
         { id: 'mail-time-zone', label: () => __('Mail time zone') },
+      ],
+    },
+    {
+      id: 'account.security',
+      //// Neoffice — never shown: it sets up passkeys and codes that only Suite's own sign-in page asks for, and this
+      //// site signs people in on Frappe's. The server refuses them too: refuse_suites_own_sign_in
+      //// (suite/suite_core/neoffice.py), where the condition of removal is written.
+      condition: () => false,
+      label: () => __('Security'),
+      icon: 'lucide-key-round',
+      keywords: () => __('2fa, mfa, passkey, security key, totp, authenticator, recovery'),
+      body: () => import('@/composition/SecuritySettings.vue'),
+      sections: [
+        { id: 'passkeys', label: () => __('Passkeys') },
+        { id: 'two-factor', label: () => __('Two-factor authentication') },
       ],
     },
     {

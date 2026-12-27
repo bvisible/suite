@@ -16,13 +16,20 @@ const documentNode = (name: string) => ({
   root: 'r',
   state: 'Active',
   trash_root: null,
+  trashed_at: null,
   size: 0,
   mime: null,
   url: null,
   content_doctype: 'Presentation',
   content_docname: `doc-${name}`,
   is_template: 0,
-  owner: { id: 'Administrator', full_name: 'Administrator', user_image: null },
+  owner: {
+    id: 'Administrator',
+    full_name: 'Administrator',
+    user_image: null,
+    email: null,
+    is_guest: false,
+  },
   creation: null,
   modified: '2026-09-15',
   content_modified: null,
@@ -672,6 +679,25 @@ describe('document session access', () => {
 
     expect(session.access.value.role).toBe(20)
     expect(session.canShare.value).toBe(true)
+    session.dispose()
+  })
+
+  it('refreshAccess with a new token seeds it, re-reads access, and notifies listeners first', async () => {
+    let role = 40
+    let sent: string | null = null
+    const record = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      sent = new Headers(init?.headers).get('X-Drive-Links')
+      return new Response(JSON.stringify({ data: { ...documentNode('deck'), access: { role } } }))
+    }
+    vi.stubGlobal('fetch', vi.fn(record))
+    driveLinks.seed(code(0), 'deck')
+    const client = testClient(createTransport({ fetch: record }))
+    const session = await openDriveDocumentSession('deck', { client, window: new EventTarget() })
+    const seen: unknown[] = []
+    session.onAccessRefresh?.((fresh) => seen.push([fresh.role, session.access.value.role]))
+    role = 10
+    await session.refreshAccess(code(1))
+    expect([sent, session.access.value.role, seen]).toEqual([code(1), 10, [[10, 40]]])
     session.dispose()
   })
 })

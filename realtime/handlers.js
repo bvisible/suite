@@ -1,6 +1,13 @@
 const send_reply = require("./acknowledge");
 
+const REVOCATION_DELIVERED_MS = 1000;
+
 const suite_handlers = (socket) => {
+	socket.onAnyOutgoing((event) => {
+		if (event !== "suite_session_ended") return;
+		setTimeout(() => socket.conn.close(), REVOCATION_DELIVERED_MS);
+	});
+
 	socket.on("guest_subscribe", async (payload, untrustedAcknowledge) => {
 		function acknowledge(reply) {
 			send_reply(untrustedAcknowledge, reply);
@@ -79,7 +86,11 @@ const validate_guest = async (socket, payload) => {
 	}
 
 	try {
-		const body = new URLSearchParams(payload);
+		const body = new URLSearchParams({
+			guest_id: payload.guest_id,
+			meeting_id: payload.meeting_id,
+			guest_session_token: payload.guest_session_token,
+		});
 		const response = await socket.frappe_request(
 			"/api/v2/method/suite.meet.api.meeting.validate_guest_session",
 			{},

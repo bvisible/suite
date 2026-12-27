@@ -32,7 +32,17 @@
             <span :class="[item.kind === 'email' ? 'lucide-mail' : 'lucide-users', 'size-4']" />
           </span>
           <span class="min-w-0">
-            <span class="block truncate text-ink-gray-8">{{ item.label }}</span>
+            <span class="flex min-w-0 items-center gap-1.5">
+              <span class="truncate text-ink-gray-8">{{ item.label }}</span>
+              <Badge
+                v-if="item.isGuest"
+                :label="__('Guest')"
+                theme="gray"
+                variant="subtle"
+                size="sm"
+                class="shrink-0"
+              />
+            </span>
             <span class="block truncate text-p-sm text-ink-gray-5">{{ item.description }}</span>
           </span>
         </div>
@@ -72,10 +82,11 @@
     <div v-if="staged.length" class="flex flex-wrap items-center justify-end gap-2">
       <Checkbox
         v-if="staged.some((person) => person.kind === 'user')"
-        v-model="notify"
+        :model-value="notify"
         class="mr-auto"
         :label="__('Notify by email')"
         size="sm"
+        @update:model-value="notify = Boolean($event)"
       />
       <Dropdown :options="roleChoices" align="end">
         <Button
@@ -96,7 +107,7 @@
 
 <script setup lang="ts">
 import { useDebounceFn } from '@vueuse/core'
-import { Avatar, Button, Checkbox, Combobox, Dropdown } from 'frappe-ui'
+import { Avatar, Badge, Button, Checkbox, Combobox, Dropdown } from 'frappe-ui'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 
 import { api, client } from '@/api'
@@ -110,12 +121,16 @@ import type { PickedPerson } from './shareModel'
 
 type Person = PeopleGetOutput['rows'][number]
 
-const props = defineProps<{
-  nodeKind: string
-  disabled?: boolean
-  autofocus?: boolean
-  share: (people: PickedPerson[], role: number, notify: boolean) => Promise<PickedPerson[]>
-}>()
+const props = withDefaults(
+  defineProps<{
+    nodeKind: string
+    disabled?: boolean
+    autofocus?: boolean
+    allowPublicLinks?: boolean
+    share: (people: PickedPerson[], role: number, notify: boolean) => Promise<PickedPerson[]>
+  }>(),
+  { allowPublicLinks: true },
+)
 const picked = defineModel<number>('picked', { default: 0 })
 
 const combobox = useTemplateRef<{ focus: (options?: FocusOptions) => void }>('combobox')
@@ -137,18 +152,23 @@ onUnmounted(() => {
 })
 
 const inviting = computed(() => staged.value.some((person) => person.kind === 'email'))
+const addingGuest = computed(() => staged.value.some((person) => person.isGuest))
 const roleChoices = computed(() => [
   roleMenu(
-    inviting.value ? 'link' : 'user',
+    inviting.value ? 'link' : addingGuest.value ? 'guest' : 'user',
     props.nodeKind,
     role.value,
     (next) => (role.value = next),
   ),
 ])
+watch(addingGuest, (capped) => {
+  if (capped && role.value > DRIVE_ROLES.edit) role.value = DRIVE_ROLES.edit
+})
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const invitesByEmail = computed(() => props.nodeKind !== 'root' && props.allowPublicLinks)
 const fieldLabel = computed(() =>
-  props.nodeKind === 'root' ? __('Add people or groups') : __('Add people, groups or emails'),
+  invitesByEmail.value ? __('Add people, groups or emails') : __('Add people or groups'),
 )
 
 const options = computed(() => [
@@ -158,23 +178,24 @@ const options = computed(() => [
         !staged.value.some(
           (entry) =>
             entry.principal ===
-            (person.kind === 'user' ? person.email : groupPrincipal(person.name)),
+            (person.kind === 'user' ? person.name : groupPrincipal(person.name)),
         ),
     )
     .map((person) => ({
       type: 'custom' as const,
-      key: person.kind === 'user' ? `user:${person.email}` : `group:${person.name}`,
+      key: `${person.kind}:${person.name}`,
       slot: 'person',
       label: person.kind === 'user' ? person.full_name || person.email : person.name,
       kind: person.kind,
       image: person.kind === 'user' ? person.user_image : null,
+      isGuest: person.kind === 'user' && person.is_guest,
       description:
         person.kind === 'user'
           ? person.email
           : person.member_count === 1
             ? __('1 member')
             : __('{0} members', [person.member_count]),
-      onClick: () => pick(person.kind === 'user' ? `user:${person.email}` : `group:${person.name}`),
+      onClick: () => pick(`${person.kind}:${person.name}`),
     })),
   {
     type: 'custom' as const,
@@ -188,7 +209,7 @@ const options = computed(() => [
         ? __('A link gives at most Edit')
         : __('Gets a link by email when you share'),
     condition: ({ query: typed }: { query: string }) =>
-      props.nodeKind !== 'root' &&
+      invitesByEmail.value &&
       EMAIL.test(typed.trim()) &&
       !rows.value.some((person) => person.kind === 'user' && person.email === typed.trim()),
     onClick: ({ query: typed }: { query: string }) => {
@@ -196,7 +217,7 @@ const options = computed(() => [
       if (!staged.value.some((person) => person.principal === email))
         staged.value = [
           ...staged.value,
-          { principal: email, kind: 'email', label: email, name: null },
+          { principal: email, kind: 'email', label: email, name: null, isGuest: false },
         ]
       void nextTick(() => {
         query.value = ''
@@ -241,16 +262,17 @@ function pick(value: string | number | null | undefined) {
   if (typeof value !== 'string') return
   const [kind, ...rest] = value.split(':')
   const id = rest.join(':')
-  const person = rows.value.find((row) => (row.kind === 'user' ? row.email : row.name) === id)
+  const person = rows.value.find((row) => row.kind === kind && row.name === id)
   const picked: PickedPerson =
     kind === 'user'
       ? {
           principal: id,
           kind: 'user',
-          label: person?.kind === 'user' ? person.full_name || id : id,
+          label: person?.kind === 'user' ? person.full_name || person.email : id,
           name: person?.kind === 'user' ? person.full_name : null,
+          isGuest: person?.kind === 'user' && person.is_guest,
         }
-      : { principal: groupPrincipal(id), kind: 'group', label: id, name: null }
+      : { principal: groupPrincipal(id), kind: 'group', label: id, name: null, isGuest: false }
   if (!staged.value.some((entry) => entry.principal === picked.principal)) {
     staged.value = [...staged.value, picked]
   }
@@ -278,8 +300,22 @@ function cancel() {
   void nextTick(() => combobox.value?.focus())
 }
 
+watch(invitesByEmail, (allowed) => {
+  if (!allowed) staged.value = staged.value.filter((person) => person.kind !== 'email')
+})
+
 async function submit() {
-  staged.value = await props.share(staged.value, role.value, notify.value)
+  const toShare = invitesByEmail.value
+    ? staged.value
+    : staged.value.filter((person) => person.kind !== 'email')
+  if (!toShare.length) {
+    staged.value = []
+    return
+  }
+  const remaining = await props.share(toShare, role.value, notify.value)
+  staged.value = invitesByEmail.value
+    ? remaining
+    : remaining.filter((person) => person.kind !== 'email')
   combobox.value?.focus()
 }
 </script>

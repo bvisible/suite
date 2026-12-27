@@ -7,7 +7,10 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 from suite import drive
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
 
 @frappe.whitelist()
@@ -45,3 +48,6 @@ def get_recordings() -> list[dict]:
     for recording in visible:
         recording["room_title"] = room_titles.get(recording.meet_room)
     return visible
+
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».

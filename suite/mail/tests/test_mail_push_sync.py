@@ -31,7 +31,14 @@ CORE = "urn:ietf:params:jmap:core"
 MAIL = "urn:ietf:params:jmap:mail"
 ACCOUNT = "f7"
 USER = "user@example.test"
+OWN = "me@example.test"
 COLLEAGUE = "colleague@example.test"
+
+
+def setUpModule() -> None:
+    holding = mock.patch.object(mail_message, "holds_account", return_value=True)
+    holding.start()
+    unittest.addModuleCleanup(holding.stop)
 
 
 def _server() -> FakeJMAPServer:
@@ -108,7 +115,7 @@ class FetchChanges(unittest.TestCase):
         update_sync_state, log_mail_error = self._run(server)
 
         log_mail_error.assert_not_called()
-        update_sync_state.assert_called_once_with(ACCOUNT, type="email", state="s2")
+        update_sync_state.assert_called_once_with(ACCOUNT, type="email", state="s2", since="s1")
 
     def test_a_direct_caller_hears_the_failure_and_the_state_holds(self):
         server = _server()
@@ -118,6 +125,7 @@ class FetchChanges(unittest.TestCase):
             mock.patch.object(mail_message, "get_sync_state", return_value="s1"),
             mock.patch.object(mail_message, "update_sync_state") as update_sync_state,
             mock.patch.object(mail_message, "get_jmap_client", return_value=_client(server)),
+            mock.patch.object(mail_message, "get_account_emails", return_value=[OWN]),
             self.assertRaises(MethodError),
         ):
             mail_message.fetch_changes(USER, ACCOUNT, email_state="s2")
@@ -136,6 +144,7 @@ class FetchChangesRealtime(unittest.TestCase):
             mock.patch.object(mail_message, "get_sync_state", return_value="s1"),
             mock.patch.object(mail_message, "update_sync_state"),
             mock.patch.object(mail_message, "get_jmap_client", return_value=_client(server)),
+            mock.patch.object(mail_message, "get_account_emails", return_value=[OWN]),
             mock.patch.object(mail_message, "_remove_cached_messages"),
             mock.patch.object(mail_message, "log_mail_error") as log_mail_error,
             mock.patch.object(mail_message.frappe, "publish_realtime") as publish_realtime,
@@ -156,6 +165,7 @@ class FetchChangesRealtime(unittest.TestCase):
             mock.patch.object(mail_message, "get_sync_state", return_value="s1"),
             mock.patch.object(mail_message, "update_sync_state"),
             mock.patch.object(mail_message, "get_jmap_client", return_value=_client(server)),
+            mock.patch.object(mail_message, "get_account_emails", return_value=[OWN]),
             mock.patch.object(mail_message, "_remove_cached_messages") as remove,
             mock.patch.object(mail_message.frappe, "publish_realtime"),
         ):
@@ -177,7 +187,9 @@ class FetchChangesRealtime(unittest.TestCase):
             {"id": "old", "isSubscribed": False, "role": None},
         ]
         with (
-            mock.patch.object(mail_message, "get_messages", return_value=list(messages)),
+            mock.patch.object(
+                mail_message, "cache_fetched", return_value={m["id"]: m for m in list(messages)}
+            ),
             mock.patch.object(mail_message, "get_cached_mailboxes", return_value=mailboxes),
             mock.patch.object(mail_message.frappe.db, "get_all", return_value=[]),
             mock.patch.object(mail_message, "PushNotification") as push,
@@ -258,9 +270,10 @@ class FetchChangesFound(unittest.TestCase):
             mock.patch.object(mail_message, "get_sync_state", return_value="s1"),
             mock.patch.object(mail_message, "update_sync_state"),
             mock.patch.object(mail_message, "get_jmap_client", return_value=_client(server)),
+            mock.patch.object(mail_message, "get_account_emails", return_value=[OWN]),
             mock.patch.object(mail_message, "_remove_cached_messages"),
             mock.patch.object(mail_message, "_without_classification_echoes", return_value=["e2"]),
-            mock.patch.object(mail_message, "get_messages", return_value=[received]),
+            mock.patch.object(mail_message, "cache_fetched", return_value={m["id"]: m for m in [received]}),
             mock.patch.object(
                 mail_message,
                 "get_cached_mailboxes",
@@ -290,8 +303,9 @@ class FetchChangesFound(unittest.TestCase):
             mock.patch.object(mail_message, "get_sync_state", return_value="s1"),
             mock.patch.object(mail_message, "update_sync_state"),
             mock.patch.object(mail_message, "get_jmap_client", return_value=_client(server)),
+            mock.patch.object(mail_message, "get_account_emails", return_value=[OWN]),
             mock.patch.object(mail_message, "_remove_cached_messages"),
-            mock.patch.object(mail_message, "get_messages", return_value=[reaction]),
+            mock.patch.object(mail_message, "cache_fetched", return_value={m["id"]: m for m in [reaction]}),
             mock.patch.object(
                 mail_message,
                 "get_cached_mailboxes",
@@ -329,10 +343,10 @@ class SyncAccountChanges(unittest.TestCase):
             found = mail_message.sync_account_changes(USER, ACCOUNT)
 
         self.assertEqual(found, {"new_mail_in": ["inbox"], "changed": False})
-        acquire.assert_called_once_with(f"fetch_changes:{USER}:{ACCOUNT}", acquire_timeout=0)
+        acquire.assert_called_once_with(f"fetch_changes:{ACCOUNT}", acquire_timeout=0)
         fetch_changes.assert_called_once()
         self.assertEqual(fetch_changes.call_args.args, (USER, ACCOUNT))
-        release.assert_called_once_with(f"fetch_changes:{USER}:{ACCOUNT}", "lock-1")
+        release.assert_called_once_with(f"fetch_changes:{ACCOUNT}", "lock-1")
 
     def test_leaves_it_to_a_fetch_already_under_way(self):
         with (
@@ -353,7 +367,7 @@ class SyncAccountChanges(unittest.TestCase):
         ):
             mail_message.sync_account_changes(USER, ACCOUNT)
 
-        release.assert_called_once_with(f"fetch_changes:{USER}:{ACCOUNT}", "lock-1")
+        release.assert_called_once_with(f"fetch_changes:{ACCOUNT}", "lock-1")
 
 
 class SyncChanges(unittest.TestCase):
@@ -415,6 +429,7 @@ class SyncChanges(unittest.TestCase):
             mock.patch.object(mail_message, "get_sync_state", return_value="s1"),
             mock.patch.object(mail_message, "update_sync_state") as update_sync_state,
             mock.patch.object(mail_message, "get_jmap_client", return_value=_client(server)),
+            mock.patch.object(mail_message, "get_account_emails", return_value=[OWN]),
             mock.patch.object(mail_message, "get_data_store") as get_data_store,
             mock.patch.object(mail_message, "get_account_users", return_value=[user]),
             mock.patch.object(mail_message.frappe, "publish_realtime") as publish_realtime,
@@ -429,9 +444,10 @@ class SyncChanges(unittest.TestCase):
 
 
 class FetchChangesReactions(unittest.TestCase):
-    """``fetch_changes`` — a reaction is a mark on a message, not mail to read."""
+    """``fetch_changes`` — a reaction is a mark on a message, not mail to read; and your own mail
+    delivered back to you is read."""
 
-    def _arrive(self, message: dict) -> tuple[mock.Mock, mock.Mock, mock.Mock]:
+    def _arrive(self, message: dict, own: set[str] = frozenset()) -> tuple[mock.Mock, mock.Mock, mock.Mock]:
         server = _server()
         server.respond("Email/changes", _changes(created=[message["id"]]))
         pn = mock.Mock()
@@ -441,7 +457,8 @@ class FetchChangesReactions(unittest.TestCase):
             mock.patch.object(mail_message, "get_sync_state", return_value="s1"),
             mock.patch.object(mail_message, "update_sync_state"),
             mock.patch.object(mail_message, "get_jmap_client", return_value=_client(server)),
-            mock.patch.object(mail_message, "get_messages", return_value=[message]),
+            mock.patch.object(mail_message, "get_account_emails", return_value=[OWN]),
+            mock.patch.object(mail_message, "cache_fetched", return_value={m["id"]: m for m in [message]}),
             mock.patch.object(
                 mail_message,
                 "get_cached_mailboxes",
@@ -450,6 +467,7 @@ class FetchChangesReactions(unittest.TestCase):
             mock.patch.object(mail_message.frappe.db, "get_all", return_value=[]),
             mock.patch.object(mail_message.frappe.utils, "get_url", return_value="https://x"),
             mock.patch.object(mail_message, "get_config", return_value=5),
+            mock.patch.object(mail_message, "own_mail", return_value=set(own)),
             mock.patch.object(mail_message, "PushNotification", pn),
             mock.patch.object(mail_message, "try_set_seen") as try_set_seen,
             mock.patch.object(mail_message.frappe, "publish_realtime") as publish_realtime,
@@ -486,6 +504,13 @@ class FetchChangesReactions(unittest.TestCase):
         push.assert_not_called()
         try_set_seen.assert_called_once_with(ACCOUNT, ["e1"], True)
         self.assertEqual(publish_realtime.call_args_list, [mock.call("mail_changed", user=USER)])
+
+    def test_your_own_mail_delivered_back_to_you_sends_no_push_and_is_read_as_it_lands(self):
+        own = self._message(from_name="Me", from_email=OWN, text_body="See you there")
+        push, try_set_seen, publish_realtime = self._arrive(own, own={"e1"})
+        push.assert_not_called()
+        try_set_seen.assert_called_once_with(ACCOUNT, ["e1"], True)
+        self.assertIn(mock.call("mail_changed", user=USER), publish_realtime.call_args_list)
 
     def test_a_lone_emoji_reply_is_mail_like_any_other(self):
         push, try_set_seen, publish_realtime = self._arrive(self._message())
@@ -588,9 +613,8 @@ class FetchChangesNotifyChoice(unittest.TestCase):
             mock.patch.object(mail_message, "get_sync_state", return_value="s1"),
             mock.patch.object(mail_message, "update_sync_state"),
             mock.patch.object(mail_message, "get_jmap_client", return_value=_client(server)),
-            mock.patch.object(
-                mail_message, "get_messages", side_effect=lambda _account, ids: [held[id] for id in ids]
-            ),
+            mock.patch.object(mail_message, "get_account_emails", return_value=[OWN]),
+            mock.patch.object(mail_message, "cache_fetched", return_value=held),
             mock.patch.object(
                 mail_message,
                 "get_cached_mailboxes",
@@ -655,6 +679,12 @@ class FetchChangesNotifyChoice(unittest.TestCase):
         )
 
         self.assertCountEqual(pushes, ["promo"])
+
+    def test_a_push_shows_the_subject_and_under_it_the_preview_the_list_shows(self):
+        mail = self._mail("lunch", "category_primary")
+        mail["preview"] = "Are you free\r\n at one?  "
+
+        self.assertEqual(self._arrive(mail), {"lunch": "About lunch\nAre you free at one?"})
 
     def test_an_unknown_sender_notifies_nothing_unless_asked(self):
         self.assertEqual(self._arrive(self._mail("new", "unscreened")), {})

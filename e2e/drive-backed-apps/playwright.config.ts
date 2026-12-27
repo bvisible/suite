@@ -57,7 +57,7 @@ const config = defineConfig({
 	use: {
 		baseURL,
 		trace: "on-first-retry",
-		video: "on-first-retry",
+		video: "off",
 		screenshot: "only-on-failure",
 		viewport: { width: 1440, height: 900 },
 		actionTimeout: 15_000,
@@ -65,8 +65,20 @@ const config = defineConfig({
 	},
 	projects: [
 		{
+			name: "collab-gates",
+			use: browser,
+			testMatch: /collab-gates\.spec\.ts/,
+		},
+		{
 			name: "chromium",
 			use: browser,
+			testIgnore: /(collab-gates|open-time)\.spec\.ts/,
+		},
+		{
+			name: "open-time",
+			use: browser,
+			testMatch: /open-time\.spec\.ts/,
+			dependencies: ["collab-gates", "chromium"],
 		},
 	],
 	globalSetup: "./global-setup.ts",

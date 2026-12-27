@@ -5,8 +5,8 @@ import { createViewModel, DEFAULT_TOTAL_ROWS } from './view-model.js'
 describe('sizes', () => {
   it('defaults, then stores, never below the minimum', () => {
     const vm = createViewModel()
-    expect(vm.colWidth(3)).toBe(120)
-    expect(vm.rowHeight(3)).toBe(28)
+    expect(vm.colWidth(3)).toBe(100)
+    expect(vm.rowHeight(3)).toBe(26)
     vm.setColWidth(3, 10)
     vm.setRowHeight(3, 5)
     expect(vm.colWidth(3)).toBe(30)
@@ -126,7 +126,7 @@ describe('serialize / restore', () => {
     ])
     expect(vm.serialize()).toMatchObject({ defaultRowH: 40, defaultColW: 145 })
     vm.restore({})
-    expect([vm.rowHeight(0), vm.colWidth(0)]).toEqual([28, 120])
+    expect([vm.rowHeight(0), vm.colWidth(0)]).toEqual([26, 100])
     expect(vm.serialize()).not.toHaveProperty('defaultRowH')
     expect(vm.serialize()).not.toHaveProperty('defaultColW')
   })
@@ -134,7 +134,7 @@ describe('serialize / restore', () => {
   it('reads a broken sheet default as the grid default, and never below the minimum', () => {
     const vm = createViewModel()
     vm.restore({ defaultRowH: Number.NaN, defaultColW: 4 })
-    expect([vm.rowHeight(0), vm.colWidth(0)]).toEqual([28, 30])
+    expect([vm.rowHeight(0), vm.colWidth(0)]).toEqual([26, 30])
   })
 
   it('a view without a size goes back to the default, and drops old filter tags', () => {
@@ -146,5 +146,24 @@ describe('serialize / restore', () => {
     expect(vm.totalRows).toBe(DEFAULT_TOTAL_ROWS)
     expect(vm.filterHiddenRows.size).toBe(0)
     expect(vm.hiddenRows.size).toBe(0)
+  })
+
+  it('a same-sheet restore keeps the filter hides until the filter is applied again', () => {
+    const vm = createViewModel()
+    vm.setHiddenRows([2, 6, 7, 8])
+    vm.setFilterHiddenRows([6, 7, 8])
+    vm.restore({ ...vm.serialize(), hiddenRows: [9] }, { keepFilter: true })
+    expect([...vm.hiddenRows].sort((a, b) => a - b)).toEqual([6, 7, 8, 9])
+    expect([...vm.filterHiddenRows]).toEqual([6, 7, 8])
+    expect(vm.serialize().hiddenRows).toEqual([9])
+  })
+
+  it('a same-sheet restore keeps a row hidden by hand that the filter also hides', () => {
+    const vm = createViewModel()
+    vm.setHiddenRows([4, 6, 7, 8])
+    vm.setFilterHiddenRows([6, 7, 8])
+    vm.restore({ hiddenRows: [4, 7] }, { keepFilter: true })
+    expect([...vm.hiddenRows].sort((a, b) => a - b)).toEqual([4, 6, 7, 8])
+    expect(vm.serialize().hiddenRows).toEqual([4, 7])
   })
 })

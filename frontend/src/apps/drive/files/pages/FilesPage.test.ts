@@ -8,8 +8,14 @@ import {
   type Router,
 } from 'vue-router'
 
-import type { DriveNode } from '@/apps/drive/client/types'
-import { DOCUMENT_TYPES_KEY, type DocumentTypeDefinition } from '@/platform/contracts'
+import { driveLinks } from '@/apps/drive/client/links'
+import { DRIVE_ROLES, type DriveNode } from '@/apps/drive/client/types'
+import {
+  DOCUMENT_TYPES_KEY,
+  GUEST_FRAME_KEY,
+  type DocumentTypeDefinition,
+  type GuestFrame,
+} from '@/platform/contracts'
 import { TransportError, type Operation } from '@/platform/transport'
 
 import { openingLocation } from '../features/document/openingLocation'
@@ -27,6 +33,7 @@ const server = vi.hoisted(() => ({
   nextCursor: fromPartial<string | null>(null),
   gate: fromPartial<Promise<void> | null>(null),
   detailGate: fromPartial<Promise<void> | null>(null),
+  detailRefusal: fromPartial<Error | null>(null),
   searchGate: fromPartial<Promise<void> | null>(null),
   listGate: fromPartial<Promise<void> | null>(null),
   refusal: fromPartial<Error | null>(null),
@@ -46,6 +53,7 @@ vi.mock('@/platform/transport', async (original) => {
             return { personal: { node: 'root', title: 'My files' }, organization: null }
           case 'node_get':
             await server.detailGate
+            if (server.detailRefusal) throw server.detailRefusal
             return {
               ...(node(input.node) ?? {
                 name: input.node,
@@ -370,13 +378,20 @@ function node(name: string, title: string, extra: Partial<DriveNode> = {}): Driv
     root: 'root',
     state: 'Active',
     trash_root: null,
+    trashed_at: null,
     size: 10,
     mime: 'image/png',
     url: null,
     content_doctype: null,
     content_docname: null,
     is_template: 0,
-    owner: { id: 'me@example.com', full_name: 'Me', user_image: null },
+    owner: {
+      id: 'me@example.com',
+      full_name: 'Me',
+      user_image: null,
+      email: null,
+      is_guest: false,
+    },
     creation: null,
     modified: null,
     content_modified: null,
@@ -389,7 +404,7 @@ const spreadsheets: DocumentTypeDefinition = {
   key: 'sheets',
   contentDoctype: 'Sheet',
   newLabel: () => 'Spreadsheet',
-  icon: quiet(),
+  icon: 'sheets',
   loadSurface: async () => quiet(),
 }
 
@@ -421,6 +436,7 @@ afterEach(() => {
   server.nextCursor = null
   server.gate = null
   server.detailGate = null
+  server.detailRefusal = null
   server.searchGate = null
   server.listGate = null
   notificationsArrive = Promise.resolve()
@@ -450,6 +466,7 @@ let held: { path: string; by: 'beforeEach' | 'beforeResolve'; until: Promise<voi
 async function mount(
   path: string,
   history = createMemoryHistory(),
+  guestFrame?: GuestFrame,
 ): Promise<{ root: HTMLElement; router: Router }> {
   const router = createRouter({
     history,
@@ -487,6 +504,7 @@ async function mount(
   const app = createApp({ render: () => h(RouterView) })
   app.use(router)
   app.provide(DOCUMENT_TYPES_KEY, [spreadsheets])
+  if (guestFrame) app.provide(GUEST_FRAME_KEY, guestFrame)
   app.mount(root)
   unmount = () => app.unmount()
   return { root, router }
@@ -513,6 +531,39 @@ function choose(root: HTMLElement, trigger: string, option: string) {
   const items = [...(menu?.querySelectorAll<HTMLElement>(':scope > [role="menuitem"]') ?? [])]
   items.find((item) => item.textContent === option)?.click()
 }
+
+describe('A guest refused an open folder', () => {
+  const notFound = () =>
+    new TransportError({
+      type: 'DriveNotFound',
+      status: 404,
+      message: 'Drive node folder-1 was not found',
+      details: {},
+    })
+  const frame = () => ({ requireSignIn: vi.fn(), reportUnavailableLink: vi.fn() })
+
+  it('is told the share link no longer works when they opened the folder through one', async () => {
+    driveLinks.seed('L0000000000000000000a1', 'folder-1')
+    onTestFinished(() => driveLinks.clear())
+    server.detailRefusal = notFound()
+    const guestFrame = frame()
+
+    await mount('/drive/f/folder-1', createMemoryHistory(), guestFrame)
+
+    await vi.waitFor(() => expect(guestFrame.reportUnavailableLink).toHaveBeenCalled())
+    expect(guestFrame.requireSignIn).not.toHaveBeenCalled()
+  })
+
+  it('is asked to sign in when they hold no share link for it', async () => {
+    server.detailRefusal = notFound()
+    const guestFrame = frame()
+
+    await mount('/drive/f/folder-1', createMemoryHistory(), guestFrame)
+
+    await vi.waitFor(() => expect(guestFrame.requireSignIn).toHaveBeenCalled())
+    expect(guestFrame.reportUnavailableLink).not.toHaveBeenCalled()
+  })
+})
 
 describe("The open folder's menu", () => {
   it('offers its row actions, and leaves the folder it moves to Trash', async () => {
@@ -595,6 +646,31 @@ describe('New', () => {
 })
 
 describe('Recent', () => {
+  const newButton = (root: HTMLElement) => root.querySelector<HTMLElement>('[label="New"]')
+
+  it('offers New on Recent filtered to one document type, and creates and opens that type', async () => {
+    const { root, router } = await mount('/drive/recent?type=spreadsheet')
+    await vi.waitFor(() => expect(newButton(root)).not.toBeNull())
+
+    newButton(root)?.click()
+    newButton(root)?.click()
+
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toMatch(/^\/d\//))
+    const created = server.calls.filter((call) => call.id === 'node_create.create_document')
+    expect(created).toHaveLength(1)
+    expect(created[0]?.input).toMatchObject({ parent_node: 'root', content_doctype: 'Sheet' })
+    expect(router.currentRoute.value.query.new).toBe('1')
+  })
+
+  it('offers no New on Recent without a type, or with a type that has no creator', async () => {
+    const plain = await mount('/drive/recent')
+    await vi.waitFor(() => expect(plain.root.querySelector('.files-search')).not.toBeNull())
+    expect(newButton(plain.root)).toBeNull()
+    plain.router.push('/drive/recent?type=pdf')
+    await vi.waitFor(() => expect(plain.router.currentRoute.value.query.type).toBe('pdf'))
+    expect(newButton(plain.root)).toBeNull()
+  })
+
   it('removes an item from Recent from its row menu', async () => {
     server.recents = ['a', 'b', 'c']
     await mount('/drive/recent')
@@ -828,6 +904,25 @@ describe('Give a task', () => {
     await mount('/drive/f/folder-1/talks')
     await vi.waitFor(() => expect(titles()).toHaveLength(3))
     expect(menuItem('b', 'Give a task')).toBeUndefined()
+  })
+})
+
+describe('A row menu in Trash', () => {
+  it('starts with Restore and ends with Delete forever', async () => {
+    await mount('/drive/trash')
+    await vi.waitFor(() => expect(listing.menu).not.toBeNull())
+    const trashed = node('t', 'Old.png', {
+      state: 'Trashed',
+      trash_root: 't',
+      trashed_at: '2026-01-02T03:04:05Z',
+      access: { role: DRIVE_ROLES.manage },
+    })
+
+    const labels = (listing.menu?.(trashed) ?? []).flatMap((group) =>
+      group.options.map((option) => option.label),
+    )
+    expect(labels[0]).toBe('Restore')
+    expect(labels.at(-1)).toBe('Delete forever')
   })
 })
 
@@ -1142,7 +1237,7 @@ describe('A selection', () => {
 
       await vi.waitFor(() => expect(trashed()).toEqual(['b']))
       expect(feedback.confirm).not.toHaveBeenCalled()
-      expect(feedback.toasts.at(-1)?.message).toBe('Moved “b.png” to Trash')
+      expect(feedback.toasts.at(-1)?.message).toBe('Moved “<b>b.png</b>” to Trash')
     })
   })
 })
@@ -1220,6 +1315,42 @@ describe('Select on a touch screen', () => {
     menuItem('b', 'Select')?.onClick()
     await nextTick()
     expect(bar(root)).toBe('1 selected')
+  })
+})
+
+describe('Two files selected on a view link', () => {
+  it('offers neither Move nor Move to trash, in the bar, the menu or the keys', async () => {
+    for (const name of ['v1', 'v2']) {
+      server.nodes.set(
+        name,
+        node(name, `${name}.png`, {
+          parent_node: 'folder-8',
+          access: { role: 10, via_link: '$LINK:V000000000000000000001' },
+        }),
+      )
+    }
+    const { root } = await mount('/drive/f/folder-8/shared')
+    await vi.waitFor(() => expect(titles()).toHaveLength(2))
+    menuItem('v1', 'Select')?.onClick()
+    menuItem('v2', 'Select')?.onClick()
+    await nextTick()
+    expect(root.textContent).toContain('2 selected')
+
+    const labels = [...root.querySelectorAll('[label]')].map((item) => item.getAttribute('label'))
+    expect(labels).toContain('Download')
+    expect(labels).not.toContain('Move')
+    expect(labels).not.toContain('Move to trash')
+    const menu = listing.menu!(listing.rows[0]!)
+      .flatMap((group) => group.options)
+      .map((item) => item.label)
+    expect(menu).toContain('Download')
+    expect(menu).not.toContain('Move')
+    expect(menu).not.toContain('Move to trash')
+    shortcuts
+      .find((candidate) => candidate.description === 'Move selected items to Trash')
+      ?.handler(new KeyboardEvent('keydown', { cancelable: true }))
+    await nextTick()
+    expect(server.calls.filter((call) => call.id === 'node_batch')).toEqual([])
   })
 })
 
@@ -1307,7 +1438,7 @@ describe('Trash and move before Drive answers', () => {
     await nextTick()
 
     expect(picker.attrs).toMatchObject({ open: true, mode: 'copy' })
-    expect(feedback.toasts.at(-1)?.message).toBe('Moved “a.png” to Archive')
+    expect(feedback.toasts.at(-1)?.message).toBe('Moved “<b>a.png</b>” to <b>Archive</b>')
   })
 
   it('takes a selection out at once, and brings back only the items that failed', async () => {
@@ -1340,7 +1471,7 @@ describe('Keys', () => {
 
     press('Delete')
     await vi.waitFor(() => expect(server.nodes.get('b')?.state).toBe('Trashed'))
-    expect(feedback.toasts.at(-1)?.message).toBe('Moved “b.png” to Trash')
+    expect(feedback.toasts.at(-1)?.message).toBe('Moved “<b>b.png</b>” to Trash')
 
     expect(press('Mod+Z').defaultPrevented).toBe(true)
     await vi.waitFor(() => expect(server.nodes.get('b')?.state).toBe('Active'))

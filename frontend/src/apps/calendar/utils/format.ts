@@ -173,10 +173,8 @@ export const formatAlertPhrase = (alert: EventAlert) => {
 export const weekSpanLabel = (start: string | Date, end: string | Date) => {
   const from = dayjs(start)
   const to = dayjs(end)
-  //// Neoffice — the day first for a reader who writes it so, « 21 – 27 déc. »: upstream wrote « déc. 21 – 27 » (24.12.2026).
-  const oneMonth = to.isSame(from, 'month')
-  const label = /^\d/.test(from.format('ll'))
-    ? `${from.format(oneMonth ? 'D' : 'D MMM')} – ${to.format('D MMM')}`
-    : `${from.format('MMM D')} – ${to.format(oneMonth ? 'D' : 'MMM D')}`
-  return { label, year: to.format('YYYY') }
+  return {
+    label: `${from.format(to.isSame(from, 'month') ? 'D' : 'D MMM')} – ${to.format('D MMM')}`,
+    year: to.format('YYYY'),
+  }
 }

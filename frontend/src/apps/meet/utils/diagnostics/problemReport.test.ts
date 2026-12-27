@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { AudioDiagnosticSample, ConnectionDiagnostics } from '../SFUMeetingManager'
 import { buildProblemReportMailto, openProblemReportEmail } from './problemReport'
 
@@ -9,6 +10,7 @@ vi.mock('./consoleBuffer', () => ({
   getConsoleLogSummary: () => ({ total: 20, error: 0, warn: 0 }),
 }))
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 function sample(second: number, packets: number): AudioDiagnosticSample {
   return {
     capturedAt: `2026-11-02T00:00:0${second}Z`,
@@ -57,12 +59,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 it('keeps evidence of a live mic sending no packets and trims logs to the encoded URI budget', async () => {
   const url = await buildProblemReportMailto({
     meetingId: 'room',
     diagnostics,
   })
   const body = new URL(url).searchParams.get('body')!
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   expect(body).toContain('Audio changes over 1.0s:')
   expect(body).toContain('Mic: enabled, live; paused=false; muted=false')
   expect(body).toContain('Packets sent: 0; bytes: 0; energy: 0')
@@ -72,6 +76,7 @@ it('keeps evidence of a live mic sending no packets and trims logs to the encode
   expect(url.length).toBeLessThanOrEqual(2000)
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 it('distinguishes unsupported counters and replaced streams from zero transmission', async () => {
   const before = sample(0, 100)
   const after = {
@@ -164,10 +169,12 @@ it('opens an email containing the summary without downloading a file', async () 
   vi.stubGlobal('window', { location })
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
   await openProblemReportEmail({ meetingId: 'room', diagnostics })
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   expect(new URL(location.href).searchParams.get('body')).toContain('Packets sent: 0')
   expect(click).not.toHaveBeenCalled()
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 it('bounds escaped Unicode and handles missing audio statistics', async () => {
   vi.stubGlobal('window', {
     location: {
@@ -175,6 +182,7 @@ it('bounds escaped Unicode and handles missing audio statistics', async () => {
       hostname: 'meet.example',
     },
   })
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const url = await buildProblemReportMailto({ meetingId: 'room' })
   expect(new URL(url).searchParams.get('body')).toContain('Audio: statistics unavailable')
   expect(url.length).toBeLessThanOrEqual(2000)
@@ -211,10 +219,12 @@ it("uses only the microphone's referenced capture source for audio energy", asyn
   })
   const url = await buildProblemReportMailto({
     meetingId: 'room',
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     diagnostics: {
       ...diagnostics,
       audioSamples: [capture(before, 1), capture(after, 1.25)],
     },
   })
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   expect(new URL(url).searchParams.get('body')).toContain('energy: 0.250')
 })

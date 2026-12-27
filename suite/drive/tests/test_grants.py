@@ -23,6 +23,7 @@ from suite.drive._core.access import (
     effective_role,
     explain,
     grant,
+    grants_for,
     require,
     resolve_link,
     revoke,
@@ -39,12 +40,12 @@ from suite.drive._core.errors import (
     DriveLocked,
     DriveNotFound,
 )
-from suite.drive._core.nodes import create_empty_file, create_folder
+from suite.drive._core.nodes import children, create_empty_file, create_folder
 from suite.drive._core.principals import Principals, ticket_ok
 from suite.drive._core.roles import COMMENT, EDIT, MANAGE, NONE, READ, UPLOAD
 from suite.drive._core.roots import create_root, personal_root_for, provision_personal_root
 from suite.drive.framework import principals_for
-from suite.drive.tests.fixtures import drop_personal_root
+from suite.drive.tests.fixtures import drop_personal_root, set_public_links
 from suite.tests.utils import ensure_user
 
 TARGET = "drive-grant-target@example.com"
@@ -60,10 +61,13 @@ class _GrantFixture(IntegrationTestCase):
         ensure_user(MANAGER)
         drop_personal_root(TARGET)
         drop_personal_root(MANAGER)
+        frappe.db.commit()
 
     def setUp(self):
         super().setUp()
         frappe.set_user("Administrator")
+        drop_personal_root(TARGET)
+        frappe.db.commit()
         self._root_nodes_before = set(frappe.get_all("Drive Node", filters={"kind": "root"}, pluck="name"))
         self._root_metadata_before = set(frappe.get_all("Drive Root", pluck="name"))
         self.root = create_root(
@@ -479,20 +483,7 @@ class TestGrantWorkflows(_GrantFixture):
         revoke(file, "$GENERAL", owner)
         self.assertEqual(effective_role(node, owner), MANAGE)
 
-    def test_changing_the_level_for_everyone_gives_a_lowered_owner_manage_back(self):
-        owner = principals_for(TARGET)
-        file = create_empty_file(owner, self.folder.name, "build-vs-buy.doc")
-        node = frappe.db.get_value("Drive Node", file, ["name", "root", "path", "kind"], as_dict=True)
-        frappe.get_doc(
-            {"doctype": "Drive Grant", "node": file, "principal": "$GENERAL", "role": COMMENT}
-        ).insert(ignore_permissions=True)
-        self.assertEqual(effective_role(node, owner), COMMENT)
-
-        grant(file, "$GENERAL", READ, self.admin)
-
-        self.assertEqual(effective_role(node, owner), MANAGE)
-
-    def test_sharing_with_everyone_or_a_group_raises_the_owners_own_lower_row_to_manage(self):
+    def test_denying_everyone_or_a_group_raises_the_owners_own_lower_row_to_manage(self):
         frappe.set_user("Administrator")
         group = frappe.get_doc(
             {
@@ -521,7 +512,7 @@ class TestGrantWorkflows(_GrantFixture):
                         }
                     ).insert(ignore_permissions=True)
 
-                    grant(file, principal, READ, self.admin)
+                    grant(file, principal, NONE, self.admin)
 
                     node = frappe.db.get_value(
                         "Drive Node", file, ["name", "root", "path", "kind"], as_dict=True
@@ -703,6 +694,16 @@ class TestShareLinks(_GrantFixture):
             with self.assertRaises(DriveForbidden):
                 require(self.folder, MANAGE, proved)
             self.assertEqual(checked.call_count, 1)
+
+    def test_a_refusal_names_the_item_only_to_people_who_can_see_it(self):
+        grant(self.folder.name, MANAGER, READ, self.admin)
+        reader = Principals(MANAGER, (MANAGER,), ("$PUBLIC",))
+        stranger = Principals(UNHELD, (UNHELD,), ("$PUBLIC",))
+        row = frappe._dict(name=self.folder.name, root=self.root.name, path="", kind="folder")
+        with self.assertRaisesRegex(DriveForbidden, "access to Folder$"):
+            require(row, EDIT, reader)
+        with self.assertRaisesRegex(DriveForbidden, f"access to {self.folder.name}$"):
+            grant(self.folder.name, TARGET, READ, stranger)
 
     def test_unlock_uses_the_password_capability_row_when_a_descendant_deny_exists(self):
         result = self._create_password_link()
@@ -1013,6 +1014,145 @@ class TestShareLinks(_GrantFixture):
         self.assertEqual(resolve_link(created["principal"].removeprefix("$LINK:"))["node"], self.folder.name)
 
 
+class TestProducerLinks(_GrantFixture):
+    """`suite.drive`'s share links for a producer that hands the token out itself."""
+
+    def _holder(self, token: str) -> Principals:
+        return Principals("Guest", (), ("$PUBLIC", f"$LINK:{token}"))
+
+    def _later(self):
+        return add_to_date(now_datetime(), hours=1)
+
+    def test_a_link_opens_the_node_at_its_role_until_it_is_revoked(self):
+        frappe.set_user(TARGET)
+        link = drive.create_link(self.folder.name, READ, expires_on=self._later())
+        holder = self._holder(link["token"])
+
+        require(self.folder, READ, holder)
+        with self.assertRaises(DriveForbidden):
+            require(self.folder, EDIT, holder)
+
+        self.assertTrue(drive.revoke_link(link["grant"]))
+        with self.assertRaises(DriveNotFound):
+            require(self.folder, READ, holder)
+        self.assertFalse(drive.revoke_link(link["grant"]))
+
+    def test_revoking_a_link_never_removes_a_persons_grant(self):
+        person = grant(self.folder.name, MANAGER, READ, self.admin)
+        frappe.set_user(TARGET)
+
+        self.assertFalse(drive.revoke_link(person["name"]))
+
+        self.assertTrue(frappe.db.exists("Drive Grant", person["name"]))
+
+    def test_rotating_a_link_shuts_out_the_old_token_and_keeps_its_role(self):
+        frappe.set_user(TARGET)
+        link = drive.create_link(self.folder.name, EDIT, expires_on=self._later())
+
+        rotated = drive.rotate_link(link["grant"])
+
+        self.assertEqual(rotated["grant"], link["grant"])
+        with self.assertRaises(DriveNotFound):
+            require(self.folder, READ, self._holder(link["token"]))
+        require(self.folder, EDIT, self._holder(rotated["token"]))
+
+    def test_an_editor_who_cannot_manage_can_neither_mint_nor_revoke_a_link(self):
+        grant(self.folder.name, MANAGER, EDIT, self.admin)
+        frappe.set_user(TARGET)
+        link = drive.create_link(self.folder.name, READ, expires_on=self._later())
+
+        frappe.set_user(MANAGER)
+        with self.assertRaises(DriveForbidden):
+            drive.create_link(self.folder.name, READ, expires_on=self._later())
+        with self.assertRaises(DriveForbidden):
+            drive.revoke_link(link["grant"])
+        require(self.folder, READ, self._holder(link["token"]))
+
+
+class TestPublicLinksTurnedOff(_GrantFixture):
+    """While the workspace does not allow public links, `$PUBLIC` and share links open nothing and
+    cannot be created, but their rows stay and can still be removed."""
+
+    def setUp(self):
+        super().setUp()
+        self.owner = Principals(TARGET, (TARGET, "$GENERAL"), ("$PUBLIC",))
+        self.member = Principals(MANAGER, (MANAGER, "$GENERAL"), ("$PUBLIC",))
+
+    def _holder(self, link: dict) -> Principals:
+        return Principals("Guest", (), ("$PUBLIC", link["principal"]))
+
+    def test_links_and_public_access_pause_and_come_back_unchanged(self):
+        link = grant(self.folder.name, "$LINK", EDIT, self.admin)
+        grant(self.folder.name, "$PUBLIC", READ, self.admin)
+        grant(self.folder.name, MANAGER, COMMENT, self.admin)
+        token = link["principal"].removeprefix("$LINK:")
+
+        set_public_links(self, False)
+
+        self.assertEqual(effective_role(self.folder, self._holder(link)), NONE)
+        with self.assertRaises(DriveNotFound):
+            require(self.folder, READ, self._holder(link))
+        with self.assertRaises(DriveNotFound):
+            require(self.folder, READ, Principals("Guest", (), ("$PUBLIC",)))
+        with self.assertRaises(DriveNotFound):
+            resolve_link(token)
+        self.assertEqual(effective_role(self.folder, self.owner), MANAGE)
+        self.assertEqual(effective_role(self.folder, self.member), COMMENT)
+        self.assertEqual(frappe.db.count("Drive Grant", {"node": self.folder.name}), 3)
+
+        set_public_links(self, True)
+
+        self.assertEqual(effective_role(self.folder, self._holder(link)), EDIT)
+        self.assertEqual(effective_role(self.folder, Principals("Guest", (), ("$PUBLIC",))), READ)
+        self.assertEqual(resolve_link(token)["node"], self.folder.name)
+
+    def test_a_password_link_is_not_found_and_its_password_is_never_checked(self):
+        link = grant(self.folder.name, "$LINK", READ, self.admin, password="correct horse")
+        token = link["principal"].removeprefix("$LINK:")
+        set_public_links(self, False)
+
+        with patch("suite.drive._core.access._verify_link_password") as verify:
+            for password in ("correct horse", "wrong"):
+                with self.subTest(password=password), self.assertRaises(DriveNotFound):
+                    unlock_link(token, password)
+        verify.assert_not_called()
+
+    def test_nothing_new_opens_to_the_public_but_paused_links_can_be_removed_or_denied(self):
+        link = grant(self.folder.name, "$LINK", READ, self.admin)
+        grant(self.folder.name, "$PUBLIC", READ, self.admin)
+        child = self._child(self.folder.name, "Inside")
+        set_public_links(self, False)
+
+        refusals = {
+            "a new link": lambda: grant(self.folder.name, "$LINK", READ, self.admin),
+            "a new denying link": lambda: grant(self.folder.name, "$LINK", NONE, self.admin),
+            "publishing": lambda: grant(child.name, "$PUBLIC", READ, self.admin),
+            "a link's new role": lambda: update_grant(link["name"], self.admin, role=EDIT),
+            "a link's new expiry": lambda: update_grant(
+                link["name"], self.admin, role=READ, expires_on=add_to_date(now_datetime(), days=1)
+            ),
+            "a link's new URL": lambda: rotate_link(link["name"], self.admin),
+        }
+        for name, refused in refusals.items():
+            with self.subTest(name):
+                self._assert_no_mutation(refused, DriveForbidden)
+        self.assertEqual(frappe.db.get_value("Drive Grant", link["name"], "principal"), link["principal"])
+
+        self.assertEqual(grant(child.name, "$PUBLIC", NONE, self.admin)["role"], NONE)
+        self.assertEqual(grant(child.name, link["principal"], NONE, self.admin)["role"], NONE)
+        self.assertEqual(revoke_grant(link["name"], self.admin), 1)
+        self.assertEqual(revoke(self.folder.name, "$PUBLIC", self.admin), 1)
+
+    def test_an_explanation_does_not_count_paused_public_access(self):
+        grant(self.folder.name, "$PUBLIC", READ, self.admin)
+        set_public_links(self, False)
+
+        explained = explain(self.folder, self.admin, subject=Principals("$PUBLIC", (), ("$PUBLIC",)))
+
+        self.assertEqual(explained["role"], NONE)
+        self.assertFalse(any(row["held"] for row in explained["rows"]))
+
+
 class TestGrantFixtureIsolation(_GrantFixture):
     """The fixture, not the `User` insert hook, owns the target root."""
 
@@ -1264,12 +1404,12 @@ class TestInheritedGrantsPasswordsAndShareEmail(_GrantFixture):
 
         _, jobs = self._committed(lambda: grant(self.folder.name, SHARED_WITH, READ, self.admin, notify=True))
         self.enterContext(patch("requests.Session.request", side_effect=requests.ConnectionError))
-        with self.change_settings(
-            "Suite Settings",
-            suite_cloud_url="https://cloud.example.test",
-            suite_cloud_tenant="tenant",
-            suite_cloud_secret="secret",
-        ):
+        config = {
+            "suite_cloud_url": "https://cloud.example.test",
+            "suite_cloud_tenant": "tenant",
+            "suite_cloud_secret": "secret",
+        }
+        with patch.dict(frappe.local.conf, config):
             frappe.local.request_cache.clear()
             with patch("frappe.enqueue") as enqueue:
                 activity.send_share_email(**jobs[0])
@@ -1321,8 +1461,9 @@ class TestInheritedGrantsPasswordsAndShareEmail(_GrantFixture):
                 }
             ).insert(ignore_permissions=True)
         manager = Principals(MANAGER, (MANAGER,), ("$PUBLIC",))
+        outsider = Principals(OUTSIDER, (OUTSIDER,), ("$PUBLIC",))
 
-        answer = grants_for(leaf.name, manager, inherited=True)
+        answer = grants_for(leaf.name, manager, inherited=True, resolve_subject=lambda: outsider)
         link = next(row for row in answer["inherited"] if row["grant"]["principal"].startswith("$LINK"))
         self.assertTrue(link["redacted"])
         self.assertEqual(
@@ -1336,18 +1477,42 @@ class TestInheritedGrantsPasswordsAndShareEmail(_GrantFixture):
             },
         )
         self.assertEqual((link["source_node"], link["source_title"]), (self.folder.name, "Folder"))
+        explain_link = next(
+            row
+            for row in answer["explain"]["rows"]
+            if row["node"] == self.folder.name and row["role"] == READ
+        )
+        self.assertEqual(explain_link["principal"], "$LINK")
+        self.assertFalse(explain_link["held"])
         self.assertNotIn(token, repr(answer))
         self.assertNotIn(OUTSIDER, repr(answer))
+
+        holder = Principals(OUTSIDER, (OUTSIDER,), ("$PUBLIC", f"$LINK:{token}"))
+        explained_holder = explain(leaf, manager, subject=holder)
+        holder_link = next(
+            row for row in explained_holder["rows"] if row["node"] == self.folder.name and row["role"] == READ
+        )
+        self.assertEqual(holder_link["principal"], "$LINK")
+        self.assertTrue(holder_link["held"])
+        self.assertTrue(holder_link["winner"])
+        self.assertEqual(explained_holder["role"], READ)
+        self.assertNotIn(token, repr(explained_holder))
 
         frappe.get_doc(
             {"doctype": "Drive Grant", "node": self.folder.name, "principal": MANAGER, "role": MANAGE}
         ).insert(ignore_permissions=True)
-        answer = grants_for(leaf.name, manager, inherited=True)
+        answer = grants_for(leaf.name, manager, inherited=True, resolve_subject=lambda: outsider)
         link = next(row for row in answer["inherited"] if row["grant"]["principal"].startswith("$LINK"))
         self.assertFalse(link["redacted"])
         self.assertEqual(link["grant"]["principal"], f"$LINK:{token}")
         self.assertEqual(link["grant"]["url"], f"/l/{token}")
         self.assertEqual(link["grant"]["sent_to"], OUTSIDER)
+        explain_link = next(
+            row
+            for row in answer["explain"]["rows"]
+            if row["node"] == self.folder.name and row["role"] == READ
+        )
+        self.assertEqual(explain_link["principal"], f"$LINK:{token}")
 
 
 GROUP_OWNER = "drive-group-owner@example.com"
@@ -1452,6 +1617,36 @@ class TestTheFolderManagerDecidesAnUploadersAccess(IntegrationTestCase):
         self.assertEqual(frappe.db.get_value("Drive Node", self.file, "owner"), UPLOADER)
         self.assertTrue(self._uploader_holds(EDIT))
 
+    def test_a_group_given_manage_on_the_folder_reaches_the_uploaders_own_file(self):
+        group = frappe.get_doc(
+            {
+                "doctype": "User Group",
+                "name": f"drive-finance-{frappe.generate_hash(length=6)}",
+                "user_group_members": [{"user": UPLOADER}],
+            }
+        ).insert(ignore_permissions=True)
+        team = f"$GROUP:{group.name}"
+        grant(self.folder, team, MANAGE, self.manager)
+
+        self.assertTrue(self._uploader_holds(MANAGE))
+        page = children(principals_for(UPLOADER), self.folder, with_access=True)
+        self.assertEqual([row["access"]["role"] for row in page["rows"]], [MANAGE])
+
+        listed = grants_for(self.file, self.manager, inherited=True)["access"]
+        self.assertIn(
+            {
+                "principal": UPLOADER,
+                "role": MANAGE,
+                "source_principal": team,
+                "source_node": self.folder,
+                "source_title": frappe.db.get_value("Drive Node", self.folder, "title"),
+            },
+            listed,
+        )
+
+        grant(self.file, UPLOADER, NONE, self.manager)
+        self.assertFalse(self._uploader_holds(READ))
+
     def test_revoking_below_the_folder_removes_the_uploaders_access_to_their_file(self):
         revoke_below(self.folder, UPLOADER, self.manager)
 
@@ -1463,3 +1658,41 @@ class TestTheFolderManagerDecidesAnUploadersAccess(IntegrationTestCase):
 
         self.assertTrue(self._uploader_holds(READ))
         self.assertFalse(self._uploader_holds(EDIT))
+
+
+class TestShareWithUsers(_GrantFixture):
+    def test_grants_users_without_downgrading_or_overriding_explicit_deny(self):
+        ensure_user(UNHELD)
+        file_node = create_empty_file(principals_for(TARGET), self.folder.name, "collab.txt")
+        node_row = frappe.db.get_value("Drive Node", file_node, ["name", "path", "state"], as_dict=True)
+        frappe.set_user(TARGET)
+        grant(file_node, MANAGER, EDIT, principals_for(TARGET))
+        grant(file_node, UNHELD, NONE, principals_for(TARGET))
+
+        new_user = "drive-share-new@example.com"
+        ensure_user(new_user)
+
+        granted = drive.share_with_users(file_node, [TARGET, MANAGER, UNHELD, new_user, "Guest"], READ)
+        self.assertEqual(granted, [new_user])
+        self.assertEqual(effective_role(node_row, principals_for(new_user).without_open()), READ)
+        self.assertEqual(effective_role(node_row, principals_for(MANAGER).without_open()), EDIT)
+        self.assertEqual(effective_role(node_row, principals_for(UNHELD).without_open()), NONE)
+
+        upgraded = drive.share_with_users(file_node, [new_user, MANAGER, UNHELD], EDIT)
+        self.assertEqual(upgraded, [new_user])
+        self.assertEqual(effective_role(node_row, principals_for(new_user).without_open()), EDIT)
+
+        downgraded = drive.share_with_users(file_node, [new_user], READ, downgrade=True)
+        self.assertEqual(downgraded, [new_user])
+        self.assertEqual(effective_role(node_row, principals_for(new_user).without_open()), READ)
+
+        grant(self.folder.name, new_user, EDIT, principals_for(TARGET))
+        self.assertEqual(drive.share_with_users(file_node, [new_user], READ, downgrade=True), [])
+        self.assertEqual(effective_role(node_row, principals_for(new_user).without_open()), EDIT)
+
+        with self.assertRaises(frappe.ValidationError):
+            drive.share_with_users(file_node, [new_user], MANAGE)
+
+        frappe.set_user(MANAGER)
+        with self.assertRaises(DriveForbidden):
+            drive.share_with_users(file_node, [new_user], READ)

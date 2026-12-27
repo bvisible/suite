@@ -23,7 +23,9 @@ export interface BusyCandidate {
   calendars?: { calendar: string }[] | null
 }
 
-export interface AvailabilityCalendar {
+export type InviteeStatus = 'busy' | 'away'
+
+interface AvailabilityCalendar {
   name: string
   include_in_availability?: 'All' | 'Attending' | 'None'
 }
@@ -110,6 +112,19 @@ export function ownConflicts<T extends BusyCandidate>(
   const found = events.flatMap((event) => {
     const at = eventSpan(event, zone)
     return overlaps(at, span) && makesBusy(event, context) ? [{ event, at }] : []
+  })
+  found.sort((a, b) => a.at.start.valueOf() - b.at.start.valueOf())
+  return found.map(({ event }) => event)
+}
+
+export function daysAwayIn<T extends BusyCandidate>(
+  events: T[],
+  span: Span,
+  zone = userTimeZone(),
+): T[] {
+  const found = events.flatMap((event) => {
+    const at = eventSpan(event, zone)
+    return overlaps(at, span) ? [{ event, at }] : []
   })
   found.sort((a, b) => a.at.start.valueOf() - b.at.start.valueOf())
   return found.map(({ event }) => event)

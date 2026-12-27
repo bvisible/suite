@@ -4,7 +4,7 @@ import { initSync } from '@ironcalc/wasm'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { CommandTypes } from './commands.js'
-import { MAX_VIEWPORT_CELLS } from './limits.js'
+import { MAX_FIND_RESULTS, MAX_VIEWPORT_CELLS } from './limits.js'
 import { createWorkerHost } from './worker.js'
 
 const require = createRequire(import.meta.url)
@@ -151,6 +151,26 @@ describe('worker host — reads', () => {
     ).toBeUndefined()
   })
 
+  it('readViewport answers number formats alone, without styles, only when asked', () => {
+    ok('apply', {
+      commands: [
+        cmd(CommandTypes.setRangeStyle, {
+          sheet: 'Sheet1',
+          range: { r1: 1, c1: 2, r2: 1, c2: 2 },
+          style: { num_fmt: '0.00%' },
+        }),
+      ],
+    })
+    const read = (more) =>
+      ok('readViewport', { sheet: 'Sheet1', r1: 1, c1: 1, r2: 1, c2: 2, ...more })
+
+    expect(read({ includeNumFmts: true })).toEqual({
+      values: [['10', '2000.00%']],
+      numFmts: [['general', '0.00%']],
+    })
+    expect(read({}).numFmts).toBeUndefined()
+  })
+
   it('readViewport rejects bad and oversized ranges', () => {
     expect(
       send('readViewport', { sheet: 'Sheet1', r1: 0, c1: 1, r2: 1, c2: 1 }).error.message,
@@ -184,6 +204,15 @@ describe('worker host — reads', () => {
       { row: 1, col: 1, display: '10', input: '10' },
     ])
   })
+
+  it('readCells gives only the number format code when asked for numFmt', () => {
+    const { cells } = ok('readCells', {
+      sheet: 'Sheet1',
+      cells: [{ row: 1, col: 1 }],
+      what: ['numFmt'],
+    })
+    expect(cells).toEqual([{ row: 1, col: 1, numFmt: 'general' }])
+  })
 })
 
 describe('worker host — protocol errors', () => {
@@ -216,6 +245,19 @@ describe('worker host — findCells', () => {
       { row: 4, col: 1, input: '=UPPER("apple")' },
       { row: 900000, col: 5, input: 'crab apple' },
     ])
+  })
+
+  it('stops at the display limit for Find, and finds every match when asked for all', () => {
+    ok('init', { snapshotBytes: null })
+    const total = MAX_FIND_RESULTS + 1
+    const commands = Array.from({ length: total }, (_, i) => setInput('Sheet1', i + 1, 1, 'North'))
+    ok('apply', { commands: [cmd(CommandTypes.batch, { commands })] })
+    expect(ok('findCells', { sheet: 'Sheet1', query: 'north' }).cells).toHaveLength(
+      MAX_FIND_RESULTS,
+    )
+    const all = ok('findCells', { sheet: 'Sheet1', query: 'north', all: true }).cells
+    expect(all).toHaveLength(total)
+    expect(all.at(-1)).toEqual({ row: total, col: 1, input: 'North' })
   })
 
   it('finds nothing for an empty query', () => {
@@ -277,6 +319,49 @@ describe('worker host — usedCells', () => {
       ],
     })
     expect(ok('usedCells', { sheet: 'Sheet1' }).cells).toEqual([1, 1, 1, 4, 3, 2])
+  })
+
+  it('also lists the formula cells when asked', () => {
+    ok('init', { snapshotBytes: null })
+    ok('apply', {
+      commands: [
+        setInput('Sheet1', 3, 2, '=A1'),
+        setInput('Sheet1', 1, 4, '=1+1'),
+        setInput('Sheet1', 1, 1, 'a'),
+      ],
+    })
+    expect(ok('usedAndFormulaCells', { sheet: 'Sheet1' })).toEqual({
+      cells: [1, 1, 1, 4, 3, 2],
+      formulas: [1, 4, 3, 2],
+    })
+  })
+})
+
+describe('worker host — changed displays', () => {
+  const changed = (payload) => ok('changedDisplays', { sheet: 'Sheet1', ...payload }).cells
+
+  it('reports the watched cells whose shown value changed since the last read', () => {
+    ok('init', { snapshotBytes: null })
+    ok('apply', { commands: [setInput('Sheet1', 1, 2, '=A1'), setInput('Sheet1', 2, 2, '=A2')] })
+    expect(changed({ cells: [1, 2, 2, 2] })).toEqual([1, 2, 2, 2])
+    expect(changed({})).toEqual([])
+    ok('apply', { commands: [setInput('Sheet1', 1, 1, 'longer text')] })
+    expect(changed({})).toEqual([1, 2])
+    expect(changed({})).toEqual([])
+  })
+
+  it('reports a cell that is no longer watched, and starts over on another sheet', () => {
+    ok('init', { snapshotBytes: null })
+    ok('apply', { commands: [setInput('Sheet1', 1, 2, '=1+1'), setInput('Sheet1', 3, 3, '=2+2')] })
+    changed({ cells: [1, 2, 3, 3] })
+    expect(changed({ cells: [3, 3] })).toEqual([1, 2])
+    expect(ok('changedDisplays', { sheet: 'Other', cells: [] }).cells).toEqual([])
+    expect(changed({ cells: [3, 3] })).toEqual([3, 3])
+  })
+
+  it('rejects a cell list that is not row and column pairs', () => {
+    ok('init', { snapshotBytes: null })
+    expect(send('changedDisplays', { sheet: 'Sheet1', cells: [1] }).error?.message).toMatch(/cells/)
   })
 })
 

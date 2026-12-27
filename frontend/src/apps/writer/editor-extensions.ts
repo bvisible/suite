@@ -10,17 +10,19 @@ import { BlurredSelection } from '@/apps/writer/extensions/blurred-selection'
 import { CaretAtEyeLevel } from '@/apps/writer/extensions/caret-at-eye-level'
 import CleanStyles from '@/apps/writer/extensions/clean-styles'
 import { CoreEditorExtension } from '@/apps/writer/extensions/core-editor'
-import { DriveFiles, type PickDriveFile } from '@/apps/writer/extensions/drive-files'
+import {
+  DriveFiles,
+  type DriveFileUrl,
+  type PickDriveFile,
+} from '@/apps/writer/extensions/drive-files'
 import { DriveMedia, type DocumentMedia } from '@/apps/writer/extensions/drive-media'
 import EmbedExtension from '@/apps/writer/extensions/embed-extension'
 import ExtendedParagraph from '@/apps/writer/extensions/extended-paragraph'
 import FontFamily from '@/apps/writer/extensions/font-family'
 import { FontSize } from '@/apps/writer/extensions/font-size'
 import { HeadingAnchors } from '@/apps/writer/extensions/heading-anchors'
-import { JoinAdjacentLists } from '@/apps/writer/extensions/join-adjacent-lists'
 import { WriterKeyboard } from '@/apps/writer/extensions/keyboard'
 import { LinkEditing } from '@/apps/writer/extensions/link-editing'
-import { ListJoin } from '@/apps/writer/extensions/list-join'
 import MediaDownload from '@/apps/writer/extensions/media-download'
 import { MediaInsert } from '@/apps/writer/extensions/media-insert'
 import { Image, Video } from '@/apps/writer/extensions/media-sizes'
@@ -51,6 +53,7 @@ export interface WriterEditorOptions {
   scrollParent: () => HTMLElement | Window
   media: DocumentMedia | null
   pickDriveFile?: PickDriveFile
+  driveFileUrl?: DriveFileUrl | null
   mentionMenu?: Component
 }
 
@@ -58,7 +61,6 @@ const MEDIA_EXTENSIONS: AnyExtension[] = [Image, ImageGroup, ImageViewer, Video]
 
 const EDITING_EXTENSIONS: AnyExtension[] = [
   Heading,
-  ListJoin,
   ReceivedContentGuard,
   FontSize,
   FontFamily,
@@ -88,7 +90,6 @@ const EDITING_EXTENSIONS: AnyExtension[] = [
   TabsExtension,
   TabTrailingNode,
   HiddenWhenEmpty,
-  JoinAdjacentLists,
 ]
 
 function writerKit(options: WriterEditorOptions) {
@@ -96,7 +97,6 @@ function writerKit(options: WriterEditorOptions) {
     ...WRITER_STARTER_KIT,
     trailingNode: { node: 'paragraph', notAfter: 'tab' },
     gapcursor: false,
-    listJoin: false,
   }
   if (options.isCollaborative) {
     starterKit.undoRedo = false
@@ -129,7 +129,10 @@ export function writerEditorExtensions(options: WriterEditorOptions): AnyExtensi
     }),
     MediaDownload,
     DriveMedia.configure({ media: options.media }),
-    DriveFiles.configure({ pickFile: options.pickDriveFile ?? null }),
+    DriveFiles.configure({
+      pickFile: options.pickDriveFile ?? null,
+      fileUrl: options.driveFileUrl ?? null,
+    }),
     WriterSlashCommands,
     LinkEditing,
   ]

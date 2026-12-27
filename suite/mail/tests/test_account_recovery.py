@@ -14,9 +14,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.tests.roles import as_role
 from frappe.utils import add_days, now_datetime, today
+from frappe.utils.password import check_password
 
 from suite.mail import events
 from suite.mail.api import account
+from suite.suite_core.security.errors import FreshProofRequired
 
 STRONG = "Str0ng-recovery-pass-2296!"
 
@@ -89,6 +91,11 @@ class TestMailAccountRecovery(IntegrationTestCase):
 
     def test_a_person_sets_their_own_recovery_address(self):
         person = make_user("recovery-self", "Customer")
+        # //// Neoffice — since the merge of 27.12.2026 a change of the address asks who is there first (their password,
+        # //// upstream's `require_fresh_proof`): refused without it, done with it.
+        with as_role(person), self.assertRaises(FreshProofRequired):
+            frappe.client.set_value("User Settings", settings_of(person), "backup_email", "me@backup.example")
+        self.enterContext(patch("suite.suite_core.security.require_fresh_proof"))
         with as_role(person):
             frappe.client.set_value("User Settings", settings_of(person), "backup_email", "me@backup.example")
         self.assertEqual(
@@ -148,39 +155,37 @@ class TestMailAccountRecovery(IntegrationTestCase):
     def test_an_expired_key_does_not_change_the_mailbox_password_and_a_fresh_one_does(self):
         person = make_user("recovery-key")
         keep_single(self, "System Settings", "reset_password_link_expiry_duration", 1200)
-        with (
-            patch("suite.mail.events.is_suite_cloud_configured", return_value=True),
-            patch("suite.mail.events.is_jmap_configured", return_value=True),
-            # //// Neoffice — since the merge of upstream 0.1.0 the mailbox password follows the account's password
-            # //// through `account_lifecycle.complete_password_change` (it also unlocks the account), not through
-            # //// the `update_mail_password` call this test used to watch; that function is what a valid key reaches.
-            patch("suite.mail.account_lifecycle.complete_password_change") as mail_password,
-        ):
-            stale = self._reset_key_for(person, add_days(now_datetime(), -2))
-            frappe.set_user("Guest")
-            events.update_password(new_password=STRONG, key=stale)
-            mail_password.assert_not_called()
+        # //// Neoffice — since the merge of 27.12.2026 the password of the account never reaches the mail server: what an
+        # //// expired key must not change is the password of the account itself.
+        stale = self._reset_key_for(person, add_days(now_datetime(), -2))
+        frappe.set_user("Guest")
+        events.update_password(new_password=STRONG, key=stale)
+        self.assertEqual(frappe.local.response.get("http_status_code"), 410)
+        with self.assertRaises(frappe.AuthenticationError):
+            check_password(person, STRONG)
 
-            frappe.set_user("Administrator")
-            fresh = self._reset_key_for(person, now_datetime())
-            frappe.set_user("Guest")
-            # a new request, a new response: upstream's update_password (merged 13.11) reads frappe's 410 on it, and
-            # the stale key's call above left that status on this process's response
-            frappe.local.response.pop("http_status_code", None)
-            events.update_password(new_password=STRONG, key=fresh)
-            mail_password.assert_called_once_with(person, STRONG, allow_expired=True)
+        frappe.set_user("Administrator")
+        fresh = self._reset_key_for(person, now_datetime())
+        frappe.set_user("Guest")
+        # a new request, a new response: the stale key's call above left its status on this process's response
+        frappe.local.response.pop("http_status_code", None)
+        events.update_password(new_password=STRONG, key=fresh)
+        self.assertEqual(check_password(person, STRONG), person)
 
     # --- finding 41 and the filters: what the guest signup endpoints answer ---------------------------------
 
     def test_the_address_check_is_closed_while_signup_is_off(self):
         person = make_user("recovery-known")
-        keep_single(self, "Mail Settings", "allow_signup", 0)
+        # //// Neoffice — upstream keeps the signup in Suite Settings since the merge of 27.12.2026, with the domains it is
+        # //// open to: an address of any other domain is not answered.
+        keep_single(self, "Suite Settings", "signup_domains", "example.test")
+        keep_single(self, "Suite Settings", "allow_signup", 0)
         frappe.set_user("Guest")
         for address in (person, "nobody-2296@example.test"):
             with self.assertRaisesRegex(frappe.ValidationError, "Signup is disabled"):
                 account.validate_email_assigned(email=address)
 
-        frappe.db.set_single_value("Mail Settings", "allow_signup", 1)
+        frappe.db.set_single_value("Suite Settings", "allow_signup", 1)
         self.assertIsNone(account.validate_email_assigned(email="nobody-2296@example.test"))
         with self.assertRaisesRegex(frappe.ValidationError, "already taken"):
             account.validate_email_assigned(email=person)

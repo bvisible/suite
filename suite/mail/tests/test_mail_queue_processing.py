@@ -16,10 +16,13 @@ import json
 import shutil
 import tempfile
 import unittest
+from collections import Counter
+from datetime import timedelta
 from unittest import mock
 
 import frappe
 import httpx
+from frappe.tests import IntegrationTestCase
 from jmap.auth import BasicAuth
 from jmap.core.retry import RetryPolicy
 from jmap.testing.fake import FakeJMAPServer
@@ -29,6 +32,7 @@ from suite.mail.doctype.mail_queue import mail_queue
 from suite.mail.jmap import SuiteHTTPClient, SuiteJMAPClient
 from suite.mail.store import Entity
 from suite.store.data_store import DataStore
+from suite.utils.dt import convert_to_utc
 
 CORE = "urn:ietf:params:jmap:core"
 MAIL = "urn:ietf:params:jmap:mail"
@@ -79,6 +83,7 @@ class _Processing(unittest.TestCase):
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
+        self.server.respond("EmailSubmission/get", {"accountId": ACCOUNT, "state": "s", "list": []})
 
         self.addCleanup(frappe.flags.update, {"read_only": frappe.flags.read_only})
         frappe.flags.read_only = True
@@ -162,6 +167,94 @@ class RefusedMail(_Processing):
 
         self.assertEqual((doc.status, doc.submission_id, doc.id), ("Submitted", "s1", "e1"))
         self.assertFalse(doc.retries)
+
+
+class RefusedRecipients(_Processing):
+    """The server takes a submission even when it refuses some of its recipients at RCPT TO, such
+    as an address suppressed after a hard bounce. Those show only in the submission's
+    deliveryStatus, and no bounce follows."""
+
+    SUPPRESSED = "550 5.1.1 Recipient address suppressed after a hard bounce"
+    MISSING = "550 5.1.2 Mailbox does not exist."
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.server.respond("Email/set", DRAFTED)
+        self.server.respond("EmailSubmission/set", SUBMITTED)
+
+    def test_recipients_refused_while_submitting_are_recorded_and_the_rest_is_sent(self):
+        delivery = {
+            "gone@example.test": {"delivered": "no", "smtpReply": self.SUPPRESSED, "displayed": "unknown"},
+            "missing@example.test": {"delivered": "no", "smtpReply": self.MISSING, "displayed": "unknown"},
+            "rcpt@example.test": {
+                "delivered": "queued",
+                "smtpReply": "250 2.1.5 Queued",
+                "displayed": "unknown",
+            },
+        }
+        self.server.respond(
+            "EmailSubmission/get",
+            {"accountId": ACCOUNT, "state": "s", "list": [{"id": "s1", "deliveryStatus": delivery}]},
+        )
+
+        doc = self.process(
+            recipients=json.dumps([{"type": "To", "email": email} for email in delivery]),
+        )
+
+        self.assertEqual((doc.status, doc.submission_id), ("Submitted", "s1"))
+        self.assertEqual(
+            doc.refusals,
+            [
+                {"email": "gone@example.test", "smtp_reply": self.SUPPRESSED, "suppressed": True},
+                {"email": "missing@example.test", "smtp_reply": self.MISSING, "suppressed": False},
+            ],
+        )
+
+    def test_a_delivery_status_that_cannot_be_read_leaves_the_mail_sent(self):
+        self.server.fail("EmailSubmission/get", "serverFail")
+
+        with mock.patch.object(mail_queue, "log_mail_error") as logged:
+            doc = self.process()
+
+        self.assertEqual((doc.status, doc.submission_id, doc.refusals), ("Submitted", "s1", []))
+        self.assertIn("could not read the delivery status of s1", logged.call_args.args[0])
+
+
+class HeldMail(_Processing):
+    """A Send At (scheduled or Undo send) goes out as HOLDUNTIL only while it is still ahead."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.server.respond("Email/set", DRAFTED)
+        self.server.respond("EmailSubmission/set", SUBMITTED)
+
+    def mail_from_parameters(self) -> dict:
+        (arguments,) = [
+            arguments
+            for request in self.server.requests
+            for name, arguments, _call_id in request["methodCalls"]
+            if name == "EmailSubmission/set"
+        ]
+        return arguments["create"][f"submit-{QUEUE}"]["envelope"]["mailFrom"]["parameters"]
+
+    def test_a_mail_scheduled_ahead_is_held_until_then(self):
+        send_at = frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=10)
+
+        self.process(send_at=send_at)
+
+        expected = convert_to_utc(send_at).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertEqual(self.mail_from_parameters().get("HOLDUNTIL"), expected)
+
+    def test_a_retry_after_send_at_has_passed_is_sent_straight_away(self):
+        doc = self.process(send_at=frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=-15))
+
+        self.assertEqual(doc.status, "Submitted")
+        self.assertNotIn("HOLDUNTIL", self.mail_from_parameters())
+
+    def test_a_hold_that_lapses_before_the_server_reads_it_is_dropped(self):
+        self.process(send_at=frappe.utils.add_to_date(frappe.utils.now_datetime(), seconds=1))
+
+        self.assertNotIn("HOLDUNTIL", self.mail_from_parameters())
 
 
 class ReplacedDraft(_Processing):
@@ -394,6 +487,16 @@ class UnansweredMail(_Processing):
                 self.assert_retried(doc, "Failed")
                 self.assertIsNone(doc.error_message)
 
+    def test_a_send_the_mail_server_refuses_for_the_account_is_retried_and_says_mail_is_off(self):
+        self.fail_the_send_with(httpx.Response(403))
+
+        doc = self.process(_response=self.EARLIER_ANSWER)
+
+        self.assert_retried(doc, "Failed")
+        self.assertEqual(
+            doc.error_message, "Mail is turned off for your account. Contact your administrator."
+        )
+
     def test_a_failure_before_the_send_is_retried(self):
         failures = {
             "no answer in time": httpx.ReadTimeout("timed out"),
@@ -437,7 +540,9 @@ class SentMail(_Processing):
 
         self.assertEqual((doc.status, doc.submission_id), ("Submitted", "s1"))
         self.assertFalse(doc.retries)
-        logged.assert_called_once()
+        self.assertEqual(
+            {call.args[0] for call in logged.call_args_list}, {"Failed to refresh the JMAP session"}
+        )
 
 
 class CachedCopies(_Processing):
@@ -493,3 +598,131 @@ class CachedCopies(_Processing):
         self.process(save_as_draft=1)
 
         self.assertEqual(self.cached("e1"), {"id": "e1", "draft": 1})
+
+
+RATE_LIMITED = {"type": "forbiddenMailFrom", "description": "452 4.4.5 Rate limit exceeded, try again later."}
+
+
+class RateLimitedSubmission(_Processing):
+    """A cluster takes so many submissions a minute from one signed-in sender, then refuses the
+    rest with a 452 until the minute is over."""
+
+    def test_a_submission_refused_for_the_senders_rate_is_retried_in_a_minute_without_using_a_retry(self):
+        refusals = {"Stalwart's 452": RATE_LIMITED, "JMAP rateLimit": {"type": "rateLimit"}}
+        for name, refusal in refusals.items():
+            with self.subTest(name):
+                self.server.respond("Email/set", DRAFTED)
+                self.server.respond("EmailSubmission/set", {"notCreated": {f"submit-{QUEUE}": refusal}})
+                before = frappe.utils.now_datetime()
+
+                doc = self.process(retries=2, max_retries=3)
+
+                self.assertEqual(doc.status, "Failed to Submit")
+                self.assertEqual(doc.retries, 2)
+                self.assertTrue(
+                    frappe.utils.add_to_date(before, seconds=59)
+                    <= frappe.utils.get_datetime(doc.next_retry_after)
+                    <= frappe.utils.add_to_date(before, seconds=61)
+                )
+
+
+class RateLimitedSenders(_Processing, IntegrationTestCase):
+    """The pending-mail worker sends a job's mail one after another. Each sender may submit
+    `PER_MINUTE` a minute; the rest of its mail waits, while other senders' mail goes out."""
+
+    PER_MINUTE = 2
+
+    def setUp(self) -> None:
+        super().setUp()
+        frappe.flags.read_only = False
+        frappe.db.delete("Mail Queue", {"name": ("like", "rate-%")})
+        self.accepted: Counter = Counter()
+        self.refused: Counter = Counter()
+        self.server.handle("Email/set", self.draft)
+        self.server.handle("EmailSubmission/set", self.submit)
+        self.clock = frappe.utils.now_datetime().replace(second=1, microsecond=0)
+        for name, read in (("now_datetime", lambda: self.clock), ("now", lambda: str(self.clock))):
+            patcher = mock.patch.object(mail_queue, name, side_effect=read)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def draft(self, arguments: dict, _server) -> dict:
+        return {
+            "created": {
+                ref: {"id": f"e-{ref}", "blobId": "B", "threadId": "t", "size": 1}
+                for ref in arguments.get("create") or {}
+            },
+            "destroyed": arguments.get("destroy") or [],
+        }
+
+    def submit(self, arguments: dict, _server) -> dict:
+        ((ref, submission),) = arguments["create"].items()
+        sender = submission["envelope"]["mailFrom"]["email"]
+        minute = self.clock.replace(second=0)
+        if self.accepted[sender, minute] >= self.PER_MINUTE:
+            self.refused[sender] += 1
+            return {"notCreated": {ref: RATE_LIMITED}}
+        self.accepted[sender, minute] += 1
+        return {"created": {ref: {"id": f"s-{ref}"}}}
+
+    def queue(self, sender: str, count: int) -> list[str]:
+        names = []
+        for i in range(count):
+            doc = frappe.get_doc(
+                {
+                    "doctype": "Mail Queue",
+                    "name": f"rate-{sender.split('@')[0]}-{i:03}",
+                    "account": sender,
+                    "user": USER,
+                    "from_email": sender,
+                    "subject": "News",
+                    "text_body": "News",
+                    "recipients": json.dumps([{"type": "To", "email": "rcpt@example.test"}]),
+                    "delivery_mode": "Batch",
+                    "newsletter": 1,
+                    "priority": "Low",
+                    "status": "Pending",
+                    "max_retries": 3,
+                }
+            )
+            doc.db_insert()
+            names.append(doc.name)
+        return names
+
+    def statuses(self, names: list[str]) -> list[str]:
+        return [frappe.db.get_value("Mail Queue", name, "status") for name in names]
+
+    def test_a_sender_over_its_rate_waits_while_other_senders_mail_goes_out(self):
+        newsletter = self.queue("big@example.test", 60)
+        others = self.queue("b@example.test", 2) + self.queue("c@example.test", 2)
+
+        mail_queue.process_pending_emails(newsletter + others)
+
+        self.assertEqual(self.statuses(others), ["Submitted"] * 4)
+        self.assertEqual(
+            self.statuses(newsletter), ["Submitted"] * 2 + ["Failed to Submit"] + ["Pending"] * 57
+        )
+        self.assertEqual(self.refused, {"big@example.test": 1})
+
+    def test_mail_refused_for_its_senders_rate_does_not_abort_the_job(self):
+        self.PER_MINUTE = 0
+        mails = [name for i in range(60) for name in self.queue(f"s{i}@example.test", 1)]
+
+        mail_queue.process_pending_emails(mails)
+
+        self.assertEqual(self.statuses(mails), ["Failed to Submit"] * 60)
+
+    def test_a_newsletter_past_the_senders_rate_goes_out_in_full(self):
+        newsletter = self.queue("big@example.test", 7)
+
+        def run_inline(method, mails, **_kwargs) -> None:
+            method([mail for mail in mails if mail in newsletter])
+
+        with mock.patch.object(mail_queue.frappe, "enqueue", side_effect=run_inline):
+            for _scheduler_run in range(4):
+                mail_queue.enqueue_process_pending_emails(batch_size=1000, max_batch_size=100_000)
+                self.clock += timedelta(minutes=5)
+
+        self.assertEqual(self.statuses(newsletter), ["Submitted"] * 7)
+        self.assertEqual(sum(self.accepted.values()), 7)
+        self.assertFalse(any(frappe.db.get_value("Mail Queue", name, "retries") for name in newsletter))

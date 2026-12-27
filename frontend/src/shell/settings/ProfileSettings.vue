@@ -5,6 +5,7 @@
       <FileUploader
         file-types="image/png,image/jpeg,image/jpg"
         :private="false"
+        optimize
         :validate-file="validateAvatarFile"
         @success="onAvatarUploaded"
       >
@@ -78,17 +79,20 @@
         />
       </div>
 
-      <SettingsDialogRow
-        :title="__('Password')"
-        :part-title="__('Change password')"
-        :description="__('Manage password and account access.')"
-        :action="__('Change password')"
-        section="account.profile.password"
-      >
-        <template #default="{ close }">
-          <ChangePasswordForm @saved="close" />
-        </template>
-      </SettingsDialogRow>
+      <div>
+        <SettingsDialogRow
+          :title="__('Password')"
+          :part-title="__('Change password')"
+          :description="__('Manage password and account access.')"
+          :action="__('Change password')"
+          section="account.profile.password"
+        >
+          <template #default="{ close }">
+            <ChangePasswordForm @saved="close" />
+          </template>
+        </SettingsDialogRow>
+        <slot />
+      </div>
     </div>
   </SettingsTabContent>
 </template>

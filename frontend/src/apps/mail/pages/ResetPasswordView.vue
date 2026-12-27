@@ -1,7 +1,7 @@
 <template>
   <form class="flex flex-col space-y-4" @submit.prevent="reset()">
     <FormControl
-      :label="__('Email')"
+      :label="__('Email address')"
       :value="user.data ?? ''"
       autocomplete="email"
       readonly
@@ -9,7 +9,7 @@
     />
     <FormControl
       v-model="password"
-      :label="__('New Password')"
+      :label="__('New password')"
       type="password"
       placeholder="••••••••"
       name="password"
@@ -48,7 +48,8 @@ watch(
 )
 const resetPassword = useMutation(api.suite.account.resetPassword, { silent: true })
 async function reset() {
-  await resetPassword.run({ key: requestKey, new_password: password.value })
-  window.location.reload()
+  const next = await resetPassword.run({ key: requestKey, new_password: password.value })
+  if (next === '/login') window.location.assign(next)
+  else window.location.reload()
 }
 </script>

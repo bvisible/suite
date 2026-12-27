@@ -17,6 +17,7 @@ htmlcov/
 /test-results/
 
 # Frontend tooling output
+/.cache/
 /frontend/auto-imports.d.ts
 /frontend/components.d.ts
 /frontend/test-results/
@@ -32,23 +33,18 @@ htmlcov/
 # //// (upstream: `/suite/**/public/frontend/`, `/suite/**/www/*.html` with its exceptions,
 # //// `/suite/www/service-worker.js`). What stays ignored is what an instance does not need.
 /frontend/dist/
-/frontend/dist-recorder/
-# //// Neoffice — the Writer, Sheets and Slides server bundles (checker.cjs, converter.cjs) are committed
+# //// Neoffice — the Writer, Sheets, Slides and Draw server bundles (checker.cjs, converter.cjs) are committed
 # //// by the same bot as the SPA (.github/workflows/build-frontend.yml), where upstream ignores them and
 # //// expects `bench build` on every instance. Ours never builds, so a bench made from this repository
 # //// for the tests (CI, a test site) had none: 344 server tests failed on « needs the built bundle »
 # //// at the first real run. About 35 MB, changed only when those apps' sources change. Do NOT restore
 # //// upstream's ignore line for `content/dist` at a merge (contract in NEOFFICE_FORK_MARKERS.md).
 /suite/**/public/dist/
-/suite/sheets/public/sheets/
 # Meet DTLN worklet (~17MB) — copied from node_modules by the build
 /suite/public/noise-suppression/
 # //// Neoffice — the Craft editors' browser builds (about 40 MB of WebAssembly each): installed from
 # //// pinned releases by suite/drive/wopi/craft_install.py, never committed.
 /suite/public/craft/
-
-# Migrated Node sidecar build output (sfu-server also carries its own .gitignore)
-/suite/meet/sfu-server/dist/
 
 # Stray Playwright output created relative to the Python package root
 /suite/e2e/

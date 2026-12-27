@@ -282,6 +282,20 @@ describe('names follow row and column edits', () => {
       expect(nr.get('b').range).toBe('A1')
       expect(notified).toBe(1)
     })
+
+    it('the store drops only that sheet’s names when a file replaces the spreadsheet (L-180)', () => {
+      const nr = createNamedRanges()
+      nr.add({ name: 'a', sheet: 'Data', range: 'A1:B2' })
+      nr.add({ name: 'c', sheet: 'data', range: 'C3' })
+      nr.add({ name: 'b', sheet: 'Sheet1', range: 'A1' })
+      let notified = 0
+      nr.setOnChange(() => notified++)
+      nr.dropSheet('Other')
+      expect(notified).toBe(0)
+      nr.dropSheet('Data')
+      expect(nr.list()).toEqual([{ name: 'b', sheet: 'Sheet1', range: 'A1' }])
+      expect(notified).toBe(1)
+    })
   })
 })
 
@@ -292,5 +306,14 @@ describe('a name fits a collab doc key', () => {
       name: 'a'.repeat(128),
     })
     expect(nr.add({ name: 'b'.repeat(129), sheet: 'Sheet1', range: 'A1' })).toHaveProperty('error')
+  })
+})
+
+describe('named ranges opened from the server', () => {
+  it('finds a name whatever case its key was stored under', () => {
+    const nr = createNamedRanges()
+    nr.restore({ entries: { sales: { name: 'Sales', sheet: 'Main', range: 'A1:A5' } } })
+    expect(nr.get('Sales')?.range).toBe('A1:A5')
+    expect(nr.add({ name: 'SALES', sheet: 'Main', range: 'B1' })).toHaveProperty('error')
   })
 })

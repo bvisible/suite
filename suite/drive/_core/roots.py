@@ -16,6 +16,7 @@ from frappe import _
 from suite.drive._core.errors import DriveConflict, DriveForbidden, DriveNotFound
 from suite.drive._core.principals import Principals
 from suite.drive._core.roles import MANAGE, READ, UPLOAD
+from suite.utils.user import is_suite_guest, is_user_enabled
 
 PERSONAL = "Personal"
 SHARED = "Shared"
@@ -162,13 +163,14 @@ def discover(principals: Principals) -> dict:
         as_dict=True,
     )
     personal = next((row for row in rows if row.kind == PERSONAL), None)
-    if personal is None:
+    organization = None if principals.is_guest else next((row for row in rows if row.kind == SHARED), None)
+    if personal is None and not principals.is_guest:
         raise DriveNotFound(_("The caller's active Personal Drive root was not found"))
 
     from suite.drive._core.access import require
 
-    require(validate_root_pair(personal.node).node, READ, principals)
-    organization = next((row for row in rows if row.kind == SHARED), None)
+    if personal is not None:
+        require(validate_root_pair(personal.node).node, READ, principals)
     if organization is not None:
         pair = validate_root_pair(organization.node)
         # //// Neoffice — an account that may not read the common folder (a portal account) keeps its own files.
@@ -185,14 +187,26 @@ def discover(principals: Principals) -> dict:
     return {"personal": item(personal), "organization": item(organization)}
 
 
-def provision_personal_root(user: str, *, title: str = "My Drive") -> str | None:
-    """Ensure an ordinary Suite user has one fresh Active Personal root."""
+def provision_personal_root(
+    user: str, *, title: str = "My Drive", quota_bytes: int | None = None
+) -> str | None:
+    """Ensure an ordinary Suite user has one fresh Active Personal root.
+
+    A Suite Guest gets one only when an Admin chose it for them, and then
+    always with its storage limit: `quota_bytes`. Without it a Guest gets
+    None, like `Guest` and `Administrator`. A disabled user who keeps an
+    Archived root gets None too, so no one ever holds two Personal roots.
+    """
     if not user or user in ("Guest", "Administrator"):
         return None
     current = personal_root_for(user)
     if current:
         return current
-    return create_root(kind=PERSONAL, title=title, user=user).name
+    if quota_bytes is None and is_suite_guest(user):
+        return None
+    if not is_user_enabled(user) and frappe.db.exists("Drive Root", {"kind": PERSONAL, "user": user}):
+        return None
+    return create_root(kind=PERSONAL, title=title, user=user, quota_bytes=quota_bytes or 0).name
 
 
 # //// Neoffice — added (no upstream equivalent): maintenance#4091, see `on_user_trash` and `after_user_insert`.
@@ -226,7 +240,6 @@ def archive_personal_root(user: str) -> str | None:
     return root
 
 
-# //// Neoffice — None is the answer for an account with no Personal Root (see the comment in the body).
 def set_user_active(user: str, *, active: bool) -> str | None:
     """Preserve root identity and grants across suspension/reactivation (admin spec §4.2).
 
@@ -235,7 +248,8 @@ def set_user_active(user: str, *, active: bool) -> str | None:
     _lock_identity(PERSONAL, user)
     # //// Neoffice — how many Personal Roots an account has never decides whether it can be switched off. Upstream
     # //// asks for exactly one and raises otherwise, from the User's `before_save`: the account stayed enabled.
-    # //// None: an account made before Suite gave one to every account, with no Drive document. Several: the address
+    # //// None: a Suite Guest (upstream's own case), or an account made before Suite gave one to every account, with no
+    # //// Drive document. Several: the address
     # //// of a deleted user used again (the old root is kept archived, a new one is made). Suspending archives them
     # //// all; reactivating restores the newest only, never the root of the address's former holder.
     roots = frappe.get_all(
@@ -252,6 +266,7 @@ def set_user_active(user: str, *, active: bool) -> str | None:
             frappe.db.set_value("Drive Root", pair.root.name, "state", state, update_modified=False)
             from suite.drive._core.changes import emit_for_node
 
+            # //// Neoffice — the change is told once for the pair; `None` when nothing was made.
             emit_for_node(pair.root.name)
     return roots[0] if roots else None
 

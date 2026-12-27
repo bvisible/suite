@@ -74,8 +74,23 @@ describe('text sink', () => {
     expect(el.style.top).toBe('20px')
     expect(el.style.width).toBe('100px')
     expect(el.style.opacity).toBe('1')
+    expect(el.style.fontWeight).toBe('420')
+    expect(el.style.fontSize).toBe('13px')
     el.dispatchEvent(new CompositionEvent('compositionend', { data: 'क' }))
     expect(el.style.opacity).toBe('0')
+  })
+
+  it("draws the composition in the cell's own font, at the grid's zoom", () => {
+    const { el } = setup({
+      activeFormat: () => ({ fontSize: 18, bold: true, italic: true, fontFamily: 'Georgia' }),
+      getZoom: () => 1.5,
+    })
+    el.dispatchEvent(new CompositionEvent('compositionstart', { data: '' }))
+    expect(el.style.fontSize).toBe('27px')
+    expect(el.style.fontWeight).toBe('600')
+    expect(el.style.fontStyle).toBe('italic')
+    expect(el.style.fontFamily).toBe('Georgia')
+    expect(el.style.paddingLeft).toBe('6px')
   })
 
   it('starts the edit once when the final input comes before compositionend', () => {
@@ -162,5 +177,42 @@ describe('text sink', () => {
     expect(document.activeElement).toBe(canvas)
     insertText(el, 'x')
     expect(onText).not.toHaveBeenCalled()
+  })
+  it('hands AltGr to the grid as AltGr, and lets the character through', () => {
+    const { canvas, el, onText } = setup()
+    const seen: KeyboardEvent[] = []
+    canvas.addEventListener('keydown', (e) => seen.push(e))
+    const down = new KeyboardEvent('keydown', {
+      key: '@',
+      code: 'KeyQ',
+      ctrlKey: true,
+      altKey: true,
+      modifierAltGraph: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    el.dispatchEvent(down)
+    insertText(el, '@')
+    expect(seen).toHaveLength(1)
+    expect(seen[0].getModifierState('AltGraph')).toBe(true)
+    expect(down.defaultPrevented).toBe(false)
+    expect(onText).toHaveBeenCalledWith('@')
+  })
+
+  it('does not mark a plain Ctrl+Alt key as AltGr', () => {
+    const { canvas, el } = setup()
+    const seen: KeyboardEvent[] = []
+    canvas.addEventListener('keydown', (e) => seen.push(e))
+    el.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: '9',
+        code: 'Digit9',
+        ctrlKey: true,
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    expect(seen[0].getModifierState('AltGraph')).toBe(false)
   })
 })

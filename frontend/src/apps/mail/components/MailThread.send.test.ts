@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import MailThread from '@/apps/mail/components/MailThread.vue'
 import { useThreadReload } from '@/apps/mail/composables/useThreadReload'
 import type { Mail, MailCopy } from '@/apps/mail/types'
+import { contents } from '@/apps/mail/utils/conversationContent'
 
 const { fromPartial } = await vi.hoisted(() => import('@total-typescript/shoehorn'))
 
@@ -31,6 +32,9 @@ vi.mock('@/apps/mail/components/MailActions.vue', async () => {
 })
 vi.mock('@/apps/mail/components/ThreadHeader.vue', empty)
 vi.mock('@/apps/mail/components/SendMail.vue', empty)
+vi.mock('@/apps/mail/components/lazyComposeEditor', async () => ({
+  LazyComposeMailEditor: (await import('@/apps/mail/components/ComposeMailEditor.vue')).default,
+}))
 vi.mock('@/apps/mail/components/ComposeMailEditor.vue', async () => {
   const { defineComponent, h, watchEffect } = await import('vue')
   return {
@@ -77,10 +81,18 @@ const query = vi.hoisted(() => ({
 const threadAsked = vi.hoisted(() => ({ answer: async (): Promise<unknown[]> => [] }))
 vi.mock('@/api', async (original) => {
   const actual = await original<typeof import('@/api')>()
+  const { conversationQuery } = await import('@/apps/mail/utils/conversation.test-support')
   return {
     ...actual,
     client: { ...actual.client, query: () => threadAsked.answer() },
-    useQuery: () => query.current,
+    useQuery: (reference: unknown, input: () => { thread_id?: string } | false) =>
+      reference === actual.api.mail.threads.open
+        ? conversationQuery(
+            () => query.current,
+            input,
+            () => threadAsked.answer(),
+          )
+        : query.current,
     useMutation: () => ({ run: vi.fn() }),
   }
 })
@@ -142,6 +154,7 @@ beforeEach(() => {
   threadAsked.answer = async () => []
 })
 afterEach(() => {
+  contents.clear()
   app?.unmount()
   root.remove()
 })

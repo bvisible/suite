@@ -16,7 +16,7 @@ from uuid import uuid4
 
 import frappe
 from frappe import _
-from frappe.utils import get_datetime, now, now_datetime, validate_email_address
+from frappe.utils import get_datetime, get_email_address, now, now_datetime, validate_email_address
 from frappe.utils.password import passlibctx
 
 from suite.drive._core.errors import (
@@ -32,6 +32,8 @@ from suite.drive._core.principals import TICKET_TTL, Principals, make_ticket, ti
 from suite.drive._core.roles import COMMENT, EDIT, MANAGE, NONE, READ, ROLES
 from suite.drive._core.roots import lock_trees
 from suite.drive._core.times import publish
+from suite.suite_core.utils import public_links_allowed
+from suite.utils.user import is_suite_guest, suite_guests
 
 POINT_SQL = """
 SELECT node, principal, role, password_hash
@@ -64,6 +66,16 @@ WHERE node IN %(chain)s
   AND principal IN %(principals)s
   AND expires_on IS NOT NULL
   AND expires_on <= %(now)s
+"""
+
+LINK_CAPABILITIES_SQL = """
+SELECT g.name, g.node, g.role, g.expires_on, g.password_hash
+FROM `tabDrive Grant` g
+JOIN `tabDrive Node` n ON n.name = g.node
+WHERE g.principal = %(principal)s
+  AND g.role > 0
+  AND n.state <> 'Trashed'
+ORDER BY g.name
 """
 
 BASE62 = string.ascii_letters + string.digits
@@ -114,6 +126,11 @@ def chain_ids(node: Mapping) -> list[str]:
 SITE_TIER = 2
 
 
+def chain_root(depth: Mapping[str, int]) -> str | None:
+    """Answer the root node of a chain given as each node's depth."""
+    return next((node_id for node_id, at in depth.items() if at == 0), None)
+
+
 def own_tier(principal: str, user: str) -> int:
     """Order own principals: the user, then groups, then the site principal."""
     if principal == user:
@@ -123,61 +140,113 @@ def own_tier(principal: str, user: str) -> int:
     return SITE_TIER
 
 
-def _nearest_own(
-    held: tuple[int | None, int, int], role: int, depth: int, tier: int
-) -> tuple[int | None, int, int]:
-    """Keep the nearer of two own grants; a tie goes to the tier, then any deny, then the highest role."""
-    held_role, held_depth, held_tier = held
-    if depth > held_depth or (depth == held_depth and tier < held_tier):
-        return role, depth, tier
-    if depth == held_depth and tier == held_tier:
-        return (0 if held_role == 0 or role == 0 else max(held_role, role)), depth, tier
-    return held
+@dataclasses.dataclass(frozen=True)
+class Offer:
+    """One grant on a node's chain, as it counts for the person being resolved.
+
+    `rank` only orders a grant against a deny: a nearer grant ranks above a
+    farther one. Grants are never ordered against each other by it.
+    """
+
+    principal: str
+    role: int
+    depth: int
+    rank: tuple[int, int]
+
+
+def _deciding(offers: Iterable[Offer]) -> list[Offer]:
+    """Answer the offers that set the role: the highest ones no deny cuts off.
+
+    A deny cuts off every offer ranked at or below it. When it cuts off all of
+    them, the deny itself decides.
+    """
+    offers = list(offers)
+    deny = max((offer.rank for offer in offers if offer.role == NONE), default=None)
+    standing = [offer for offer in offers if deny is None or offer.rank > deny]
+    if not standing:
+        return [offer for offer in offers if offer.role == NONE and offer.rank == deny]
+    highest = max(offer.role for offer in standing)
+    return [offer for offer in standing if offer.role == highest]
+
+
+def _role_from(deciding: list[Offer]) -> int | None:
+    return deciding[0].role if deciding else None
 
 
 @dataclasses.dataclass
 class Acc:
-    """Nearest-wins state for one node.
+    """The grants one person holds on one node's chain, and the role they give.
 
-    `named` is the same pass over the grants naming the person or their groups, without `$GENERAL`.
+    The highest grant wins, wherever on the chain it sits and whoever it names.
+    A deny cuts off what it outranks: everything on the folders above it and,
+    on its own node, what the same or a wider principal holds (the user, then
+    groups, then `$GENERAL`). A grant below a deny lets the person back in.
+
+    `root` is the root node of the chain being resolved. Every offer passes
+    through `Principals.limit` for it, so a Guest holds at most Edit outside
+    their own Personal root. Left unset, the cap applies everywhere.
     """
 
-    own: int | None = None
-    own_depth: int = -1
-    own_tier: int = 9
-    named: int | None = None
-    named_depth: int = -1
-    named_tier: int = 9
-    open: int | None = None
-    open_depth: int = -1
+    root: str | None = None
+    own_offers: list[Offer] = dataclasses.field(default_factory=list)
+    open_offers: list[Offer] = dataclasses.field(default_factory=list)
 
-    def copy(self) -> Acc:
-        return dataclasses.replace(self)
+    @classmethod
+    def for_chain(cls, depth: Mapping[str, int]) -> Acc:
+        """Start the state for the chain `depth` describes, capped by its root."""
+        return cls(root=chain_root(depth))
 
     def offer(self, principal: str, role: int, depth: int, principals: Principals) -> None:
+        role = principals.limit(self.root, role)
         if principal in principals.own:
-            tier = own_tier(principal, principals.user)
-            self.own, self.own_depth, self.own_tier = _nearest_own(
-                (self.own, self.own_depth, self.own_tier), role, depth, tier
-            )
-            if tier < SITE_TIER:
-                self.named, self.named_depth, self.named_tier = _nearest_own(
-                    (self.named, self.named_depth, self.named_tier), role, depth, tier
-                )
+            rank = (depth, -own_tier(principal, principals.user))
+            self.own_offers.append(Offer(principal, role, depth, rank))
         elif principal in principals.open:
-            if depth > self.open_depth:
-                self.open, self.open_depth = role, depth
-            elif depth == self.open_depth and role > (self.open or 0):
-                self.open = role
+            self.open_offers.append(Offer(principal, role, depth, (depth, int(role > NONE))))
+
+    def own(self) -> list[Offer]:
+        """Answer the deciding offers among the person's own principals."""
+        return _deciding(self.own_offers)
+
+    def open(self) -> list[Offer]:
+        """Answer the deciding offers among `$PUBLIC` and the presented links.
+
+        A deny on the person or their group leaves none. A deny on `$GENERAL`
+        blocks no one by name, so an open offer nearer the node passes it.
+        """
+        own = self.own()
+        if _role_from(own) != NONE:
+            return _deciding(self.open_offers)
+        if self.is_denied_by_name():
+            return []
+        return _deciding(offer for offer in self.open_offers if offer.depth > own[0].depth)
+
+    def is_denied_by_name(self) -> bool:
+        """Whether a deny naming the person or one of their groups keeps them out."""
+        named = _deciding(offer for offer in self.own_offers if offer.principal != "$GENERAL")
+        return _role_from(named) == NONE
 
     def answer(self) -> int:
-        if self.own == 0 and not self._open_passes_general_deny():
-            return 0
-        return max(self.own or 0, self.open or 0)
+        return max(_role_from(self.own()) or NONE, _role_from(self.open()) or NONE)
 
-    def _open_passes_general_deny(self) -> bool:
-        """Answer whether a nearer open grant passes a `$GENERAL` deny, which blocks no one."""
-        return self.named != 0 and self.open_depth > self.own_depth
+    def winners(self) -> set[tuple[str, int]]:
+        """Answer the `(principal, depth)` of each grant that gives the answer."""
+        own, opened = self.own(), self.open()
+        role = max(_role_from(own) or NONE, _role_from(opened) or NONE)
+        if role == NONE and own:
+            return {(offer.principal, offer.depth) for offer in own}
+        return {(offer.principal, offer.depth) for offer in (*own, *opened) if offer.role == role}
+
+
+def roles_by_principal(rows: Iterable[Mapping], chain: list[str]) -> dict[str, int]:
+    """Map each principal to the role its own grants on `chain` give it, whoever holds it."""
+    depth = {node_id: index for index, node_id in enumerate(chain)}
+    offers: dict[str, list[Offer]] = {}
+    for row in rows:
+        at = depth.get(row["node"])
+        if at is not None:
+            offers.setdefault(row["principal"], []).append(Offer(row["principal"], row["role"], at, (at, 0)))
+    return {principal: _role_from(_deciding(held)) or NONE for principal, held in offers.items()}
 
 
 def holds_without_grant(need: int, principals: Principals) -> bool:
@@ -195,13 +264,49 @@ def effective_role(node: Mapping, principals: Principals) -> int:
 
     A Suite Admin gets the role their grants give, not MANAGE: this is what an
     editor shows them. `check` and `require` add the admin's Manage on top.
+
+    No share link reaches a Trashed node (`reaching`).
     """
     if principals.is_system:
         return MANAGE
-    if not principals.all():
-        return 0
+    return _point_state(node, reaching(node, principals))[0]
 
-    return _point_state(node, principals)[0]
+
+def _allow_open(rows: Iterable[Mapping], principals: Principals) -> Principals:
+    """Drop `$PUBLIC` and link principals when public links are off, asking only when an open row appears."""
+    if not principals.open:
+        return principals
+    if not any(row.principal in principals.open for row in rows):
+        return principals
+    return principals if public_links_allowed() else principals.without_open()
+
+
+def reaching(node: Mapping, principals: Principals) -> Principals:
+    """Answer the caller's principals that count on `node`.
+
+    A share link never reaches a Trashed node, whether the link sits on the
+    node itself or on a folder above it (§6.10). Its grant row stays, so
+    restoring the node makes the same link work again. Person, group,
+    `$GENERAL` and `$PUBLIC` grants are untouched.
+
+    While the workspace does not allow public links, neither `$PUBLIC` nor a
+    link reaches any node. Their grant rows stay, so turning public links back
+    on restores them as they were.
+
+    A node read without its `state` costs one query, and only when the caller
+    presents a link.
+    """
+    kept = principals.without_links()
+    if kept is principals:
+        return principals
+    if not public_links_allowed():
+        return principals.without_open()
+    return kept if _state(node) == "Trashed" else principals
+
+
+def _state(node: Mapping) -> str | None:
+    """Answer a node's state, reading it only when the row or document does not carry it."""
+    return node.get("state") or frappe.db.get_value("Drive Node", node.get("name"), "state")
 
 
 def effective_roles(
@@ -210,9 +315,16 @@ def effective_roles(
     chain_rows: list,
     principals: Principals,
 ) -> dict[str, int]:
-    """Resolve a page of children from the two grant result sets."""
+    """Resolve a page of children from the two grant result sets.
+
+    While the workspace does not allow public links, `$PUBLIC` and link rows count for nobody (`reaching`).
+    """
     if principals.is_system:
         return dict.fromkeys(child_rows, MANAGE)
+    principals = _allow_open(
+        (*chain_rows, *(row for rows in child_rows.values() for row in rows)),
+        principals,
+    )
 
     ticket_results = {}
     depth = {node_id: index for index, node_id in enumerate(chain)}
@@ -233,6 +345,8 @@ def _point_state(node: Mapping, principals: Principals):
 
     chain = chain_ids(node)
     depth = {node_id: index for index, node_id in enumerate(chain)}
+    if not principals.all():
+        return NONE, [], depth, {}
     rows = frappe.db.sql(
         POINT_SQL,
         {"chain": chain, "principals": principals.all(), "now": now()},
@@ -251,8 +365,9 @@ def _resolve_rows(
     unlock=False,
     ticket_results=None,
 ) -> int:
+    principals = _allow_open(rows, principals)
     ticket_results = ticket_results if ticket_results is not None else {}
-    acc = Acc()
+    acc = Acc.for_chain(depth)
     for row in rows:
         if not unlock and not _grant_is_unlocked(row, principals, ticket_results):
             continue
@@ -277,6 +392,7 @@ def _grant_is_unlocked(row: Mapping, principals: Principals, ticket_results=None
 
 def locked_link_in_play(node: Mapping, principals: Principals, need: int) -> bool:
     """Return whether unlocking a current password link would satisfy this check."""
+    principals = reaching(node, principals)
     links = tuple(principal for principal in principals.open if principal.startswith("$LINK:"))
     if not links:
         return False
@@ -286,7 +402,7 @@ def locked_link_in_play(node: Mapping, principals: Principals, need: int) -> boo
 
 def _locked_link_in_rows(rows, depth, principals, need, ticket_results) -> bool:
     links = tuple(principal for principal in principals.open if principal.startswith("$LINK:"))
-    if not links:
+    if not links or not public_links_allowed():
         return False
     locked = any(
         row.principal in links
@@ -299,6 +415,7 @@ def _locked_link_in_rows(rows, depth, principals, need, ticket_results) -> bool:
 
 def expired_link_in_play(node: Mapping, principals: Principals, need: int) -> bool:
     """Return whether a presented expired link would otherwise satisfy this check."""
+    principals = reaching(node, principals)
     links = tuple(principal for principal in principals.open if principal.startswith("$LINK:"))
     if not links:
         return False
@@ -308,7 +425,7 @@ def expired_link_in_play(node: Mapping, principals: Principals, need: int) -> bo
 
 def _expired_link_in_rows(node, principals, need, current_rows, depth, ticket_results) -> bool:
     links = tuple(principal for principal in principals.open if principal.startswith("$LINK:"))
-    if not links:
+    if not links or not public_links_allowed():
         return False
     chain = chain_ids(node)
     expired_rows = frappe.db.sql(
@@ -342,10 +459,9 @@ def require(node: Mapping, need: int, principals: Principals) -> str | None:
     """
     if holds_without_grant(need, principals):
         return None
-    if not principals.all():
-        role, rows, depth, ticket_results = 0, [], {}, {}
-    else:
-        role, rows, depth, ticket_results = _point_state(node, principals)
+    principals = reaching(node, principals)
+    role, rows, depth, ticket_results = _point_state(node, principals)
+    principals = _allow_open(rows, principals)
     if role >= need:
         return _authorizing_link(rows, depth, principals, need, ticket_results)
     if _expired_link_in_rows(node, principals, need, rows, depth, ticket_results):
@@ -354,7 +470,7 @@ def require(node: Mapping, need: int, principals: Principals) -> str | None:
         raise DriveLocked(_("This Drive link requires a password"))
     if role < READ:
         raise DriveNotFound(_("Drive node {0} was not found").format(node.get("name")))
-    raise DriveForbidden(_("You do not have the required access to Drive node {0}").format(node.get("name")))
+    raise _forbidden(node)
 
 
 def _authorizing_link(
@@ -365,25 +481,17 @@ def _authorizing_link(
     ticket_results: dict,
 ) -> str | None:
     """Return a deterministic deciding link when own principals are insufficient."""
-    acc = Acc()
+    acc = Acc.for_chain(depth)
     for row in rows:
         if _grant_is_unlocked(row, principals, ticket_results):
             acc.offer(row.principal, row.role, depth[row.node], principals)
 
-    own_role = acc.own or NONE
-    open_role = acc.open or NONE
-    if open_role < need or own_role >= open_role:
+    opened = acc.open()
+    open_role = _role_from(opened) or NONE
+    if open_role < need or (_role_from(acc.own()) or NONE) >= open_role:
         return None
 
-    candidates = sorted(
-        row.principal
-        for row in rows
-        if row.principal.startswith("$LINK:")
-        and row.principal in principals.open
-        and row.role == acc.open
-        and depth[row.node] == acc.open_depth
-        and _grant_is_unlocked(row, principals, ticket_results)
-    )
+    candidates = sorted(offer.principal for offer in opened if offer.principal.startswith("$LINK:"))
     return candidates[0] if candidates else None
 
 
@@ -422,6 +530,7 @@ def require_from_rows(
     """
     if holds_without_grant(need, principals):
         return
+    principals = reaching(node, principals)
     depth = {node_id: index for index, node_id in enumerate(chain_ids(node))}
     ticket_results = {}
     role = _resolve_rows(rows, depth, principals, ticket_results=ticket_results)
@@ -433,7 +542,7 @@ def require_from_rows(
         raise DriveLocked(_("This Drive link requires a password"))
     if role < READ:
         raise DriveNotFound(_("Drive node {0} was not found").format(node.get("name")))
-    raise DriveForbidden(_("You do not have the required access to Drive node {0}").format(node.get("name")))
+    raise _forbidden(node)
 
 
 def add_creator_grant(
@@ -461,13 +570,14 @@ def add_creator_grant(
 def describe(node: Mapping, principals: Principals) -> dict:
     """Answer §11.3's `access` expansion from the resolution `require` runs.
 
-    Same rows, same nearest-wins accumulator, same deciding-link rule, so an
+    Same rows, same accumulator, same deciding-link rule, so an
     adapter never re-implements policy to show a caller why they got in. It
     reports; it never refuses. A caller below READ is not this function's
     problem: `require` has already raised by the time an expansion is built.
     """
     if principals.is_system:
         return _system_description()
+    principals = reaching(node, principals)
     if not principals.all():
         return _empty_description()
 
@@ -489,6 +599,10 @@ def describe_page(
     """
     if principals.is_system:
         return {child_id: _system_description() for child_id in child_rows}
+    principals = _allow_open(
+        (*chain_rows, *(row for rows in child_rows.values() for row in rows)),
+        principals,
+    )
     if not principals.all():
         return {child_id: _empty_description() for child_id in child_rows}
 
@@ -509,20 +623,28 @@ def describe_page(
 def _describe_rows(
     rows: list, depth: Mapping[str, int], principals: Principals, ticket_results: dict
 ) -> dict:
+    principals = _allow_open(rows, principals)
     unlocked = [row for row in rows if _grant_is_unlocked(row, principals, ticket_results)]
-    acc = Acc()
+    acc = Acc.for_chain(depth)
     for row in unlocked:
         acc.offer(row.principal, row.role, depth[row.node], principals)
     role = acc.answer()
 
+    deciding = acc.winners()
     winners = sorted(
-        (row for row in unlocked if _is_winner(row, acc, depth, principals)),
-        key=lambda row: (row.principal not in principals.own, -depth[row.node], row.principal),
+        (row for row in unlocked if (row.principal, depth[row.node]) in deciding),
+        key=lambda row: (
+            row.principal not in principals.own,
+            -depth[row.node],
+            own_tier(row.principal, principals.user),
+            row.principal,
+        ),
     )
     winner = winners[0] if winners else None
     return {
         "role": role,
         "via_link": _authorizing_link(rows, depth, principals, role, ticket_results) if role else None,
+        "own_role": _role_from(acc.own()) or NONE,
         "source_node": winner.node if winner else None,
         "source_principal": winner.principal if winner else None,
         "can_manage": role >= MANAGE or holds_without_grant(MANAGE, principals),
@@ -533,6 +655,7 @@ def _system_description() -> dict:
     return {
         "role": MANAGE,
         "via_link": None,
+        "own_role": MANAGE,
         "source_node": None,
         "source_principal": None,
         "can_manage": True,
@@ -543,6 +666,7 @@ def _empty_description() -> dict:
     return {
         "role": NONE,
         "via_link": None,
+        "own_role": NONE,
         "source_node": None,
         "source_principal": None,
         "can_manage": False,
@@ -552,13 +676,15 @@ def _empty_description() -> dict:
 def chain_roles(node: Mapping, principals: Principals) -> dict[str, int]:
     """Resolve the caller's role at every id on one node's chain, root first.
 
-    One grant query over the whole chain, then the same nearest-wins pass per
-    prefix. A breadcrumb trail needs to know where a caller's sight begins, and
+    One grant query over the whole chain, then the same pass per prefix. A breadcrumb trail needs to know where a caller's sight begins, and
     the chain is capped at depth 40 (§3.1), so the repeated pass is bounded.
+    A Trashed node's chain is read without the caller's links, as the node
+    itself is (`reaching`).
     """
     chain = chain_ids(node)
     if principals.is_system:
         return dict.fromkeys(chain, MANAGE)
+    principals = reaching(node, principals)
     if not principals.all():
         return dict.fromkeys(chain, NONE)
 
@@ -596,7 +722,8 @@ def explain(node: Mapping, principals: Principals, *, subject: Principals | None
     of the question the dialog asks.
     """
     require(node, MANAGE, principals)
-    subject = subject or principals
+    _refuse_guest_sharing(principals)
+    subject = reaching(node, subject or principals)
     if subject.is_system:
         return {"role": MANAGE, "source": "system", "rows": []}
 
@@ -607,28 +734,43 @@ def explain(node: Mapping, principals: Principals, *, subject: Principals | None
         {"chain": chain, "now": now()},
         as_dict=True,
     )
-    acc = Acc()
+    subject = _allow_open(rows, subject)
+    acc = Acc.for_chain(depth)
     ticket_results = {}
     for row in rows:
         if row.principal in subject.all() and _grant_is_unlocked(row, subject, ticket_results):
             acc.offer(row.principal, row.role, depth[row.node], subject)
 
     answer = acc.answer()
+    deciding = acc.winners()
+    target_node = chain[-1]
+    has_ancestor_link = any(row.node != target_node and row.principal.startswith("$LINK:") for row in rows)
+    caller_roles = chain_roles(node, principals) if has_ancestor_link else {}
+
+    def _is_redacted(row: Mapping) -> bool:
+        return (
+            row.node != target_node and row.principal.startswith("$LINK:") and caller_roles[row.node] < MANAGE
+        )
+
     out = []
-    for row in sorted(rows, key=lambda candidate: (-depth[candidate.node], candidate.principal)):
+    for row in sorted(
+        rows,
+        key=lambda candidate: (
+            -depth[candidate.node],
+            "$LINK" if _is_redacted(candidate) else candidate.principal,
+        ),
+    ):
         held = row.principal in subject.all()
         out.append(
             {
                 "node": row.node,
                 "depth": depth[row.node],
-                "principal": row.principal,
+                "principal": "$LINK" if _is_redacted(row) else row.principal,
                 "role": row.role,
                 "expires_on": row.expires_on,
                 "pass": 1 if row.principal in subject.own else 2,
                 "held": held,
-                "winner": held
-                and _grant_is_unlocked(row, subject, ticket_results)
-                and _is_winner(row, acc, depth, subject),
+                "winner": (row.principal, depth[row.node]) in deciding,
             }
         )
     return {"role": answer, "source": "grant" if answer else "none", "rows": out}
@@ -649,7 +791,7 @@ def people_on(node_id: str, principals: Principals, users: Iterable[str]) -> dic
     for user in named_on(node):
         if user not in access and check(node, READ, principals_for(user)):
             access[user] = True
-    if not check(node, MANAGE, principals):
+    if not can_share(node, principals):
         return {user: {"has_access": has_access} for user, has_access in access.items()}
     return {
         user: {
@@ -686,12 +828,11 @@ def is_blocked(node: Mapping, principals: Principals) -> bool:
     A deny on `$GENERAL` only restricts the node, so it is ordinary lack of access. Leaving it
     out also finds a person's own deny on a folder above a node that `$GENERAL` denies nearer.
     """
-    role, rows, depth, _tickets = _point_state(node, principals)
-    acc = Acc()
+    role, rows, depth, _tickets = _point_state(node, reaching(node, principals))
+    acc = Acc.for_chain(depth)
     for row in rows:
-        if own_tier(row.principal, principals.user) < SITE_TIER:
-            acc.offer(row.principal, row.role, depth[row.node], principals)
-    return role == NONE and acc.own == NONE
+        acc.offer(row.principal, row.role, depth[row.node], principals)
+    return role == NONE and acc.is_denied_by_name()
 
 
 def grants_for(
@@ -709,6 +850,11 @@ def grants_for(
     the ancestor it sits on, nearest ancestor first. It is one read over the
     chain, `EXPLAIN_SQL` without the node itself, so only live rows appear. A
     deny on the node itself is local and stays in `grants`.
+
+    With `inherited` the answer also carries `access`: for every person,
+    group, `$GENERAL` and `$PUBLIC` those two lists name, the role they really
+    hold here and the grant that gives it. A row says what was shared; a
+    higher grant elsewhere, or a deny, is why the two can differ.
 
     Expired rows are listed. §6.4 retains them and makes them inert, and a
     dialog that hid one would offer to create a duplicate of a row that is
@@ -729,6 +875,7 @@ def grants_for(
     """
     node = _node_or_not_found(node_id)
     require(node, MANAGE, principals)
+    _refuse_guest_sharing(principals)
     rows = frappe.get_all(
         "Drive Grant",
         filters={"node": node.name},
@@ -741,6 +888,9 @@ def grants_for(
     }
     if inherited:
         answer["inherited"] = _inherited_grants(node, principals)
+        named = [row.principal for row in rows]
+        named += [entry["grant"]["principal"] for entry in answer["inherited"]]
+        answer["access"] = _access_of(node, named)
     if resolve_subject is not None:
         answer["explain"] = explain(node, principals, subject=resolve_subject())
     return answer
@@ -777,6 +927,60 @@ def _inherited_grants(node: Mapping, principals: Principals) -> list[dict]:
     return answer
 
 
+def _access_of(node: Mapping, named: Iterable[str]) -> list[dict]:
+    """Answer the role each named principal holds on `node`, and the grant that gives it.
+
+    A person is resolved with the groups the chain's grants name, `$GENERAL`
+    and `$PUBLIC`, whatever their number in three queries. Any other principal
+    is resolved as `principals_for_principal` builds it: what its own grants
+    confer on whoever holds it. Share links are left out, since a link gives
+    exactly what its row says.
+    """
+    principals = [name for name in dict.fromkeys(named) if not name.startswith("$LINK")]
+    chain = chain_ids(node)
+    rows = frappe.db.sql(INHERITED_SQL, {"chain": chain, "now": now()}, as_dict=True)
+    titles = {row.node: row.source_title for row in rows}
+    users = [name for name in principals if not name.startswith("$")]
+    guests = suite_guests(users)
+    groups = _groups_among(users, {row.principal for row in rows})
+    answer = []
+    for principal in principals:
+        if principal == "$PUBLIC":
+            own: tuple[str, ...] = ()
+        elif principal.startswith("$"):
+            own = (principal,)
+        else:
+            own = (principal, *groups[principal], *(() if principal in guests else ("$GENERAL",)))
+        subject = Principals(principal, own, ("$PUBLIC",), is_guest=principal in guests)
+        held = [row for row in rows if row.principal in subject.all()]
+        found = _describe_rows(held, {node_id: at for at, node_id in enumerate(chain)}, subject, {})
+        answer.append(
+            {
+                "principal": principal,
+                "role": found["role"],
+                "source_principal": found["source_principal"],
+                "source_node": found["source_node"],
+                "source_title": titles.get(found["source_node"]),
+            }
+        )
+    return answer
+
+
+def _groups_among(users: list[str], principals: set[str]) -> dict[str, list[str]]:
+    """Answer which of the `$GROUP:` principals in `principals` each user carries, in one query."""
+    groups = [name.removeprefix("$GROUP:") for name in principals if name.startswith("$GROUP:")]
+    carried: dict[str, list[str]] = {user: [] for user in users}
+    if not users or not groups:
+        return carried
+    for row in frappe.get_all(
+        "User Group Member",
+        filters={"parenttype": "User Group", "parent": ("in", groups), "user": ("in", users)},
+        fields=["parent", "user"],
+    ):
+        carried[row.user].append(f"$GROUP:{row.parent}")
+    return carried
+
+
 def _redacted_link(row: Mapping) -> dict:
     """Describe a link row without its token, URL, grant id, or address."""
     return {
@@ -801,26 +1005,23 @@ def resolve_link(token: str) -> dict:
     Refuses an unknown or malformed token with `DriveNotFound`, and a token
     whose every capability row is past `expires_on` with `DriveLinkExpired`, so
     an expired link stays distinguishable from one that never existed (§6.4).
+    A token whose node is in Trash is refused as unknown (§6.10), and so is
+    every token while the workspace does not allow public links, before any
+    row is read.
     """
+    if not public_links_allowed():
+        raise DriveNotFound(_("Drive link was not found"))
     if not isinstance(token, str) or not _valid_link_token(token):
         raise DriveNotFound(_("Drive link was not found"))
     principal = f"$LINK:{token}"
-    rows = frappe.get_all(
-        "Drive Grant",
-        filters={"principal": principal},
-        fields=["name", "node", "role", "expires_on", "password_hash"],
-        order_by="name asc",
-    )
-    if not rows:
+    capabilities = _link_capabilities(principal)
+    if not capabilities:
         raise DriveNotFound(_("Drive link was not found"))
-    capabilities = [row for row in rows if row.role > NONE]
     current = [
         row for row in capabilities if not row.expires_on or get_datetime(row.expires_on) > now_datetime()
     ]
     if not current:
-        if capabilities:
-            raise DriveLinkExpired(_("This Drive link has expired"))
-        raise DriveNotFound(_("Drive link was not found"))
+        raise DriveLinkExpired(_("This Drive link has expired"))
     row = current[0]
     return {
         "token": token,
@@ -830,25 +1031,6 @@ def resolve_link(token: str) -> dict:
         "expires_on": row.expires_on,
         "has_password": bool(row.password_hash),
     }
-
-
-def _is_winner(row, acc: Acc, depth: Mapping[str, int], principals: Principals) -> bool:
-    if row.principal in principals.own:
-        tier = own_tier(row.principal, principals.user)
-        return (
-            acc.answer() == (acc.own or 0)
-            and depth[row.node] == acc.own_depth
-            and tier == acc.own_tier
-            and row.role == acc.own
-        )
-    if row.principal in principals.open:
-        return (
-            (acc.own != NONE or acc.answer() > NONE)
-            and acc.answer() == (acc.open or 0)
-            and depth[row.node] == acc.open_depth
-            and row.role == acc.open
-        )
-    return False
 
 
 def grant(
@@ -873,9 +1055,13 @@ def grant(
     row. `notify` mails a user principal. Both mails are queued after commit
     and never fail the grant (§9.5). `tell_target=False` leaves the person's
     bell to whatever else tells them, as the comment that mentions them does.
+
+    While the workspace does not allow public links, a new link and any grant
+    that opens a node to `$PUBLIC` or a link are refused. A deny is not, and
+    neither is `revoke`, so a manager can still clear away what is paused.
     """
     node = _node_or_not_found(node_id)
-    _require_manage(node, principals)
+    require_share(node, principals)
     if type(role) is not int or role not in ROLES:
         frappe.throw(_("Drive grant role is invalid"), frappe.ValidationError)
 
@@ -883,7 +1069,11 @@ def grant(
     if not principal_kind:
         frappe.throw(_("Drive grant principal is invalid"), frappe.ValidationError)
     _validate_principal_target(principal, principal_kind)
+    if _opens_to_public(principal, principal_kind, role) and not public_links_allowed():
+        raise DriveForbidden(_("Public links are disabled for this workspace"))
 
+    if principal_kind == "user" and role > EDIT and is_suite_guest(principal):
+        raise DriveForbidden(_("A Guest can be given Edit access at most"))
     if principal == "$PUBLIC" and role > READ:
         raise DriveForbidden(_("Public Drive access cannot exceed Read"))
     if principal == "$PUBLIC" and node.kind == "root":
@@ -986,9 +1176,19 @@ def grant(
         from suite.drive._core.activity import queue_share_email
         from suite.drive._core.nodes import node_url
 
-        recipient, path = (send_to, written["url"]) if send_to is not None else (principal, node_url(node_id))
-        queue_share_email(node_id, recipient, role, path, principals.user)
+        recipient, path = (
+            (send_to, written["url"])
+            if send_to is not None
+            else (get_email_address(principal), node_url(node_id))
+        )
+        if recipient:
+            queue_share_email(node_id, recipient, role, path, principals.user)
     return written
+
+
+def _opens_to_public(principal: str, principal_kind: str, role: int) -> bool:
+    """Whether this grant would mint a share link or give `$PUBLIC` or a link a role."""
+    return principal == "$LINK" or (role > NONE and principal_kind in ("open", "link"))
 
 
 def _only_takes_access_away(
@@ -1024,7 +1224,7 @@ def revoke(node_id: str, principal: str, principals: Principals) -> int:
     local row remains - already holds.
     """
     node = _node_or_not_found(node_id)
-    _require_manage(node, principals)
+    require_share(node, principals)
     _refuse_owner_loss(node, principal)
     savepoint = f"drive_revoke_{uuid4().hex[:12]}"
     frappe.db.savepoint(savepoint)
@@ -1091,7 +1291,7 @@ def _grant_or_not_found(grant_id: str) -> frappe._dict:
 def revoke_below(node_id: str, principal: str, principals: Principals) -> int:
     """Delete a principal's grant at the origin and throughout its subtree."""
     node = _node_or_not_found(node_id)
-    _require_manage(node, principals)
+    require_share(node, principals)
     _refuse_owner_loss(node, principal)
 
     savepoint = f"drive_revoke_below_{uuid4().hex[:12]}"
@@ -1138,9 +1338,11 @@ def rotate_link(grant_id: str, principals: Principals) -> dict:
     if not existing:
         raise DriveNotFound(_("Drive grant {0} was not found").format(grant_id))
     node = _node_or_not_found(existing.node)
-    _require_manage(node, principals)
+    require_share(node, principals)
     if not existing.principal.startswith("$LINK:"):
         frappe.throw(_("Only a Drive share link can be rotated"), frappe.ValidationError)
+    if not public_links_allowed():
+        raise DriveForbidden(_("Public links are disabled for this workspace"))
 
     new_principal = _mint_link_principal()
     savepoint = f"drive_rotate_{uuid4().hex[:12]}"
@@ -1182,19 +1384,17 @@ def rotate_link(grant_id: str, principals: Principals) -> dict:
 
 
 def unlock_link(token: str, password: str) -> dict:
-    """Verify one link password and return a stateless, 30-day proof."""
+    """Verify one link password and return a stateless, 30-day proof.
+
+    A link whose node is in Trash is refused as unknown before any password is
+    checked, so its holder learns nothing about it (§6.10). Every link is,
+    while the workspace does not allow public links.
+    """
+    if not public_links_allowed():
+        raise DriveNotFound(_("Drive link was not found"))
     if not _valid_link_token(token):
         raise DriveNotFound(_("Drive link was not found"))
-    rows = frappe.get_all(
-        "Drive Grant",
-        filters={"principal": f"$LINK:{token}"},
-        fields=["name", "role", "expires_on", "password_hash"],
-        order_by="name asc",
-    )
-    if not rows:
-        raise DriveNotFound(_("Drive link was not found"))
-
-    capabilities = [row for row in rows if row.role > NONE]
+    capabilities = _link_capabilities(f"$LINK:{token}")
     current = [
         row for row in capabilities if not row.expires_on or get_datetime(row.expires_on) > now_datetime()
     ]
@@ -1234,6 +1434,11 @@ def unlock_link(token: str, password: str) -> dict:
         "ticket": make_ticket(token, row.password_hash, expires),
         "expires": expires,
     }
+
+
+def _link_capabilities(principal: str) -> list[frappe._dict]:
+    """Answer one link principal's rows that give a role, leaving out those on a Trashed node."""
+    return frappe.db.sql(LINK_CAPABILITIES_SQL, {"principal": principal}, as_dict=True)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1339,11 +1544,36 @@ def subtree_values(node: Mapping) -> dict[str, object]:
     return {"node": node.get("name"), "root": _tree(node), "is_root": is_root, "prefix": prefix}
 
 
+def _forbidden(node: Mapping, *, named: bool = True) -> DriveForbidden:
+    """Build the refusal, naming the node by title; pass `named=False` for a caller who cannot read it."""
+    name = node.get("name")
+    title = (node.get("title") or frappe.db.get_value("Drive Node", name, "title")) if named else None
+    return DriveForbidden(_("You do not have the required access to {0}").format(title or name))
+
+
 def _require_manage(node: Mapping, principals: Principals) -> None:
     if not check(node, MANAGE, principals):
-        raise DriveForbidden(
-            _("You do not have the required access to Drive node {0}").format(node.get("name"))
-        )
+        raise _forbidden(node, named=check(node, READ, principals))
+
+
+def can_share(node: Mapping, principals: Principals) -> bool:
+    """Whether the caller may change or read who has access to `node`: Manage, and not a Guest.
+
+    A Guest keeps Manage in their own Personal root for what is theirs to do
+    there, such as deleting or restoring a version, but shares nothing.
+    """
+    return not principals.is_guest and check(node, MANAGE, principals)
+
+
+def require_share(node: Mapping, principals: Principals) -> None:
+    """Refuse a caller who may not share `node`, the way `_require_manage` refuses a non-manager."""
+    _require_manage(node, principals)
+    _refuse_guest_sharing(principals)
+
+
+def _refuse_guest_sharing(principals: Principals) -> None:
+    if principals.is_guest:
+        raise DriveForbidden(_("A Guest cannot share Drive items"))
 
 
 def _principal_kind(principal: str) -> str | None:
@@ -1359,7 +1589,7 @@ def _principal_kind(principal: str) -> str | None:
         return "group" if principal.removeprefix("$GROUP:") else None
     if principal.startswith("$"):
         return None
-    return "user" if validate_email_address(principal) == principal else None
+    return None if principal in frappe.STANDARD_USERS else "user"
 
 
 def _validate_principal_target(principal: str, principal_kind: str) -> None:
@@ -1439,12 +1669,11 @@ def _refuse_owner_loss(
 def _keep_owner_manage(node: Mapping, principal_kind: str) -> None:
     """Keep a Personal root's user at Manage on a node inside it after a grant write.
 
-    A grant to `$GENERAL` or to a group the user is in, written on a node
-    inside their root, is nearer than the anchor grant on the root and
-    outranks it (§5.1). Without this, sharing a document with everyone at the
-    organization would lower its owner to the role they shared. The user's own
-    grant on the node is beside the new one and outranks it, so it keeps
-    their Manage there and on everything below. When the user already has a
+    A deny on `$GENERAL` or on a group the user is in, written on a node
+    inside their root, cuts off the anchor grant on the root (§5.1). Without
+    this, closing a document to everyone at the organization would shut its
+    owner out too. The user's own grant on the node outranks the deny beside
+    it, so it keeps their Manage there and on everything below. When the user already has a
     row on the node below Manage, or one that has expired, that row is raised
     to Manage with no expiry; otherwise a new row is written. Neither writes
     an activity entry: the owner's own access is not news.
@@ -1546,6 +1775,40 @@ def announce_access(node: Mapping) -> None:
     )
     for name, doctype in documents:
         call_app_after_commit(callbacks[doctype], name, "access")
+
+
+def announce_public_link_access() -> None:
+    """Call `access_changed` for every document reached by a `$PUBLIC` or `$LINK:` grant once this write commits."""
+    from suite.drive._core.content import call_app_after_commit, registry
+
+    callbacks = {doctype: spec.access_changed for doctype, spec in registry().items() if spec.access_changed}
+    if not callbacks:
+        return
+    grant_nodes = frappe.db.sql(
+        """
+        SELECT DISTINCT n.name, n.kind, n.root, n.path
+        FROM `tabDrive Grant` g
+        JOIN `tabDrive Node` n ON n.name = g.node
+        WHERE (g.principal = '$PUBLIC' OR g.principal LIKE '$LINK:%')
+          AND g.role > 0
+        """,
+        as_dict=True,
+    )
+    announced: set[str] = set()
+    for grant_node in grant_nodes:
+        documents = frappe.db.sql(
+            """
+            SELECT name, content_doctype FROM `tabDrive Node`
+            WHERE content_doctype IN %(doctypes)s
+              AND (name = %(node)s OR (root = %(root)s AND (%(is_root)s OR path LIKE %(prefix)s)))
+            """,
+            {"doctypes": tuple(callbacks), **subtree_values(grant_node)},
+        )
+        for name, doctype in documents:
+            if name in announced:
+                continue
+            announced.add(name)
+            call_app_after_commit(callbacks[doctype], name, "access")
 
 
 def _single_address(value) -> bool:

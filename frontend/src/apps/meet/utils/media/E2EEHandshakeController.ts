@@ -1,3 +1,4 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 import type { Ref } from 'vue'
 
 import type { CurrentUser } from '../../composables/useCurrentUser'
@@ -13,7 +14,7 @@ import {
 } from './E2EEEpochStateStore'
 import { E2EEMeeting } from './E2EEMeeting'
 import { bufferToBase64, bytesFromBase64 } from './e2eePrimitives'
-import { TsMlsEpochProtocolProvider, type EpochProtocolProvider } from './EpochProtocolProvider'
+import { SfuEpochProtocolProvider } from './SfuEpochProtocolProvider'
 
 const isAbortError = (error: unknown) =>
   !!error && typeof error === 'object' && 'name' in error && error.name === 'AbortError'
@@ -61,12 +62,12 @@ interface E2EEHandshakeControllerDeps {
   }>
   epochSignalingController?: E2EEEpochSignalingController
   enableCollectionTimeoutMs?: number
-  epochProtocolProvider?: EpochProtocolProvider
+  epochProtocolProvider?: SfuEpochProtocolProvider
 }
 
 export class E2EEHandshakeController {
   private readonly deps: E2EEHandshakeControllerDeps
-  private readonly epochProtocolProvider: EpochProtocolProvider
+  private readonly epochProtocolProvider: SfuEpochProtocolProvider
   private lifecycleController = new AbortController()
   meetingSecret: Uint8Array<ArrayBuffer> | null = null
   keyVersion: number | null = null
@@ -83,7 +84,7 @@ export class E2EEHandshakeController {
 
   constructor(deps: E2EEHandshakeControllerDeps) {
     this.deps = deps
-    this.epochProtocolProvider = deps.epochProtocolProvider ?? new TsMlsEpochProtocolProvider()
+    this.epochProtocolProvider = deps.epochProtocolProvider ?? new SfuEpochProtocolProvider()
   }
 
   private get meetingId(): string {

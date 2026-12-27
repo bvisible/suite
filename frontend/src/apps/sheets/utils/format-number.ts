@@ -1,3 +1,5 @@
+import { dateSerial, swapDayMonth } from '../core/date-order.js'
+
 export interface NumberFmt {
   type: string
   variant: string
@@ -37,6 +39,30 @@ export function buildNumberFmt(
   if (hasV) return `${type}:${variant}`
   if (hasD) return `${type}:${decimals}`
   return type
+}
+
+const STEPPED = new Set(['number', 'currency', 'percentage'])
+const GROUPED_CODE = /^#,##0(?:\.(0+))?$/
+
+function _steppedCode(pattern: string, delta: number): string | null {
+  const m = GROUPED_CODE.exec(pattern)
+  if (!m) return null
+  const from = m[1]?.length ?? 0
+  const to = Math.max(0, Math.min(20, from + delta))
+  return to === from ? null : `custom:#,##0${to ? '.' + '0'.repeat(to) : ''}`
+}
+
+export function steppedDecimals(
+  numberFormat: unknown,
+  shown: string,
+  delta: number,
+): string | null {
+  const { type, variant, decimals, pattern } = parseNumberFmt(numberFormat)
+  if (type === 'custom') return _steppedCode(pattern ?? '', delta)
+  if (type && !STEPPED.has(type)) return null
+  const from = decimals ?? /\.(\d+)/.exec(shown)?.[1]?.length ?? 0
+  const to = Math.max(0, Math.min(20, from + delta))
+  return to === from ? null : buildNumberFmt(type || 'number', variant, to)
 }
 
 export interface Currency {
@@ -127,6 +153,14 @@ function _dtFmt(locale: string, opts: Intl.DateTimeFormatOptions): Intl.DateTime
   return f
 }
 
+function _orderedDate(variant: string, d: Date, isDayFirst: boolean): string | null {
+  if (variant !== 'short' && variant !== 'padded') return null
+  const width = variant === 'padded' ? 2 : 1
+  const day = String(d.getDate()).padStart(width, '0')
+  const month = String(d.getMonth() + 1).padStart(width, '0')
+  return isDayFirst ? `${day}/${month}/${d.getFullYear()}` : `${month}/${day}/${d.getFullYear()}`
+}
+
 function _formatWith(map: DateTimeFormatters, variant: string | undefined, d: Date): string | null {
   const cfg = variant == null ? undefined : map[variant]
   if (!cfg) return null
@@ -140,13 +174,14 @@ function _serialToDate(serial: number): Date | null {
   return new Date(1899, 11, 30 + days, 0, 0, secs)
 }
 
-function _toDate(value: unknown): Date | null {
+function _toDate(value: unknown, isDayFirst = false): Date | null {
   if (value instanceof Date) return isNaN(value.getTime()) ? null : value
   if (typeof value === 'number') return _serialToDate(value)
   const s = String(value).trim()
   if (s === '') return null
   const n = displayNumber(s)
   if (!isNaN(n)) return _serialToDate(n)
+  if (isDayFirst) return _toDate(swapDayMonth(s))
   let norm = s.replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1')
   if (/^\d{4}-\d{2}-\d{2}$/.test(norm)) norm += 'T00:00:00'
   let d = new Date(norm)
@@ -180,7 +215,7 @@ export function dateSerialFromShown(shown: unknown, code: string | null | undefi
   let h = Number(m[4] ?? 0)
   if (m[7]) h = (h % 12) + (/p/i.test(m[7]) ? 12 : 0)
   const secs = h * 3600 + Number(m[5] ?? 0) * 60 + Number(m[6] ?? 0)
-  return Date.UTC(y, mo - 1, day) / 86400000 + 25569 + secs / 86400
+  return dateSerial(y, mo, day) + secs / 86400
 }
 
 export function dateShownFromSerial(serial: number, code: string | null | undefined): string {
@@ -214,7 +249,7 @@ export function dateShownFromSerial(serial: number, code: string | null | undefi
 
 const DATE_LIKE = new Set(['date', 'time', 'datetime'])
 
-export function applyNumberFmt<T>(value: T, format: unknown): T | string {
+export function applyNumberFmt<T>(value: T, format: unknown, isDayFirst = false): T | string {
   if (!format) return value
   if (String(format).startsWith('custom:')) return applyCustomFmt(value, String(format).slice(7))
   const { type, variant, decimals } = parseNumberFmt(format)
@@ -234,20 +269,25 @@ export function applyNumberFmt<T>(value: T, format: unknown): T | string {
   }
   if (type === 'percentage') return (n * 100).toFixed(decimals ?? 2) + '%'
   if (type === 'date') {
-    const d = _toDate(value)
+    const d = _toDate(value, isDayFirst)
     if (!d) return value
-    return _formatWith(DATE_FORMATTERS, variant, d) ?? d.toLocaleDateString()
+    return (
+      _orderedDate(variant, d, isDayFirst) ??
+      _formatWith(DATE_FORMATTERS, variant || (isDayFirst ? 'dmy' : ''), d) ??
+      d.toLocaleDateString()
+    )
   }
   if (type === 'time') {
-    const d = _toDate(value)
+    const d = _toDate(value, isDayFirst)
     if (!d) return value
     return _formatWith(TIME_FORMATTERS, variant, d) ?? d.toLocaleTimeString()
   }
   if (type === 'datetime') {
-    const d = _toDate(value)
+    const d = _toDate(value, isDayFirst)
     if (!d) return value
     const [dv, tv] = String(variant || '').split('_')
-    const datePart = _formatWith(DATE_FORMATTERS, dv, d) ?? d.toLocaleDateString()
+    const datePart =
+      _formatWith(DATE_FORMATTERS, dv || (isDayFirst ? 'dmy' : ''), d) ?? d.toLocaleDateString()
     const timePart = _formatWith(TIME_FORMATTERS, tv, d) ?? d.toLocaleTimeString()
     return `${datePart}, ${timePart}`
   }

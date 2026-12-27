@@ -1,5 +1,6 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import type { ClientState, MLSMessage, Welcome } from 'ts-mls'
+import type { ClientState, MlsMessage, Welcome } from 'ts-mls'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 
@@ -190,7 +191,7 @@ describe('E2EEHandshakeController', () => {
       encodeWelcome: vi.fn(() => new Uint8Array([7, 8, 9])),
       decodeWelcome: vi.fn(),
       addMultipleMembers: vi.fn(async (state: unknown) => ({
-        commit: fromAny<MLSMessage, unknown>({ id: 'commit' }),
+        commit: fromAny<MlsMessage, unknown>({ id: 'commit' }),
         welcome: fromAny<Welcome, unknown>({ id: 'welcome' }),
         epoch: {
           epochNumber: 2,

@@ -1,9 +1,11 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { Socket } from 'socket.io-client'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api, client } from '@/api'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { createGuestRealtimeLifecycle, getApprovedGuestConnectionDetails } from './useGuestRealtime'
 
 vi.mock('@/api', async (original) => ({
@@ -35,6 +37,7 @@ function createSocket() {
   }
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 function createLifecycle(
   socket: Socket,
   readSession = () => session,
@@ -45,6 +48,7 @@ function createLifecycle(
   },
 ) {
   return {
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     callbacks,
     lifecycle: createGuestRealtimeLifecycle({
       socket,
@@ -56,6 +60,7 @@ function createLifecycle(
 }
 
 describe('guest realtime lifecycle', () => {
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   beforeEach(() => vi.clearAllMocks())
 
   it('fetches admitted credentials through the POST-only proof-bound endpoint', async () => {
@@ -126,11 +131,13 @@ describe('guest realtime lifecycle', () => {
 
     lifecycle.start()
     lifecycle.start()
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
     expect(socket.on).toHaveBeenCalledTimes(3)
     expect(emit).toHaveBeenCalledTimes(1)
   })
 
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   it.each(['pending', 'admitted'] as const)(
     'uses active %s status from the acknowledgement without an API request',
     (status) => {
@@ -150,12 +157,14 @@ describe('guest realtime lifecycle', () => {
     'handles terminal %s status and unsubscribes',
     (status) => {
       const { socket, emit } = createSocket()
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       const { lifecycle, callbacks } = createLifecycle(socket)
       lifecycle.start()
 
       const acknowledge = fromPartial<(response: unknown) => void>(emit.mock.calls[0][2])
       acknowledge({ ok: false, error: 'unauthorized', status })
 
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       expect(callbacks.onTerminalStatus).toHaveBeenCalledWith(status)
       expect(emit).toHaveBeenLastCalledWith('guest_unsubscribe', {
         guest_id: 'guest_private',
@@ -212,12 +221,14 @@ describe('guest realtime lifecycle', () => {
 
   it('surfaces invalid request acknowledgement failures', () => {
     const { socket, emit } = createSocket()
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     const { lifecycle, callbacks } = createLifecycle(socket)
     lifecycle.start()
 
     const acknowledge = fromPartial<(response: unknown) => void>(emit.mock.calls[0][2])
     acknowledge({ ok: false, error: 'invalid_request' })
 
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     expect(callbacks.onError).toHaveBeenCalledWith(
       expect.objectContaining({ message: expect.stringContaining('invalid_request') }),
     )
@@ -227,12 +238,14 @@ describe('guest realtime lifecycle', () => {
     vi.useFakeTimers()
     try {
       const { socket, emit } = createSocket()
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       const { lifecycle, callbacks } = createLifecycle(socket)
       lifecycle.start()
 
       const acknowledge = fromPartial<(response: unknown) => void>(emit.mock.calls[0][2])
       acknowledge({ ok: false, error: 'validation_failed' })
 
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       expect(callbacks.onError).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(5_000)
       expect(emit).toHaveBeenCalledTimes(2)
@@ -263,6 +276,7 @@ describe('guest realtime lifecycle', () => {
     vi.useFakeTimers()
     try {
       const { socket, emit } = createSocket()
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       const { lifecycle, callbacks } = createLifecycle(socket)
       lifecycle.start()
 
@@ -274,6 +288,7 @@ describe('guest realtime lifecycle', () => {
       const acknowledge = fromPartial<(response: unknown) => void>(emit.mock.calls.at(-1)?.[2])
       acknowledge({ ok: false, error: 'validation_failed' })
 
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       expect(callbacks.onError).toHaveBeenCalledOnce()
       expect(callbacks.onError).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -285,6 +300,7 @@ describe('guest realtime lifecycle', () => {
     }
   })
 
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   it('fetches admitted details through the active-status callback after approval', () => {
     const { socket, listeners } = createSocket()
     const { lifecycle, callbacks } = createLifecycle(socket)
@@ -312,6 +328,7 @@ describe('guest realtime lifecycle', () => {
       meeting_id: 'room-1',
       guest_session_token: 'private-proof',
     })
+    //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     expect(socket.off).toHaveBeenCalledTimes(3)
   })
 

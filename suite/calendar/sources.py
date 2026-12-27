@@ -256,6 +256,8 @@ def _event(account: str, source: dict, entry: dict, zone: str) -> dict:
         "creation": moment,
         "modified": moment,
         "sequence": 0,
+        # Never a word of its own: the page refuses the whole answer when one event lacks it (http/routes.py).
+        "keywords": [],
         # What the screen reads to treat them apart: read-only, where to open the document, how it stands.
         "virtual": 1,
         "read_only": 1,

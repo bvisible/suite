@@ -10,6 +10,9 @@ declare global {
   interface Window {
     csrf_token?: string
     site_name?: string
+    //// Neoffice — upstream dropped it with its own SFU; www/suite.py still says it.
+    meet_media_routing?: boolean
+    meet_summary_available?: boolean
     socketio_port?: string | number
     sentry_dsn?: string
     sentry_environment?: string
@@ -18,8 +21,10 @@ declare global {
     suite_can_onboard?: boolean
     suite_workspace_name?: string
     suite_workspace_logo?: string
+    suite_allow_public_links?: boolean
     disable_slides_service_worker?: boolean
     max_file_size?: number
+    first_day_of_the_week?: string
     translatedMessages?: Record<string, string>
     //// Neoffice — the global translate helper installed by the suite translation plugin.
     //// Neoffice — and its context, as frappe's __() takes it (boot/translation.ts, maintenance#1387).

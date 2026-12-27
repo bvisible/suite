@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { eventDescription, eventPeople, eventRowDescription } from './eventMeta'
+import {
+  awaitsReply,
+  eventDescription,
+  eventPeople,
+  eventRowDescription,
+  givesTimeBack,
+} from './eventMeta'
 
 vi.stubGlobal('__', (text: string, args?: string[]) =>
   args ? text.replace('{0}', args[0]!) : text,
@@ -78,5 +84,59 @@ describe('eventPeople', () => {
         ],
       }),
     ).toBe('3 people')
+  })
+})
+
+describe('givesTimeBack', () => {
+  const mine = (email: string) => email === 'mailto:me@example.com'
+
+  it('gives back a cancelled event, such as a cancelled booking', () => {
+    expect(givesTimeBack({ status: 'Cancelled' }, mine)).toBe(true)
+  })
+
+  it('gives back an event the viewer declined', () => {
+    expect(
+      givesTimeBack(
+        { participants: [{ email: 'mailto:me@example.com', participation_status: 'DECLINED' }] },
+        mine,
+      ),
+    ).toBe(true)
+  })
+
+  it('keeps a confirmed event, even when someone else declined it', () => {
+    expect(
+      givesTimeBack(
+        {
+          status: 'Confirmed',
+          participants: [
+            { email: 'mailto:me@example.com', participation_status: 'ACCEPTED' },
+            { email: 'mailto:them@example.com', participation_status: 'DECLINED' },
+          ],
+        },
+        mine,
+      ),
+    ).toBe(false)
+  })
+})
+
+describe('awaitsReply', () => {
+  const mine = (email: string) => email === 'mailto:me@example.com'
+  const invited = (status: string) => ({
+    organizer: 'mailto:them@example.com',
+    participants: [{ email: 'mailto:me@example.com', participation_status: status }],
+  })
+
+  it('marks an invite the viewer has not answered', () => {
+    expect(awaitsReply(invited('NEEDS-ACTION'), mine)).toBe(true)
+  })
+
+  it('never marks the organiser, who is not asked', () => {
+    expect(
+      awaitsReply({ ...invited('NEEDS-ACTION'), organizer: 'mailto:me@example.com' }, mine),
+    ).toBe(false)
+  })
+
+  it('stops marking an invite once the event is called off', () => {
+    expect(awaitsReply({ ...invited('NEEDS-ACTION'), status: 'Cancelled' }, mine)).toBe(false)
   })
 })

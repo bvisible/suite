@@ -1,10 +1,18 @@
 import { cellId } from '../../utils/cells.js'
-import { COL_HEADER_H, COLORS, FRAME_W, GRID_LINE, ROW_HEADER_W, SEL_ALPHA } from '../constants.js'
+import {
+  ACTIVE_W,
+  COL_HEADER_H,
+  COLORS,
+  FRAME_W,
+  GRID_LINE,
+  OUTLINE_W,
+  ROW_HEADER_W,
+  SEL_ALPHA,
+} from '../constants.js'
 import type { Geometry } from '../geometry.js'
 import type { Cell } from '../selection.js'
 import type { CellBlock, CellProvider } from '../types.js'
 
-const OUTLINE_W = 1
 const HANDLE = 7
 const HANDLE_RING = 1
 
@@ -25,8 +33,10 @@ export interface SelectionPainter {
     cssW: number,
     cssH: number,
     getMergeInfo: CellProvider['getMergeInfo'],
+    handle?: boolean,
   ): void
   drawMarchingAnts(rect: CellBlock, phase: number): void
+  drawFillPreview(rect: CellBlock): void
   drawPickerFill(rect: CellBlock): void
   drawPickerBorder(rect: CellBlock): void
   drawFilterOutline(rect: CellBlock): void
@@ -97,15 +107,14 @@ export function createSelectionPainter(
     cssW: number,
     cssH: number,
     getMergeInfo: CellProvider['getMergeInfo'],
+    handle = true,
   ): void {
     const { w: mergedW, h: mergedH, spanC, spanR } = _activeSize(sel, getMergeInfo)
 
     const x = colX(sel.c),
       y = rowY(sel.r)
-    let clipX = sel.c < fc ? ROW_HEADER_W : mainX
-    let clipY = sel.r < fr ? COL_HEADER_H : mainY
-    if (x === ROW_HEADER_W && clipX === ROW_HEADER_W) clipX -= FRAME_W / 2 - GRID_LINE
-    if (y === COL_HEADER_H && clipY === COL_HEADER_H) clipY -= FRAME_W / 2 - GRID_LINE
+    const clipX = sel.c < fc ? ROW_HEADER_W : mainX
+    const clipY = sel.r < fr ? COL_HEADER_H : mainY
     ctx.save()
     ctx.beginPath()
     ctx.rect(clipX, clipY, Math.max(0, cssW - clipX), Math.max(0, cssH - clipY))
@@ -115,11 +124,16 @@ export function createSelectionPainter(
     const right = colX(sc1) + cw(sc1),
       bottom = rowY(sr1) + rh(sr1)
     ctx.strokeStyle = COLORS.selBorder
-    ctx.lineWidth = FRAME_W
-    ctx.strokeRect(x + GRID_LINE, y + GRID_LINE, mergedW, mergedH)
+    ctx.lineWidth = ACTIVE_W
+    _strokeInside(x, y, mergedW, mergedH)
     ctx.lineWidth = 1
-    _drawFillHandle(right, bottom)
+    if (handle) _drawFillHandle(right, bottom)
     ctx.restore()
+  }
+
+  function _strokeInside(x: number, y: number, w: number, h: number): void {
+    const inset = GRID_LINE - OUTLINE_W / 2 + ACTIVE_W / 2
+    ctx.strokeRect(x + inset, y + inset, w + OUTLINE_W - ACTIVE_W, h + OUTLINE_W - ACTIVE_W)
   }
 
   function _drawFillHandle(hx: number, hy: number): void {
@@ -142,11 +156,24 @@ export function createSelectionPainter(
     const w = colX(c1) + cw(c1) - x
     const h = rowY(r1) + rh(r1) - y
     ctx.save()
-    ctx.lineWidth = FRAME_W
+    ctx.lineWidth = ACTIVE_W
     ctx.strokeStyle = COLORS.selBorder
     ctx.setLineDash([4, 4])
     ctx.lineDashOffset = -phase
-    ctx.strokeRect(x + GRID_LINE, y + GRID_LINE, w, h)
+    _strokeInside(x, y, w, h)
+    ctx.restore()
+  }
+
+  function drawFillPreview({ r0, c0, r1, c1 }: CellBlock): void {
+    const x = colX(c0),
+      y = rowY(r0)
+    const w = colX(c1) + cw(c1) - x
+    const h = rowY(r1) + rh(r1) - y
+    ctx.save()
+    ctx.lineWidth = ACTIVE_W
+    ctx.strokeStyle = COLORS.fillPreview
+    ctx.setLineDash([4, 3])
+    _strokeInside(x, y, w, h)
     ctx.restore()
   }
 
@@ -189,6 +216,7 @@ export function createSelectionPainter(
     drawRangeOutline,
     drawSelectionBorder,
     drawMarchingAnts,
+    drawFillPreview,
     drawPickerFill,
     drawPickerBorder,
     drawFilterOutline,

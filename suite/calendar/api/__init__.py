@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 # //// Neoffice — the switch of a calendar that is not one's own (shown.py), and the calendars kept in Neoffice that a
 # //// colleague shares (shares.py).
-from suite.calendar import external_search, jmap_events, outside, shares, shown
+from suite.calendar import external_search, frappe_hr, jmap_events, outside, shares, shown
 
 # //// Neoffice — the dates of the ERP, shown as read-only calendars (maintenance#1428, suite/calendar/sources.py).
 from suite.calendar import sources as erp_sources
@@ -34,19 +34,25 @@ from suite.calendar.doctype.calendar_event.calendar_event import (
     add_calendar_event,
     delete_calendar_events,
     fetch_calendar_events,
-    update_calendar_event,
+    write_calendar_event,
 )
 from suite.calendar.doctype.calendar_event.calendar_event import (
     get_calendar_events as get_calendar_events_by_ids,
 )
 from suite.calendar.doctype.calendar_event.fields import KNOWN_TRIGGERS, EventFields, Lower
+from suite.calendar.doctype.calendar_event.guest_copy import refuse_organiser_changes, refuse_unless_organiser
+from suite.calendar.doctype.calendar_event.mailing_lists import expand_mailing_list_participants
 from suite.calendar.doctype.calendar_exchange.calendar_exchange import _build_recurrence_rule
 from suite.calendar.external import EXTERNAL_ACCOUNT
 from suite.calendar.external import calendar_rows as external_calendar_rows
 from suite.calendar.external import events_in_window as external_events
 
+# //// Neoffice — the calendar kept in Neoffice for a desk user without a mailbox (suite/calendar/local.py).
+from suite.calendar.local import is_local_account
+
 # //// Neoffice — the colour each calendar of the list wears, said for every screen (suite/calendar/palette.py).
 from suite.calendar.palette import free_color, painted
+from suite.mail import account_owner
 
 # //// Neoffice — whose a calendar shared from a mailbox is.
 from suite.mail.doctype.user_account.user_account import get_colleagues_jmap_accounts
@@ -57,6 +63,7 @@ from suite.mail.jmap import (
     get_participant_identities,
 )
 from suite.mail.utils.dt import normalize_utc_z
+from suite.utils import log_error
 from suite.utils.rate_limiter import dynamic_rate_limit
 from suite.utils.validation import parse, without_blanks
 
@@ -206,8 +213,9 @@ def get_calendars_with_shared(account: str, erp_dates: int = 0) -> list[dict]:
     # //// Neoffice — the calendars of Google, Outlook and Apple the person follows, with when they were last read
     # //// (suite/calendar/outside.py); each that is not the person's own as they left it (suite/calendar/shown.py); then
     # //// the dates of the ERP, and the colour of each, see get_calendars.
-    from_outside = outside.with_state(external_calendar_rows(frappe.session.user))
-    rows = shown.with_choices(rows + from_outside)
+    user = frappe.session.user
+    from_outside = outside.with_state(external_calendar_rows(user))
+    rows = shown.with_choices(rows + from_outside + frappe_hr.calendar_rows(user))
     return painted(rows + _erp_calendars(account, erp_dates))
 
 
@@ -322,7 +330,13 @@ def _events_in_window(
     account: str, from_date: str, to_date: str, time_zone: str, calendar_ids: list[str] | None = None
 ) -> list[dict]:
     """Every event in the window, page by page rather than the first page alone; only those on
-    `calendar_ids` when given."""
+    `calendar_ids` when given.
+
+    Each occurrence once. Stalwart (0.16.20) lists an overridden occurrence twice, under one id,
+    when the series carries a `sequence` — and every invitation delivered by mail does, so one
+    answered on its own date came back twice. The pages are read by position as the server
+    counts it, repeats included, and the repeat is dropped once they are all in.
+    """
 
     query = {"after": normalize_utc_z(from_date), "before": normalize_utc_z(to_date)}
     if calendar_ids:
@@ -360,7 +374,7 @@ def _events_in_window(
             ),
         )
 
-    return events
+    return list({event["id"]: event for event in events}.values())
 
 
 @frappe.whitelist()
@@ -442,6 +456,9 @@ def search_calendar_events_with_shared(
     if calendar_account == EXTERNAL_ACCOUNT:
         events = []
         external = external_search.search(user, text, limit, filters, time_zone, [calendar_id])
+    elif calendar_account == frappe_hr.ACCOUNT:
+        events = []
+        external = frappe_hr.search(user, text, filters, time_zone, calendar_id)
     elif filters.calendar:
         events = _search_calendar_events(calendar_account, text, limit, time_zone, [calendar_id], filters)
         external = []
@@ -453,6 +470,7 @@ def search_calendar_events_with_shared(
             ),
         )
         external = external_search.search(user, text, limit, filters, time_zone)
+        external += frappe_hr.search(user, text, filters, time_zone)
 
     if not (filters.after and filters.before):
         events = _expanded_upcoming(events, limit, time_zone)
@@ -752,94 +770,100 @@ def _search_calendar_events(
     return events
 
 
-@frappe.whitelist()
-def get_calendar_event_density(account: str, from_date: str, to_date: str, time_zone: str) -> list[dict]:
-    """The bare minimum needed to mark a day as busy, for the sidebar's mini month.
-
-    That card is a navigation aid: it has to draw a tick under any day with something on
-    it, in whatever month it is paged to, which is not the window the main view fetched.
-    Asking `get_calendar_events` for a month to draw at most three dots a day would pull
-    every description, location, link and participant avatar in it, so this returns only
-    what a tick is made of — when the event runs, and whose calendar it is on.
-
-    Deliberately NOT bucketed into days here. Which day an event lands on is the viewer's
-    zone, all-day-ness and inclusive-end arithmetic that the client already does for the
-    grid (`isAllDayEvent`, `eventLastDay`); a second implementation of it in Python is a
-    second implementation to disagree with the first. The client places these rows with
-    the same code it places real events with.
-    """
-
-    return _event_density(account, from_date, to_date, time_zone, _own_emails(account))
-
-
 def _own_emails(account: str) -> set[str]:
     """The account's own addresses — what tells a decline of the viewer's from anyone else's."""
 
     return {(identity.get("email") or "").lower() for identity in get_participant_identities(account)}
 
 
-def _event_density(
-    account: str,
-    from_date: str,
-    to_date: str,
-    time_zone: str,
-    own_emails: set[str],
-    calendar_ids: list[str] | None = None,
-) -> list[dict]:
-    events = _events_in_window(account, from_date, to_date, time_zone, calendar_ids)
-
-    return [_density_row(event, own_emails) for event in events]
-
-
-def _density_row(event: dict, own_emails: set[str]) -> dict:
-    """What a tick on the mini month is made of, wherever the event came from.
-
-    A decline gives the time back, so a declined event is not density.
-    """
-
-    return {
-        "start": event.get("start"),
-        "duration": event.get("duration"),
-        "time_zone": event.get("time_zone"),
-        "show_without_time": event.get("show_without_time"),
-        "calendars": [cal.get("calendar") for cal in (event.get("calendars") or []) if cal.get("calendar")],
-        "is_declined": _declined_by_viewer(event, own_emails),
-    }
+MAX_AVAILABILITY_PEOPLE = 20
+MAX_AVAILABILITY_SPAN = timedelta(days=14)
+AVAILABILITY_SLOT = timedelta(minutes=15)
 
 
 @frappe.whitelist()
-# //// Neoffice — `erp_dates`: the dates of the ERP tick the mini month too, as they did when it was drawn from the
-# //// events of the grid (maintenance#1428). The sidebar's visibility filter treats them as any other calendar.
-def get_calendar_event_density_with_shared(
-    account: str, from_date: str, to_date: str, time_zone: str, erp_dates: int = 0
+@dynamic_rate_limit()
+def get_participant_availability(
+    account: str, emails: list[str], utc_start: str, utc_end: str, uid: str | None = None
 ) -> list[dict]:
-    """`get_calendar_event_density` for the account, the calendars shared with the user, and the
-    ones this site keeps for them."""
+    """Which of the people invited are busy between the two instants, and which of those are away
+    then (002 §Who is invited).
 
-    own_emails = _own_emails(account)
-    rows = _with_shared(
-        account,
-        lambda each, calendar_ids: _event_density(
-            each, from_date, to_date, time_zone, own_emails, calendar_ids
-        ),
-    )
-    external = external_events(frappe.session.user, from_date, to_date)
-    rows = rows + [_density_row(event, own_emails) for event in external]
-    # //// Neoffice — then the dates of the ERP, in the same shape.
-    return rows + [
-        {
-            "start": event.get("start"),
-            "duration": event.get("duration"),
-            "time_zone": event.get("time_zone"),
-            "show_without_time": event.get("show_without_time"),
-            # //// Neoffice — the calendars of the ERP date as ids, as the rows above carry them.
-            "calendars": [
-                cal.get("calendar") for cal in (event.get("calendars") or []) if cal.get("calendar")
-            ],
-            "is_declined": False,
-        }
-        for event in _erp_events(account, from_date, to_date, erp_dates)
-    ]
+    Each one with a personal account on this site is read from their own events, as its owner,
+    by the rules that make the writer busy, as a booking page reads its host. Only whether they
+    are busy or away leaves the server, never what they are doing. The window is widened to whole
+    15-minute slots, so repeated asks cannot place a colleague's meetings any finer than that.
+    Anyone else is left out, so a missing person is not a free one; so is anyone whose calendar
+    could not be read, which is logged and not told to the writer. `uid` is the event being
+    planned, which every invitee already holds once asked.
+    """
+
+    from suite.calendar.booking.busy import taken_spans
+    from suite.calendar.booking.slots import Host
+
+    start, end = _availability_window(utc_start, utc_end)
+
+    client = get_account_client(account)
+    # //// Neoffice — a calendar kept in Neoffice has no directory to find the people in (suite/calendar/local.py): nobody
+    # //// is answered for, which the page shows as « not known », never as « free ».
+    if is_local_account(account):
+        return []
+    own = _own_emails(account)
+    wanted = list(dict.fromkeys(e.strip().lower().removeprefix("mailto:") for e in emails if e))
+    wanted = [e for e in wanted if e not in own]
+    if len(wanted) > MAX_AVAILABILITY_PEOPLE:
+        frappe.throw(
+            _("Availability is looked up for at most {0} people.").format(MAX_AVAILABILITY_PEOPLE),
+            frappe.ValidationError,
+        )
+
+    try:
+        principals = jmap_events.principal_ids_by_email(client, wanted)
+    except MethodError as e:
+        frappe.throw(_(format_method_error(e)), title=_("Availability Error"))
+
+    answer = []
+    for email, principal in principals.items():
+        user = account_owner(principal)
+        if principal == account or not user:
+            continue
+        told = len(frappe.local.message_log)
+        try:
+            taken = taken_spans(Host(user, f"{principal}|"), start, end, ignoring_uid=uid)
+        except Exception:
+            del frappe.local.message_log[told:]
+            log_error("calendar", title=f"Availability of {principal} could not be read")
+            continue
+        answer.append({"email": email, "busy": bool(taken), "away": any(away for _span, away in taken)})
+    return answer
+
+
+def _availability_window(utc_start: str, utc_end: str) -> tuple[datetime, datetime]:
+    """The asked window widened out to whole 15-minute slots, so never shorter than one.
+
+    Refuses what is not a pair of times, an end that is not after the start and a window
+    longer than 14 days.
+    """
+
+    try:
+        start = datetime.fromisoformat(normalize_utc_z(utc_start))
+        end = datetime.fromisoformat(normalize_utc_z(utc_end))
+    except (TypeError, ValueError):
+        frappe.throw(_("The start and end must be times."), frappe.ValidationError)
+    if end <= start:
+        frappe.throw(_("The end must be after the start."), frappe.ValidationError)
+    if end - start > MAX_AVAILABILITY_SPAN:
+        frappe.throw(_("Availability is looked up for at most 14 days."), frappe.ValidationError)
+
+    epoch = datetime(2000, 1, 1, tzinfo=UTC)
+    return start - (start - epoch) % AVAILABILITY_SLOT, end + -(end - epoch) % AVAILABILITY_SLOT
+
+
+def _gives_time_back(event: dict, own_emails: set[str]) -> bool:
+    """True when the event no longer takes the viewer's time: it is cancelled, or one of the
+    account's own addresses declined it."""
+
+    return (event.get("status") or "").lower() == "cancelled" or _declined_by_viewer(event, own_emails)
 
 
 def _declined_by_viewer(event: dict, own_emails: set[str]) -> bool:
@@ -1021,9 +1045,9 @@ def enrich_participants_with_avatars(events: list[dict]) -> None:
         return
 
     user_data = frappe.db.get_all(
-        "User", filters={"name": ["in", list(unique_emails)]}, fields=["name", "user_image"]
+        "User", filters={"email": ["in", list(unique_emails)]}, fields=["email", "user_image"]
     )
-    user_images = {u.name: u.user_image for u in user_data if u.user_image}
+    user_images = {u.email: u.user_image for u in user_data if u.user_image}
 
     for event in events:
         for participant in event["participants"]:
@@ -1069,10 +1093,18 @@ def edit_calendar_event(account: str, id: str, send_scheduling_messages: bool = 
     """Sets the given `EventFields` on an event and keeps every other field as stored.
 
     The JMAP update replaces the whole event, so what the caller leaves out is read back first.
-    Frappe does not check `**kwargs`, hence the explicit parse.
+    Frappe does not check `**kwargs`, hence the explicit parse. On an event the account was
+    invited to, only the attendee's own settings may change; see `guest_copy`.
     """
 
     patch = parse(EventFields, kwargs).model_dump(exclude_unset=True)
+    event, fields = _edited(account, id, patch)
+    refuse_organiser_changes(account, event, patch)
+    write_calendar_event(account, id, event["uid"], fields, send_scheduling_messages)
+
+
+def _edited(account: str, id: str, patch: dict) -> tuple[dict, EventFields]:
+    """The event as stored, and its fields with `patch` laid over them."""
 
     events = get_calendar_events_by_ids(account, [id])
     if not events:
@@ -1089,30 +1121,31 @@ def edit_calendar_event(account: str, id: str, send_scheduling_messages: bool = 
     def resolve(key):
         return patch[key] if key in patch else stored[key]
 
-    update_calendar_event(
-        account,
-        id,
-        event["uid"],
-        event["organizer"],
-        resolve("calendar_ids"),
-        resolve("status"),
-        resolve("draft"),
-        resolve("title"),
-        resolve("start"),
-        resolve("duration"),
-        resolve("time_zone"),
-        resolve("recurrence_rule"),
-        resolve("show_without_time"),
-        resolve("privacy"),
-        resolve("free_busy_status"),
-        resolve("description"),
-        _with_name(resolve("locations")),
-        resolve("links"),
-        _with_name(resolve("participants")),
-        resolve("alerts"),
-        resolve("use_default_alerts"),
-        send_scheduling_messages,
+    fields = parse(
+        EventFields,
+        {
+            "organizer": event["organizer"],
+            "calendar_ids": resolve("calendar_ids"),
+            "status": resolve("status"),
+            "draft": resolve("draft"),
+            "title": resolve("title"),
+            "start": resolve("start"),
+            "duration": resolve("duration"),
+            "time_zone": resolve("time_zone"),
+            "recurrence_rule": resolve("recurrence_rule"),
+            "show_without_time": resolve("show_without_time"),
+            "privacy": resolve("privacy"),
+            "free_busy_status": resolve("free_busy_status"),
+            "description": resolve("description"),
+            "locations": _with_name(resolve("locations")),
+            "links": resolve("links"),
+            "participants": expand_mailing_list_participants(_with_name(resolve("participants"))),
+            "alerts": resolve("alerts"),
+            "use_default_alerts": resolve("use_default_alerts"),
+            "keywords": resolve("keywords"),
+        },
     )
+    return event, fields
 
 
 @frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
@@ -1136,6 +1169,9 @@ def split_calendar_event_series(
     new series still falls on their dates; move the series and they are drawn by the new rule
     like every other occurrence, since there is no date left to hang them on.
 
+    The new series keeps the original's keywords unless the edit names its own, so repeating time
+    off stays time off from the split on.
+
     Returns the id of the series that now owns this occurrence.
     """
 
@@ -1146,6 +1182,7 @@ def split_calendar_event_series(
         )
 
     master = events[0]
+    refuse_unless_organiser(account, master.get("organizer"))
     rule = json.loads(master["recurrence_rule"] or "{}")
     if not rule:
         frappe.throw(_("This event does not repeat, so there is nothing following it."))
@@ -1154,6 +1191,7 @@ def split_calendar_event_series(
     if not fields.get("calendar_ids"):
         fields["calendar_ids"] = [calendar["calendar_id"] for calendar in master.get("calendars") or []]
     fields.setdefault("organizer", master.get("organizer"))
+    fields.setdefault("keywords", master.get("keywords") or None)
 
     before = _occurrences_before(rule, master["start"], recurrence_id)
     if rule.get("count") is not None and before is None:
@@ -1242,9 +1280,8 @@ def _end_series_before(
     else:
         head_rule["until"] = _moment_before(recurrence_id)
 
-    edit_calendar_event(
-        account, master_id, send_scheduling_messages=send_scheduling_messages, recurrence_rule=head_rule
-    )
+    event, fields = _edited(account, master_id, {"recurrence_rule": head_rule})
+    write_calendar_event(account, master_id, event["uid"], fields, send_scheduling_messages)
 
     client = get_account_client(account)
     stored = jmap_events.get_events(client, [master_id])

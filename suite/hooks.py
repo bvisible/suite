@@ -1,7 +1,3 @@
-# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
-# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
-from __future__ import annotations
-
 from . import __version__ as app_version
 
 app_name = "suite"
@@ -10,6 +6,8 @@ app_publisher = "Frappe"
 app_description = "Frappe Suite"
 app_email = "developers@frappe.io"
 app_license = "agpl-3.0"
+
+before_tests = "suite.tests.node_pool.install"
 
 add_to_apps_screen = [
     {
@@ -25,6 +23,8 @@ app_include_js = ["ff_integration.bundle.js"]
 email_css = ["/assets/suite/mail/css/email.css"]
 
 website_route_rules = [
+    # //// Neoffice — no rule for "/login" (upstream: Suite's own sign-in page). The sign-in page of a Neoffice site is the
+    # //// theme's: it carries the site's brand, its language and the portal's own accounts. If a merge brings it back, drop it.
     {"from_route": "/suite/<path:app_path>", "to_route": "suite"},
     # //// Neoffice — no rule for "/home" (upstream: the launcher). The address is the reader's own home, a colleague's
     # //// desk, answered by the Neoffice theme (neoffice_theme/my_home.py, Jérémy 15.12.2026); Suite's home is /suite/home,
@@ -55,6 +55,8 @@ website_route_rules = [
     # //// own path). Mounted like an app so that the site's language selector and redirections leave it alone
     # //// (neoffice_theme's language_prefix skips app mounts) and it stays open while the website is in maintenance.
     {"from_route": "/p/<path:app_path>", "to_route": "p"},
+    {"from_route": "/contacts", "to_route": "suite"},
+    {"from_route": "/contacts/<path:app_path>", "to_route": "suite"},
     {"from_route": "/people", "to_route": "suite"},
     {"from_route": "/people/<path:app_path>", "to_route": "suite"},
     {"from_route": "/admin", "to_route": "suite"},
@@ -62,6 +64,8 @@ website_route_rules = [
     {"from_route": "/notifications", "to_route": "suite"},
     {"from_route": "/join", "to_route": "suite"},
     {"from_route": "/join/<path:app_path>", "to_route": "suite"},
+    {"from_route": "/book/<slug>", "to_route": "suite"},
+    {"from_route": "/book/<slug>/<token>", "to_route": "suite"},
 ]
 
 # //// Neoffice — upstream (8ac14ee9e) makes the Suite launcher the website home page.
@@ -136,6 +140,7 @@ suite_content_editors = [
     "suite.writer.content.EDITOR",
     "suite.sheets.content.EDITOR",
     "suite.slides.content.EDITOR",
+    "suite.draw.content.EDITOR",
 ]
 
 permission_query_conditions = {
@@ -153,15 +158,20 @@ permission_query_conditions = {
     "Slide": "suite.drive.framework.satellite_query_conditions",
     "Writer Document": "suite.drive.framework.doc_query_conditions",
     "Sheet": "suite.drive.framework.doc_query_conditions",
-    "Sheet Op Log": "suite.drive.framework.satellite_query_conditions",
-    "Sheet Collab State": "suite.drive.framework.satellite_query_conditions",
     "Meet Room": "suite.meet.doctype.meet_room.meet_room.get_permission_query_conditions",
     "Meet Recording": "suite.meet.doctype.meet_recording.meet_recording.get_permission_query_conditions",
     "JMAP Account": "suite.mail.doctype.jmap_account.jmap_account.get_permission_query_condition",
     "Mail Sync History": "suite.mail.doctype.mail_sync_history.mail_sync_history.get_permission_query_condition",
     "Mailbox Settings": "suite.mail.doctype.mailbox_settings.mailbox_settings.get_permission_query_condition",
     "Screened Email Address": "suite.mail.doctype.screened_email_address.screened_email_address.get_permission_query_condition",
+    "Vacation Response": "suite.mail.doctype.vacation_response.vacation_response.get_permission_query_condition",
     "Booking Page": "suite.calendar.doctype.booking_page.booking_page.get_permission_query_conditions",
+    "Mail Exchange": "suite.utils.permissions.hide_higher_ranked_users",
+    "Contacts Exchange": "suite.utils.permissions.hide_higher_ranked_users",
+    "Calendar Exchange": "suite.utils.permissions.hide_higher_ranked_users",
+    "Mail Signature": "suite.utils.permissions.hide_higher_ranked_users",
+    "User Settings": "suite.utils.permissions.hide_user_settings_records",
+    "User Account": "suite.utils.permissions.hide_higher_ranked_users",
 }
 
 has_permission = {
@@ -178,8 +188,6 @@ has_permission = {
     "Slide": "suite.drive.framework.satellite_has_permission",
     "Writer Document": "suite.drive.framework.doc_has_permission",
     "Sheet": "suite.drive.framework.doc_has_permission",
-    "Sheet Op Log": "suite.drive.framework.satellite_has_permission",
-    "Sheet Collab State": "suite.drive.framework.satellite_has_permission",
     "Meet Room": "suite.meet.doctype.meet_room.meet_room.has_permission",
     "Meet Recording": "suite.meet.doctype.meet_recording.meet_recording.has_permission",
     "JMAP Account": "suite.mail.doctype.jmap_account.jmap_account.has_permission",
@@ -199,9 +207,16 @@ has_permission = {
     "Screened Email Address": "suite.mail.doctype.screened_email_address.screened_email_address.has_permission",
     "Sieve Script": "suite.mail.doctype.sieve_script.sieve_script.has_permission",
     "Vacation Response": "suite.mail.doctype.vacation_response.vacation_response.has_permission",
+    "Mail Exchange": "suite.utils.permissions.refuse_higher_ranked_user",
+    "Contacts Exchange": "suite.utils.permissions.refuse_higher_ranked_user",
+    "Calendar Exchange": "suite.utils.permissions.refuse_higher_ranked_user",
+    "Mail Signature": "suite.utils.permissions.refuse_higher_ranked_user",
+    "User Settings": "suite.utils.permissions.refuse_user_settings_access",
+    "User Account": "suite.utils.permissions.refuse_higher_ranked_user",
 }
 
 override_whitelisted_methods = {
+    "frappe.www.login.login_via_key": "suite.composition.access.login_via_key",
     "frappe.core.doctype.user.user.update_password": "suite.mail.events.update_password",
     "mail.api.auth.validate": "suite.mail.api.auth.validate",
     "mail.api.outbound.upload_attachment": "suite.mail.api.outbound.upload_attachment",
@@ -225,7 +240,6 @@ doc_events = {
             "suite.utils.user.assign_suite_role",
             "suite.composition.users.before_insert",
         ],
-        "before_validate": ["suite.mail.events.keep_new_password"],
         "after_insert": [
             "suite.composition.users.after_insert",
             # //// Neoffice — auto-provision the Stalwart mailbox (mail + calendar)
@@ -238,8 +252,8 @@ doc_events = {
             "suite.mail.events.provision_mail_account",
         ],
         "on_update": [
+            "suite.composition.users.on_security_user_update",
             "suite.mail.events.delete_push_subscriptions_on_disable",
-            "suite.mail.events.update_account_password",
             "suite.mail.events.clear_sessions_on_disable",
             "suite.mail.events.apply_disabled_account_role",
             "suite.mail.events.remove_disabled_account_role",
@@ -250,7 +264,18 @@ doc_events = {
             "suite.composition.users.on_trash",
             "suite.mail.email_suggestions.clear_directory_addresses",
         ],
-        "after_rename": ["suite.mail.email_suggestions.clear_directory_addresses"],
+        "before_rename": ["suite.composition.users.before_rename"],
+        "after_rename": [
+            "suite.composition.users.after_rename",
+            "suite.mail.email_suggestions.clear_directory_addresses",
+        ],
+    },
+    "Activity Log": {
+        "after_insert": ["suite.suite_core.ended_sessions.after_activity_logged"],
+    },
+    "Suite Settings": {
+        "validate": ["suite.mail.signup.validate_settings"],
+        "on_update": ["suite.drive.framework.on_suite_settings_update"],
     },
     "JMAP Account": {
         "on_update": ["suite.mail.email_suggestions.clear_directory_addresses"],
@@ -260,19 +285,30 @@ doc_events = {
 
 user_invitation = {
     "allowed_roles": {
-        "Suite Admin": ["Suite User"],
-        "System Manager": ["Suite User"],
+        "Suite Admin": ["Suite User", "Suite Guest"],
+        "System Manager": ["Suite User", "Suite Guest"],
     },
+    "extra_invite_params": ["suite_drive_bytes"],
+    "after_accept": ["suite.composition.guests.after_accept"],
 }
 
 suite_email_provider = "suite.mail"
+suite_storage_measure = "suite.mail.refresh_storage"
+suite_cloud_credentials_validated = [
+    "suite.meet.flock.on_credentials_validated",
+    "suite.suite_core.inference.on_credentials_validated",
+]
 
 setup_wizard_url = "/suite/setup"
+
+email_as_user_id_in_tests = True
 
 on_login = [
     "suite.composition.access.on_login",
     "suite.mail.doctype.push_subscription.push_subscription.on_login",
 ]
+on_social_login = ["suite.composition.access.on_social_login"]
+on_session_creation = ["suite.composition.access.on_session_creation"]
 auth_hooks = ["suite.composition.access.authenticated_request"]
 before_login = ["suite.composition.access.before_login"]
 
@@ -297,6 +333,7 @@ scheduler_events = {
         "suite.mail.reminders.return_unheld",
         # //// Neoffice — the sites Nora reads for the shared presentations, read again every day (maintenance#2337)
         "suite.drive.presentation.sources.refresh_all",
+        "suite.sheets.sync.copy_jobs.trim_old_changes",
     ],
     "hourly": [
         "suite.content.jobs.trim_logs",
@@ -306,23 +343,32 @@ scheduler_events = {
         "suite.mail.doctype.mail_exchange.mail_exchange.retry_stuck_mail_exchanges",
         "suite.calendar.doctype.calendar_exchange.calendar_exchange.retry_stuck_calendar_exchanges",
         "suite.mail.doctype.contacts_exchange.contacts_exchange.retry_stuck_contacts_exchanges",
+        "suite.sheets.sync.converts.retry_left",
     ],
     "all": [
         "suite.content.jobs.sweep",
         "suite.content.jobs.queue_conversion",
+        "suite.sheets.sync.places.queue_waiting",
+        "suite.sheets.sync.imports.queue_interrupted",
     ],
     "cron": {
         "* * * * *": [
             "suite.mail.reminders.run_due",
-            "suite.meet.api.recording.reconcile_pending_recordings",
-            "suite.meet.recording.ingest.reconcile_due_finalizations",
-            "suite.meet.api.transcription.maintenance",
             # //// Neoffice — the alerts of the calendars kept in Frappe, which no mail server pushes
             # //// (maintenance#1387, suite/calendar/local.py).
             "suite.calendar.local.deliver_due_alerts",
+            "suite.meet.api.recording.reconcile_pending_recordings",
+            "suite.meet.content_share.end_lapsed",
+            # //// Neoffice — our own recorder and transcriber, which upstream removed with its SFU (de20a16cc0).
+            "suite.meet.recording.ingest.reconcile_due_finalizations",
+            "suite.meet.api.transcription.maintenance",
+            "suite.sheets.sync.copy_jobs.request_due_copies",
+            "suite.sheets.sync.followups.take_owed_versions",
         ],
         "*/5 * * * *": [
             "suite.mail.doctype.mail_queue.mail_queue.enqueue_process_pending_emails",
+            "suite.meet.media_recording.retry_queued_deliveries",
+            "suite.meet.summary.retry_queued_summaries",
         ],
     },
 }
@@ -365,7 +411,8 @@ after_request = [
     "suite.suite_core.v15_response_headers.create",
     "suite.suite_core.file_redirects.make_file_redirects_private",
     "suite.mail.framework.close_mail_clients",
-    "suite.drive.framework.allow_embedding",
+    "suite.composition.security_headers.apply_security_headers",
+    "suite.composition.unchanged_answers.answer_unchanged",
     "suite.suite_core.build.after_request",
     # //// Neoffice — the v15 response headers (see above).
     "suite.suite_core.v15_response_headers.apply",
@@ -427,6 +474,8 @@ ignore_links_on_delete = [
     "Mail Sync History",
     "Mailbox Settings",
     "User Settings",
+    "Suite Security Credential",
+    "Suite Security Factor",
 ]
 
 default_log_clearing_doctypes = {"Mail Queue": 3, "Spam Check Log": 7}
@@ -442,6 +491,7 @@ ALLOWED_PATHS = [
     "/api/method/frappe.realtime.can_subscribe_doctype",
     "/api/method/frappe.realtime.has_permission",
     "/api/method/frappe.www.login.login_via_frappe",
+    "/api/method/frappe.www.login.login_via_key",
     "/api/method/frappe.integrations.oauth2.authorize",
     "/api/method/frappe.integrations.oauth2.approve",
     "/api/method/frappe.integrations.oauth2.get_token",
@@ -456,6 +506,7 @@ ALLOWED_PATHS = [
     "/api/method/frappe.website.doctype.web_form.web_form.accept",
     "/api/method/frappe.core.doctype.user.user.test_password_strength",
     "/api/method/frappe.core.doctype.user.user.update_password",
+    # //// Neoffice — our own recorder and transcriber, which upstream removed with its SFU (de20a16cc0).
     "/api/v2/method/suite.meet.api.recording.get_state",
     "/api/v2/method/suite.meet.api.recording.get_preflight",
     "/api/v2/method/suite.meet.api.recording.start",
@@ -475,6 +526,7 @@ ALLOWED_WILDCARD_PATHS = [
     "/api/method/suite.mail.api.",
     "/api/method/mail.api.",
     "/api/method/suite.calendar.api.",
+    # //// Neoffice — our own recorder and transcriber, which upstream removed with its SFU (de20a16cc0).
     "/api/method/suite.meet.api.recording.recorder_",
     "/api/method/suite.meet.api.transcription.",
     "/api/v2/method/suite.meet.api.meeting.",
@@ -492,6 +544,7 @@ ALLOWED_WILDCARD_PATHS = [
     "/api/method/suite.slides.api.",
     "/api/suite/sheets/",
     "/api/method/suite.sheets.api.",
+    "/api/suite/security/",
     "/dav/",
 ]
 

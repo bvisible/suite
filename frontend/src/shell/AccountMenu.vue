@@ -12,9 +12,9 @@
           ? 'size-7 justify-center rounded-full'
           : 'h-10 w-full gap-3 px-2 text-left hover:bg-surface-gray-2'
       "
-      :aria-label="__('Account')"
+      :aria-label="due ? __('Account, set up 2FA') : __('Account')"
     >
-      <Avatar :image="session.user.value?.avatar ?? undefined" :label="accountLabel" size="sm" />
+      <AccountAvatar :label="accountLabel" size="sm" />
       <span v-if="!rail" class="min-w-0 flex-1 truncate text-sm-medium text-ink-gray-8">
         {{ accountLabel }}
       </span>
@@ -24,25 +24,20 @@
 </template>
 
 <script setup lang="ts">
-import { Avatar } from 'frappe-ui'
 import { computed } from 'vue'
 
-import type { AccountArea } from '@/platform/contracts'
 import { Dropdown } from '@/platform/feedback'
 import { useSession } from '@/platform/session'
 import { translate as __ } from '@/platform/translation'
+import AccountAvatar from '@/shell/AccountAvatar.vue'
 import { useAccountMenu } from '@/shell/accountMenu'
+import { useTwoFactorDeadline } from '@/shell/twoFactorDeadline'
 
-const props = withDefaults(
-  defineProps<{
-    areas: readonly AccountArea[]
-    rail?: boolean
-  }>(),
-  { rail: false },
-)
+withDefaults(defineProps<{ rail?: boolean }>(), { rail: false })
 
 const session = useSession()
-const accountOptions = useAccountMenu(() => props.areas)
+const { due } = useTwoFactorDeadline()
+const accountOptions = useAccountMenu()
 const accountLabel = computed(
   () => session.user.value?.fullName || session.user.value?.id || __('Account'),
 )

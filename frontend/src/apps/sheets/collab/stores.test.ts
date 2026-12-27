@@ -8,17 +8,12 @@ import { createFormatsEngine } from '../engine/formats'
 import { createMergeEngine } from '../engine/merge'
 import { createNamedRanges } from '../engine/named-ranges'
 import { createPivotEngine } from '../engine/pivot'
+import { createSheetValues } from '../engine/sheet-values'
 import { createSlicerEngine } from '../engine/slicers'
 import { createValidationEngine } from '../engine/validation'
+import type { GlueStores } from '../sync/editor/glueStores'
 import { addSheet, axis, cellKey, lineKey, roots } from './schema'
-import {
-  docSheets,
-  readEntries,
-  restoreStores,
-  storeEntries,
-  writeStores,
-  type GlueStores,
-} from './stores'
+import { docSheets, readEntries, restoreStores, storeEntries, writeStores } from './stores'
 
 function makeStores() {
   return {
@@ -252,5 +247,33 @@ describe('readEntries + restoreStores', () => {
     restoreStores(s, readEntries(doc, docSheets(doc)), new Set(['pivot']))
     expect(s.pivot.get(id)?._extent).toEqual({ r0: 0, c0: 0, r1: 5, c1: 2 })
     expect(s.comments.getThread('A1', 'Sheet1')).toBeTruthy()
+  })
+})
+
+describe('hidden gridlines and tab colours', () => {
+  const look = () => ({
+    hiddenGridlines: createSheetValues<boolean>(),
+    tabColors: createSheetValues<string>(),
+  })
+
+  it('reach another tab, on their own sheet only', () => {
+    const { doc } = sheetDoc('Budget', 'Costs')
+    const mine = look()
+    mine.hiddenGridlines.set('Budget', true)
+    mine.tabColors.set('Costs', '#ef4444')
+    writeStores(doc, mine, docSheets(doc))
+    const theirs = look()
+    restoreStores(theirs, readEntries(doc, docSheets(doc)))
+    expect(theirs.hiddenGridlines.snapshot()).toEqual({ Budget: true })
+    expect(theirs.tabColors.snapshot()).toEqual({ Costs: '#ef4444' })
+  })
+
+  it('survive an edit from a tab that does not know about them', () => {
+    const { doc, ids } = sheetDoc('Budget')
+    const mine = look()
+    mine.hiddenGridlines.set('Budget', true)
+    writeStores(doc, mine, docSheets(doc))
+    writeStores(doc, makeStores(), docSheets(doc))
+    expect(roots(doc).sheetState.get(`${ids[0]}:hiddenGridlines`)).toBe(true)
   })
 })

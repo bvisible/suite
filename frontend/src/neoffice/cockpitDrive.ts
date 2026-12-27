@@ -34,7 +34,7 @@ export function useDriveCockpit(active: () => boolean): () => CockpitContext {
     enabled() && folderId.value ? { node: folderId.value, expand: 'access,breadcrumbs' } : false,
   )
   const usage = useQuery(api.drive.roots.usage, () => {
-    const personal = roots()?.personal.node
+    const personal = roots()?.personal?.node
     return enabled() && personal ? { root: personal } : false
   })
 

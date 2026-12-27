@@ -1,3 +1,7 @@
+import { translate as __ } from '@/platform/translation/translate'
+
+import { rememberAnswers, type AnswerMemory } from './answerMemory'
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface PlatformError<Type extends string = string> {
@@ -130,6 +134,7 @@ export interface Transport {
     input: NoInfer<Input>,
     options?: TransportOptions,
   ): Promise<Output>
+  forgetAnswers?(): void
 }
 
 export interface CreateTransportOptions {
@@ -158,6 +163,7 @@ export interface BytesTransport extends Transport {
 
 interface TransportSettings extends Pick<CreateTransportOptions, 'onFailure' | 'onSessionExpired'> {
   fetcher: typeof fetch
+  answers: AnswerMemory
   maxRetries: number
   retryBaseMs: number
 }
@@ -196,6 +202,7 @@ export function createTransport(options: CreateTransportOptions = {}): BytesTran
 
   const settings: TransportSettings = {
     fetcher,
+    answers: rememberAnswers(),
     maxRetries: options.maxRetries ?? DEFAULT_RETRIES,
     retryBaseMs: options.retryBaseMs ?? DEFAULT_RETRY_BASE_MS,
     onFailure: options.onFailure,
@@ -210,6 +217,8 @@ export function createTransport(options: CreateTransportOptions = {}): BytesTran
     requestBytes(operation, input, requestOptions = {}) {
       return sendBytes(fetcher, operation, input, requestOptions)
     },
+
+    forgetAnswers: settings.answers.clear,
   }
 }
 
@@ -334,9 +343,11 @@ async function fetchAttempt(
   prepared: PreparedRequest,
   canRetry: boolean,
 ): Promise<Response | null> {
-  const { fetcher } = settings
+  const { fetcher, answers } = settings
+  const { operation, url, init } = prepared
+  const comparable = isQuery(operation) && operation.method === 'GET' && !operation.bytes
   try {
-    return await fetcher(prepared.url, prepared.init)
+    return await (comparable ? answers.fetch(fetcher, url, init) : fetcher(url, init))
   } catch (cause) {
     if (isAbort(cause)) {
       throw cause
@@ -573,6 +584,9 @@ function decodeSuccess(body: unknown, envelope?: 'message'): unknown {
   return body
 }
 
+const NAMES_A_METHOD = /(?:^|[^\w/@.])(?:suite|frappe)(?:\.\w+){3,}\b/
+const REFUSAL_NAMES_A_METHOD = /(?:^|[^\w/@.])(?:suite|frappe)(?:\.\w+){2,}\b/
+
 function decodeError(body: unknown, status: number, fallback: string): PlatformError {
   const envelope = isRecord(body) ? body : {}
   const first = Array.isArray(envelope.errors) ? envelope.errors[0] : envelope.error
@@ -581,7 +595,10 @@ function decodeError(body: unknown, status: number, fallback: string): PlatformE
     stringValue(first?.message) ??
     serverMessage(envelope._server_messages) ??
     (typeof envelope.message === 'string' ? envelope.message : null)
-  const message = written ?? stringValue(fallback) ?? 'Request failed'
+  const message =
+    written && (status === 403 ? REFUSAL_NAMES_A_METHOD : NAMES_A_METHOD).test(written)
+      ? __('You may be signed out. Reload the page and try again.')
+      : (written ?? stringValue(fallback) ?? 'Request failed')
   const fromServer = written !== null
   if (isRecord(first)) return { ...first, type, message, status, fromServer }
   return { type, message, status, fromServer }

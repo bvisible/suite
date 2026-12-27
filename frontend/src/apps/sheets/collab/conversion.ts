@@ -1,8 +1,9 @@
 import * as Y from 'yjs'
 
-import { createWorkbookClient, type WorkbookClient } from '../core/client'
+import type { WorkbookClient } from '../core/client'
+import { dateOrderIn, valueFromDayFirst } from '../core/date-order'
+import { inProcessClient } from '../core/in-process'
 import { base64ToBytes } from '../core/snapshot-codec'
-import { createWorkerHost } from '../core/worker'
 import { createChartEngine } from '../engine/charts'
 import { createCommentsEngine } from '../engine/comments'
 import { createCondFormatEngine } from '../engine/cond-format'
@@ -13,10 +14,12 @@ import { createPivotEngine } from '../engine/pivot'
 import { createProtectionEngine } from '../engine/protection'
 import { createSlicerEngine } from '../engine/slicers'
 import { createValidationEngine } from '../engine/validation'
+import { heldStore } from '../sync/editor/glueStores'
 import { applyLegacyPlan, planLegacySheet } from '../utils/legacy-sheet'
 import { unpackSheet } from '../utils/sheet-codec'
 import { docToHtml } from './html'
 import { writeWorkbookToDoc } from './load'
+import { setDateOrder } from './schema'
 
 type Dropped =
   | { kind: 'renamed-sheet'; from: string; to: string }
@@ -37,30 +40,6 @@ export type ConverterAnswer =
     }
   | { kind: 'failed'; reason: 'too_large' | 'check' }
 
-export function inProcessClient(bytes: Uint8Array | null): Promise<WorkbookClient> {
-  const host = createWorkerHost()
-  interface InProcessPort {
-    onmessage: ((event: { data: unknown }) => void) | null
-    postMessage(message: unknown): void
-  }
-  const port: InProcessPort = {
-    onmessage: null,
-    postMessage(message: unknown) {
-      setTimeout(() => port.onmessage?.({ data: host.handle(structuredClone(message)) }), 0)
-    },
-  }
-  return createWorkbookClient({ port, snapshotBytes: bytes })
-}
-interface HeldResult {
-  snapshot(): Record<string, unknown>
-  restore(v: Record<string, unknown>): void
-}
-
-function held(): HeldResult {
-  let value: Record<string, unknown> = {}
-  return { snapshot: () => structuredClone(value), restore: (v) => (value = v) }
-}
-
 function sideStores() {
   return {
     formats: createFormatsEngine(),
@@ -68,8 +47,8 @@ function sideStores() {
     validation: createValidationEngine(),
     merge: createMergeEngine(),
     protection: createProtectionEngine(),
-    sortFilter: held(),
-    view: held(),
+    sortFilter: heldStore<Record<string, unknown>>({}),
+    view: heldStore<Record<string, unknown>>({}),
     condFormat: createCondFormatEngine(),
     slicers: createSlicerEngine(),
     charts: createChartEngine(),
@@ -126,7 +105,10 @@ export async function convertSheetsData(
   }
   try {
     const dropped: Dropped[] = []
-    const plan = engine ? null : planLegacySheet(saved.sheet)
+    const order = typeof saved.time_zone === 'string' ? dateOrderIn(saved.time_zone) : 'mdy'
+    const plan = engine
+      ? null
+      : planLegacySheet(saved.sheet, order === 'dmy' ? valueFromDayFirst : undefined)
     const renamed = plan?.renamed ?? {}
     if (plan) {
       if (!(await applyLegacyPlan(client, plan)).ok) return { kind: 'failed', reason: 'check' }
@@ -183,6 +165,7 @@ export async function convertSheetsData(
 
     const doc = new Y.Doc()
     await writeWorkbookToDoc(doc, client, stores)
+    if (order === 'dmy') setDateOrder(doc, order)
     const state = Y.encodeStateAsUpdate(doc)
     if (state.length > maxState) return { kind: 'failed', reason: 'too_large' }
     return {

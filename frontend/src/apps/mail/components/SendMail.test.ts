@@ -43,6 +43,9 @@ vi.mock('frappe-ui', async () => {
 })
 const { none } = vi.hoisted(() => ({ none: () => ({ default: { render: () => null } }) }))
 vi.mock('@/apps/mail/components/Modals/ContactsModal.vue', none)
+vi.mock('@/apps/mail/components/lazyComposeEditor', async () => ({
+  LazyComposeMailEditor: (await import('@/apps/mail/components/ComposeMailEditor.vue')).default,
+}))
 vi.mock('@/apps/mail/components/Modals/ScheduleSendModal.vue', none)
 const pickFiles = vi.hoisted(() => vi.fn())
 vi.mock('@/apps/drive', async (importOriginal) => ({
@@ -228,6 +231,7 @@ describe('leaving with the composer open while a save is out', () => {
         error: null,
         thread_id: null,
         submission_id: null,
+        refused_recipients: [],
         send_at: null,
         undo_send_period: null,
       },
@@ -320,6 +324,7 @@ describe('sending a reply in a thread', () => {
         error,
         thread_id: 'thread-1',
         submission_id: null,
+        refused_recipients: [],
         send_at: null,
         undo_send_period: 10,
       },
@@ -391,7 +396,7 @@ describe('sending a reply in a thread', () => {
     answer(answered('Dana’s server refused the address'))
 
     await vi.waitFor(() => expect(body.closest('[inert]')).toBeNull())
-    expect(toasts.error).toHaveBeenCalledWith('Mail not sent', {
+    expect(toasts.error).toHaveBeenCalledWith('Message not sent', {
       description: 'Dana’s server refused the address',
     })
     await vi.waitFor(() => expect(document.activeElement).toBe(body))

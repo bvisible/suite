@@ -10,7 +10,7 @@ export default defineConfig({
 	forbidOnly: isCI,
 	outputDir: resolve(__dirname, "test-results"),
 	retries: isCI ? 2 : 0,
-	workers: 1,
+	workers: isCI ? 2 : 1,
 	maxFailures: isCI ? 3 : undefined,
 	timeout: isCI ? 90_000 : 60_000,
 	expect: {
@@ -54,24 +54,21 @@ export default defineConfig({
 				permissions: ["camera", "microphone"],
 			},
 		},
-		...(!isCI
-			? [
-					{
-						name: "firefox",
-						use: {
-							...devices["Desktop Firefox"],
-							launchOptions: {
-								firefoxUserPrefs: {
-									"media.peerconnection.ice.obfuscate_host_addresses": false,
-									"media.navigator.permission.disabled": true,
-									"media.navigator.streams.fake": true,
-									"media.autoplay.default": 0,
-								},
-							},
-						},
+		{
+			name: "firefox",
+			use: {
+				...devices["Desktop Firefox"],
+				launchOptions: {
+					firefoxUserPrefs: {
+						"media.peerconnection.ice.obfuscate_host_addresses": false,
+						"media.peerconnection.ice.loopback": true,
+						"media.navigator.permission.disabled": true,
+						"media.navigator.streams.fake": true,
+						"media.autoplay.default": 0,
 					},
-				]
-			: []),
+				},
+			},
+		},
 	],
 	globalSetup: "./global-setup.ts",
 });

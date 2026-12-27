@@ -14,8 +14,6 @@ import {
 	type DriveNode,
 } from "../../helpers/drive";
 
-test.describe.configure({ mode: "serial" });
-
 let api: APIRequestContext;
 let home: DriveNode;
 
@@ -123,14 +121,5 @@ test("Writer, Sheets and file /d/ routes make no legacy Drive call", async ({ pa
 	await expect(page.getByRole("heading", { name: "No preview" })).toBeVisible();
 	await page.waitForLoadState("networkidle");
 
-	expect(calls).toEqual([]);
-});
-
-test("a Slides /d/ route makes no legacy Drive call", async ({ page }) => {
-	const calls = watchLegacyDriveCalls(page);
-	const deck = await createDocument(api, home.name, "legacy-free-deck", "Presentation");
-	await page.goto(`/d/${deck.name}`);
-	await expect(page).toHaveURL(new RegExp(`/d/${deck.name}/legacy-free-deck`));
-	await page.waitForLoadState("networkidle");
 	expect(calls).toEqual([]);
 });

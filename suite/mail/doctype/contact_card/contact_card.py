@@ -14,7 +14,7 @@ from frappe.model.document import Document
 from frappe.utils import cint
 
 from suite.mail.doctype.address_book.address_book import validate_address_book_name_format
-from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
+from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account, holds_account
 from suite.mail.jmap import (
     JMAP_REFUSALS,
     chunked_get,
@@ -255,7 +255,7 @@ def parse_contact_card_name(name: str) -> tuple[str, str]:
 
 
 # permission-check: ok get_account_client (via delete_contact_cards) refuses another's account
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def bulk_delete(names: JSONList[str]) -> None:
     """Delete multiple Contact Cards based on their names."""
 
@@ -270,7 +270,7 @@ def bulk_delete(names: JSONList[str]) -> None:
     frappe.msgprint(_("Contact Cards deleted successfully."), alert=True)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def add_contact_card(
     account: str,
     address_book_ids: list[str],
@@ -302,7 +302,7 @@ def add_contact_card(
     frappe.throw(_(format_set_error(response.not_created.get(creation_id))), title=title)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def bulk_add_contact_cards(account: str, contact_cards: list[dict], raise_exception: bool = True) -> None:
     """Adds multiple contact cards for the given account and returns their IDs."""
 
@@ -363,9 +363,12 @@ def fetch_contact_cards(
 def get_contact_cards(account: str, ids: list[str]) -> list[dict]:
     """Returns a list of contact cards for the provided IDs in the same order as ids."""
 
-    get_user_for_jmap_account(account, raise_exception=True)
+    user = get_user_for_jmap_account(account, raise_exception=True)
 
-    cached_contact_cards = _get_cached_contact_cards(account, ids)
+    holds = holds_account(account, user)
+    cached_contact_cards: dict[str, dict | None] = {}
+    if holds:
+        cached_contact_cards = _get_cached_contact_cards(account, ids)
 
     contact_cards = {}
     ids_to_fetch = []
@@ -391,13 +394,13 @@ def get_contact_cards(account: str, ids: list[str]) -> list[dict]:
             contact_cards_to_cache[contact_card["id"]] = contact_card
             contact_cards[contact_card["id"]] = contact_card
 
-        if contact_cards_to_cache:
+        if contact_cards_to_cache and holds:
             _cache_contact_cards(account, contact_cards_to_cache)
 
     return [contact_cards[id] for id in ids if id in contact_cards]
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def update_contact_card(
     account: str,
     id: str,
@@ -481,7 +484,7 @@ def contact_card_update_address_books(
 
 
 # permission-check: ok get_account_client (via contact_card_update_address_books) refuses another's account
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def contact_card_add_to_address_book(account: str, ids: list[str], address_book_id: str) -> None:
     """Adds the provided contact cards to an address book."""
 
@@ -489,7 +492,7 @@ def contact_card_add_to_address_book(account: str, ids: list[str], address_book_
 
 
 # permission-check: ok get_account_client (via contact_card_update_address_books) refuses another's account
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def contact_card_remove_from_address_book(
     account: str,
     ids: list[str],
@@ -501,7 +504,7 @@ def contact_card_remove_from_address_book(
 
 
 # permission-check: ok get_account_client (via contact_card_update_address_books) refuses another's account
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def contact_card_move_between_address_books(
     account: str, ids: list[str], from_address_book_id: str, to_address_book_id: str
 ) -> None:
@@ -516,7 +519,7 @@ def contact_card_move_between_address_books(
 
 
 # permission-check: ok get_account_client (via contact_card_update_address_books) refuses another's account
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def contact_card_move_to_address_book(
     account: str,
     ids: list[str],
@@ -527,7 +530,7 @@ def contact_card_move_to_address_book(
     return contact_card_update_address_books(account, ids, move_to_address_book_id=address_book_id)
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def delete_contact_cards(account: str, ids: list[str]) -> None:
     """Deletes contact cards for the given account by its IDs."""
 

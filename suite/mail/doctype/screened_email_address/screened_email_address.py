@@ -11,7 +11,12 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from suite.mail.doctype.user_account.user_account import get_user_jmap_accounts
+from suite.mail.doctype.user_account.user_account import (
+    get_user_jmap_accounts,
+    hide_outranked_accounts,
+    holds_account,
+    outranked_accounts,
+)
 from suite.utils.user import is_suite_admin, is_system_manager
 
 SPAM = "Spam"
@@ -139,17 +144,19 @@ def get_global_accepted_values() -> set[str]:
 
 
 def is_globally_accepted(email: str, accepted_values: set[str] | None = None) -> bool:
-    """Whether the email is covered by a global Accepted rule — its exact address or its '@domain'.
+    """Whether the email is covered by a global Accepted rule — its exact address, or an '@domain'
+    rule for its domain or a parent domain.
 
     Pass `accepted_values` (from `get_global_accepted_values`) when checking a batch, so the rules
     are fetched once.
     """
 
+    from suite.mail.utils.validation import matches_screened_value
+
     if accepted_values is None:
         accepted_values = get_global_accepted_values()
 
-    email = (email or "").lower()
-    return email in accepted_values or "@" + email.split("@")[-1] in accepted_values
+    return any(matches_screened_value(email, value) for value in accepted_values)
 
 
 def get_effective_screened_email_addresses(account: str) -> list[dict]:
@@ -169,10 +176,10 @@ def get_effective_screened_email_addresses(account: str) -> list[dict]:
 
 def get_permission_query_condition(user: str | None = None) -> str | None:
     user = user or frappe.session.user
+    accounts = [account for account in get_user_jmap_accounts(user) if holds_account(account, user)]
     if is_system_manager(user) or is_suite_admin(user):
-        return ""
+        return hide_outranked_accounts(user, "`tabScreened Email Address`.account", keep=accounts)
 
-    accounts = get_user_jmap_accounts(user)
     if not accounts:
         return "1=0"
 
@@ -185,14 +192,10 @@ def has_permission(doc: Document, ptype: str, user: str | None = None) -> bool:
 
     user = user or frappe.session.user
 
-    if is_system_manager(user) or is_suite_admin(user):
+    if (is_system_manager(user) or is_suite_admin(user)) and doc.account not in outranked_accounts(user):
         return True
 
-    accounts = get_user_jmap_accounts(user)
-    if not accounts:
-        return False
-
-    return doc.account in accounts
+    return holds_account(doc.account, user)
 
 
 def on_doctype_update() -> None:

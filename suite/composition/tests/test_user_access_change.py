@@ -9,6 +9,10 @@ guard then skips the "caller is a Suite Admin" test and nothing else. Every test
 here, with the roles of a real job, never as Administrator.
 """
 
+# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
+# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
+from __future__ import annotations
+
 from unittest.mock import patch
 
 import frappe

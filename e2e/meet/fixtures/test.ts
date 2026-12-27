@@ -26,7 +26,9 @@ function appUrl(pathname: string): string {
 async function gotoAppPage(page: Page, pathname: string): Promise<void> {
 	const url = appUrl(pathname);
 	const response = await page.goto(url);
-	if (!response || response.ok()) return;
+	if (!response || response.ok()) {
+		return;
+	}
 
 	const traceback = (
 		await page.locator(".error-content").textContent().catch(() => "")
@@ -51,43 +53,6 @@ interface TestFixtures {
 }
 
 async function prepareContext(context: BrowserContext): Promise<void> {
-	if (process.env.MEET_TEST_SFU_URL) {
-		const endpoint = new URL(process.env.MEET_TEST_SFU_URL);
-		if (
-			!["http:", "https:"].includes(endpoint.protocol) ||
-			!["127.0.0.1", "[::1]"].includes(endpoint.hostname) ||
-			endpoint.username ||
-			endpoint.password ||
-			endpoint.pathname !== "/" ||
-			endpoint.search ||
-			endpoint.hash
-		) {
-			throw new Error("MEET_TEST_SFU_URL must be a loopback HTTP(S) origin");
-		}
-		await context.route(
-			(url) =>
-				url.origin === new URL(baseURL).origin &&
-				/^\/api\/v2\/method\/suite\.meet\.api\.meeting\.(join_meeting|join_meeting_as_guest|refresh_sfu_token|refresh_guest_sfu_token|get_sfu_presence_preview_token|get_sfu_connection_details|get_approved_guest_connection_details)$/.test(url.pathname),
-			async (route) => {
-				const response = await route.fetch();
-				if (
-					!response.ok() ||
-					!response.headers()["content-type"]?.includes("application/json")
-				) {
-					await route.fulfill({ response });
-					return;
-				}
-				const body = await response.json();
-				if (body.data && "sfu_url" in body.data) {
-					body.data.sfu_url = endpoint.origin;
-					body.data.sfu_port = Number(
-						endpoint.port || (endpoint.protocol === "https:" ? 443 : 80),
-					);
-				}
-				await route.fulfill({ response, json: body });
-			},
-		);
-	}
 	await context.addInitScript({
 		content: `${STUB_MEDIA_SCRIPT}\n${MEDIA_FAULT_SCRIPT}`,
 	});
@@ -120,8 +85,17 @@ async function joinFromPreview(page: Page): Promise<void> {
 	) {
 		await joinButton.waitFor({ state: "visible", timeout: previewTimeout });
 		await expect(joinButton).toBeEnabled({ timeout: previewTimeout });
+		await expect(page.getByTestId("participant-tile-preview-local-user"))
+			.toHaveAttribute("data-video-enabled", "true", { timeout: 5_000 })
+			.catch(() => {});
 		try {
-			await joinButton.click({ timeout: previewTimeout });
+			const [entered] = await Promise.all([
+				page.waitForResponse(/suite\.meet\.api\.media\.enter/, { timeout: meetingReadyTimeout }),
+				joinButton.click({ timeout: previewTimeout }),
+			]);
+			if ((await entered.text()).includes('"conflict"')) {
+				await page.getByRole("button", { name: "Switch here" }).click();
+			}
 			await waitForMeetingReady(page);
 			return;
 		} catch (error) {
@@ -149,6 +123,13 @@ async function joinHostAndGuest(
 		})(),
 		guest.joinAsGuest(meetingId, guestName),
 	]);
+	await Promise.all(
+		[hostPage, guest.page].map((page) =>
+			expect(page.locator("[data-testid^='participant-tile-']")).toHaveCount(2, {
+				timeout: 15_000,
+			}),
+		),
+	);
 }
 
 async function createMeetingViaUi(

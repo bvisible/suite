@@ -6,6 +6,10 @@ from __future__ import annotations
 
 
 def after_insert(doc, method: str | None = None) -> None:
+    from suite.composition.guests import is_guest_doc
+
+    if is_guest_doc(doc):
+        return
     from suite.drive.install import after_user_insert
     from suite.mail.events import create_user_settings
 
@@ -22,12 +26,27 @@ def after_insert(doc, method: str | None = None) -> None:
 def before_insert(doc, method: str | None = None) -> None:
     if doc.desk_theme in (None, "", "Light"):
         doc.desk_theme = "Automatic"
+    from suite.composition.guests import (  # //// Neoffice — one name more, see there
+        GUEST_ROLE,
+        MEMBER_ROLE,
+        invited_as_guest,
+        is_guest_doc,
+        leave_guest_out_of_every_role,
+    )
+
+    leave_guest_out_of_every_role(doc)
+    if is_guest_doc(doc) or invited_as_guest(doc.email):
+        doc.set("roles", [row for row in doc.get("roles") or [] if row.role != MEMBER_ROLE])
+        from suite.utils.user import assign_role
+
+        assign_role(doc, GUEST_ROLE)
 
 
 def on_trash(doc, method: str | None = None) -> None:
     from suite.calendar.shares import forget_person  # //// Neoffice — see below.
     from suite.drive.install import on_user_trash
     from suite.mail.events import delete_account, delete_user_accounts, delete_user_settings
+    from suite.suite_core import security
 
     # //// Neoffice — the calendars colleagues shared with them (suite/calendar/shares.py): that link would refuse it.
     forget_person(doc.name)
@@ -35,15 +54,23 @@ def on_trash(doc, method: str | None = None) -> None:
     delete_account(doc, method)
     delete_user_accounts(doc, method)
     delete_user_settings(doc, method)
+    security.delete_user_security_data(doc.name)
 
 
 def before_save(doc, method: str | None = None) -> None:
-    """Readiness comes before enabling User or unlocking external Mail access."""
-    if doc.flags.in_insert or doc.name in ("Guest", "Administrator"):
+    """Readiness comes before enabling User or unlocking external Mail access.
+
+    A Guest is never an Admin, and has no mailbox to be ready.
+    """
+    if doc.name in ("Guest", "Administrator"):
+        return
+    from suite.composition.guests import is_guest_doc, refuse_guest_admin
+
+    refuse_guest_admin(doc)
+    if doc.flags.in_insert:
         return
     from suite import drive, mail
     from suite.suite_core.administration import guard_user_change
-    from suite.suite_core.utils import is_suite_cloud_configured
 
     previous = doc.get_doc_before_save()
     was_admin = previous and any(row.role == "Suite Admin" for row in previous.roles)
@@ -62,7 +89,7 @@ def before_save(doc, method: str | None = None) -> None:
         import frappe
 
         frappe.db.delete("OAuth Bearer Token", {"user": doc.name})
-    if doc.enabled and is_suite_cloud_configured():
+    if doc.enabled and not is_guest_doc(doc) and mail.is_directory_configured():
         from suite.suite_core.account_state import read
 
         if read(doc.name).get("status") in ("Setup failed", "Deleted", "Deletion failed"):
@@ -73,3 +100,27 @@ def before_save(doc, method: str | None = None) -> None:
         mail.require_account_ready(doc.name)
     # //// Neoffice — the Drive root follows the save the app vouched for (see `drive.set_user_active`).
     drive.set_user_active(doc.name, active=bool(doc.enabled), vouched_by=vouched_by)
+
+
+def on_security_user_update(doc, method: str | None = None) -> None:
+    """Start enrollment grace on promotion/activation and revoke challenges on disable."""
+    if doc.name in ("Guest", "Administrator"):
+        return
+    from suite.suite_core import security
+
+    if not doc.enabled:
+        security.revoke_user_challenges(doc.name)
+        return
+    security.ensure_grace_started(doc.name)
+
+
+def before_rename(doc, method: str | None, old: str, new: str, merge: bool = False) -> None:
+    from suite.suite_core import security
+
+    security.before_user_rename(old, new.strip().lower(), merge=bool(merge))
+
+
+def after_rename(doc, method: str | None, old: str, new: str, merge: bool = False) -> None:
+    from suite.suite_core import security
+
+    security.after_user_rename(old, new)

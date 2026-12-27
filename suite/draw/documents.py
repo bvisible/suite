@@ -1,4 +1,4 @@
-"""Read a scene or save it under its current Drive grant and revision."""
+"""Read a drawing's old scene under its current Drive grant, with how its conversion stands."""
 
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
@@ -9,41 +9,34 @@ import json
 import frappe
 from frappe import _
 
-from suite import drive
-from suite.draw import DrawingBody, DrawingConflict, DrawingNotFound
-from suite.draw.drive import _operation
+from suite import content, drive
+from suite.content import conversions
+from suite.draw import DrawingBody, DrawingNotFound, pictures
+from suite.draw.content import APP
 
 
 def read(node: str) -> DrawingBody:
     document = frappe.get_doc("Drawing", _drawing_name(node))
     document.drive_check(drive.READ)
-    return _body(document)
+    body = _body(document)
+    if not content.find(APP, node):
+        body["conversion"] = _conversion(document.name, node, document.content)
+    return body
 
 
-def save(node: str, content: str, base_modified: str) -> DrawingBody:
-    name = _drawing_name(node)
-    drive.lock_content_for_edit(node)
-    document = frappe.get_doc("Drawing", name, for_update=True)
-    if not isinstance(base_modified, str) or str(document.modified) != base_modified:
-        raise DrawingConflict(_("This drawing changed elsewhere. Your draft has been kept."))
-    if not isinstance(content, str):
-        raise frappe.ValidationError(_("Drawing content must be a JSON string."))
-    document.content = content
-    # //// Neoffice — a `contextvars.Token` is a context manager from Python 3.14 only (`with var.set(...)`); the
-    # //// fleet runs 3.12, where that line raised AttributeError and no drawing could be saved. `reset` does the same.
-    token = _operation.set(("save", name))
-    try:
-        document.save()
-    # //// Neoffice — the reset that replaces the end of the `with` (see above)
-    finally:
-        _operation.reset(token)
-    document.drive_take_version()
-    return _body(document)
+def _conversion(docname: str, node: str, scene: object) -> conversions.ConversionStatus:
+    """How the conversion stands: pending while embedded pictures move; a too_large refusal's reason for every reader."""
+    if pictures.queue_move(docname, node, scene):
+        return conversions.status_of(APP, node, None)
+
+    refused = conversions.refused_attempt(APP, node)
+    status = conversions.status_of(APP, node, refused)
+    if refused is not None and refused.outcome == "too_large":
+        status["reason"] = "too_large"
+    return status
 
 
 def _drawing_name(node: str) -> str:
-    if frappe.session.user == "Guest":
-        raise frappe.PermissionError(_("Sign in to open drawings."))
     name = frappe.db.get_value("Drawing", {"node": node}, "name")
     if not name:
         raise DrawingNotFound(_("The drawing could not be found."))
@@ -51,12 +44,12 @@ def _drawing_name(node: str) -> str:
 
 
 def _body(document) -> DrawingBody:
-    content = document.content
-    if not isinstance(content, str):
-        content = json.dumps(content, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    scene = document.content
+    if not isinstance(scene, str):
+        scene = json.dumps(scene, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     return {
         "name": document.name,
         "node": document.node,
-        "content": content,
+        "content": scene,
         "modified": str(document.modified),
     }

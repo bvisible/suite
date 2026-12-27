@@ -458,7 +458,7 @@ describe('a file the person may only view', () => {
     const { app, frame } = await mount({ ...imported, imported: true, can_write: true })
     editorSays(frame, `${imported.base_url.split('/').at(-2)}:ready`)
     await settle()
-    const open = posted.find((m) => m.type.endsWith(':open'))
+    const open = posted.find((m) => String(m.type).endsWith(':open'))
     expect(open?.imported).toBe(true)
     expect(open?.readOnly).toBeUndefined()
     app.unmount()

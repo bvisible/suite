@@ -13,7 +13,7 @@ import {
 } from "../../helpers/drive";
 import { failRequest } from "../../helpers/shell";
 
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "default" });
 
 let api: APIRequestContext;
 let home: DriveNode;
@@ -69,6 +69,7 @@ function calendarEvent(fields: { id: string; title: string; start: string; durat
 		links: [],
 		participants: [],
 		conferencing: null,
+		keywords: [],
 		...fields,
 	};
 }

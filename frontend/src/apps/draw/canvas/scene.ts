@@ -34,6 +34,10 @@ export type DiamondShape = RectangleShape & {
   kind: 'diamond'
 }
 
+export type LineSpot = [number, number]
+
+export type LineBinding = { id: string; at?: LineSpot }
+
 export type LineShape = {
   id: string
   groupId?: string
@@ -42,6 +46,8 @@ export type LineShape = {
   start: Point
   end: Point
   curve?: Point | number
+  startBinding?: LineBinding
+  endBinding?: LineBinding
   stroke?: string | null
   arrowHeadFill?: string
   strokeWidth?: number
@@ -101,7 +107,7 @@ export function moveFreeDraw(shape: FreeDrawShape, delta: Point): FreeDrawShape 
   }
 }
 
-export function isClosedFreeDraw(shape: FreeDrawShape): boolean {
+export function isClosedFreeDraw(shape: Pick<FreeDrawShape, 'points'>): boolean {
   const first = shape.points[0]
   const last = shape.points.at(-1)
   return Boolean(
@@ -109,7 +115,75 @@ export function isClosedFreeDraw(shape: FreeDrawShape): boolean {
   )
 }
 
-export function freeDrawPath(shape: FreeDrawShape): string {
+export const LOOP_CLOSE_DISTANCE = 12
+const LOOP_OVERSHOOT_REACHES = 4
+
+type StrokePoints = Pick<FreeDrawShape, 'points' | 'pressures'>
+
+export function closedLoop(stroke: StrokePoints, reach: number): StrokePoints | undefined {
+  const { points } = stroke
+  const first = points[0]
+  if (points.length < 3 || !first || reach <= 0) return undefined
+  const pressures = points.map((_, index) => stroke.pressures[index] ?? DEFAULT_FREE_DRAW_PRESSURE)
+  const last = points.at(-1)!
+  if (first.x === last.x && first.y === last.y) return undefined
+  if (Math.hypot(last.x - first.x, last.y - first.y) <= reach) {
+    return {
+      points: [...points.slice(0, -1), { ...first }],
+      pressures: [...pressures.slice(0, -1), pressures[0]!],
+    }
+  }
+  const left = points.findIndex(
+    (point) => Math.hypot(point.x - first.x, point.y - first.y) > reach * 2,
+  )
+  if (left < 0) return undefined
+  let tail = 0
+  for (let index = points.length - 1; index > left; index--) {
+    const from = points[index - 1]!
+    const to = points[index]!
+    if (pointToSegment(first, from, to) <= reach) {
+      return {
+        points: [...points.slice(0, index), { ...first }],
+        pressures: [...pressures.slice(0, index), pressures[0]!],
+      }
+    }
+    tail += Math.hypot(to.x - from.x, to.y - from.y)
+    if (tail > reach * LOOP_OVERSHOOT_REACHES) return undefined
+  }
+  return undefined
+}
+
+function pointToSegment(point: Point, from: Point, to: Point): number {
+  const span = { x: to.x - from.x, y: to.y - from.y }
+  const length = span.x * span.x + span.y * span.y
+  const along = length
+    ? Math.max(0, Math.min(1, ((point.x - from.x) * span.x + (point.y - from.y) * span.y) / length))
+    : 0
+  return Math.hypot(point.x - from.x - along * span.x, point.y - from.y - along * span.y)
+}
+
+export interface StrokeLook {
+  stroke?: string | null
+  strokeWidth?: number
+  strokeStyle?: 'solid' | 'dashed' | 'dotted'
+  opacity?: number
+}
+
+export function strokeStyle(
+  look: StrokeLook,
+  ink: (colour: string | undefined) => string | undefined,
+) {
+  return {
+    stroke: look.stroke === null ? 'none' : (ink(look.stroke) ?? 'var(--draw-ink)'),
+    strokeWidth: `${look.strokeWidth ?? 2}px`,
+    strokeDasharray:
+      look.strokeStyle === 'dashed' ? '8 5' : look.strokeStyle === 'dotted' ? '1 5' : undefined,
+    strokeLinecap: look.strokeStyle === 'dotted' ? ('round' as const) : undefined,
+    opacity: look.opacity ?? 1,
+  }
+}
+
+export function freeDrawPath(shape: Pick<FreeDrawShape, 'points'>): string {
   if (!shape.points.length) return ''
   if (shape.points.length === 1) return `M ${shape.points[0]!.x} ${shape.points[0]!.y} l .01 0`
   let path = `M ${shape.points[0]!.x} ${shape.points[0]!.y}`
@@ -158,7 +232,9 @@ export function diamondFromPoints(
   return { ...rectangleFromPoints(start, end, id, constrainProportions), kind: 'diamond' }
 }
 
-export function diamondPath(shape: RectangleShape): string {
+export type DiamondCorner = { vertex: Point; entry: Point; exit: Point }
+
+export function diamondCorners(shape: RectangleShape): DiamondCorner[] {
   const center = { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 }
   const vertices = [
     { x: center.x, y: shape.y },
@@ -167,12 +243,13 @@ export function diamondPath(shape: RectangleShape): string {
     { x: shape.x, y: center.y },
   ]
   const edgeLength = Math.hypot(shape.width / 2, shape.height / 2)
-  if (!edgeLength) return `M ${center.x} ${center.y}`
+  if (!edgeLength) return []
   const offset = Math.min(Math.max(0, shape.cornerRadius), edgeLength / 2) / edgeLength
-  const rounded = vertices.map((vertex, index) => {
+  return vertices.map((vertex, index) => {
     const previous = vertices[(index + vertices.length - 1) % vertices.length]!
     const next = vertices[(index + 1) % vertices.length]!
     return {
+      vertex,
       entry: {
         x: vertex.x + (previous.x - vertex.x) * offset,
         y: vertex.y + (previous.y - vertex.y) * offset,
@@ -183,12 +260,16 @@ export function diamondPath(shape: RectangleShape): string {
       },
     }
   })
+}
+
+export function diamondPath(shape: RectangleShape): string {
+  const corners = diamondCorners(shape)
+  if (!corners.length) return `M ${shape.x + shape.width / 2} ${shape.y + shape.height / 2}`
   return (
-    rounded
+    corners
       .map((corner, index) => {
-        const vertex = vertices[index]!
-        const next = rounded[(index + 1) % rounded.length]!
-        return `${index === 0 ? 'M' : 'L'} ${corner.entry.x} ${corner.entry.y} Q ${vertex.x} ${vertex.y} ${corner.exit.x} ${corner.exit.y} L ${next.entry.x} ${next.entry.y}`
+        const next = corners[(index + 1) % corners.length]!
+        return `${index === 0 ? 'M' : 'L'} ${corner.entry.x} ${corner.entry.y} Q ${corner.vertex.x} ${corner.vertex.y} ${corner.exit.x} ${corner.exit.y} L ${next.entry.x} ${next.entry.y}`
       })
       .join(' ') + ' Z'
   )
@@ -229,7 +310,20 @@ export function linePointAt(line: LineShape, t: number): Point {
   }
 }
 
-function squareEndPoint(start: Point, end: Point): Point {
+export const ANGLE_STEP = 15
+
+export function lineExtremes(line: LineShape): Point[] {
+  const control = lineControlPoint(line)
+  const turns = (['x', 'y'] as const).flatMap((axis) => {
+    const bend = line.start[axis] - 2 * control[axis] + line.end[axis]
+    if (!bend) return []
+    const t = (line.start[axis] - control[axis]) / bend
+    return t > 0 && t < 1 ? [linePointAt(line, t)] : []
+  })
+  return [line.start, line.end, ...turns]
+}
+
+export function squareEndPoint(start: Point, end: Point): Point {
   const deltaX = end.x - start.x
   const deltaY = end.y - start.y
   const size = Math.max(Math.abs(deltaX), Math.abs(deltaY))
@@ -244,9 +338,28 @@ function angleConstrainedEndPoint(start: Point, end: Point): Point {
   const deltaY = end.y - start.y
   const length = Math.hypot(deltaX, deltaY)
   if (length === 0) return end
-  const angle = Math.round((Math.atan2(deltaY, deltaX) * 180) / Math.PI / 45) * 45
+  const angle = Math.round((Math.atan2(deltaY, deltaX) * 180) / Math.PI / ANGLE_STEP) * ANGLE_STEP
   const radians = (angle * Math.PI) / 180
   return { x: start.x + length * Math.cos(radians), y: start.y + length * Math.sin(radians) }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function definedKeys(value: Record<string, unknown>): string[] {
+  return Object.keys(value).filter((key) => value[key] !== undefined)
+}
+
+export function isSameValue(one: unknown, other: unknown): boolean {
+  if (Object.is(one, other)) return true
+  if (!isRecord(one) || !isRecord(other)) return false
+  if (Array.isArray(one) !== Array.isArray(other)) return false
+  const keys = definedKeys(one)
+  return (
+    keys.length === definedKeys(other).length &&
+    keys.every((key) => isSameValue(one[key], other[key]))
+  )
 }
 
 export function createId(prefix: string): string {

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { frappeData } from "../../../shared/frappe";
-import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Browser, type Page, type Request } from "@playwright/test";
 
 import {
 	adminApi,
@@ -15,8 +15,7 @@ import {
 	runTag,
 	type DriveNode,
 } from "../../helpers/drive";
-
-test.describe.configure({ mode: "serial" });
+import { ensureUserWithPassword } from "../../helpers/person";
 
 let api: APIRequestContext;
 let home: DriveNode;
@@ -55,8 +54,8 @@ async function pickFromMenu(page: Page, item: "Comments" | "Versions" | "Export 
 	await page.getByRole("menuitem", { name: item, exact: true }).click();
 }
 
-function isPush(url: string) {
-	return new URL(url).pathname.endsWith("/updates");
+function isPush(request: Request) {
+	return request.method() === "POST" && /\/content\/[^/]+\/updates$/.test(new URL(request.url()).pathname);
 }
 
 async function addRectangle(page: Page) {
@@ -78,6 +77,7 @@ test("renames, exports and comments without a legacy Drive call", async ({ page 
 	});
 	const seen = watchPage(page);
 	const title = await openDeck(page);
+	await expect(page).toHaveURL(new RegExp(`/d/${deck.name}/slides-journey$`));
 
 	await title.fill("Renamed deck");
 	await title.press("Enter");
@@ -89,7 +89,6 @@ test("renames, exports and comments without a legacy Drive call", async ({ page 
 
 	await pickFromMenu(page, "Comments");
 	const comments = page.getByRole("complementary", { name: "Comments" });
-	await comments.getByRole("button", { name: "Add a comment" }).click();
 	await comments.getByLabel("Add a comment", { exact: true }).fill("Tighten the opening slide");
 	await comments.getByRole("button", { name: "Comment", exact: true }).click();
 	await expect(comments.getByText("Tighten the opening slide")).toBeVisible();
@@ -108,6 +107,7 @@ test("renames, exports and comments without a legacy Drive call", async ({ page 
 
 test("losing edit access freezes the deck, sends no write and offers the changes", async ({ page }) => {
 	const seen = watchPage(page);
+	await page.clock.install();
 	await openDeck(page);
 	await page.route(/\/content\/[^/]+\/updates/, (route) => {
 		if (route.request().method() === "POST") {
@@ -117,20 +117,21 @@ test("losing edit access freezes the deck, sends no write and offers the changes
 		return route.continue();
 	});
 
-	const pushed = page.waitForRequest((request) => request.method() === "POST" && isPush(request.url()));
+	let pushes = 0;
+	page.on("request", (request) => {
+		if (isPush(request)) pushes++;
+	});
+	const failed = page.waitForEvent("requestfailed", isPush);
 	await addRectangle(page);
-	await pushed;
+	await failed;
 	await patchNode(api, deck.name, { state: "Trashed" });
 	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
 	await expect(page.getByText("Trashed", { exact: true })).toBeVisible();
 	await expect(page.getByText("Can't edit now. Unsaved changes are kept on this device.")).toBeVisible();
-	const frozenAt = seen.requests.length;
-	await page.waitForTimeout(3_000);
-	const writes = seen.requests
-		.slice(frozenAt)
-		.filter((line) => line.startsWith("POST") && line.includes("suite.slides"));
-	expect(writes).toEqual([]);
+	const attemptsAtFreeze = pushes;
+	await page.clock.runFor(30_000);
+	expect(pushes).toBe(attemptsAtFreeze);
 
 	const download = page.waitForEvent("download");
 	await page.getByRole("button", { name: "Download my changes" }).first().click();
@@ -154,25 +155,13 @@ test("losing edit access freezes the deck, sends no write and offers the changes
 	await pickFromMenu(page, "Comments");
 	await expect(page.getByRole("heading", { name: "Comments" })).toBeVisible();
 	const comments = page.getByRole("complementary", { name: "Comments" });
-	await expect(comments.getByRole("button", { name: "Add a comment" })).toHaveCount(0);
 	await expect(comments.getByLabel("Add a comment", { exact: true })).toHaveCount(0);
 	expect(seen.requests.filter((line) => line.includes("suite.drive.api"))).toEqual([]);
 	expect(seen.errors).toEqual([]);
 });
 
-const LINK_ONLY = { email: "slides-link-e2e@example.com", password: "Slides-Link-e2e-7731" };
+const LINK_ONLY_PASSWORD = "Slides-Link-e2e-7731";
 
-async function ensureLinkOnlyUser(): Promise<void> {
-	const path = `/api/resource/User/${encodeURIComponent(LINK_ONLY.email)}`;
-	if ((await api.get(path)).status() === 404) {
-		const created = await api.post("/api/resource/User", {
-			data: { email: LINK_ONLY.email, first_name: "Link only", send_welcome_email: 0 },
-		});
-		expect(created.ok()).toBe(true);
-	}
-	const updated = await api.put(path, { data: { new_password: LINK_ONLY.password } });
-	expect(updated.ok()).toBe(true);
-}
 
 async function shareByLink(node: string, role: number): Promise<string> {
 	const response = await api.put(`${DRIVE}/nodes/${node}/grants/$LINK`, { data: { role } });
@@ -209,10 +198,11 @@ frappe.destroy()
 }
 
 async function linkOnlyPage(browser: Browser, baseURL: string, links: Record<string, string>) {
-	await ensureLinkOnlyUser();
+	const email = `${runTag("link-only")}@example.com`;
+	await ensureUserWithPassword(api, { email, password: LINK_ONLY_PASSWORD, firstName: "Link only" });
 	const visitor = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 	const login = await visitor.request.post("/api/method/login", {
-		form: { usr: LINK_ONLY.email, pwd: LINK_ONLY.password },
+		form: { usr: email, pwd: LINK_ONLY_PASSWORD },
 	});
 	expect(login.ok()).toBe(true);
 	await visitor.addInitScript((held) => {
@@ -231,7 +221,7 @@ test("a person who holds only an edit link opens and saves the deck", async ({ b
 	await openDeck(page);
 	await expect(page.getByText("View only", { exact: true })).toHaveCount(0);
 
-	const saved = page.waitForResponse((answer) => answer.request().method() === "POST" && isPush(answer.url()));
+	const saved = page.waitForResponse((answer) => isPush(answer.request()));
 	await addRectangle(page);
 	const answer = await saved;
 	expect(answer.status()).toBe(200);

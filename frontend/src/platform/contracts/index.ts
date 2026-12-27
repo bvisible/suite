@@ -1,8 +1,10 @@
 import type { Component, InjectionKey } from 'vue'
 import type { RouteLocationRaw, RouteRecordRaw } from 'vue-router'
 
+import type { AppIconName } from '@/platform/app-icons'
+
 //// Neoffice — `calendar`: the person has a calendar, with or without a mailbox (platform/session/index.ts).
-export type PlatformCapability = 'jmap' | 'calendar' | 'systemManager' | 'suiteAdmin'
+export type PlatformCapability = 'jmap' | 'calendar' | 'systemManager' | 'suiteAdmin' | 'member'
 
 export type ShellFrame = 'shell' | 'none'
 export type ScrollOwner = 'shell' | 'content'
@@ -27,6 +29,15 @@ export interface AreaBadge {
   parts?: readonly { label: string; count: number }[]
 }
 
+export type AreaPane = 'list' | 'calendar' | 'page'
+
+export interface AreaSkeleton {
+  sidebarTitle?: () => string
+  pane: AreaPane
+  phoneHeader?: boolean
+  shellPhoneChrome?: (path: string) => boolean
+}
+
 interface AreaBase {
   id: string
   label: () => string
@@ -37,6 +48,8 @@ interface AreaBase {
   badgeNoun?: () => string
   installable?: boolean
   phoneNav?: Component
+  skeleton: AreaSkeleton
+  paletteSearch?: PaletteSearchSource
 }
 
 export type AreaDefinition = AreaBase &
@@ -48,24 +61,27 @@ export type AreaDefinition = AreaBase &
         menuIcon: string
       }
     | { placement: 'workspace'; phonePlacement?: never; menuIcon?: never }
-    | {
-        placement: 'account'
-        phonePlacement?: never
-        menuIcon: string
-      }
+    | { placement: 'nested'; parent: string; phonePlacement?: never; menuIcon?: never }
   )
 
-export type AccountArea = Extract<AreaDefinition, { placement: 'account' }>
-
 export type AccountSheetArea = Extract<AreaDefinition, { menuIcon: string }>
+
+export function owningAreaId(
+  areas: readonly AreaDefinition[],
+  areaId: string | undefined,
+): string | undefined {
+  const active = areas.find((area) => area.id === areaId)
+  return active?.placement === 'nested' ? active.parent : areaId
+}
 
 export interface DocumentTypeDefinition {
   key: string
   contentDoctype: string
   newLabel: () => string
-  icon: Component
+  icon: AppIconName
   hasTemplates?: boolean
   loadSurface: () => Promise<Component>
+  focusable?: true
   loadOpeningEditor?: () => Promise<Component>
   loadUnsavedWork?: () => Promise<Component>
   listUnsavedCopies?: () => Promise<UnsavedCopy[]>
@@ -81,6 +97,7 @@ export const DOCUMENT_TYPES_KEY: InjectionKey<readonly DocumentTypeDefinition[]>
 
 export interface GuestFrame {
   requireSignIn(): void
+  reportUnavailableLink(): void
 }
 
 export const GUEST_FRAME_KEY: InjectionKey<GuestFrame> = Symbol('suite:guest-frame')
@@ -104,4 +121,10 @@ export interface PaletteSearchSource {
   use(term: () => string | false): PaletteSearch
 }
 
-export const PALETTE_SEARCH_KEY: InjectionKey<PaletteSearchSource> = Symbol('suite:palette-search')
+export interface RegisteredPaletteSearch {
+  area: string
+  source: PaletteSearchSource
+}
+
+export const PALETTE_SEARCH_KEY: InjectionKey<readonly RegisteredPaletteSearch[]> =
+  Symbol('suite:palette-search')

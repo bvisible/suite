@@ -9,16 +9,26 @@ import {
 } from 'vue-router'
 
 import { api, client, writesSettled } from '@/api'
+//// Neoffice — areaDefinitions: the areas the redirects of /home read.
 import { areaDefinitions, areaIsAvailable, findArea } from '@/composition/appRegistry'
+import { signInDestination } from '@/composition/auth/destination'
 import { takeLinkFragment } from '@/composition/linkFragment'
 import { needsSiteSetup } from '@/composition/onboarding/onboarding'
 import { redirectOldPath } from '@/composition/redirects'
 import { areaPlaceholderNames, canonicalRoutes, routes } from '@/composition/routes'
-import { installLoadFailureRecovery } from '@/platform/load-failure'
+import { saveDataEnabled } from '@/platform/data-saver'
+import {
+  installLoadFailureRecovery,
+  recoverFromLoadFailure,
+  type LoadFailureOptions,
+} from '@/platform/load-failure'
+import { handleLoadFailure } from '@/platform/load-failure/handled'
 import { applyRouteMeta, installPageMeta } from '@/platform/page-meta'
 import { installPwa, pageLoadNeededFor } from '@/platform/pwa'
+import { rememberUse, usedRecently } from '@/platform/recent-use'
 import { installScrollRestoration } from '@/platform/scroll-restoration'
 import { useSession } from '@/platform/session'
+import { trackNavigation } from '@/router/navigation'
 
 //// Neoffice — Suite's home is /suite/home, not /home: /home is the reader's own home (the desk's « Mon espace »), answered by
 //// the Neoffice theme (neoffice_theme/my_home.py); upstream made /home the launcher. A cold load of /home never reaches this app.
@@ -37,8 +47,15 @@ const router = createRouter({
   routes: routerRoutes,
 })
 
+const loadFailure: LoadFailureOptions = { errorRoute: 'app-load-error' }
+const navigation = trackNavigation(router, {
+  load: ensureAreaRoutesLoaded,
+  onFailure: (error, to) => recoverFromLoadFailure(router, error, to, loadFailure),
+})
+export const pendingArea = navigation.pendingArea
 const session = useSession()
 const registeredAreas = new Set<string>()
+const preloadedAreas = new Set<string>()
 
 type OnboardingState = { isOnboarded: boolean; canOnboard: boolean }
 
@@ -66,6 +83,7 @@ function ensureOnboardingState(): OnboardingState | Promise<OnboardingState> {
 }
 
 async function ensureAreaRoutesLoaded(areaId: string): Promise<void> {
+  rememberUse(`area:${areaId}`)
   if (registeredAreas.has(areaId)) return
   const area = findArea(areaId)
   if (!area) return
@@ -105,18 +123,18 @@ router.beforeEach(async (to, from) => {
     !registeredAreas.has('mail')
   ) {
     await ensureAreaRoutesLoaded('mail')
-    return to.fullPath
+    return resumeAfterLoad(to)
   }
 
   if (session.status.value === 'guest' && areaPlaceholderId(to) === 'meet') {
     await ensureAreaRoutesLoaded('meet')
-    return to.fullPath
+    return resumeAfterLoad(to)
   }
 
   const guestAreaId = areaPlaceholderId(to)
   if (session.status.value === 'guest' && to.meta.allowGuest && guestAreaId) {
     await ensureAreaRoutesLoaded(guestAreaId)
-    return to.fullPath
+    return resumeAfterLoad(to)
   }
 
   if (session.status.value === 'guest') {
@@ -127,9 +145,22 @@ router.beforeEach(async (to, from) => {
 
   //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
   if (to.path.startsWith('/admin') && !session.capabilities.value.suiteAdmin) return startPath
+  const isVerifying = to.path === '/login' && !!new URLSearchParams(to.hash.slice(1)).get('verify')
+  if (isVerifying) return true
   const joining = to.name === 'suite-join'
   if (session.user.value?.must_change_password === true) {
     return to.path === '/suite/welcome' || joining ? true : '/suite/welcome'
+  }
+  if (session.user.value?.security_enrollment_required === true) {
+    return to.path === '/suite/security-setup' || joining ? true : '/suite/security-setup'
+  }
+  if (to.path === '/suite/security-setup') {
+    //// Neoffice — Suite's home is /suite/home, not /home (frontend/src/router/index.ts).
+    return startPath
+  }
+  if (to.path === '/login') {
+    window.location.assign(signInDestination(to.query['redirect-to']))
+    return false
   }
 
   if (!to.meta.allowGuest) {
@@ -153,17 +184,22 @@ router.beforeEach(async (to, from) => {
   const areaId = areaPlaceholderId(to)
   if (areaId) {
     const area = findArea(areaId)
-    if (area && !areaIsAvailable(area, session) && !isMailPathWithoutAccount(to.path)) return true
-    await ensureAreaRoutesLoaded(areaId)
-    return to.fullPath
+    if (area && !areaIsAvailable(area, session) && !opensWithoutCapability(to.path)) return true
+    if (from === START_LOCATION) {
+      await ensureAreaRoutesLoaded(areaId)
+      return resumeAfterLoad(to)
+    }
+    navigation.landBeforeLoad(to, areaId)
   }
 
   return true
 })
 
+//// Neoffice — the tab keeps Neoffice's icon, the page's own (www/suite.html), as every other app of the site does:
+//// upstream draws the area's glyph there (`areaTabIcon`), a mark nobody knows for Neoffice.
 installPageMeta(router)
 installScrollRestoration(router)
-installLoadFailureRecovery(router, { errorRoute: 'app-load-error' })
+installLoadFailureRecovery(router, loadFailure)
 installPwa(session, {
   path: () =>
     router.currentRoute.value === START_LOCATION
@@ -182,26 +218,80 @@ router.afterEach(async (to, from, failure) => {
 })
 
 export function preloadPage(path: string): void {
-  import('@/shell/AppContainer.vue').catch(() => {})
-  const area = findArea(areaPlaceholderId(router.resolve(path)) ?? '')
+  const resolved = router.resolve(path)
+  const areaId = areaPlaceholderId(resolved)
+  if (!areaId || registeredAreas.has(areaId) || preloadedAreas.has(areaId)) return
+  const area = findArea(areaId)
   if (!area) return
-  void area.loadRoutes().then(
-    ({ routes: children }) => {
-      const matcher = createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: area.to, children }],
-      })
-      for (const record of matcher.resolve(path).matched) {
-        const component = record.components?.default
-        if (typeof component === 'function') {
-          // SAFETY: area route tables give a page as an object or a `() => import()` loader, never a functional component or class, so a function here is a loader.
-          const load = component as () => Promise<unknown>
-          load().catch(() => {})
-        }
+  if (
+    session.status.value === 'authenticated' &&
+    !areaIsAvailable(area, session) &&
+    !opensWithoutCapability(path)
+  ) {
+    return
+  }
+  if (
+    session.status.value === 'guest' &&
+    !resolved.meta.allowGuest &&
+    !isMailGuestPath(path) &&
+    areaId !== 'meet'
+  ) {
+    return
+  }
+  preloadedAreas.add(areaId)
+  const forget = (error: unknown) => {
+    handleLoadFailure(error)
+    preloadedAreas.delete(areaId)
+  }
+  import('@/shell/AppContainer.vue').catch(forget)
+  void area.loadRoutes().then(({ routes: children }) => {
+    const matcher = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: area.to, children }],
+    })
+    for (const record of matcher.resolve(path).matched) {
+      const component = record.components?.default
+      if (typeof component === 'function') {
+        // SAFETY: area route tables give a page as an object or a `() => import()` loader, never a functional component or class, so a function here is a loader.
+        const load = component as () => Promise<unknown>
+        load().catch(forget)
       }
-    },
-    () => {},
+    }
+  }, forget)
+}
+
+export function preloadAvailableAreas(): void {
+  if (typeof window === 'undefined') return
+  if (session.status.value !== 'authenticated') return
+  if (saveDataEnabled()) return
+
+  const queue = areaDefinitions.filter(
+    (area) =>
+      areaIsAvailable(area, session) &&
+      !registeredAreas.has(area.id) &&
+      !preloadedAreas.has(area.id),
   )
+  const recency = ({ id }: (typeof queue)[number]) => Number(usedRecently(`area:${id}`))
+  queue.sort((first, second) => recency(second) - recency(first))
+
+  const scheduleNext = () => {
+    if (queue.length === 0) return
+    scheduleIdle(() => {
+      const next = queue.shift()
+      if (next) preloadPage(next.to)
+      scheduleNext()
+    })
+  }
+
+  scheduleNext()
+}
+
+function scheduleIdle(callback: () => void): void {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(() => callback())
+    return
+  }
+  window.setTimeout(callback, 1000)
 }
 
 function areaPlaceholderId(to: Pick<RouteLocationNormalizedLoaded, 'matched'>): string | null {
@@ -209,6 +299,10 @@ function areaPlaceholderId(to: Pick<RouteLocationNormalizedLoaded, 'matched'>): 
     String(record.name ?? '').startsWith('area-placeholder-'),
   )
   return matched && typeof matched.meta.area === 'string' ? matched.meta.area : null
+}
+
+function resumeAfterLoad(to: RouteLocationNormalizedLoaded): string | false {
+  return navigation.isSuperseded(to) ? false : to.fullPath
 }
 
 function isServerLinkPath(path: string): boolean {
@@ -219,8 +313,16 @@ function isMailGuestPath(path: string): boolean {
   return /^\/mail\/(?:login|signup(?:\/|$)|reset-password(?:\/|$)|mime-message\/)/.test(path)
 }
 
+function opensWithoutCapability(path: string): boolean {
+  return isMailPathWithoutAccount(path) || isMeetingPath(path)
+}
+
 function isMailPathWithoutAccount(path: string): boolean {
   return /^\/mail\/mime-message\//.test(path)
+}
+
+function isMeetingPath(path: string): boolean {
+  return /^\/meet\/(?!scheduled(?:\/|$)|recordings(?:\/|$))[^/]+\/?$/.test(path)
 }
 
 /** @deprecated Page metadata is installed through @/platform/page-meta. */

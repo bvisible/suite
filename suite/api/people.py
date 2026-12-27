@@ -1,7 +1,7 @@
 """Find the people a Suite user can name: users and user groups (ask S1).
 
-One search serves every picker. Drive's share dialog maps a user to its
-email principal and a group to `$GROUP:<name>`; "principal" stays a Drive
+One search serves every picker. Drive's share dialog maps a user to their
+ID as the principal and a group to `$GROUP:<name>`; "principal" stays a Drive
 word, so this module does not use it.
 """
 
@@ -13,13 +13,14 @@ import frappe
 from frappe import _
 
 from suite import drive
+from suite.utils.user import suite_guests
 
 PAGE_SIZE = 20
 
 _CURSOR_DIGITS = 9
 
 _DIRECTORY_USERS = f"""
-    SELECT 'user' AS kind, name, IF(IFNULL(full_name, '') = '', name, full_name) AS label
+    SELECT 'user' AS kind, name, COALESCE(NULLIF(full_name, ''), email, name) AS label
     FROM `tabUser`
     WHERE {drive.IN_DIRECTORY_SQL}
 """
@@ -48,7 +49,7 @@ _PEOPLE = f"""
 
 
 _NAMED_USERS = f"""
-    SELECT name, IF(IFNULL(full_name, '') = '', name, full_name) AS label
+    SELECT name, COALESCE(NULLIF(full_name, ''), email, name) AS label
     FROM `tabUser`
     WHERE name IN %(users)s AND enabled = 1 AND name != 'Guest' AND {_MATCHES_TEXT}
 """
@@ -68,6 +69,7 @@ class PersonUser(TypedDict):
     email: str
     full_name: str | None
     user_image: str | None
+    is_guest: bool
     has_access: NotRequired[bool]
     is_blocked: NotRequired[bool]
 
@@ -180,6 +182,7 @@ def _users(names: list[str]) -> dict[str, PersonUser]:
         filters={"name": ["in", names]},
         fields=["name", "email", "full_name", "user_image"],
     )
+    outside = suite_guests(row.name for row in rows)
     return {
         row.name: {
             "kind": "user",
@@ -187,6 +190,7 @@ def _users(names: list[str]) -> dict[str, PersonUser]:
             "email": row.email,
             "full_name": row.full_name,
             "user_image": row.user_image,
+            "is_guest": row.name in outside,
         }
         for row in rows
     }

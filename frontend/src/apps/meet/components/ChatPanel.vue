@@ -17,7 +17,7 @@
             {{ __('Chat') }}
           </div>
           <div class="flex shrink-0 items-center gap-1">
-            <Dropdown v-if="isHost || isCohost" :options="pollMenuOptions">
+            <Dropdown v-if="!disablePolls && (isHost || isCohost)" :options="pollMenuOptions">
               <Button variant="ghost" icon="lucide-more-horizontal" />
             </Dropdown>
 
@@ -56,7 +56,7 @@
           />
         </div>
 
-        <div ref="listEl" class="flex-1 overflow-y-auto px-3 py-7">
+        <div ref="listEl" class="flex-1 overflow-y-auto px-3 py-7" @scroll="trackBottom">
           <p
             v-if="hasUnavailableEncryptedHistory"
             role="status"
@@ -64,7 +64,7 @@
           >
             {{ __('Some earlier messages are unavailable after rejoining this encrypted call.') }}
           </p>
-          <div class="flex flex-col gap-5">
+          <div ref="timeline" class="flex flex-col gap-5">
             <template v-for="item in chatItems" :key="item.key">
               <div
                 v-if="item.type === 'poll'"
@@ -126,6 +126,7 @@
                       v-for="message in item.group.messages"
                       :key="message.id"
                       :message
+                      :edit-message
                       :is-own="item.group.isOwn"
                       :user-id
                       :can-send-messages="canSendMessages"
@@ -173,13 +174,14 @@
 </template>
 
 <script setup lang="ts">
-import LucideChartColumn from '~icons/lucide/chart-column'
+import { useResizeObserver } from '@vueuse/core'
 import { Button, Dropdown } from 'frappe-ui'
-import { computed, inject, markRaw, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { prepareEmojiPicker } from '@/platform/emoji-picker/prepareEmojiPicker'
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import {
   type ChatReactionRequest,
   type ChatReactionsUpdated,
@@ -188,6 +190,7 @@ import type { ChatMessage } from '../composables/useChatStore'
 import { pollKey } from '../composables/usePoll'
 import { usePollStore } from '../composables/usePollStore'
 import type { PollPayloadFE } from '../types'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { buildChatTimeline } from '../utils/chatTimeline'
 import ChatComposer from './ChatComposer.vue'
 import ChatMessageRow from './ChatMessage.vue'
@@ -202,11 +205,13 @@ const props = defineProps<{
   avatarByUser?: Record<string, string | null | undefined>
   nameByUser?: Record<string, string>
   messages?: ChatMessage[]
+  editMessage?: (messageId: string, text: string) => Promise<boolean>
   sendMessage: (text: string, replyToId?: string) => Promise<boolean>
   reactionsByMessage: Record<string, ChatReactionsUpdated['reactions']>
   expiredPinnedMessageId?: string | null
   hasUnavailableEncryptedHistory?: boolean
   setReaction: (data: ChatReactionRequest) => Promise<void>
+  disablePolls?: boolean
   isHost?: boolean
   isCohost?: boolean
   isGuest?: boolean
@@ -220,11 +225,14 @@ const pollStore = usePollStore()
 const pollService = inject(pollKey)
 const showPollModal = ref(false)
 
-const activePolls = computed(() => pollStore.activePolls)
+const visiblePolls = computed(() => {
+  if (props.disablePolls) return []
+  return pollStore.activePolls
+})
 const pollMenuOptions = [
   {
     label: __('Create poll'),
-    icon: markRaw(LucideChartColumn),
+    icon: 'lucide-chart-column',
     onClick: () => {
       showPollModal.value = true
     },
@@ -292,6 +300,7 @@ function scrollToMessage(messageId?: string) {
   )
   if (!messageEl) return
 
+  following = false
   messageEl.focus({ preventScroll: true })
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   messageEl.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'center' })
@@ -309,7 +318,7 @@ onMounted(async () => {
 })
 
 const chatItems = computed(() =>
-  buildChatTimeline(props.messages || [], activePolls.value, props.userId),
+  buildChatTimeline(props.messages || [], visiblePolls.value, props.userId),
 )
 
 function time(ts: string) {
@@ -329,6 +338,18 @@ function pollCreatorName(poll: PollPayloadFE) {
   return poll.createdByName || poll.createdBy
 }
 
+const timeline = ref<HTMLElement | null>(null)
+let following = true
+function trackBottom() {
+  const el = listEl.value
+  if (el) following = el.scrollHeight - el.scrollTop - el.clientHeight <= 4
+}
+
+useResizeObserver([listEl, timeline], () => {
+  const el = listEl.value
+  if (el && following) el.scrollTop = el.scrollHeight
+})
+
 async function scrollToBottom() {
   await nextTick()
   const el = listEl.value
@@ -344,7 +365,10 @@ watch(
   { immediate: true },
 )
 
-watch(chatItems, () => {
-  if (!listEl.value?.querySelector('.chat-message:focus')) void scrollToBottom()
-})
+watch(
+  () => props.messages?.at(-1)?.id,
+  () => {
+    if (props.messages?.at(-1)?.user_id === props.userId) void scrollToBottom()
+  },
+)
 </script>

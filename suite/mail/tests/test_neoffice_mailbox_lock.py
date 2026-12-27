@@ -153,7 +153,7 @@ class UserCase(IntegrationTestCase):
     def played(self, cloud: bool, change) -> tuple[MagicMock, MagicMock, MagicMock]:
         enqueue, cloud_call, clear = MagicMock(), MagicMock(), MagicMock()
         with (
-            patch.object(events, "is_suite_cloud_configured", return_value=cloud),
+            patch.object(events.mailroom, "is_configured", return_value=cloud),
             patch.object(events, "is_stalwart_configured", return_value=True),
             patch.object(events, "is_jmap_configured", return_value=False),
             patch.object(events, "delete_mail_account", cloud_call),

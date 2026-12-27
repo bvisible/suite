@@ -50,6 +50,7 @@ OWNED_SURFACE = (
     "suite/writer",
     "suite/slides",
     "suite/sheets",
+    # //// Neoffice — our own recorder, which upstream removed with its SFU (de20a16cc0).
     "suite/meet/api/recording.py",
 )
 
@@ -129,6 +130,7 @@ class TestNoBareSavepointRollbackOnTheSurface(UnitTestCase):
             "suite/drive/patches/build/ports.py",
             "suite/writer/api/docs.py",
             "suite/slides/doctype/presentation/presentation.py",
+            # //// Neoffice — our own recorder, which upstream removed with its SFU (de20a16cc0).
             "suite/meet/api/recording.py",
         ):
             self.assertIn(expected, swept)

@@ -8,5 +8,6 @@ export const homeArea: AreaDefinition = {
   icon: HomeIcon,
   //// Neoffice — Suite's home is /suite/home (see router/index.ts): /home is the reader's own home, the desk.
   to: '/suite/home',
+  skeleton: { pane: 'page' },
   loadRoutes: () => import('@/composition/home/routes'),
 }

@@ -26,9 +26,10 @@ import { getNewSlide, insertSlide, slideIndex } from '@/apps/slides/stores/slide
 import { oldBodyHTML } from '@/apps/slides/stores/tiptapSetup'
 import { getClipboardTable } from '@/apps/slides/utils/clipboardTable'
 import { remapElementIds } from '@/apps/slides/utils/connectors'
-import { getDocFromHTML, hasListMarkup, sanitizeSlideHTML } from '@/apps/slides/utils/helpers'
+import { getDocFromHTML, hasListMarkup } from '@/apps/slides/utils/helpers'
 import { keepOrigins } from '@/apps/slides/utils/magicMove'
 import { handleUploadedMedia } from '@/apps/slides/utils/mediaUploads'
+import { sanitizeSlideHTML } from '@/apps/slides/utils/sanitizeSlideHTML'
 import { randomId } from '@/platform/random-id'
 import { translate as __ } from '@/platform/translation'
 import { TransportError } from '@/platform/transport'
@@ -61,7 +62,8 @@ const copyElements = (e, isCut = false) => {
   e.clipboardData.setData('application/json', clipboardJSON)
 }
 
-const handleCopy = (e) => {
+const handleCopy = (e, ownsKeyboard = () => true) => {
+  if (!ownsKeyboard()) return
   if (isCopyTriggeredByButton.value) return
 
   if (isInputElement(e.target)) return
@@ -75,7 +77,8 @@ const handleCopy = (e) => {
   }
 }
 
-const handleCut = (e) => {
+const handleCut = (e, ownsKeyboard = () => true) => {
+  if (!ownsKeyboard()) return
   if (isInputElement(e.target) || inCropMode.value || inReadonlyMode.value) return
   if (!activeElementIds.value.length || isSelectionLocked.value) return
 
@@ -260,7 +263,8 @@ const handleClipboardTextHTML = (imgSrc) => {
   handleUploadedMedia([{ kind: 'file', getAsFile: () => file }])
 }
 
-const handlePaste = (e) => {
+const handlePaste = (e, ownsKeyboard = () => true) => {
+  if (!ownsKeyboard()) return
   if (isInputElement()) return
 
   if (inCropMode.value) return

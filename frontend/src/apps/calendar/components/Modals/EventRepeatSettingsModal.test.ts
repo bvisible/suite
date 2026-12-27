@@ -66,16 +66,24 @@ const mount = (rRule: Partial<RecurrenceRule>) => {
     button(label).click()
     await nextTick()
   }
-  const labels = () => [...root.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '')
-  return { applied, button, labels, press }
+  const days = () =>
+    [...root.querySelectorAll('button[aria-pressed]')].map((day) => ({
+      name: day.getAttribute('aria-label'),
+      ticked: day.getAttribute('aria-pressed') === 'true',
+    }))
+  return { applied, days, press }
 }
 
 describe('a repeat chosen on a French page', () => {
   it('names the weekday by its code, and ticks it', async () => {
     dayjs.locale('fr')
-    const { applied, button, press } = mount({})
+    const { applied, days, press } = mount({})
     await press('Week')
-    expect(button('Th').className).toContain('bg-surface-gray-10')
+    expect(
+      days()
+        .filter((day) => day.ticked)
+        .map((day) => day.name),
+    ).toEqual(['Thursday'])
     await press('Apply')
     expect(applied).toHaveBeenCalledWith({
       frequency: 'weekly',
@@ -86,10 +94,17 @@ describe('a repeat chosen on a French page', () => {
 
   it('offers the days from Monday to Sunday, as the grid shows them', async () => {
     dayjs.locale('fr')
-    const { labels, press } = mount({})
+    const { days, press } = mount({})
     await press('Week')
-    const days = labels().filter((label) => /^[A-Z][a-z]$/.test(label))
-    expect(days).toEqual(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'])
+    expect(days().map((day) => day.name)).toEqual([
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ])
   })
 
   it('names the weekday of a monthly repeat by its code', async () => {

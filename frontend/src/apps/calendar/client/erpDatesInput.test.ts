@@ -1,5 +1,5 @@
 //// Neoffice — added file (no upstream equivalent): the pages send `erp_dates` (the dates of the ERP) with the calendar
-//// list, the events of a window and the density of the mini month, and the answers then hold rows that are not JMAP
+//// list and the events of a window, and the answers then hold rows that are not JMAP
 //// objects. The contract has to take both, or the client refuses to send the request ("input.erp_dates is not
 //// allowed") or the answer ("include_in_availability is required") and the Calendar loads nothing.
 import { describe, expect, it } from 'vitest'
@@ -67,6 +67,7 @@ const erpEvent = {
   creation: '2026-12-15T11:44:23Z',
   modified: '2026-12-15T11:44:23Z',
   sequence: 0,
+  keywords: [],
   virtual: 1,
   read_only: 1,
   source: 'tasks',
@@ -80,8 +81,8 @@ describe('the calendar routes that carry the dates of the ERP', () => {
     expect(() => validators?.validateInput({ account: 'a1', other: 1 })).toThrow(/not allowed/)
   })
 
-  it.each(['sharedWindow', 'density'] as const)('accepts erp_dates on events.%s', async (name) => {
-    const validators = await api.events[name].loadValidators?.()
+  it('accepts erp_dates on events.sharedWindow', async () => {
+    const validators = await api.events.sharedWindow.loadValidators?.()
     expect(() => validators?.validateInput({ ...window, erp_dates: 1 })).not.toThrow()
     expect(() => validators?.validateInput(window)).not.toThrow()
     expect(() => validators?.validateInput({ ...window, other: 1 })).toThrow(/not allowed/)

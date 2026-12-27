@@ -1,6 +1,6 @@
 import { watch } from 'vue'
 
-import { api as calendar } from '@/apps/calendar/client/api'
+import { api as calendar, subscribeCalendarChanges } from '@/apps/calendar/client/api'
 import { api as draw } from '@/apps/draw/client/api'
 import { api as drive } from '@/apps/drive/client/api'
 import { api as mail } from '@/apps/mail/client/api'
@@ -9,6 +9,7 @@ import { api as sheets } from '@/apps/sheets/client/api'
 import { api as slides } from '@/apps/slides/client/api'
 import { api as writer } from '@/apps/writer/client/api'
 import { subscribeDriveChanges } from '@/composition/driveChanges'
+import { subscribeSessionRevocation } from '@/composition/sessionRevocation'
 import { realtime } from '@/platform/realtime'
 import { createApiClient } from '@/platform/server-state'
 import { registerAccountReader, useSession } from '@/platform/session'
@@ -35,14 +36,21 @@ export const engine = createApiClient(
   },
 )
 
-if (import.meta.env.MODE !== 'test') subscribeDriveChanges(realtime, engine.invalidate)
+if (import.meta.env.MODE !== 'test') {
+  subscribeDriveChanges(realtime, engine.invalidate)
+  subscribeCalendarChanges(realtime, engine.invalidate)
+  subscribeSessionRevocation(realtime, engine.invalidate, session)
+}
 
 watch(
   () => session.user.value?.id ?? null,
   () => engine.resetIdentity(),
   { flush: 'sync' },
 )
-session.onLogout(() => engine.resetIdentity())
+session.onLogout(() => {
+  realtime.close()
+  engine.resetIdentity()
+})
 
 registerAccountReader(() => engine.client.query(api.suite.account.get))
 

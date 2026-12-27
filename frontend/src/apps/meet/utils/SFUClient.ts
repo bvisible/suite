@@ -1,3 +1,4 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 // Copyright (c) 2025, Frappe and contributors
 // For license information, please see license.txt
 
@@ -819,6 +820,7 @@ export class SFUClient {
       webrtc_offer: () => {},
       webrtc_answer: () => {},
       ice_candidate: () => {},
+      'chat:edited': () => {},
       'chat:message': () => {},
       'chat:snapshot': () => {},
       'chat:message_evicted': () => {},
@@ -1159,6 +1161,10 @@ export class SFUClient {
     }
     if (typeof response.messageId === 'string') result.messageId = response.messageId
     return result
+  }
+
+  editChatMessage(messageId: string, message: string): Promise<unknown> {
+    return this.sendRequest('chat:edit', { messageId, message })
   }
 
   setChatReaction(data: ChatReactionRequest): Promise<unknown> {

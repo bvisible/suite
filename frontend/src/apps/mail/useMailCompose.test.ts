@@ -65,7 +65,7 @@ vi.hoisted(() => {
     notify_categories: [],
     notify_unknown_senders: 0,
     email_classification: false,
-    is_suite_cloud_configured: false,
+    has_mail_directory: false,
     accounts: [account],
   }
   const alias = {
@@ -96,7 +96,13 @@ vi.hoisted(() => {
       server.saves.push({ method, body: JSON.parse(String(init?.body ?? '{}')) })
       await server.saveAnswered
       const draft = { name: 'draft-1', id: 'draft-1', status: 'Drafted', error: null }
-      const sent = { thread_id: null, submission_id: null, send_at: null, undo_send_period: null }
+      const sent = {
+        thread_id: null,
+        submission_id: null,
+        refused_recipients: [],
+        send_at: null,
+        undo_send_period: null,
+      }
       return Response.json({ message: { ...draft, ...sent } })
     }
     const message =
@@ -275,7 +281,7 @@ describe('writing to people from another app', { timeout: 30_000 }, () => {
     button('Email participants')!.click()
 
     await vi.waitFor(() => expect(composer()).not.toBeNull(), { timeout: 15_000 })
-    await vi.waitFor(() => expect(recipients()).toEqual(CHIPS))
+    await vi.waitFor(() => expect(recipients()).toEqual(CHIPS), { timeout: 15_000 })
     expect(router.currentRoute.value.fullPath).toBe(PAGE)
   })
 

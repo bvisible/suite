@@ -17,8 +17,8 @@ import type {
 } from '@/apps/mail/types'
 import {
   commitAfterUndo,
+  downloadUrlAsFile,
   formatBytes,
-  processInlineImages,
   raiseError,
   raiseToast,
 } from '@/apps/mail/utils'
@@ -32,12 +32,15 @@ import {
 import { forgetDraftInList, showDraftInList } from '@/apps/mail/utils/draftsInList'
 import { createEditorBody } from '@/apps/mail/utils/editorBody'
 import { embeddedImagesIn, uploadEmbeddedImages } from '@/apps/mail/utils/embeddedImages'
+import { inertHtml } from '@/apps/mail/utils/html'
+import { processInlineImages } from '@/apps/mail/utils/inlineImages'
 import { createMentionSuggestion, type MentionCandidate } from '@/apps/mail/utils/mentionSuggestion'
 import { QuotedContentExtension } from '@/apps/mail/utils/quotedContentExtension'
 import {
   moveRecipient as moveRecipientBetweenFields,
   type RecipientField,
 } from '@/apps/mail/utils/recipientFields'
+import { suppressedExplanation } from '@/apps/mail/utils/submission'
 import {
   CustomImageExtension,
   mailEditorKit,
@@ -91,14 +94,28 @@ class OversizedImageError extends Error {
   }
 }
 
-//// Neoffice — an attachment opens in a tab as a blob: URL, which has this app's origin, typed by the sender's
-//// Content-Type: an attachment sent as text/html or image/svg+xml ran its script there as the reader. A type the
-//// browser shows without running anything (an image, a PDF, plain text, audio, video) still opens in the tab;
-//// any other type is downloaded instead.
-const INLINE_SAFE_TYPE =
-  /^(image\/(png|jpe?g|gif|webp|avif|bmp)|application\/pdf|text\/plain|audio\/[\w.+-]+|video\/[\w.+-]+)$/i
-const inlineSafeType = (type?: string) =>
-  type && INLINE_SAFE_TYPE.test(type.split(';')[0].trim()) ? type : 'application/octet-stream'
+const OPENS_IN_TAB = new Set([
+  'application/pdf',
+  'image/avif',
+  'image/bmp',
+  'image/gif',
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'text/plain',
+  'audio/aac',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/ogg',
+  'audio/wav',
+  'audio/webm',
+  'audio/x-wav',
+  'video/mp4',
+  'video/ogg',
+  'video/quicktime',
+  'video/webm',
+])
 
 export const useComposeMail = (options: ComposeMailOptions) => {
   const { mailDetails, isInThread = false, reloadMails, close, isOpen, host } = options
@@ -141,7 +158,7 @@ export const useComposeMail = (options: ComposeMailOptions) => {
       identityMatching(mailDetails?.from_email) ??
       identityMatching(defaultOutgoingEmail) ??
       identityEmails[0] ??
-      user.data.name
+      user.data.email
     )
   }
   const mail = reactive({
@@ -171,8 +188,7 @@ export const useComposeMail = (options: ComposeMailOptions) => {
     moveRecipientBetweenFields(mail, recipient.email, from, to)
   const isBodyEmpty = computed(() => {
     if (!mail.html_body) return true
-    const element = document.createElement('div')
-    element.innerHTML = mail.html_body
+    const element = inertHtml(mail.html_body)
     return !element.textContent?.trim() && element.querySelector('img, video, svg') === null
   })
   const isMailEmpty = computed(
@@ -218,11 +234,7 @@ export const useComposeMail = (options: ComposeMailOptions) => {
       : ''
   }
   const imageCount = (html: string) => (html?.match(/<img\b/gi) ?? []).length
-  const bodyText = (html: string) => {
-    const element = document.createElement('div')
-    element.innerHTML = html || ''
-    return element.textContent?.trim() ?? ''
-  }
+  const bodyText = (html: string) => inertHtml(html || '').textContent?.trim() ?? ''
 
   const isSavedDraft = !!mailDetails?.id || !!mailDetails?.composed
 
@@ -506,7 +518,8 @@ export const useComposeMail = (options: ComposeMailOptions) => {
     if (error) {
       const failure = new Error(error)
       if (!isSending.value) raiseError(failure)
-      else if (sendMode.value === 'undo') toast.error(__('Mail not sent'), { description: error })
+      else if (sendMode.value === 'undo')
+        toast.error(__('Message not sent'), { description: error })
       throw failure
     }
     updateOriginalMail(sent)
@@ -527,29 +540,43 @@ export const useComposeMail = (options: ComposeMailOptions) => {
       }
     }
   }
-  const confirmResult = ({
-    status,
-    thread_id,
-    submission_id,
-    send_at,
-    undo_send_period,
-  }: OutputOf<typeof api.mail.messages.create>) => {
+  type SendResult = OutputOf<typeof api.mail.messages.create>
+  type RefusedRecipient = SendResult['refused_recipients'][number]
+  const confirmResult = (result: SendResult) => {
+    const { status, refused_recipients: refused = [] } = result
     if (isOpen() && status !== 'Submitted') return
     if (status === 'Drafted' && isSavingDraft.value) raiseToast(__('Draft saved'))
-    else if (status === 'Submitted' && send_at && submission_id && sendMode.value === 'undo')
+    if (status !== 'Submitted') return
+    if (!isSentToNobody(refused)) confirmSent(result)
+    for (const recipient of refused)
+      toast.error(__('Not sent to {0}', [recipient.email]), {
+        description: recipient.suppressed ? suppressedExplanation() : recipient.smtp_reply,
+        duration: Infinity,
+      })
+  }
+  const isSentToNobody = (refused: RefusedRecipient[]) => {
+    const refusedEmails = new Set(refused.map((recipient) => recipient.email.toLowerCase()))
+    return (
+      refused.length > 0 &&
+      [...mail.to, ...mail.cc, ...mail.bcc].every((recipient) =>
+        refusedEmails.has(recipient.email.toLowerCase()),
+      )
+    )
+  }
+  const confirmSent = ({ thread_id, submission_id, send_at, undo_send_period }: SendResult) => {
+    if (send_at && submission_id && sendMode.value === 'undo')
       offerUndoSend(
         sentAs,
         submission_id,
         undoSendWindowMs(undo_send_period),
         thread_id ?? undefined,
       )
-    else if (status === 'Submitted' && send_at && sendMode.value === 'scheduled')
+    else if (send_at && sendMode.value === 'scheduled')
       raiseToast(__('Send scheduled'), 'success', {
         label: __('View'),
         onClick: () => router.push(`${accountPath()}/outbox`),
       })
-    else if (status === 'Submitted')
-      raiseToast(__('Message sent'), 'success', viewSentAction(thread_id))
+    else raiseToast(__('Message sent'), 'success', viewSentAction(thread_id))
   }
 
   const writes = effectScope(true)
@@ -598,7 +625,6 @@ export const useComposeMail = (options: ComposeMailOptions) => {
         const editor = host()?.editor
         if (editor) {
           editor.commands.command(({ tr }) => uploads.inDocument(tr.setMeta('addToHistory', false)))
-          onEditorChange(editor.getHTML())
         } else mail.html_body = uploads.inHtml(mail.html_body)
         mail.quoted_content = uploads.inHtml(mail.quoted_content)
       }
@@ -607,7 +633,7 @@ export const useComposeMail = (options: ComposeMailOptions) => {
     if (unsent) {
       const image = unsent.name
         ? `“${unsent.name}”`
-        : __('Image {0} in the mail', [unsent.position])
+        : __('Image {0} in the message', [unsent.position])
       const failure = failures.get(unsent.url)
       throw new UnsentImageError(
         failure instanceof OversizedImageError
@@ -616,7 +642,9 @@ export const useComposeMail = (options: ComposeMailOptions) => {
               formatBytes(failure.size),
               formatBytes(failure.limit),
             ])
-          : __('{0} did not upload, so the mail was not sent. Try again, or remove it.', [image]),
+          : __('{0} did not upload, so the message was not sent. Try again, or remove it.', [
+              image,
+            ]),
       )
     }
     return processInlineImages(mail, { sending })
@@ -657,17 +685,23 @@ export const useComposeMail = (options: ComposeMailOptions) => {
   }
   const isLoading = computed(() => createMail.isPending || updateDraft.isPending)
 
-  const openAttachment = async (blob_id?: string, type?: string) => {
+  const openAttachment = async (blob_id?: string, type?: string, filename?: string) => {
     if (!blob_id) return
 
+    const mime = type?.split(';')[0].trim().toLowerCase() ?? ''
+    if (!OPENS_IN_TAB.has(mime)) {
+      const url = await getAttachmentUrl(
+        blob_id,
+        'application/octet-stream',
+        scopeAccountId.value,
+      ).catch(() => '')
+      if (url) downloadUrlAsFile(url, filename || 'attachment')
+      return
+    }
     const tab = window.open('', '_blank')
     if (!tab) return raiseToast(__('Allow popups to open attachments'), 'error')
     try {
-      tab.location.href = await getAttachmentUrl(
-        blob_id,
-        inlineSafeType(type),
-        scopeAccountId.value,
-      ) //// Neoffice — inlineSafeType
+      tab.location.href = await getAttachmentUrl(blob_id, mime, scopeAccountId.value)
     } catch {
       tab.close()
     }

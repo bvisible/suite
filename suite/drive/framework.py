@@ -23,14 +23,16 @@ import frappe
 from frappe import _
 from frappe.core.doctype.permission_type.permission_type import get_doctype_ptype_map
 from frappe.model.document import Document
-from frappe.utils import now, validate_email_address
+from frappe.utils import now
 
 from suite.composition.http import HttpOwner
 from suite.drive._core import content
 from suite.drive._core.access import SITE_TIER, check, own_tier
 from suite.drive._core.errors import DriveConflict, DriveForbidden, DriveNotFound
-from suite.drive._core.principals import Principals, parse_link_header
+from suite.drive._core.principals import Agent, Principals, parse_link_header
 from suite.drive._core.roles import DEFAULT_PTYPE_ROLE, EDIT, PTYPE_ROLE, READ
+from suite.suite_core.utils import public_links_allowed
+from suite.utils.user import is_suite_guest
 
 ACCESS_NODE_FIELDS = ("name", "kind", "root", "path", "state")
 
@@ -69,6 +71,8 @@ def handle_http_request() -> None:
 
 
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+AGENT_HEADER = "X-Frappe-Agent"
+AGENT_NAME_LENGTH = 140
 DRIVE_METHOD_PREFIX = "/api/v2/method/suite.drive."
 
 
@@ -102,29 +106,6 @@ def begin_drive_write() -> None:
         frappe.db.begin()
 
 
-EMBED_FRAME_ANCESTORS = (
-    "https://gameplan.frappe.cloud",
-    "https://frappecloud.com",
-    "https://frappe.io",
-    "https://cloud.frappe.io",
-)
-EMBEDDABLE_PREFIXES = ("/drive/", "/api/method/")
-
-
-def allow_embedding(request) -> None:
-    """Let the listed sites frame Drive pages and API answers (`after_request`).
-
-    Frappe sends `X-Frame-Options: SAMEORIGIN` on every response. For a Drive
-    page or a method call this replaces it with a `frame-ancestors` policy that
-    names the embedding sites and the site itself.
-    """
-    if not request.path.startswith(EMBEDDABLE_PREFIXES):
-        return
-    headers = frappe.local.response_headers
-    headers["Content-Security-Policy"] = f"frame-ancestors {' '.join(EMBED_FRAME_ANCESTORS)} 'self'"
-    headers.pop("X-Frame-Options", None)
-
-
 def is_drive_admin(user: str | None = None) -> bool:
     user = user or frappe.session.user
     return user == "Administrator" or "Suite Admin" in frappe.get_roles(user)
@@ -132,7 +113,56 @@ def is_drive_admin(user: str | None = None) -> bool:
 
 def principals_for_request() -> Principals:
     """Build the caller's identity principals once at the framework boundary."""
-    return principals_for(frappe.session.user)
+    return dataclasses.replace(principals_for(frappe.session.user), agent=agent_for_request())
+
+
+def agent_for_request() -> Agent | None:
+    """Name the agent this request works through, by Frappe's mark or by its rule where Frappe sets none."""
+    mark = frappe.session.data.get("agent")
+    if mark:
+        return named_agent(mark.via, mark.name)
+
+    session = getattr(frappe.local, "session_obj", None)
+    by_key = session and session.sid == "Guest" and frappe.session.user != "Guest"
+    name = ""
+    if by_key and getattr(frappe.local, "request", None) and frappe.get_request_header("Authorization"):
+        name = frappe.get_request_header(AGENT_HEADER, "").strip()[:AGENT_NAME_LENGTH]
+
+    if getattr(frappe.local, "mcp_request", None):
+        return named_agent("MCP", name)
+
+    if name:
+        return named_agent("API", name)
+
+    return None
+
+
+def named_agent(via: str, name: str | None) -> Agent:
+    """Build the agent, with no name when the name only repeats its path, as Frappe's MCP default does."""
+    if name == via:
+        name = None
+
+    return Agent(via=via, name=name or None)
+
+
+def refuse_plain_mcp_write(doc: Document, method: str | None = None) -> None:
+    """Refuse a content row MCP writes by anything but a function a Suite module defines."""
+    if not getattr(frappe.local, "mcp_request", None):
+        return
+
+    call = frappe.request.get_json()["params"]
+    if call["name"] == "call_method":
+        called = frappe.override_whitelisted_method(call["arguments"]["method"])
+        if called.startswith("suite.") and frappe.get_attr(called).__module__.startswith("suite."):
+            return
+
+    raise DriveForbidden(
+        _(
+            "MCP cannot write a {0} as a plain document. "
+            "Use the call_method tool with a Suite method, or Suite's HTTP API. "
+            "Suite's skills name the call for each task."
+        ).format(_(doc.doctype))
+    )
 
 
 def principals_for(user: str | None = None) -> Principals:
@@ -141,11 +171,20 @@ def principals_for(user: str | None = None) -> Principals:
     Link credentials belong to the request, so they are read only when `user`
     is the session user. A permission hook asked about somebody else answers
     from that person's own principals alone.
+
+    While the workspace does not allow public links, the caller holds neither
+    `$PUBLIC` nor a link, so nothing public or shared by link opens for them.
     """
     session_user = frappe.session.user
     user = user or session_user
     credentials = _request_credentials() if user == session_user else ()
     links = tuple(credential.principal for credential in credentials)
+    if (user == "Guest" or links) and not public_links_allowed():
+        credentials = ()
+        links = ()
+        open_principals: tuple[str, ...] = ()
+    else:
+        open_principals = ("$PUBLIC", *links)
     tickets = tuple(
         (credential.principal, credential.exp, credential.mac)
         for credential in credentials
@@ -155,16 +194,27 @@ def principals_for(user: str | None = None) -> Principals:
         return Principals(
             user=user,
             own=(),
-            open=("$PUBLIC", *links),
+            open=open_principals,
             is_admin=False,
             link_tickets=tickets,
         )
 
-    own = (user, *(f"$GROUP:{group}" for group in _user_groups(user)), "$GENERAL")
+    groups = tuple(f"$GROUP:{group}" for group in _user_groups(user))
+    if is_suite_guest(user):
+        return Principals(
+            user=user,
+            own=(user, *groups),
+            open=open_principals,
+            link_tickets=tickets,
+            is_guest=True,
+            home=frappe.db.get_value(
+                "Drive Root", {"kind": "Personal", "user": user, "state": "Active"}, "node"
+            ),
+        )
     return Principals(
         user=user,
-        own=own,
-        open=("$PUBLIC", *links),
+        own=(user, *groups, "$GENERAL"),
+        open=open_principals,
         is_admin=is_drive_admin(user),
         link_tickets=tickets,
         is_system=user == "Administrator",
@@ -193,26 +243,31 @@ def principals_for_principal(principal: str) -> Principals:
     locked, the same rule `require` applies on every other surface (§4.8);
     `has_password` on the listed grant row is what names the password itself.
 
-    The five spellings are §4.4's exactly, the same set `grant` accepts. A User
-    whose docname is not an address - `Administrator`, `Guest` - can hold no
-    grant, so explaining one would answer a question no grant row can pose.
+    While the workspace does not allow public links, no subject holds
+    `$PUBLIC` or a link, as no caller does (`principals_for`).
+
+    The five spellings are §4.4's exactly, the same set `grant` accepts.
+    `Administrator` and `Guest` can hold no grant, so explaining one would
+    answer a question no grant row can pose.
     """
     if not isinstance(principal, str) or not principal.strip():
         frappe.throw(_("A Drive principal is required"), frappe.ValidationError)
     principal = principal.strip()
+    public = ("$PUBLIC",) if public_links_allowed() else ()
     if principal == "$PUBLIC":
-        return Principals(user=principal, own=(), open=("$PUBLIC",), is_admin=False)
+        return Principals(user=principal, own=(), open=public, is_admin=False)
     if principal.startswith("$LINK:"):
-        return Principals(user=principal, own=(), open=("$PUBLIC", principal), is_admin=False)
+        link = (principal,) if public else ()
+        return Principals(user=principal, own=(), open=(*public, *link), is_admin=False)
     if principal == "$GENERAL" or principal.startswith("$GROUP:"):
-        return Principals(user=principal, own=(principal,), open=("$PUBLIC",), is_admin=False)
-    if principal.startswith("$") or validate_email_address(principal) != principal:
+        return Principals(user=principal, own=(principal,), open=public, is_admin=False)
+    if principal.startswith("$") or principal in frappe.STANDARD_USERS:
         frappe.throw(
             _("Drive principal {0} is not a known spelling").format(principal), frappe.ValidationError
         )
     if not frappe.db.exists("User", principal):
         frappe.throw(_("Drive principal {0} names no user").format(principal), frappe.ValidationError)
-    return dataclasses.replace(principals_for(principal), open=("$PUBLIC",), link_tickets=())
+    return dataclasses.replace(principals_for(principal), open=public, link_tickets=())
 
 
 def validate_content_registry() -> None:
@@ -580,8 +635,10 @@ def _parent_allows(node: str, role: int, user: str | None) -> bool:
 
 
 def _document_node_of(doc, spec) -> str:
+    """Return the document's node; refuse MCP first, as Frappe checks permission before `before_insert`."""
     node = doc.get(spec.node_field)
     if not node:
+        refuse_plain_mcp_write(doc)
         raise DriveConflict(_("A Drive content document requires its node"))
     return node
 
@@ -610,11 +667,12 @@ def _node_allows(node: str, role: int, user: str | None) -> bool:
 
 
 def _list_predicate(node_column: str, user: str | None) -> str:
-    """Return the §5 nearest-wins Read predicate for one node column.
+    """Return the §5 Read predicate for one node column.
 
     Drive's own account holds every right, so the filter disappears. Anyone
-    else, a Suite Admin included, reads what their grants give. The answer
-    repeats `Acc`: the deepest own grant decides, a deny there wins unless
+    else, a Suite Admin included, reads what their grants give. Every grant
+    gives at least Read, so this asks only whether a deny leaves one standing
+    (`Acc`): the deepest own grant answers that, a deny there wins unless
     only `$GENERAL` denies and an open grant is nearer, and an open grant can
     only add. Two simplifications keep it in
     SQL and both refuse more than the engine, never less: the deepest own
@@ -625,14 +683,15 @@ def _list_predicate(node_column: str, user: str | None) -> str:
     principals = principals_for(user)
     if principals.is_system:
         return ""
-    if not principals.all():
+    open_principals = principals.open if (principals.open and public_links_allowed()) else ()
+    if not principals.own and not open_principals:
         return "1=0"
 
     own = _nearest_role("drive_own", principals.own, skip_locked=False, deny_wins=True)
-    other = _nearest_role("drive_open", principals.open, skip_locked=True, deny_wins=False)
+    other = _nearest_role("drive_open", open_principals, skip_locked=True, deny_wins=False)
     named = named_role(principals)
     own_depth = _nearest_depth("drive_own", principals.own, skip_locked=False)
-    other_depth = _nearest_depth("drive_open", principals.open, skip_locked=True)
+    other_depth = _nearest_depth("drive_open", open_principals, skip_locked=True)
     return (
         "EXISTS (SELECT 1 FROM `tabDrive Node` `drive_node` "
         f"WHERE `drive_node`.`name` = {node_column} "
@@ -643,10 +702,9 @@ def _list_predicate(node_column: str, user: str | None) -> str:
 
 
 def _nearest_role(alias: str, principals: tuple[str, ...], *, skip_locked: bool, deny_wins: bool) -> str:
-    """Return a scalar subquery giving the role the nearest grants decide.
+    """Return a scalar subquery that is positive when the deepest grants let the caller in.
 
-    `deny_wins` is `Acc.offer`'s own-tier rule: a deny among the deepest own
-    grants answers 0. An open deny at the deepest open depth is outranked by
+    With `deny_wins`, a deny among the deepest own grants answers 0. An open deny at the deepest open depth is outranked by
     an open grant beside it, so the open arm takes the plain maximum.
     """
     if not principals:
@@ -663,7 +721,7 @@ def _nearest_role(alias: str, principals: tuple[str, ...], *, skip_locked: bool,
 
 
 def named_role(principals: Principals) -> str:
-    """Return a scalar subquery giving what the nearest person or group grant decides."""
+    """Return a scalar subquery that is 0 when a deny on the person or their group is the nearest."""
     named = tuple(
         principal for principal in principals.own if own_tier(principal, principals.user) < SITE_TIER
     )
@@ -712,6 +770,14 @@ def _applies_expr(alias: str) -> str:
         f"OR (COALESCE(`drive_node`.`path`, '') <> '' "
         f"AND {_path_position(alias)} > 0))"
     )
+
+
+def on_suite_settings_update(doc: Document, method: str | None = None) -> None:
+    """Rotate live document rooms when public links are turned off so connected link/public readers drop out."""
+    if doc.has_value_changed("allow_public_links") and not doc.allow_public_links:
+        from suite.drive._core.access import announce_public_link_access
+
+        announce_public_link_access()
 
 
 def _depth_expr(alias: str) -> str:

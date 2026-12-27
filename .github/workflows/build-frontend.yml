@@ -35,6 +35,9 @@ on:
       - 'pnpm-workspace.yaml'
       - 'vite.config.ts'
       - 'vite.sw.config.ts'
+      # //// Neoffice — the server bundles are built by these too (scripts/build-content.mjs, since 27.12.2026)
+      - 'vite.*checker.config.ts'
+      - 'scripts/build-*.mjs'
       - 'tailwind.config.js'
       - 'postcss.config.js'
       - 'tsconfig*.json'

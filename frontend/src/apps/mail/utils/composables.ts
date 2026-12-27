@@ -18,7 +18,9 @@ import {
 import { useScreenSize } from '@/composables/useScreenSize'
 import { useTheme as useSuiteTheme } from '@/composables/useTheme'
 import { useOnScreenKeyboard } from '@/platform/keyboard-insets'
+import type { SearchWayOut } from '@/platform/search-results'
 import type { SettingsTabIds } from '@/platform/settings'
+import { translate as __ } from '@/platform/translation'
 import { openSettings as openSuiteSettings } from '@/shell/settings/useSettingsDialog'
 import { useRootStore } from '@/stores/root'
 
@@ -106,8 +108,68 @@ export const mailSearchRoute = (accountId: string, query: Record<string, string>
   },
   query,
 })
+const SEARCH_SCOPE_KEYS = ['all_accounts', 'junk_and_trash']
+
+/** @returns Whether a Mail search route query key is a filter: neither the searched text nor a scope such as `all_accounts`. */
+export const isSearchFilterKey = (key: string) => key !== 'text' && !SEARCH_SCOPE_KEYS.includes(key)
+
+export interface LeftOutMail {
+  count: number
+  junk: boolean
+  trash: boolean
+}
+
+/**
+ * @param leftOut Mail a search left out for being only in Junk or Trash, and which of the two hold it.
+ * @param alone Whether the search found nothing else, which drops the "more".
+ * @returns The way to bring that mail in, or take it back out, naming only the folders that hold it: "Show 5 more in Trash".
+ */
+export function junkAndTrashLabel(leftOut: LeftOutMail, shown = false, alone = false): string {
+  const folders =
+    leftOut.junk && leftOut.trash ? __('Junk and Trash') : leftOut.junk ? __('Junk') : __('Trash')
+  const count = String(leftOut.count)
+  if (shown) return __('Hide {0} in {1}', [count, folders])
+  return alone
+    ? __('Show {0} in {1}', [count, folders])
+    : __('Show {0} more in {1}', [count, folders])
+}
+
 export function hasMailSearchQuery(query: LocationQuery): boolean {
-  return Object.keys(query).some((key) => key !== 'all_accounts')
+  return Object.keys(query).some((key) => !SEARCH_SCOPE_KEYS.includes(key))
+}
+
+export function searchedOnlyAccount(allAccounts: boolean): string | undefined {
+  const store = userStore()
+  const accounts = store.userResource.data?.accounts ?? []
+  if (allAccounts || accounts.length < 2) return undefined
+  return accounts.find((account) => account.id === store.accountId)?._name ?? undefined
+}
+
+export function mailSearchEmptyState(search: {
+  text: string
+  filtered: boolean
+  account?: string
+  junkAndTrash?: LeftOutMail | null
+  removeFilters: () => void
+  searchAllAccounts: () => void
+  showJunkAndTrash?: () => void
+}) {
+  const { text, filtered, account, junkAndTrash, showJunkAndTrash } = search
+  return {
+    title: !text
+      ? __('No mail matches these filters')
+      : filtered
+        ? __('No mail matches “{0}” with these filters', [text])
+        : __('No mail matches “{0}”', [text]),
+    description: account ? __('Searched only {0}.', [account]) : undefined,
+    waysOut: [
+      ...(junkAndTrash?.count && showJunkAndTrash
+        ? [{ label: junkAndTrashLabel(junkAndTrash, false, true), onClick: showJunkAndTrash }]
+        : []),
+      ...(filtered ? [{ label: __('Remove filters'), onClick: search.removeFilters }] : []),
+      ...(account ? [{ label: __('Search all accounts'), onClick: search.searchAllAccounts }] : []),
+    ] satisfies SearchWayOut[],
+  }
 }
 
 export const useMobileSearch = () => {
@@ -233,27 +295,21 @@ export const useDiscardingDrafts = () => ({
   holdDraft: (id: string) => (discardingDrafts.value = new Set([...discardingDrafts.value, id])),
   releaseDraft: (id: string) =>
     (discardingDrafts.value = new Set([...discardingDrafts.value].filter((held) => held !== id))),
-  isDiscarding: (
-    row: { messages?: { id: string; draft?: number | boolean }[] },
-    { inDrafts = false } = {},
-  ) => {
-    const counted = inDrafts ? row.messages?.filter((m) => m.draft) : row.messages
-    return !!counted?.length && counted.every((m) => discardingDrafts.value.has(m.id))
-  },
+  isDiscarding: (row: Pick<Thread, 'draft_ids' | 'message_count'>, { inDrafts = false } = {}) =>
+    !!row.draft_ids.length &&
+    row.draft_ids.every((id) => discardingDrafts.value.has(id)) &&
+    (inDrafts || row.draft_ids.length === row.message_count),
   withoutHeldDrafts: <T extends Thread>(row: T): T => {
-    const kept = row.messages.filter((m) => !discardingDrafts.value.has(m.id))
-    if (kept.length === row.messages.length || !kept.length) return row
-    const latest = kept.at(-1)!
-    if (!discardingDrafts.value.has(row.messages.at(-1)!.id)) return { ...row, messages: kept }
-    return {
+    const held = row.draft_ids.filter((id) => discardingDrafts.value.has(id))
+    if (!held.length || held.length === row.message_count) return row
+    const kept = {
       ...row,
-      messages: kept,
-      draft: latest.draft,
-      preview: latest.preview,
-      from_name: latest.from_name,
-      from_email: latest.from_email,
-      recipients: latest.recipients,
+      draft_ids: row.draft_ids.filter((id) => !held.includes(id)),
+      message_count: row.message_count - held.length,
     }
+    const led = !!row.draft && held.includes(row.draft_ids.at(-1) ?? '')
+    if (!led || !row.before_draft) return kept
+    return { ...kept, ...row.before_draft, draft: 0 }
   },
   isHeld: (id: string) => discardingDrafts.value.has(id),
 })

@@ -19,13 +19,20 @@
         videoFit === 'fit' ? 'object-contain' : 'object-cover',
         videoBackgroundClass,
         { invisible: isVideoPaused },
+        zoomClass,
       ]"
-      :style="{
-        transform: isLocal ? 'scaleX(-1) translateZ(0)' : 'translateZ(0)',
-      }"
+      :style="{ transform: zoomTransform }"
+      :data-zoom="zoomLevel"
       autoplay
       muted
       playsinline
+      @pointerdown="onZoomPointerDown"
+      @pointermove="onZoomPointerMove"
+      @pointerup="onZoomPointerEnd"
+      @pointercancel="onZoomPointerEnd"
+      @dblclick.stop="onZoomDoubleClick"
+      @loadeddata="hasPicture = true"
+      @emptied="hasPicture = false"
     />
 
     <LocalScreenShareCover
@@ -33,39 +40,25 @@
       :show-copy="showScreenShareCopy"
     />
 
-    <div
-      v-if="showAvatar && (!isVideoEnabled || isVideoPaused) && !participant.isLocalScreenShare"
-      class="absolute inset-0 flex items-center justify-center pointer-events-none"
-      :class="avatarBackgroundClass"
-    >
-      <div class="participant-avatar">
-        <MeetAvatar
-          size="3xl"
-          :image="participant.avatar"
-          :label="participant.user_name || participant.initials"
-        />
+    <Transition leave-active-class="transition-opacity delay-100" leave-to-class="opacity-0">
+      <div
+        v-if="
+          showAvatar &&
+          (!isVideoEnabled || isVideoPaused || (!isLocal && !hasPicture)) &&
+          !participant.isLocalScreenShare
+        "
+        class="absolute inset-0 flex items-center justify-center pointer-events-none"
+        :class="avatarBackgroundClass"
+      >
+        <div class="participant-avatar">
+          <MeetAvatar
+            size="3xl"
+            :image="participant.avatar"
+            :label="participant.user_name || participant.initials"
+          />
+        </div>
       </div>
-    </div>
-
-    <NamePill :name="resolvedDisplayName" :size="labelSize" :position="labelPosition">
-      <span v-if="isVideoPaused" role="img" :aria-label="__('Video paused')" class="shrink-0">
-        <lucide-pause class="block size-3" aria-hidden="true" />
-      </span>
-      <template v-if="showAudioState">
-        <AudioIndicator
-          v-if="isAudioEnabled && audioStream"
-          :media-stream="audioStream"
-          :is-active="true"
-          :max-height="12"
-          :sensitivity="3.0"
-          active-color-class="bg-white"
-        />
-        <lucide-mic-off
-          v-else-if="!isAudioEnabled"
-          class="w-3 h-3 shrink-0 -scale-x-100 text-white"
-        />
-      </template>
-    </NamePill>
+    </Transition>
 
     <div
       v-if="showReaction && currentReaction"
@@ -79,93 +72,119 @@
 
     <div
       v-if="showRaisedHand && isHandRaised"
-      class="absolute top-2 left-2 px-2 py-1 rounded-full !bg-[#e54e17] text-white pointer-events-none flex items-center justify-center"
+      class="absolute top-2 left-2 px-2 py-1 rounded-full !bg-meet text-white pointer-events-none flex items-center justify-center"
       :aria-label="__('{0} has raised their hand', [resolvedDisplayName])"
     >
-      <lucide-hand class="w-4 h-4" :class="{ wave: isAnimating }" />
+      <span class="lucide-hand w-4 h-4" :class="{ wave: isAnimating }" aria-hidden="true" />
     </div>
 
+    <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     <NetworkIndicator
       v-if="showNetworkState"
       class="absolute top-2 right-2"
       :health="isLocal ? meetingCtx?.networkHealth?.value : undefined"
-      :quality="isLocal ? meetingCtx?.localNetworkQuality.value : participant.networkQuality"
+      :quality="
+        isLocal ? (meetingCtx ?? stage)?.localNetworkQuality?.value : participant.networkQuality
+      "
       :updated-at="participant.networkQualityUpdatedAt"
       :participant-name="resolvedDisplayName"
       :is-local="isLocal"
     />
 
-    <div
-      v-if="showActionToolbar"
-      class="absolute bottom-2 right-2 flex items-center gap-0.5 rounded-full bg-gray-700 p-0.5 text-white opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-70 has-[:focus-visible]:!opacity-100 hover:!opacity-100 transition-opacity ring-1 ring-gray-800"
-      :class="{ '!opacity-100': isTileMenuOpen }"
-      @click.stop
-    >
-      <Button
-        v-if="canShowPinButton"
-        variant="ghost"
-        size="xs"
-        class="!rounded-full !text-white hover:!bg-gray-600"
-        :class="{ '!bg-gray-600': isPinned }"
-        :tooltip="
-          isTileHovered ? (isPinned ? __('Unpin participant') : __('Pin participant')) : undefined
-        "
-        @click="togglePin"
-      >
-        <template #icon>
-          <lucide-pin-off v-if="isPinned" class="w-3.5 h-3.5" />
-          <lucide-pin v-else class="w-3.5 h-3.5" />
+    <div class="pointer-events-none absolute inset-x-2 bottom-2 flex items-center gap-2">
+      <NamePill :name="resolvedDisplayName" :size="labelSize">
+        <span v-if="isVideoPaused" role="img" :aria-label="__('Video paused')" class="shrink-0">
+          <span class="lucide-pause block size-3" aria-hidden="true" />
+        </span>
+        <template v-if="showAudioState">
+          <AudioIndicator
+            v-if="isAudioEnabled && audioStream"
+            :media-stream="audioStream"
+            :is-active="true"
+            :max-height="12"
+            :sensitivity="3.0"
+            active-color-class="bg-white"
+          />
+          <span
+            v-else-if="!isAudioEnabled"
+            class="lucide-mic-off w-3 h-3 shrink-0 -scale-x-100 text-white"
+            aria-hidden="true"
+          />
         </template>
-      </Button>
-      <Button
-        v-if="canResumeVideo"
-        variant="ghost"
-        size="xs"
-        icon="lucide-play"
-        class="!rounded-full !text-white hover:!bg-gray-600"
-        :aria-label="__('Resume video')"
-        @click="emit('toggle-video-pause')"
-      />
-      <Button
-        v-if="canShowHostControls && isAudioEnabled"
-        variant="ghost"
-        size="xs"
-        class="!rounded-full !text-white hover:!bg-gray-600"
-        :tooltip="isTileHovered ? __('Mute participant') : undefined"
-        @click="handleMute"
-      >
-        <template #icon>
-          <lucide-mic-off class="w-3.5 h-3.5 -scale-x-100" />
-        </template>
-      </Button>
-      <Button
-        v-if="canShowHostControls"
-        variant="ghost"
-        size="xs"
-        class="!rounded-full !text-white hover:!bg-gray-600"
-        :tooltip="isTileHovered ? __('Remove participant') : undefined"
-        @click="confirmRemove"
-      >
-        <template #icon>
-          <lucide-user-x class="w-3.5 h-3.5" />
-        </template>
-      </Button>
-      <Dropdown
-        v-if="tileActions.length"
-        v-model:open="isTileMenuOpen"
-        :options="tileActions"
-        side="top"
-        align="end"
+      </NamePill>
+
+      <div
+        v-if="showActionToolbar"
+        class="pointer-events-auto ml-auto flex h-7 shrink-0 items-center gap-0.5 rounded-full bg-black/60 p-0.5 text-white opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 has-[:focus-visible]:!opacity-100 transition-opacity"
+        :class="{ '!opacity-100': isTileMenuOpen }"
+        @click.stop
       >
         <Button
+          v-if="canShowPinButton && !isToolbarFolded"
           variant="ghost"
           size="xs"
-          icon="lucide-ellipsis"
-          class="!rounded-full !text-white hover:!bg-gray-600"
-          :aria-label="__('Tile options for {0}', [resolvedDisplayName])"
+          :class="[toolbarButtonClass, { '!bg-white/20': isPinned }]"
+          :tooltip="
+            isTileHovered ? (isPinned ? __('Unpin participant') : __('Pin participant')) : undefined
+          "
+          @click="togglePin"
+        >
+          <template #icon>
+            <span v-if="isPinned" class="lucide-pin-off w-3.5 h-3.5" aria-hidden="true" />
+            <span v-else class="lucide-pin w-3.5 h-3.5" aria-hidden="true" />
+          </template>
+        </Button>
+        <Button
+          v-if="canResumeVideo && !isToolbarFolded"
+          variant="ghost"
+          size="xs"
+          icon="lucide-play"
+          :class="toolbarButtonClass"
+          :aria-label="__('Resume video')"
+          @click="emit('toggle-video-pause')"
         />
-      </Dropdown>
+        <Button
+          v-if="canMute && !isToolbarFolded"
+          variant="ghost"
+          size="xs"
+          :class="toolbarButtonClass"
+          :tooltip="isTileHovered ? __('Mute participant') : undefined"
+          @click="handleMute"
+        >
+          <template #icon>
+            <span class="lucide-mic-off w-3.5 h-3.5 -scale-x-100" aria-hidden="true" />
+          </template>
+        </Button>
+        <Button
+          v-if="canShowHostControls && !isToolbarFolded"
+          variant="ghost"
+          size="xs"
+          :class="toolbarButtonClass"
+          :tooltip="isTileHovered ? __('Remove participant') : undefined"
+          @click="confirmRemove"
+        >
+          <template #icon>
+            <span class="lucide-user-x w-3.5 h-3.5" aria-hidden="true" />
+          </template>
+        </Button>
+        <Dropdown
+          v-if="menuActions.length"
+          v-model:open="isTileMenuOpen"
+          :options="menuActions"
+          side="top"
+          align="end"
+        >
+          <Button
+            variant="ghost"
+            size="xs"
+            icon="lucide-ellipsis"
+            :class="toolbarButtonClass"
+            :aria-label="__('Tile options for {0}', [resolvedDisplayName])"
+          />
+        </Dropdown>
+      </div>
     </div>
+
     <Button
       v-if="isFullscreen"
       class="exit-tile-fullscreen absolute right-3 top-3"
@@ -178,15 +197,19 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
+import { useElementSize, useEventListener } from '@vueuse/core'
 import { Button, Dropdown, toast, type DropdownActionOption } from 'frappe-ui'
 import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { useAudioStream } from '../composables/useAudioLevels'
 import { useMeetingContext } from '../composables/useMeetingContext'
+import { useMeetingStage } from '../composables/useMeetingStage'
+import { useTileZoom } from '../composables/useTileZoom'
 import { defaultVideoFit, type VideoFit } from '../data/mediaPreferences'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { confirmRemoveParticipant } from '../utils/confirmRemoveParticipant'
 import type { Participant } from '../utils/media/ParticipantManager'
 import AudioIndicator from './AudioIndicator.vue'
@@ -196,7 +219,6 @@ import NamePill from './NamePill.vue'
 import NetworkIndicator from './NetworkIndicator.vue'
 
 type TileSize = 'xs' | 'sm' | 'md'
-type TilePosition = 'bottom-left' | 'top-left' | 'top-right' | 'bottom-right'
 
 interface Props {
   participant: Participant
@@ -208,7 +230,6 @@ interface Props {
   isActiveSpeaker?: boolean
   videoRef: (el: unknown) => void
   labelSize?: TileSize
-  labelPosition?: TilePosition
   pinType?: 'screenshare' | 'participant'
   pinId?: string | null
   showPinButton?: boolean
@@ -232,7 +253,6 @@ const props = withDefaults(defineProps<Props>(), {
   isAudioEnabled: true,
   isActiveSpeaker: false,
   labelSize: 'md',
-  labelPosition: 'bottom-left',
   pinType: 'participant',
   pinId: null,
   showPinButton: true,
@@ -259,8 +279,31 @@ const videoFit = computed(
     (props.interactive ? defaultVideoFit.value : undefined) ??
     (props.pinType === 'screenshare' ? 'fit' : 'fill'),
 )
+const hasPicture = ref(false)
 const isFullscreen = ref(false)
 const isTileMenuOpen = ref(false)
+
+const canZoomVideo = computed(
+  () =>
+    props.interactive &&
+    props.isVideoEnabled &&
+    !props.isVideoPaused &&
+    !props.participant.isLocalScreenShare,
+)
+
+const {
+  level: zoomLevel,
+  transform: zoomTransform,
+  videoClass: zoomClass,
+  actions: zoomActions,
+  onPointerDown: onZoomPointerDown,
+  onPointerMove: onZoomPointerMove,
+  onPointerEnd: onZoomPointerEnd,
+  onDoubleClick: onZoomDoubleClick,
+} = useTileZoom(tile, {
+  enabled: () => canZoomVideo.value,
+  mirror: () => props.isLocal,
+})
 
 useEventListener(document, 'fullscreenchange', () => {
   isFullscreen.value = !!tile.value && document.fullscreenElement === tile.value
@@ -306,6 +349,7 @@ const tileActions = computed(() => {
       onClick: () => (videoFitOverride.value = videoFit.value === 'fit' ? 'fill' : 'fit'),
     })
   }
+  actions.push(...zoomActions.value)
   if (
     props.pinType === 'participant' &&
     !props.isLocal &&
@@ -324,14 +368,10 @@ const tileActions = computed(() => {
   return actions
 })
 
-watch(
-  () => tileActions.value.length,
-  (length) => {
-    if (length === 0) isTileMenuOpen.value = false
-  },
-)
-
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const meetingCtx = useMeetingContext()
+const stage = useMeetingStage()
+const grid = stage?.grid ?? meetingCtx?.gridLayout
 const isCurrentUserHost = inject<Ref<boolean> | ComputedRef<boolean>>(
   'isCurrentUserHost',
   ref(false),
@@ -347,9 +387,10 @@ const showBlur = ref(props.participant.isLocalScreenShare)
 const isTileHovered = ref(false)
 
 const showScreenShareCopy = computed(() => {
-  return !meetingCtx?.gridLayout.pinnedTiles.value.length || isPinned.value
+  return !grid?.pinnedTiles.value.length || isPinned.value
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const { stream } = useAudioStream(props.participant.user_id, {
   mediaState: meetingCtx?.mediaState,
   currentUser: meetingCtx?.currentUser,
@@ -365,14 +406,16 @@ const resolvedDisplayName = computed(() => {
   )
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const currentReaction = computed(() => {
-  if (!meetingCtx?.reactionStore.reactions) return null
-  return meetingCtx.reactionStore.reactions[props.participant.user_id] || null
+  const reactions = stage?.activity?.reactions.value ?? meetingCtx?.reactionStore.reactions
+  return reactions?.[props.participant.user_id] ?? null
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const isHandRaised = computed(() => {
-  if (!meetingCtx?.raiseHandStore.raisedHands) return false
-  return !!meetingCtx.raiseHandStore.raisedHands[props.participant.user_id]
+  const hands = stage?.activity?.raisedHands.value ?? meetingCtx?.raiseHandStore?.raisedHands
+  return Boolean(hands?.[props.participant.user_id])
 })
 
 const isAnimating = ref(false)
@@ -387,20 +430,20 @@ watch(isHandRaised, (newValue, oldValue) => {
 })
 
 const isPinned = computed(() => {
-  const pinnedList = meetingCtx?.gridLayout.pinnedTiles.value || []
+  const pinnedList = grid?.pinnedTiles.value || []
   return pinnedList.some((p) => p.type === props.pinType && p.id === tileId.value)
 })
 
 const canShowPinButton = computed(() => {
-  return !props.isLocal && props.showPinButton && !!meetingCtx?.gridLayout.pinTile && !!tileId.value
+  return !props.isLocal && props.showPinButton && !!grid?.pinTile && !!tileId.value
 })
 
 const togglePin = () => {
-  if (!tileId.value || !meetingCtx) return
+  if (!tileId.value || !grid) return
   if (isPinned.value) {
-    meetingCtx.gridLayout.unpinTile(props.pinType, tileId.value)
+    grid.unpinTile(props.pinType, tileId.value)
   } else {
-    meetingCtx.gridLayout.pinTile(props.pinType, tileId.value)
+    grid.pinTile(props.pinType, tileId.value)
   }
 }
 
@@ -410,13 +453,7 @@ const canShowHostControls = computed(() => {
 
 const canResumeVideo = computed(() => props.interactive && props.isVideoPaused)
 
-const showActionToolbar = computed(
-  () =>
-    canShowPinButton.value ||
-    canResumeVideo.value ||
-    canShowHostControls.value ||
-    tileActions.value.length > 0,
-)
+const canMute = computed(() => canShowHostControls.value && props.isAudioEnabled)
 
 const handleMute = () => {
   hostControls?.muteParticipant(props.participant.user_id)
@@ -428,6 +465,56 @@ const confirmRemove = () =>
     canBan: props.participant.is_guest === true,
     remove: (ban) => hostControls?.kickParticipant(props.participant.user_id, ban),
   })
+
+const foldableActions = computed(() => {
+  const actions: DropdownActionOption[] = []
+  if (canShowPinButton.value) {
+    actions.push({
+      label: isPinned.value ? __('Unpin participant') : __('Pin participant'),
+      icon: isPinned.value ? 'lucide-pin-off' : 'lucide-pin',
+      onClick: togglePin,
+    })
+  }
+  if (canResumeVideo.value) {
+    actions.push({
+      label: __('Resume video'),
+      icon: 'lucide-play',
+      onClick: () => emit('toggle-video-pause'),
+    })
+  }
+  if (canMute.value) {
+    actions.push({ label: __('Mute participant'), icon: 'lucide-mic-off', onClick: handleMute })
+  }
+  if (canShowHostControls.value) {
+    actions.push({
+      label: __('Remove participant'),
+      icon: 'lucide-user-x',
+      onClick: confirmRemove,
+    })
+  }
+  return actions
+})
+
+const toolbarButtonClass =
+  '!rounded-full !text-white hover:!bg-white/20 active:!bg-white/30 data-[state=open]:!bg-white/20'
+
+const COMPACT_TILE_WIDTH = 240
+const { width: tileWidth } = useElementSize(tile)
+const actionCount = computed(() => foldableActions.value.length + tileActions.value.length)
+const isToolbarFolded = computed(
+  () => tileWidth.value > 0 && tileWidth.value < COMPACT_TILE_WIDTH && actionCount.value > 1,
+)
+const menuActions = computed(() =>
+  isToolbarFolded.value ? [...foldableActions.value, ...tileActions.value] : tileActions.value,
+)
+const showActionToolbar = computed(() => actionCount.value > 0)
+
+watch(
+  () => menuActions.value.length,
+  (length) => {
+    if (length === 0) isTileMenuOpen.value = false
+  },
+)
 </script>
 
 <style scoped>

@@ -1,7 +1,8 @@
-import { cellId, parseCellId } from '../utils/cells.js'
+import { parseCellId } from '../utils/cells.js'
 import { deepClone } from '../utils/deep-clone.js'
 import { displayNumber } from '../utils/format-number.js'
 import { newItemNumber } from './item-id.js'
+import { movedRect, type CellMove } from './move-refs.js'
 import { remapRect } from './ref-remap.js'
 import type { IndexMap, Rect } from './types.js'
 
@@ -75,7 +76,14 @@ interface RangeStats {
 
 type Bucket = 'low' | 'mid' | 'high'
 
-export function createCondFormatEngine() {
+export interface CondFormatOptions {
+  readStats?(sheet: string, range: Rect): Promise<RangeStats> | null
+  onStats?(): void
+}
+
+const NO_STATS: RangeStats = { min: 0, max: 0, count: 0 }
+
+export function createCondFormatEngine({ readStats, onStats }: CondFormatOptions = {}) {
   const store: CfSnapshot = {}
 
   function ensure(sheet: string): CfRule[] {
@@ -99,7 +107,11 @@ export function createCondFormatEngine() {
     if (!rules) return
     const idx = rules.findIndex((r) => r.id === id)
     const current = rules[idx]
-    if (current) rules[idx] = { ...current, ...patch }
+    if (!current) return
+    rules[idx] = { ...current, ...patch }
+    const { r0, c0, r1, c1 } = current.range
+    const next = rules[idx].range
+    if (next.r0 !== r0 || next.c0 !== c0 || next.r1 !== r1 || next.c1 !== c1) _invalidateStats()
   }
 
   function removeRule(id: number, sheet = 'Sheet1') {
@@ -138,37 +150,45 @@ export function createCondFormatEngine() {
     return false
   }
 
-  const _statsCache = new Map<string, RangeStats>()
+  const _stats = new Map<string, { stats: RangeStats; generation: number }>()
+  const _reads = new Map<string, Promise<void>>()
+  let _generation = 0
 
   function _invalidateStats() {
-    _statsCache.clear()
+    _generation++
   }
 
-  function _rangeStats(
-    rule: CfRule,
-    sheet: string,
-    getCellValue: CellValueGetter | null | undefined,
-  ): RangeStats {
-    const key = `${sheet}|${rule.id}`
-    const cached = _statsCache.get(key)
-    if (cached) return cached
-    const { r0, c0, r1, c1 } = rule.range
-    let min = Infinity,
-      max = -Infinity,
-      count = 0
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) {
-        const v = getCellValue?.(cellId(r, c))
-        const n = displayNumber(v)
-        if (isNaN(n)) continue
-        if (n < min) min = n
-        if (n > max) max = n
-        count++
-      }
-    }
-    const out = count ? { min, max, count } : { min: 0, max: 0, count: 0 }
-    _statsCache.set(key, out)
-    return out
+  const _statsKey = (rule: CfRule, sheet: string) => `${sheet}|${rule.id}`
+
+  async function _readStats(rule: CfRule, sheet: string) {
+    const key = _statsKey(rule, sheet)
+    const generation = _generation
+    if (_reads.has(key) || _stats.get(key)?.generation === generation) return
+    const read = readStats?.(sheet, rule.range)
+    if (!read) return
+    const done = read.then(
+      (stats) => {
+        _reads.delete(key)
+        _stats.set(key, { stats, generation })
+        onStats?.()
+      },
+      () => {
+        _reads.delete(key)
+      },
+    )
+    _reads.set(key, done)
+    await done
+  }
+
+  function _rangeStats(rule: CfRule, sheet: string): RangeStats {
+    void _readStats(rule, sheet)
+    return _stats.get(_statsKey(rule, sheet))?.stats ?? NO_STATS
+  }
+
+  async function loadStats(sheet: string) {
+    const ranged = getRules(sheet).filter((rule) => rule.kind)
+    await Promise.all(ranged.map((rule) => _reads.get(_statsKey(rule, sheet))))
+    await Promise.all(ranged.map((rule) => _readStats(rule, sheet)))
   }
 
   function _formatForColorScale(
@@ -256,11 +276,11 @@ export function createCondFormatEngine() {
 
       let contribution: CfOverride | null | undefined = null
       if (rule.kind === 'color-scale') {
-        contribution = _formatForColorScale(rule, rawVal, _rangeStats(rule, sheet, getCellValue))
+        contribution = _formatForColorScale(rule, rawVal, _rangeStats(rule, sheet))
       } else if (rule.kind === 'data-bar') {
-        contribution = _formatForDataBar(rule, rawVal, _rangeStats(rule, sheet, getCellValue))
+        contribution = _formatForDataBar(rule, rawVal, _rangeStats(rule, sheet))
       } else if (rule.kind === 'icon-set') {
-        contribution = _formatForIconSet(rule, rawVal, _rangeStats(rule, sheet, getCellValue))
+        contribution = _formatForIconSet(rule, rawVal, _rangeStats(rule, sheet))
       } else {
         const condition = rule.condition
         if (!condition) throw new Error('Conditional format rule has no condition')
@@ -287,6 +307,36 @@ export function createCondFormatEngine() {
       delete clone.id
       addRule(clone, sheet)
     }
+  }
+
+  function moveRules(move: CellMove, destRect: Rect) {
+    const { sheet: from, rect } = move.from
+    const rules = store[from]
+    if (!rules) return
+    const placed = rules.map((rule) => ({ rule, range: movedRect(rule.range, move) }))
+    const parts = placed.flatMap(({ rule, range }) =>
+      !range &&
+      rule.range.r0 <= rect.r1 &&
+      rule.range.r1 >= rect.r0 &&
+      rule.range.c0 <= rect.c1 &&
+      rule.range.c1 >= rect.c0
+        ? [rule]
+        : [],
+    )
+    if (move.to === from)
+      store[from] = placed.map(({ rule, range }) => (range ? { ...rule, range } : rule))
+    else {
+      store[from] = placed.flatMap(({ rule, range }) => (range ? [] : [rule]))
+      for (const { rule, range } of placed)
+        if (range) ensure(move.to).push({ ...deepClone(rule), range, id: newItemNumber() })
+    }
+    for (const rule of parts) {
+      const clone: Omit<CfRule, 'id'> & { id?: number } = deepClone(rule)
+      clone.range = { ...destRect }
+      delete clone.id
+      addRule(clone, move.to)
+    }
+    _invalidateStats()
   }
 
   function extendRulesToRange(srcRect: Rect, newTotal: Rect, sheet = 'Sheet1') {
@@ -404,7 +454,9 @@ export function createCondFormatEngine() {
     updateRule,
     removeRule,
     getFormatOverride,
+    loadStats,
     addRulesForRange,
+    moveRules,
     extendRulesToRange,
     insertRow,
     deleteRow,

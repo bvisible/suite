@@ -1,9 +1,12 @@
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { toast } from 'frappe-ui'
 import type { InjectionKey } from 'vue'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { translate as __ } from '@/platform/translation'
 
 import { PollPayloadFE } from '../types'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import audioNotificationManager from '../utils/audioNotifications'
 import { E2EEMeeting } from '../utils/media/E2EEMeeting'
 import type { SFUClient } from '../utils/SFUClient'
@@ -12,20 +15,23 @@ import type { CurrentUser } from './useCurrentUser'
 import { usePollStore } from './usePollStore'
 
 interface PollAPI {
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   setupPollEvents: (notify: (notification: PollNotification) => void) => void
   createPoll: (question: string, options: { text: string }[]) => Promise<void>
   submitVote: (pollId: string, optionId: string) => Promise<void>
 }
 
-export const pollKey: InjectionKey<PollAPI> = Symbol('poll')
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+export const pollKey: InjectionKey<Pick<PollAPI, 'createPoll' | 'submitVote'>> = Symbol('poll')
 
-interface PollNotification {
+export interface PollNotification {
   message: string
   fromUser: string
   fromName: string
   type: 'poll'
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const E2EE_POLL_PREFIX = 'e2ee:'
 
 interface PollResponse {
@@ -48,7 +54,7 @@ function isPollOption(value: unknown): value is PollPayloadFE['options'][number]
   )
 }
 
-function isPollPayload(value: unknown): value is PollPayloadFE {
+export function isPollPayload(value: unknown): value is PollPayloadFE {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -73,6 +79,7 @@ function isPollPayload(value: unknown): value is PollPayloadFE {
     typeof value.createdAt === 'string'
   )
 }
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
 function isPollResponse(value: unknown): value is PollResponse {
   return (

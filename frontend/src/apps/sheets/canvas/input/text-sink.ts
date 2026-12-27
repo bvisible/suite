@@ -1,7 +1,13 @@
+import { cellFontPx, cellFontWeight } from '../chip-geometry.js'
+import { FONT_FAMILY, trackingPx } from '../constants.js'
+import type { CellFormat } from '../types.js'
+
 export interface TextSinkOptions {
   parent: HTMLElement
   canvas: HTMLElement
   activeRect(): { x: number; y: number; w: number; h: number }
+  activeFormat?(): CellFormat
+  getZoom?(): number
   canEdit(): boolean
   onText(text: string): void
 }
@@ -26,7 +32,7 @@ const HIDDEN = [
   'white-space:pre',
   'pointer-events:none',
   'outline:none',
-  'z-index:-1',
+  'z-index:var(--sn-z-behind)',
 ].join(';')
 
 function isImeKey(e: KeyboardEvent): boolean {
@@ -59,6 +65,7 @@ export function createTextSink(o: TextSinkOptions): TextSink {
       shiftKey: e.shiftKey,
       altKey: e.altKey,
       metaKey: e.metaKey,
+      modifierAltGraph: e.getModifierState('AltGraph'),
       bubbles: true,
       cancelable: true,
     })
@@ -90,11 +97,16 @@ export function createTextSink(o: TextSinkOptions): TextSink {
     el.style.top = r.y + 'px'
     el.style.width = r.w + 'px'
     el.style.height = r.h + 'px'
-    el.style.padding = '0 4px'
-    el.style.font = '13px InterVar,Inter,ui-sans-serif,system-ui,sans-serif'
+    const fmt = o.activeFormat?.() ?? {}
+    const zoom = o.getZoom?.() ?? 1
+    const size = cellFontPx(fmt)
+    const style = fmt.italic ? 'italic' : 'normal'
+    el.style.padding = `0 ${4 * zoom}px`
+    el.style.font = `${style} ${cellFontWeight(fmt)} ${size * zoom}px ${fmt.fontFamily || FONT_FAMILY}`
+    el.style.letterSpacing = trackingPx(size) * zoom + 'px'
     el.style.background = 'var(--surface-base, #FFFFFF)'
     el.style.opacity = '1'
-    el.style.zIndex = '10'
+    el.style.zIndex = 'var(--sn-z-grid-editor)'
   }
 
   function onCompositionEnd(e: CompositionEvent): void {

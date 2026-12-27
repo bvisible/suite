@@ -43,6 +43,25 @@ export function zoomAt(viewport: Viewport, screenPoint: Point, requestedScale: n
   }
 }
 
+export function fitViewport(
+  box: { x: number; y: number; width: number; height: number },
+  size: Point,
+  margin = 0.05,
+): Viewport {
+  const room = {
+    x: Math.max(size.x * (1 - margin * 2), 1),
+    y: Math.max(size.y * (1 - margin * 2), 1),
+  }
+  const scale = clampScale(
+    Math.min(1, room.x / Math.max(box.width, 1), room.y / Math.max(box.height, 1)),
+  )
+  return {
+    scale,
+    translationX: size.x / 2 - (box.x + box.width / 2) * scale,
+    translationY: size.y / 2 - (box.y + box.height / 2) * scale,
+  }
+}
+
 export function resizeAroundCenter(viewport: Viewport, oldSize: Point, newSize: Point): Viewport {
   if (oldSize.x <= 0 || oldSize.y <= 0) {
     return { ...viewport, translationX: newSize.x / 2, translationY: newSize.y / 2 }

@@ -14,6 +14,7 @@ test) can tell "already right" from "just repaired".
 from __future__ import annotations
 
 import frappe
+from frappe import _
 
 # The role a frontend signup receives. It must NOT carry desk access: Frappe
 # promotes any holder of a desk-access role to System User, which puts a shop
@@ -156,9 +157,25 @@ def ensure_portal_role_has_no_desk_access(role_name: str = PORTAL_ROLE) -> bool:
     return True
 
 
+def refuse_suites_own_sign_in() -> None:
+    """Refuse a sign-in, or a second factor, that only Suite's own sign-in page can finish.
+
+    Upstream serves `/login` itself since v0.1.0 (17.12.2026) and keeps there its passkeys, its authenticator codes
+    and a rule that makes them compulsory. On a Neoffice site `/login` is Frappe's page with the site's own look: it
+    never asks for Suite's second factor. A person who set one up would be refused by `access.on_login` at their next
+    sign-in, with no page to type the code on, and a compulsory rule would shut everybody out at the end of its grace
+    period. So the doors that lead there are closed on the server; the two-factor authentication of a Neoffice site
+    stays the one of System Settings. The sign-in doors go with them: a second way in, that no page of ours opens.
+
+    Remove when Suite's sign-in page becomes the site's (the `/login` rule comes back in `suite/hooks.py`).
+    """
+    frappe.throw(_("This site has its own sign-in page. Sign in there."), frappe.PermissionError)
+
+
 def run() -> dict:
     """Re-assert every fork decision above. Safe to call repeatedly."""
     return {
         "wopi_secret": ensure_wopi_secret(),
         "portal_role_desk_access": ensure_portal_role_has_no_desk_access(),
+        "admin_role_desk_access": ensure_portal_role_has_no_desk_access("Suite Admin"),
     }

@@ -1,10 +1,13 @@
 """Sheets' one declaration to Drive (§10.7).
 
 Drive owns a sheet's title, place, grants, lifecycle, versions, comments, and
-byte charge. Sheets owns the body. A sheet's live body is its collaborative
-document on the content layer (`suite.sheets.content`, wrapped round `SPEC` by
-`with_content`); `sheets_data` is the old body, which the content layer converts
-and these callbacks still write for a sheet it hasn't converted. Everything Drive
+byte charge. Sheets owns the body. Every new sheet, import and copy starts on
+Sheets' own sync (`suite.sheets.sync`), with an empty log on the content layer
+marked moved, so that layer never converts it, and no `sheets_data`. A sheet
+made before the new sync keeps its old body until the convert moves it:
+`sheets_data`, or its collaborative document on the content layer
+(`suite.sheets.content`, wrapped round `SPEC` by `with_content`). The callbacks
+below still read and write that old body for such a sheet. Everything Drive
 needs is the `SPEC` below, registered through the `drive_content_types` hook.
 
 Every callable here takes and returns names, never documents, and reaches Drive
@@ -17,33 +20,24 @@ bytes are never admitted against a root (§7.1). A version is not free:
 `version_bytes` hands Drive one JSON envelope, Drive stores it with `put_blob`
 and admits its size, and `delete_version` releases it again.
 
-## The two satellites
+## Versions
 
-`Sheet Op Log` and `Sheet Collab State` take their rights from the sheet's node:
-Read to see, Edit to change. A sheet's versions are not a satellite: they are
-`Drive Node Version` rows, written through `version_bytes` and put back through
-`restore_version`.
-
-## The old tables
-
-`Sheet Op Log`, `Sheet Seq`, `Sheet Collab State` and `Sheet Cell` are no longer
-written: the content layer keeps a sheet's history now. Their rows stay, since
-Drive's develop migration (`suite.drive.patches.build`) still reads them, and a
-purge still deletes a sheet's rows from all four.
+A sheet has no satellites. Its versions are `Drive Node Version` rows, written
+through `version_bytes` and put back through `restore_version`.
 
 ## Media
 
 A sheet body names no media node today: there is no image cell, no chart image,
 and no attachment. `used_nodes` still answers, and it answers wide. It walks
 every string in the decoded workbook at every depth and reports every whole
-token that could be a node id, because §10.6 trashes what the app does not
+token that could be a node id, because §10.6 removes what the app does not
 report. Over-reporting only keeps media alive; under-reporting loses a picture.
 
 `remap_media` is deliberately **not** declared. `nodes._copy_document_media`
 copies a document's media only for an app that can rewrite its own references,
 and a Sheets body has no reference to rewrite. Declaring a no-op would let a
 copy carry media nodes that nothing names, charge the destination root for them,
-and have §10.6 trash them seven days later. When Sheets grows an image cell,
+and have §10.6 remove them seven days later. When Sheets grows an image cell,
 that ticket declares `remap_media` and narrows `used_nodes` with it.
 
 ## Transactions
@@ -59,6 +53,7 @@ that last part.
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+import calendar
 import csv
 import dataclasses
 import datetime
@@ -68,26 +63,34 @@ import json
 import math
 import re
 import zipfile
+from typing import IO, NamedTuple
 
 import frappe
 from frappe import _
 
 from suite import drive
-from suite.content import with_content
+from suite.content import logged, with_content
+from suite.sheets import xlsx_style
+from suite.sheets.content import APP
 from suite.sheets.doctype.sheet.storage import (
     MAX_SHEETS_DATA_BYTES,
     decode_sheets_data,
     encode_sheets_data,
 )
+from suite.sheets.sync import contents, converts, copies, imports, reads, rows, starts
+from suite.sheets.time_zone import date_order, user_time_zone
 
 DOCTYPE = "Sheet"
+
+
+class ArrayAnchor(NamedTuple):
+    row: int
+    column: int
+    waits: bool
+
+
 MIME = "frappe/sheet"
 NODE_FIELD = "node"
-
-OP_LOG_DOCTYPE = "Sheet Op Log"
-COLLAB_STATE_DOCTYPE = "Sheet Collab State"
-SEQ_DOCTYPE = "Sheet Seq"
-CELL_DOCTYPE = "Sheet Cell"
 
 EMPTY_WORKBOOK = "{}"
 
@@ -98,6 +101,14 @@ PACK_VERSION = 2
 DEFAULT_SUB_SHEET = "Sheet1"
 
 MEDIA_ID = re.compile(r"[A-Za-z0-9_-]{1,140}")
+NUMERIC_DATE = re.compile(r"([0-9]{1,2})([-/.])([0-9]{1,2})\2([0-9]{4}|[0-9]{2})")
+NAMED_DATE = re.compile(r"([0-9]{1,2})([ -])([a-z]+)\2([0-9]{4}|[0-9]{2})", re.I)
+ISO_DATE = re.compile(r"([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})")
+SLASHED_NAME = re.compile(r"(?:([0-9]{1,2})/([a-z]+)|([a-z]+)/([0-9]{1,2}))/([0-9]{4}|[0-9]{2})", re.I)
+READ_AS_VALUE = re.compile(
+    r"^[-=+']|^#[A-Z0/_]+[!?]?\Z|^\s*(?:true|false)\s*\Z|^[0-9\s.,+\-$€₹£%e]*[0-9][0-9\s.,+\-$€₹£%e]*\Z", re.I
+)
+MONTHS = "january february march april may june july august september october november december".split()
 
 MAX_IMPORT_BYTES = 40 * 1024 * 1024
 MAX_IMPORT_CELLS = 2_000_000
@@ -109,12 +120,13 @@ MAX_IMPORT_UNZIPPED = 400 * 1024 * 1024
 MAX_IMPORT_SLOTS = 4_000_000
 MAX_IMPORT_MERGED = 500_000
 MAX_IMPORT_MERGE_RANGES = 50_000
-MAX_IMPORT_ROWS = 1_048_576
-MAX_IMPORT_COLUMNS = 16_384
+MAX_IMPORT_ROWS = xlsx_style.MAX_ROW
+MAX_IMPORT_COLUMNS = xlsx_style.MAX_COLUMN
 MAX_IMPORT_SIZED_ROWS = 1_048_576
 
-DEFAULT_ROW_PX = 28
-DEFAULT_COL_PX = 120
+DEFAULT_ROW_PX = 26
+DEFAULT_TOTAL_ROWS = 1000
+DEFAULT_COL_PX = 100
 MIN_ROW_PX = 16
 MIN_COL_PX = 30
 XLSX_DEFAULT_COL_CHARS = 9.0
@@ -169,13 +181,25 @@ def import_from_file(file_node: str, node: str) -> str:
     (`frontend/src/apps/sheets/components/SheetEditor/useExportImport.js`): every
     worksheet becomes a sub-sheet, each cell carries its value or formula and its
     number format, and the worksheet's merges, row heights, and column widths
-    come across. What the browser gets
-    from SheetJS and this does not is a workbook-level style sheet, so borders,
-    fills, and fonts are dropped. Losing decoration is recoverable; losing a
-    formula or a merge is not, and neither is dropped here. A CSV becomes one
-    sub-sheet of its values, as the browser's CSV import types them in. The body
-    names the file it came from, for the editor's notice after the first open.
+    come across. Cell, row, and column styles come across as the browser maps
+    them (`suite/sheets/xlsx_style.py`): borders, pattern fills, fonts (bold,
+    italic, underline, strike, colour, size, family), horizontal and vertical
+    alignment, and wrap. So do hidden gridlines and tab colours. Conditional
+    formats and charts are not read. Styles are decoration: a sheet whose
+    styles would pass what is left of `MAX_IMPORT_CELLS` styled cells or of the
+    size limit keeps only its number formats, and the sheets before it keep
+    theirs. If the styles fit but the whole workbook then passes the size
+    limit, every sheet keeps only its number formats. Hidden gridlines and tab
+    colours are always kept. Losing decoration is recoverable; losing a formula
+    or a merge is not, and neither is dropped here. A CSV becomes one sub-sheet
+    of its values, as the browser's CSV import types them in. The body names
+    the file it came from, for the editor's notice after the first open.
     """
+    return _insert_sheet(node, imported_workbook(file_node))
+
+
+def imported_workbook(file_node: str) -> str:
+    """Read one xlsx or CSV file node as the `sheets_data` JSON `import_from_file` describes."""
     stream, _mime = drive.read_file(file_node)
     try:
         raw = _read_bounded(stream, MAX_IMPORT_BYTES, _("spreadsheet"))
@@ -183,8 +207,7 @@ def import_from_file(file_node: str, node: str) -> str:
         stream.close()
     is_xlsx = zipfile.is_zipfile(io.BytesIO(raw))
     source_title = drive.node_title(file_node)
-    workbook = _workbook_from_xlsx(raw, source_title) if is_xlsx else _workbook_from_csv(raw, source_title)
-    return _insert_sheet(node, workbook)
+    return _workbook_from_xlsx(raw, source_title) if is_xlsx else _workbook_from_csv(raw, source_title)
 
 
 def version_bytes(docname: str) -> tuple[io.BytesIO, str]:
@@ -220,21 +243,13 @@ def restore_version(docname: str, stream) -> None:
 
 
 def on_purge(docname: str) -> None:
-    """Delete the sheet and every app-owned row behind it.
-
-    §8.8 sends a purged node's app data with it, so the cascade covers all four
-    side tables, including the dead `Sheet Cell`. The versions are Drive's and
-    go with the node.
+    """Delete the sheet. The versions are Drive's and go with the node.
 
     `delete_permanently` is what makes a purge a purge. Without it Frappe keeps
     the whole row as JSON in `Deleted Document`
     (`frappe/model/delete_doc.py:add_to_deleted_document`), so the workbook would
     outlive the §8.8 purge that was meant to remove it.
     """
-    frappe.db.delete(OP_LOG_DOCTYPE, {"sheet": docname})
-    frappe.db.delete(SEQ_DOCTYPE, {"sheet": docname})
-    frappe.db.delete(COLLAB_STATE_DOCTYPE, {"sheet": docname})
-    frappe.db.delete(CELL_DOCTYPE, {"parent_sheet": docname})
     frappe.delete_doc(
         DOCTYPE,
         docname,
@@ -288,16 +303,105 @@ _ROW_SPEC = drive.ContentTypeSpec(
     restore_version=restore_version,
     pushes_preview=False,
     on_purge=on_purge,
-    satellites=(
-        drive.Satellite(doctype=OP_LOG_DOCTYPE, link_field="sheet"),
-        drive.Satellite(doctype=COLLAB_STATE_DOCTYPE, link_field="sheet"),
-    ),
     used_nodes=used_nodes,
     remap_media=_never_called,
     legacy_fields=(),
 )
 
-SPEC = dataclasses.replace(with_content(_ROW_SPEC), export=None, remap_media=None)
+
+def access_changed(node: str) -> None:
+    """Move the sheet's open tabs to new rooms, on both syncs, so one that lost access hears no more changes."""
+    logged.access_changed(APP, node)
+    reads.close_rooms(node)
+
+
+_LOGGED_SPEC = with_content(_ROW_SPEC)
+
+
+def create_started(node: str) -> str:
+    """Insert one empty sheet bound to `node`, on the new sync."""
+    docname = _insert_sheet(node, None)
+    starts.start(node, contents.beginning(copies.empty_copy()))
+    return docname
+
+
+def import_started(file_node: str, node: str) -> str:
+    """Import one file into a sheet bound to `node`, which waits for its cells before it starts on the new sync."""
+    docname = _insert_sheet(node, None)
+    imports.wait(node, imported_workbook(file_node))
+    return docname
+
+
+def duplicate_started(source_docname: str, node: str) -> str:
+    """Copy one sheet under a new node, on the new sync, or waiting for the cells its source waits for; refused for a
+    sheet still on today's sync, which a tab can't open: it says whether the sheet is still being moved or never will be."""
+    source_node = node_of(source_docname) or ""
+    if imports.is_waiting(source_node):
+        docname = _insert_sheet(node, None)
+        imports.wait(node, imports.waited_workbook(source_node) or EMPTY_WORKBOOK)
+        return docname
+
+    source = synced_doc(source_docname)
+    if source is None and converts.is_given_up(source_node):
+        raise drive.DriveConflict(
+            _("This sheet couldn't be moved to the new version. Download it as Excel, then import it again.")
+        )
+    if source is None:
+        raise drive.DriveConflict(
+            _("This sheet is still being moved to the new version. Try again in an hour.")
+        )
+
+    docname = _insert_sheet(node, None)
+    starts.start(node, contents.read(source.id))
+    text = frappe.db.get_value(DOCTYPE, source_docname, "html")
+    frappe.db.set_value(DOCTYPE, docname, "html", text, update_modified=False)
+    return docname
+
+
+def versioned_bytes(docname: str) -> tuple[IO[bytes], str]:
+    """Answer the sheet as it is now, in the form of the sync it is on, for Drive to keep as a version."""
+    doc = synced_doc(docname)
+    if doc is None:
+        return _LOGGED_SPEC.version_bytes(docname)
+
+    return io.BytesIO(contents.to_file(contents.read(doc.id))), VERSION_MIME
+
+
+def synced_doc(docname: str) -> frappe._dict | None:
+    """Load the control row of a sheet on the new sync, or None; refused while it waits for its first cells."""
+    node = node_of(docname) or ""
+    if imports.is_waiting(node):
+        raise drive.DriveConflict(_("This sheet is still being imported. Try again in a moment."))
+
+    return rows.find_doc(node)
+
+
+def purge_sheet(docname: str) -> None:
+    """Delete the sheet and everything both syncs and the import table have of it."""
+    node = node_of(docname) or ""
+    starts.purge(node)
+    imports.forget(node)
+    _LOGGED_SPEC.on_purge(docname)
+
+
+def threads_changed(node: str) -> None:
+    """Tell the sheet's open tabs, on either sync, to read its comment threads again."""
+    logged.threads_changed(APP, node)
+    reads.announce_threads(node)
+
+
+SPEC = dataclasses.replace(
+    _LOGGED_SPEC,
+    export=None,
+    remap_media=None,
+    create_empty=create_started,
+    import_from_file=import_started,
+    duplicate=duplicate_started,
+    version_bytes=versioned_bytes,
+    on_purge=purge_sheet,
+    threads_changed=threads_changed,
+    access_changed=access_changed,
+)
 
 
 def node_of(docname: str) -> str | None:
@@ -352,11 +456,11 @@ def _cell_formats(number_formats: dict[str, str]) -> dict:
     return {"cells": cells, "cols": {}, "rows": {}}
 
 
-def _insert_sheet(node: str, plain: str) -> str:
-    """Insert one sheet bound to `node`."""
+def _insert_sheet(node: str, plain: str | None) -> str:
+    """Insert one sheet bound to `node`, with `plain` as its old body, or none."""
     document = frappe.new_doc(DOCTYPE)
     document.set(NODE_FIELD, node)
-    document.sheets_data = encode_sheets_data(plain)
+    document.sheets_data = None if plain is None else encode_sheets_data(plain)
     document.head_seq = 0
     document.insert(ignore_permissions=True)
     return document.name
@@ -455,7 +559,8 @@ def _workbook_from_xlsx(raw: bytes, source_title: str = "") -> str:
     openpyxl is loaded read-only, so the whole workbook is never materialised in
     memory. Read-only worksheets carry no merge ranges and no row or column
     sizes, so those are read from the package XML directly — the same place
-    openpyxl reads them from.
+    openpyxl reads them from. Styles come from the same pass and from
+    `xl/styles.xml`, through `xlsx_style`.
     """
     from openpyxl import load_workbook
     from openpyxl.utils.exceptions import InvalidFileException
@@ -469,15 +574,22 @@ def _workbook_from_xlsx(raw: bytes, source_title: str = "") -> str:
 
     try:
         names = list(book.sheetnames)[:MAX_IMPORT_SHEETS]
-        merges, views = _worksheet_layout(raw, _worksheet_parts(book, names))
+        merges, views, sheet_styles, open_at, active_at = _worksheet_layout(
+            raw, _worksheet_parts(book, names)
+        )
         packed: dict[str, dict] = {}
         formats: dict[str, dict] = {}
         merged: dict[str, dict] = {}
+        kept: dict[str, list[ArrayAnchor]] = {}
         seen = 0
         slots = 0
+        order = date_order(user_time_zone())
         for name in names:
-            rows, cell_formats, seen, slots = _read_worksheet(book[name], seen, slots)
+            later: list[ArrayAnchor] = []
+            rows, cell_formats, seen, slots = _read_worksheet(book[name], seen, slots, order, later)
             packed[name] = {"rows": rows}
+            if later:
+                kept[name] = later
             if cell_formats:
                 formats[name] = {"cells": cell_formats, "cols": {}, "rows": {}}
             slice_ = _merge_slice(merges.get(name) or ())
@@ -486,7 +598,77 @@ def _workbook_from_xlsx(raw: bytes, source_title: str = "") -> str:
     finally:
         book.close()
 
-    return _workbook_json(packed, formats, merged, source_title, views)
+    array_values, array_fallbacks = _saved_values(raw, kept, packed, order) if kept else ({}, {})
+    with zipfile.ZipFile(io.BytesIO(raw)) as package:
+        book_styles = xlsx_style.read_book_styles(package)
+    styled, settings = _styled_formats(names, formats, merges, sheet_styles, book_styles)
+    if array_values:
+        settings["arrayValues"] = array_values
+    if array_fallbacks:
+        settings["arrayFallbacks"] = array_fallbacks
+    return _workbook_json(
+        packed,
+        styled,
+        merged,
+        source_title,
+        views,
+        settings={
+            **settings,
+            **({"openAt": open_at} if open_at else {}),
+            **({"activeAt": active_at} if active_at else {}),
+        },
+        plain_formats=formats,
+    )
+
+
+def _styled_formats(
+    names: list[str],
+    formats: dict[str, dict],
+    merges: dict[str, tuple],
+    sheet_styles: dict[str, xlsx_style.SheetStyles],
+    book_styles: xlsx_style.BookStyles,
+) -> tuple[dict[str, dict], dict[str, dict]]:
+    """Each sheet's formats with its cell, row and column styles, and its gridlines and tab colour.
+
+    A value cell's number format from `_read_worksheet` wins over its style's.
+    Styled cells are bounded by `MAX_IMPORT_CELLS` across the workbook, and
+    their JSON by `MAX_SHEETS_DATA_BYTES`: a sheet past either bound keeps only
+    its number formats, as every sheet did before, and its styles are never
+    built. The values' JSON is not counted here, so `_workbook_json` can still
+    drop styles that fit on their own.
+    """
+    styled: dict[str, dict] = {}
+    hidden: dict[str, bool] = {}
+    tab_colors: dict[str, str] = {}
+    budget = MAX_IMPORT_CELLS
+    space = MAX_SHEETS_DATA_BYTES
+    for name in names:
+        sheet = sheet_styles.get(name)
+        sheet_formats = None
+        if sheet is not None:
+            if sheet.gridlines_hidden:
+                hidden[name] = True
+            color = sheet.tab_hex(book_styles)
+            if color:
+                tab_colors[name] = color
+            sheet_formats, used, size = sheet.formats(merges.get(name) or (), book_styles, budget, space)
+            budget -= used
+            space -= size
+        if sheet_formats is None:
+            if name in formats:
+                styled[name] = formats[name]
+            continue
+        cells = sheet_formats["cells"]
+        for cell, fmt in formats.get(name, {}).get("cells", {}).items():
+            cells[cell] = {**cells.get(cell, {}), **fmt}
+        if cells or sheet_formats["cols"] or sheet_formats["rows"]:
+            styled[name] = sheet_formats
+    settings: dict[str, dict] = {}
+    if hidden:
+        settings["hiddenGridlines"] = hidden
+    if tab_colors:
+        settings["tabColors"] = tab_colors
+    return styled, settings
 
 
 def _workbook_from_csv(raw: bytes, source_title: str = "") -> str:
@@ -553,8 +735,16 @@ def _workbook_json(
     merged: dict[str, dict],
     source_title: str = "",
     views: dict[str, dict] | None = None,
+    settings: dict[str, dict] | None = None,
+    plain_formats: dict[str, dict] | None = None,
 ) -> str:
-    """The `sheets_data` JSON for imported sub-sheets, refused over the workbook limit."""
+    """The `sheets_data` JSON for imported sub-sheets, refused over the workbook limit.
+
+    `settings` adds `hiddenGridlines`, `tabColors`, `openAt` and `activeAt`, each
+    `{sheet name: value}`.
+    When the styled `formats` put the workbook over the limit and
+    `plain_formats` is given, the workbook is written with those instead.
+    """
     workbook = {
         "sheet": {
             "v": PACK_VERSION,
@@ -565,9 +755,14 @@ def _workbook_json(
         "merge": merged or None,
         "view": views or {},
         "imported_from": source_title,
+        "time_zone": user_time_zone(),
+        **(settings or {}),
     }
     plain = json.dumps(workbook)
-    if len(plain.encode("utf-8")) > MAX_SHEETS_DATA_BYTES:
+    too_big = len(plain.encode("utf-8")) > MAX_SHEETS_DATA_BYTES
+    if too_big and plain_formats is not None:
+        return _workbook_json(packed, plain_formats, merged, source_title, views, settings=settings)
+    if too_big:
         frappe.throw(
             _("That spreadsheet is over the {0} MB workbook limit").format(
                 MAX_SHEETS_DATA_BYTES // (1024 * 1024)
@@ -577,8 +772,18 @@ def _workbook_json(
     return plain
 
 
-def _read_worksheet(worksheet, seen: int, slots: int) -> tuple[dict, dict, int, int]:
+def _read_worksheet(
+    worksheet, seen: int, slots: int, order: str = "mdy", kept: list[ArrayAnchor] | None = None
+) -> tuple[dict, dict, int, int]:
     """Pack one worksheet into row arrays plus its per-cell number formats.
+
+    An array formula that fills one cell keeps its formula, which the engine
+    works out. One that fills a range, and a data table, can't be worked out
+    the same way: its anchor is added to `kept` with `waits` set, 0-based,
+    for `_saved_values` to replace with the value Excel saved. Until then an
+    array formula holds its formula and a data table holds nothing. A one-cell
+    array formula is added with `waits` unset: its saved value goes to the
+    import as a fallback, for a result that would spill.
 
     `seen` counts cells that carry a value; `slots` counts what the packing
     actually allocates. They are not the same number, and only the second one
@@ -600,11 +805,19 @@ def _read_worksheet(worksheet, seen: int, slots: int) -> tuple[dict, dict, int, 
                     ),
                     frappe.ValidationError,
                 )
-            value = _cell_value(cell.value)
-            if value == "":
-                continue
             row_index = int(cell.row) - 1
             column_index = int(cell.column) - 1
+            value = cell.value
+            waits = False
+            if cell.data_type == "f" and not isinstance(value, str):
+                value, waits = _formula_input(value, cell.coordinate)
+                if kept is not None and (waits or value):
+                    kept.append(ArrayAnchor(row_index, column_index, waits))
+            value = _cell_value(value)
+            if value == "" and not waits:
+                continue
+            if cell.data_type == "s":
+                value = _text_input(value, order)
             packed = rows.setdefault(str(row_index), [])
             slots += max(0, column_index + 1 - len(packed))
             if slots > MAX_IMPORT_SLOTS:
@@ -616,11 +829,135 @@ def _read_worksheet(worksheet, seen: int, slots: int) -> tuple[dict, dict, int, 
                 )
             while len(packed) <= column_index:
                 packed.append(None)
-            packed[column_index] = value
-            number_format = _number_format(getattr(cell, "number_format", None))
+            packed[column_index] = value or None
+            number_format = xlsx_style.number_format(getattr(cell, "number_format", None))
             if number_format:
-                formats[f"{_column_label(column_index)}{row_index + 1}"] = {"numberFormat": number_format}
+                formats[f"{xlsx_style.column_label(column_index)}{row_index + 1}"] = {
+                    "numberFormat": number_format
+                }
     return rows, formats, seen, slots
+
+
+def _formula_input(formula, coordinate: str) -> tuple[str, bool]:
+    """The input for an openpyxl array or data table formula, and whether it waits for the value Excel saved."""
+    from openpyxl.worksheet.formula import ArrayFormula
+
+    text = (formula.text or "") if isinstance(formula, ArrayFormula) else ""
+    if text and (formula.ref or coordinate).replace("$", "") in (coordinate, f"{coordinate}:{coordinate}"):
+        return text, False
+    return text, True
+
+
+def _saved_values(
+    raw: bytes, kept: dict[str, list[ArrayAnchor]], packed: dict[str, dict], order: str
+) -> tuple[dict[str, list[str]], dict[str, dict[str, str]]]:
+    """Put the value Excel saved into each `kept` cell of `packed` that waits for it.
+
+    Answers the cells it put a value in, by sheet, and the saved values of the
+    other `kept` cells, by sheet and cell label.
+
+    openpyxl reads a formula or its saved value, never both, so the saved values
+    are read in a second pass over the sheets that need them, up to the last
+    row that does. A cell with no saved value keeps what `_read_worksheet` gave it.
+    """
+    from openpyxl import load_workbook
+
+    changed: dict[str, list[str]] = {}
+    fallbacks: dict[str, dict[str, str]] = {}
+    book = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    try:
+        for name, cells in kept.items():
+            wanted = {(a.row, a.column): a.waits for a in cells}
+            rows = packed[name]["rows"]
+            last = max(a.row for a in cells) + 1
+            for line in book[name].iter_rows(min_row=1, max_row=last):
+                for cell in line:
+                    if cell.value is None:
+                        continue
+                    at = (int(cell.row) - 1, int(cell.column) - 1)
+                    if at not in wanted:
+                        continue
+                    value = _cell_value(cell.value)
+                    if value == "":
+                        continue
+                    if cell.data_type == "s":
+                        value = _text_input(value, order)
+                    label = f"{xlsx_style.column_label(at[1])}{at[0] + 1}"
+                    if wanted[at]:
+                        rows[str(at[0])][at[1]] = value
+                        changed.setdefault(name, []).append(label)
+                    else:
+                        fallbacks.setdefault(name, {})[label] = value
+    finally:
+        book.close()
+    return changed, fallbacks
+
+
+def _text_input(text: str, order: str) -> str:
+    """The input that reads back as this text cell's text in a sheet with this date order.
+
+    The same rule as File > Import (`importedText` in
+    `frontend/src/apps/sheets/core/date-order.ts`): text that reads as a date in
+    this order, or as a number, logical, error, formula or a leading `'`, gets
+    the `'` that typed text carries. Other text stays as it is.
+    """
+    iso = ISO_DATE.fullmatch(text)
+    as_date = (
+        (_swapped_date(text, month_first=True) if order == "mdy" else _day_first_date(text))
+        or _slashed_name_date(text)
+        or (iso and _is_day(iso.group(3), iso.group(2), iso.group(1)))
+    )
+    return f"'{text}" if as_date or READ_AS_VALUE.search(text) else text
+
+
+def _is_day(day: str, month: str, year: str) -> bool:
+    """`isDay` in `core/date-order.ts`: whether day, month and year name a real date."""
+    full_year = int(f"20{year}" if len(year) == 2 else year) or 2000
+    month_number, day_number = int(month), int(day)
+    return 1 <= month_number <= 12 and 1 <= day_number <= calendar.monthrange(full_year, month_number)[1]
+
+
+def _swapped_date(text: str, month_first: bool) -> bool:
+    """`swapMonthFirst` / `swapDayFirst`: whether a numeric date is real read month-first or day-first."""
+    match = NUMERIC_DATE.fullmatch(text)
+    if not match:
+        return False
+    first, _, second, year = match.groups()
+    return _is_day(second, first, year) if month_first else _is_day(first, second, year)
+
+
+def _day_first_date(text: str) -> bool:
+    """`monthFirst`: whether a numeric or named date is real read day-first."""
+    if NUMERIC_DATE.fullmatch(text):
+        return _swapped_date(text, month_first=False)
+    match = NAMED_DATE.fullmatch(text)
+    at = _month_at(match.group(3)) if match else -1
+    return at >= 0 and _is_day(match.group(1), str(at + 1), match.group(4))
+
+
+def _slashed_name_date(text: str) -> bool:
+    """`slashedName`: whether `25/Dec/2026` or `Dec/25/2026` is a real date."""
+    match = SLASHED_NAME.fullmatch(text)
+    if not match:
+        return False
+    day_before, name_after, name_before, day_after, year = match.groups()
+    at = _month_at(name_after or name_before)
+    return at >= 0 and _is_day(day_before or day_after, str(at + 1), year)
+
+
+def _month_at(name: str) -> int:
+    """`monthAt`: the index of an English month name, its first three letters or `sept`, else -1."""
+    typed = name.lower()
+    if len(name) < 3:
+        return -1
+    return next(
+        (
+            at
+            for at, month in enumerate(MONTHS)
+            if typed in (month, month[:3]) or (typed == "sept" and month[0] == "s")
+        ),
+        -1,
+    )
 
 
 def _cell_value(value) -> str:
@@ -643,70 +980,6 @@ def _cell_value(value) -> str:
     if isinstance(value, float):
         return str(int(value)) if value.is_integer() else repr(value)
     return str(value)
-
-
-_DATE_FORMATS = {
-    "dd/mm/yyyy": "dmy",
-    "mm/dd/yyyy": "mdy",
-    "yyyy-mm-dd": "ymd",
-    "d mmm yyyy": "long",
-    "ddd, d mmm yyyy": "full",
-}
-_TIME_FORMATS = {
-    "hh:mm": "hm",
-    "hh:mm:ss": "hms",
-    "h:mm AM/PM": "hm12",
-    "h:mm:ss AM/PM": "hms12",
-}
-_PLAIN_NUMBER = re.compile(r"^#,##0(\.0+)?$")
-_DECIMALS = re.compile(r"\.(0+)")
-
-
-def _number_format(code: str | None) -> str:
-    """Map one Excel number-format code onto the engine's format string."""
-    if not code:
-        return ""
-    trimmed = code.strip()
-    if not trimmed or trimmed == "General":
-        return ""
-    if trimmed == "@":
-        return "text"
-    if trimmed in _DATE_FORMATS:
-        return f"date:{_DATE_FORMATS[trimmed]}"
-    if trimmed in _TIME_FORMATS:
-        return f"time:{_TIME_FORMATS[trimmed]}"
-    space = trimmed.find(" ")
-    if space > 0 and trimmed[:space] in _DATE_FORMATS and trimmed[space + 1 :] in _TIME_FORMATS:
-        return f"datetime:{_DATE_FORMATS[trimmed[:space]]}_{_TIME_FORMATS[trimmed[space + 1 :]]}"
-    if _has_active_percent(trimmed):
-        decimals = _decimal_count(trimmed)
-        return "percentage" if decimals == 2 else f"percentage:{decimals}"
-    if _PLAIN_NUMBER.fullmatch(trimmed):
-        decimals = _decimal_count(trimmed)
-        return "number" if decimals == 0 else f"number:{decimals}"
-    return f"custom:{code}"
-
-
-def _has_active_percent(code: str) -> bool:
-    """True only for a `%` that scales: not quoted and not backslash-escaped."""
-    in_quote = False
-    index = 0
-    while index < len(code):
-        character = code[index]
-        if character == "\\":
-            index += 2
-            continue
-        if character == '"':
-            in_quote = not in_quote
-        elif character == "%" and not in_quote:
-            return True
-        index += 1
-    return False
-
-
-def _decimal_count(code: str) -> int:
-    found = _DECIMALS.search(code)
-    return len(found.group(1)) if found else 0
 
 
 def _merge_slice(ranges) -> dict:
@@ -732,7 +1005,7 @@ def _merge_slice(ranges) -> dict:
             )
         if row_start == row_end and column_start == column_end:
             continue
-        master = f"{_column_label(column_start)}{row_start + 1}"
+        master = f"{xlsx_style.column_label(column_start)}{row_start + 1}"
         master_map[master] = {
             "rowSpan": row_end - row_start + 1,
             "colSpan": column_end - column_start + 1,
@@ -743,13 +1016,14 @@ def _merge_slice(ranges) -> dict:
             for column in range(column_start, column_end + 1):
                 if row == row_start and column == column_start:
                     continue
-                slave_map[f"{_column_label(column)}{row + 1}"] = master
+                slave_map[f"{xlsx_style.column_label(column)}{row + 1}"] = master
     if not master_map:
         return {}
     return {"masterMap": master_map, "slaveMap": slave_map}
 
 
 _MERGE_REF = re.compile(r"^([A-Z]{1,3})([0-9]{1,7}):([A-Z]{1,3})([0-9]{1,7})$")
+_TOP_LEFT = re.compile(r"\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})")
 
 
 def _worksheet_parts(book, names: list[str]) -> dict[str, str]:
@@ -772,7 +1046,11 @@ def _worksheet_parts(book, names: list[str]) -> dict[str, str]:
     return parts
 
 
-def _worksheet_layout(raw: bytes, parts: dict[str, str]) -> tuple[dict[str, tuple], dict[str, dict]]:
+def _worksheet_layout(
+    raw: bytes, parts: dict[str, str]
+) -> tuple[
+    dict[str, tuple], dict[str, dict], dict[str, xlsx_style.SheetStyles], dict[str, str], dict[str, str]
+]:
     """Read every worksheet's merge ranges and layout out of the xlsx package.
 
     openpyxl's read-only worksheet carries none of it, and loading the workbook
@@ -792,6 +1070,14 @@ def _worksheet_layout(raw: bytes, parts: dict[str, str]) -> tuple[dict[str, tupl
     `MAX_IMPORT_SIZED_ROWS` rows keeps the first ones and imports the rest at
     the default height instead of being refused.
 
+    The same pass collects each part's cell, row, and column style ids, its
+    `<sheetView showGridLines>` and its `<tabColor>` into an
+    `xlsx_style.SheetStyles`, and the cell its first `<sheetView topLeftCell>`
+    was saved scrolled to, for a sheet without a frozen pane, with the
+    `<selection activeCell>` of that view. Those cells go beside the views, not
+    in them: the browser shows them on the first open and never saves them
+    (`savedTopLeft` and `savedActiveCell` in `xlsx-style.ts` read them the same way).
+
     The schema puts `<sheetViews>` and `<sheetFormatPr>` before `<cols>` and
     `<sheetData>`, so the default sizes are known before the first row or
     column is measured against them. A `<pane>` after `<sheetData>` belongs to
@@ -801,6 +1087,9 @@ def _worksheet_layout(raw: bytes, parts: dict[str, str]) -> tuple[dict[str, tupl
 
     merges: dict[str, tuple] = {}
     views: dict[str, dict] = {}
+    styles: dict[str, xlsx_style.SheetStyles] = {}
+    open_at: dict[str, str] = {}
+    active_at: dict[str, str] = {}
     sized = 0
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as package:
@@ -811,14 +1100,22 @@ def _worksheet_layout(raw: bytes, parts: dict[str, str]) -> tuple[dict[str, tupl
                 ranges = []
                 heights: dict[int, tuple[int, bool]] = {}
                 hidden_rows: set[int] = set()
+                shown_rows: set[int] = set()
+                last_row = 0
                 columns = []
                 layout = _SheetLayout()
+                sheet = styles[name] = xlsx_style.SheetStyles(MAX_IMPORT_SLOTS)
                 row = 0
                 with package.open(part) as handle:
                     for _event, element in ElementTree.iterparse(handle, ("end",)):
                         tag = element.tag.rpartition("}")[2]
-                        if tag == "row":
+                        if tag == "c":
+                            sheet.add_cell(element.get("r"), element.get("s"))
+                        elif tag in ("v", "t", "f", "r"):
+                            sheet.note_value(tag, element)
+                        elif tag == "row":
                             row = _row_number(element.get("r"), row)
+                            sheet.end_row(row, element.get("s"))
                             layout.in_data = True
                             height = _row_height(element, layout.row_px)
                             if height and row <= MAX_IMPORT_ROWS and sized < MAX_IMPORT_SIZED_ROWS:
@@ -826,14 +1123,28 @@ def _worksheet_layout(raw: bytes, parts: dict[str, str]) -> tuple[dict[str, tupl
                                     sized += 1
                                 heights[row - 1] = height
                             if row <= MAX_IMPORT_ROWS:
-                                if _flag(element.get("hidden")):
+                                last_row = max(last_row, row)
+                                if xlsx_style.flag(element.get("hidden")):
                                     hidden_rows.add(row - 1)
+                                    shown_rows.discard(row - 1)
                                 else:
                                     hidden_rows.discard(row - 1)
+                                    if layout.zero_height:
+                                        shown_rows.add(row - 1)
                         elif tag == "col" and len(columns) < MAX_IMPORT_COLUMNS:
                             column = _column_size(element, layout.col_px)
                             if column:
                                 columns.append(column)
+                            sheet.add_column(element.get("min"), element.get("max"), element.get("style"))
+                        elif tag == "sheetView":
+                            sheet.read_view(element.get("showGridLines"))
+                            if not layout.in_data and layout.top_left is None:
+                                layout.top_left = _saved_top_left(element.get("topLeftCell"))
+                        elif tag == "selection":
+                            if not layout.in_data and layout.top_left is None and layout.active is None:
+                                layout.active = _cell_ref(element.get("activeCell"))
+                        elif tag == "tabColor":
+                            sheet.read_tab_color(element)
                         elif tag == "sheetData":
                             layout.in_data = True
                         elif tag == "pane" and not layout.in_data and layout.freeze is None:
@@ -859,12 +1170,18 @@ def _worksheet_layout(raw: bytes, parts: dict[str, str]) -> tuple[dict[str, tupl
                         element.clear()
                 if ranges:
                     merges[name] = tuple(ranges)
+                if layout.zero_height:
+                    hidden_rows = set(range(max(DEFAULT_TOTAL_ROWS, last_row))) - shown_rows
                 view = _sheet_view(heights, columns, hidden_rows, layout)
                 if view:
                     views[name] = view
+                if layout.top_left and layout.freeze is None:
+                    open_at[name] = layout.top_left
+                    if layout.active:
+                        active_at[name] = layout.active
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError):
-        return {}, {}
-    return merges, views
+        return {}, {}, {}, {}, {}
+    return merges, views, styles, open_at, active_at
 
 
 def _row_number(ref: str | None, previous: int) -> int:
@@ -889,7 +1206,10 @@ class _SheetLayout:
     default_row: int | None = None
     default_col: int | None = None
     freeze: tuple[int, int] | None = None
+    top_left: str | None = None
+    active: str | None = None
     in_data: bool = False
+    zero_height: bool = False
 
     def read_defaults(self, element) -> None:
         """Mirrors `_sheetDefaults` in `useExportImport.js`.
@@ -899,13 +1219,14 @@ class _SheetLayout:
         default was changed. `defaultColWidth` is written only when a default
         is set, so it counts whenever it is present.
         """
-        if _flag(element.get("customHeight")):
-            pixels = _round_half_up((_finite(element.get("defaultRowHeight")) or 0) * 4 / 3)
+        self.zero_height = xlsx_style.flag(element.get("zeroHeight"))
+        if xlsx_style.flag(element.get("customHeight")):
+            pixels = xlsx_style.round_half_up((_finite(element.get("defaultRowHeight")) or 0) * 4 / 3)
             if pixels and pixels != DEFAULT_ROW_PX:
                 self.default_row = self.row_px = max(MIN_ROW_PX, pixels)
         chars = _finite(element.get("defaultColWidth"))
         if chars:
-            pixels = _round_half_up(chars * 7 + 5)
+            pixels = xlsx_style.round_half_up(chars * 7 + 5)
             if pixels and pixels != DEFAULT_COL_PX:
                 self.default_col = self.col_px = max(MIN_COL_PX, pixels)
 
@@ -919,10 +1240,10 @@ def _row_height(element, default: int = DEFAULT_ROW_PX) -> tuple[int, bool] | No
     points = _finite(element.get("ht"))
     if not points:
         return None
-    pixels = _round_half_up(points * 4 / 3)
-    if not pixels or pixels == default or (_flag(element.get("hidden")) and pixels < MIN_ROW_PX):
+    pixels = xlsx_style.round_half_up(points * 4 / 3)
+    if not pixels or pixels == default or (xlsx_style.flag(element.get("hidden")) and pixels < MIN_ROW_PX):
         return None
-    return max(MIN_ROW_PX, pixels), _flag(element.get("customHeight"))
+    return max(MIN_ROW_PX, pixels), xlsx_style.flag(element.get("customHeight"))
 
 
 def _column_size(element, default: int = DEFAULT_COL_PX) -> tuple[int, int, int | None, bool] | None:
@@ -936,13 +1257,13 @@ def _column_size(element, default: int = DEFAULT_COL_PX) -> tuple[int, int, int 
         high = int(element.get("max") or "0")
     except ValueError:
         return None
-    hidden = _flag(element.get("hidden"))
+    hidden = xlsx_style.flag(element.get("hidden"))
     width = element.get("width")
     pixels = None
     if width is not None:
         chars = _finite(width or "0")
         if chars is not None and chars != XLSX_DEFAULT_COL_CHARS:
-            pixels = _round_half_up(chars * 7 + 5)
+            pixels = xlsx_style.round_half_up(chars * 7 + 5)
             if not pixels or pixels == default or (hidden and pixels < MIN_COL_PX):
                 pixels = None
             else:
@@ -994,10 +1315,21 @@ def _sheet_view(
     return view
 
 
+def _cell_ref(ref: str | None) -> str:
+    """A cell reference like `$c$7` as a plain cell id like `C7`, or `""` when unreadable."""
+    found = _TOP_LEFT.fullmatch(ref or "")
+    return f"{found.group(1).upper()}{found.group(2)}" if found else ""
+
+
+def _saved_top_left(ref: str | None) -> str:
+    """A `topLeftCell` as a plain cell id like `A50`, or `""` for A1 or anything unreadable."""
+    cell = _cell_ref(ref)
+    return "" if cell == "A1" else cell
+
+
 def _leading_int(text: str | None) -> int:
     """`parseInt(text, 10) || 0`, as ExcelJS reads a pane's split, never below zero."""
-    found = re.match(r"\s*([+-]?\d+)", text or "")
-    return max(0, int(found.group(1))) if found else 0
+    return max(0, xlsx_style.parse_int(text) or 0)
 
 
 def _finite(text: str | None) -> float | None:
@@ -1008,40 +1340,14 @@ def _finite(text: str | None) -> float | None:
     return value if value is not None and math.isfinite(value) else None
 
 
-def _flag(value: str | None) -> bool:
-    return value in ("1", "true")
-
-
-def _round_half_up(value: float) -> int:
-    """`Math.round`, which rounds halves up where Python's `round` rounds them to even."""
-    return math.floor(value + 0.5)
-
-
 def _parse_merge_ref(ref: str | None) -> tuple | None:
     found = _MERGE_REF.fullmatch((ref or "").strip().upper())
     if not found:
         return None
-    column_start = _column_index(found.group(1))
+    column_start = xlsx_style.column_index(found.group(1))
     row_start = int(found.group(2)) - 1
-    column_end = _column_index(found.group(3))
+    column_end = xlsx_style.column_index(found.group(3))
     row_end = int(found.group(4)) - 1
     if row_start > row_end or column_start > column_end:
         return None
     return (row_start, column_start, row_end, column_end)
-
-
-def _column_label(index: int) -> str:
-    """0 -> A, 25 -> Z, 26 -> AA. Mirrors `colLabel` and `cell_codec._col_label`."""
-    label = ""
-    index += 1
-    while index > 0:
-        index, remainder = divmod(index - 1, 26)
-        label = chr(65 + remainder) + label
-    return label
-
-
-def _column_index(label: str) -> int:
-    index = 0
-    for character in label:
-        index = index * 26 + (ord(character) - 64)
-    return index - 1

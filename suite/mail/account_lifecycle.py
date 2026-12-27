@@ -5,23 +5,32 @@
 from __future__ import annotations
 
 import json
-import secrets
 from uuid import uuid4
 
 import frappe
 from frappe import _
 from frappe.sessions import clear_sessions
-from frappe.utils import add_to_date, now_datetime, validate_email_address
+from frappe.utils import validate_email_address
 from frappe.utils.password import remove_encrypted_password
 from frappe.utils.password import update_password as set_local_password
 
-from suite.mail.directory import get_active_domain_names, provision_account, set_account_enabled
+from suite.mail.directory import (
+    get_active_domain_names,
+    issue_suite_login,
+    provision_account,
+    set_account_enabled,
+)
+from suite.mail.doctype.push_subscription.push_subscription import queue_push_subscription_healing
 from suite.mail.jmap import clear_jmap_session, provisioning
 from suite.mail.mailroom import get_client
 from suite.mail.storage import queue_refresh
 from suite.mail.utils import log_mail_error
 from suite.suite_core.account_state import read, write
-from suite.suite_core.administration import require_admin
+from suite.suite_core.administration import (
+    issue_temporary_password,
+    require_admin,
+    require_credential_authority,
+)
 from suite.suite_core.storage import state
 
 LOCAL_ACCOUNT_DOCTYPES = (
@@ -36,23 +45,22 @@ LOCAL_ACCOUNT_DOCTYPES = (
 )
 
 
-def provision(user: str, address: str, *, password: str, operation: str, **options) -> None:
-    """Provision/restore one identity and keep it locked until explicit activation.
+def provision(user: str, address: str, *, operation: str, **options) -> None:
+    """Provision/restore one identity; its Mail account is on once set up, unless the user is disabled.
 
-    Settings validate the private app credential before the provider lock. This
-    credential is never disclosed to the user; the temporary Suite credential
-    is a different secret and has never been a Mail-client password.
+    Settings validate the private app credential while the account is briefly on. This
+    credential is never disclosed to the user, and no Suite password is a
+    Mail-client password: mail clients sign in with app passwords.
     """
-    account = provision_account(
-        address, secrets.token_urlsafe(48), operation=operation, disk_quota_gb=0, **options
-    )
+    account = provision_account(address, operation=operation, **options)
     if options.get("disable_receiving") and not account.get("disable_receiving"):
         from suite.mail.directory import delete_account_by_email
 
         delete_account_by_email(address)
-        frappe.throw(_("Mailroom cannot create accounts with receiving disabled yet."))
+        frappe.throw(_("Accounts with receiving disabled are not supported yet."))
     client = get_client()
     client.call("mail.accounts.set_account_enabled", email=address, enabled=True)
+    ready = False
     try:
         settings = frappe.get_doc("User Settings", {"user": user})
         settings.username = address
@@ -60,43 +68,43 @@ def provision(user: str, address: str, *, password: str, operation: str, **optio
         frappe.clear_document_cache("User Settings", settings.name)
         with provisioning(user):
             settings.save(ignore_permissions=True)
+        ready = True
     except Exception:
         log_mail_error(f"Account setup failed for {address}", frappe.get_traceback())
         raise
     finally:
-        client.call("mail.accounts.set_account_enabled", email=address, enabled=False)
+        if not (ready and frappe.db.get_value("User", user, "enabled")):
+            client.call("mail.accounts.set_account_enabled", email=address, enabled=False)
+    clear_jmap_session(user)
+
+
+def renew_suite_login(user: str) -> None:
+    """Issues Suite a new app password for the user's Mail account and keeps it in their settings.
+
+    The one Suite held is revoked, so this mends an account whose app password was lost or revoked.
+    Only an enabled account can get one.
+    """
+    if not frappe.db.get_value("User", user, "enabled"):
+        frappe.throw(_("Enable this account before resetting Suite's app password."))
+    settings = frappe.get_doc("User Settings", {"user": user})
+    if not settings.username:
+        frappe.throw(_("This account has no mailbox on the mail server."))
+    settings.app_password = issue_suite_login(get_client(), settings.username)["app_password"]
+    frappe.clear_document_cache("User Settings", settings.name)
+    with provisioning(user):
+        settings.save(ignore_permissions=True)
     clear_jmap_session(user)
 
 
 def replace_temporary_password(user: str) -> dict:
-    caller = require_admin()
-    if user in ("Guest", "Administrator"):
-        frappe.throw(_("Recovery identities cannot receive temporary passwords"), frappe.PermissionError)
-    if user == caller:
-        frappe.throw(_("Change your own password from account settings"), frappe.PermissionError)
-    if (
-        "System Manager" in frappe.get_roles(user)
-        and caller != "Administrator"
-        and "System Manager" not in frappe.get_roles(caller)
-    ):
-        frappe.throw(
-            _("A business Admin cannot replace a technical manager's credentials"), frappe.PermissionError
-        )
+    require_credential_authority(user)
     frappe.db.get_value("User", user, "name", for_update=True)
     current = read(user)
     if not current.get("account") or current.get("status") in ("Deleted", "Deletion failed", "Setup failed"):
         frappe.throw(_("Complete Mail account setup before issuing credentials"))
-    set_account_enabled(user, False)
-    temporary = secrets.token_urlsafe(32)
-    set_local_password(user, temporary)
-    clear_sessions(user=user, force=True)
+    credential = issue_temporary_password(user)
     clear_jmap_session(user)
-    frappe.db.set_value("User", user, "api_key", None)
-    remove_encrypted_password("User", user, "api_secret")
-    frappe.db.delete("OAuth Bearer Token", {"user": user})
-    expiry = add_to_date(now_datetime(), days=7)
-    write(user, must_change_password=1, temporary_expires_at=expiry, status="Password change required")
-    return {"user": user, "temporary_password": temporary, "expires_at": expiry.isoformat()}
+    return credential
 
 
 def recreate(user: str, address: str) -> dict:
@@ -133,7 +141,7 @@ def recreate(user: str, address: str) -> dict:
     )
     write(user, account=address, operation=operation, status="Setup failed")
     try:
-        provision(user, address, password=secrets.token_urlsafe(48), operation=operation)
+        provision(user, address, operation=operation)
     except Exception:
         return {
             "user": user,
@@ -159,18 +167,21 @@ def invalidate_measurements(user: str, address: str) -> None:
     queue_refresh()
 
 
-def complete_password_change(user: str, password: str, *, allow_expired: bool = False) -> None:
-    """Provider remains locked through password rotation; unlock is the last effect."""
-    from suite.mail.directory import update_password
+def complete_password_change(user: str, *, allow_expired: bool = False) -> None:
+    """End a temporary password, and unlock a Mail account that one still locks.
 
+    A temporary password no longer locks Mail, since the Suite password never reaches the mail
+    server; an account it locked before that is unlocked here. Login could not heal the push
+    subscription of a locked account, so the unlock queues it.
+    """
     current = read(user)
     if current.get("must_change_password") and not allow_expired:
         from suite.suite_core.account_state import require_temporary_valid
 
         require_temporary_valid(user)
-    update_password(user, new_password=password)
     if frappe.db.get_value("User", user, "enabled"):
         set_account_enabled(user, True)
+        queue_push_subscription_healing(user)
     write(user, must_change_password=0, temporary_expires_at=None, status="Active")
     clear_jmap_session(user)
 
@@ -255,12 +266,13 @@ def forget_local_account(user: str) -> None:
 
     Accounts of other people that the user can reach stay. The caller removes the server's account.
     """
-    from suite.mail.doctype.user_account.user_account import get_user_jmap_accounts
+    from suite.mail.doctype.user_account.user_account import get_user_jmap_accounts, get_username
     from suite.mail.store import get_account_namespace
     from suite.store import destroy_namespace, get_blob_base_path, get_data_base_path, get_search_base_path
 
+    login = get_username(user) or user
     for account in get_user_jmap_accounts(user):
-        if frappe.db.get_value("JMAP Account", account, "_name") != user:
+        if frappe.db.get_value("JMAP Account", account, "_name") != login:
             continue
         for doctype in LOCAL_ACCOUNT_DOCTYPES:
             frappe.db.delete(doctype, {"account": account})
@@ -273,7 +285,7 @@ def forget_local_account(user: str) -> None:
 
 
 def onboarding_options() -> dict:
-    from suite.mail import suite_cloud
+    from suite.mail import mailroom, suite_cloud
     from suite.mail.api.account import get_backup_email
     from suite.mail.directory import get_domains
     from suite.suite_core.utils import is_suite_cloud_configured
@@ -281,23 +293,24 @@ def onboarding_options() -> dict:
     require_admin()
     user = frappe.session.user
     backup_email = get_backup_email(user)
-    if not is_suite_cloud_configured():
+    if not mailroom.is_configured():
         return {
-            "cloud": False,
+            "has_mail_directory": False,
             "domains": [],
             "supplied_domain": None,
             "account": None,
             "ready": True,
             "backup_email": backup_email,
         }
-    suite_cloud.get_client().call("tenant.ping")
+    if is_suite_cloud_configured():
+        suite_cloud.get_client().call("tenant.ping")
     active = [domain for domain in get_domains() if domain.get("enabled") and domain.get("is_verified")]
     domains = [
         domain["domain"] for domain in sorted(active, key=lambda domain: domain.get("created_at") or "")
     ]
     account = frappe.db.get_value("User Settings", {"user": user}, "username")
     return {
-        "cloud": True,
+        "has_mail_directory": True,
         "domains": domains,
         "supplied_domain": domains[0] if domains else None,
         "account": account,
@@ -313,15 +326,17 @@ def onboarding_options() -> dict:
 def provision_first_admin(address: str, password: str) -> dict:
     from frappe.core.doctype.user.user import test_password_strength
 
-    from suite.suite_core.utils import is_suite_cloud_configured
+    from suite.mail import mailroom
 
     user = require_admin()
     if user == "Administrator":
         frappe.throw(_("Create a business Admin first. Administrator is reserved for recovery."))
-    if not is_suite_cloud_configured() or frappe.db.get_single_value("Suite Settings", "is_onboarded"):
+    if not mailroom.is_configured():
         frappe.throw(_("Business Mail onboarding is not available on this site"))
     test_password_strength(password, user_data=[user])
     state(lock=True)
+    if frappe.db.get_single_value("Suite Settings", "is_onboarded", for_update=True):
+        frappe.throw(_("Business Mail onboarding is not available on this site"))
     current = read(user)
     options = onboarding_options()
     address = address.strip().lower()
@@ -333,12 +348,8 @@ def provision_first_admin(address: str, password: str) -> dict:
     operation = current.get("operation") or uuid4().hex
     write(user, account=address, operation=operation, status="Setup failed")
     try:
-        provision(user, address, password=password, operation=operation)
-        from suite.mail.directory import update_password
-
-        update_password(user, password)
+        provision(user, address, operation=operation)
         set_local_password(user, password)
-        set_account_enabled(user, True)
     except Exception:
         return {
             "user": user,

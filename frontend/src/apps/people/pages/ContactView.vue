@@ -178,7 +178,6 @@ import {
   ListSelectBanner,
   ListView,
 } from 'frappe-ui/experimental'
-import { Trash2 } from 'lucide-vue-next'
 import { capitalize, computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -352,7 +351,7 @@ const contactDisplay = computed(
   () => contact.data?.full_name || contact.data?.emails[0]?.address || contactName,
 )
 
-usePageMeta(() => appPageMeta(contactDisplay.value, 'People'))
+usePageMeta(() => appPageMeta(contactDisplay.value, 'Contacts'))
 
 const breadcrumbs = computed(() => [
   { label: __('Contacts'), route: '/mail/contacts' },
@@ -386,7 +385,7 @@ const DROPDOWN_OPTIONS = [
   {
     label: __('Delete'),
     onClick: () => (showDeleteContact.value = true),
-    icon: Trash2,
+    icon: 'lucide-trash-2',
   },
 ]
 </script>

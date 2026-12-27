@@ -1,3 +1,4 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 import { dialog, toast } from 'frappe-ui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, ref } from 'vue'
@@ -3215,7 +3216,7 @@ describe('useMediaControls', () => {
   it('draws once per new camera frame while the clock keeps ticking', async () => {
     mockReadyEffectsVideo()
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
-    let totalVideoFrames = 1
+    let totalVideoFrames = 0
     vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(function (
       this: HTMLMediaElement,
     ) {
@@ -3260,21 +3261,26 @@ describe('useMediaControls', () => {
     expect(processingContext.drawImage).toHaveBeenCalledOnce()
     expect(outputContext.drawImage).toHaveBeenCalledOnce()
     await clock.tick()
-    expect(processingContext.drawImage).toHaveBeenCalledOnce()
-    expect(outputContext.drawImage).toHaveBeenCalledOnce()
-    expect(clock.postMessage).toHaveBeenCalledTimes(3)
+    expect(outputContext.drawImage).toHaveBeenCalledTimes(2)
+
+    totalVideoFrames = 1
+    await clock.tick()
+    await clock.tick()
+    expect(processingContext.drawImage).toHaveBeenCalledTimes(3)
+    expect(outputContext.drawImage).toHaveBeenCalledTimes(3)
+    expect(clock.postMessage).toHaveBeenCalledTimes(5)
 
     totalVideoFrames++
     await clock.tick()
-    expect(outputContext.drawImage).toHaveBeenCalledTimes(2)
+    expect(outputContext.drawImage).toHaveBeenCalledTimes(4)
     hidden.mockReturnValue(true)
     await clock.tick()
-    expect(outputContext.drawImage).toHaveBeenCalledTimes(3)
+    expect(outputContext.drawImage).toHaveBeenCalledTimes(5)
 
     session.cleanup()
     expect(clock.terminate).toHaveBeenCalledOnce()
     await clock.tick()
-    expect(outputContext.drawImage).toHaveBeenCalledTimes(3)
+    expect(outputContext.drawImage).toHaveBeenCalledTimes(5)
     await effects.dispose()
     app.unmount()
   })

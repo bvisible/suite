@@ -9,6 +9,8 @@ const protocols = new Set([
   'platform/pwa/frappe-push-notification.ts',
   'platform/error-log/index.ts',
   'platform/collab/index.ts',
+  'apps/sheets/core/load-engine.ts',
+  'apps/sheets/sync/session/page.ts',
   'apps/drive/client/links.ts',
   'apps/drive/client/uploads.ts',
   'apps/drive/client/session.ts',
@@ -30,7 +32,7 @@ const forkDirectCalls = new Set([
   'apps/calendar/composables/useOutsideCalendars.ts', //// Neoffice — Google, Outlook and Apple.
   'apps/calendar/router.ts',
   //// Neoffice — the boot, which wires where those calls go.
-  'boot/config.ts',
+  'boot/resourceFetcher.ts',
   'apps/drive/files/features/office/CraftEditor.vue',
   'apps/drive/files/features/office/callMethod.ts',
   'apps/drive/files/features/office/craftNora.js',

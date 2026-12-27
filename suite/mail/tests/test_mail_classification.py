@@ -36,15 +36,27 @@ class TestMailClassification(StalwartIntegrationTestCase):
         [email] = emails.result.items
         return email.to_wire()["keywords"]
 
-    def test_received_mail_is_categorised_on_the_server(self):
+    def deliver_read_mail(self) -> dict:
+        """Delivers a mail the receiver then reads in full, which is when it is given its category:
+        listing it only queues that for a worker."""
+
         thread = self.deliver_mail(self.sender, self.receiver)
+        account = self.personal_account(self.receiver)
+        with self.set_user(self.receiver.email):
+            inbox = get_mailbox_id_by_role(account, "inbox", raise_exception=True)
+            fetch_messages(account, {"inMailbox": inbox})
+
+        return thread
+
+    def test_received_mail_is_categorised_on_the_server(self):
+        thread = self.deliver_read_mail()
 
         self.assertTrue(
             self._server_keywords(self.receiver, "inbox", thread["subject"]).get("category_primary")
         )
 
     def test_mail_can_be_found_by_its_category(self):
-        thread = self.deliver_mail(self.sender, self.receiver)
+        thread = self.deliver_read_mail()
         account = self.personal_account(self.receiver)
 
         def subjects(keyword: str) -> list[str]:
@@ -59,13 +71,13 @@ class TestMailClassification(StalwartIntegrationTestCase):
         self.assertNotIn(thread["subject"], subjects("category_promotions"))
 
     def test_the_inbox_can_be_filtered_to_a_category(self):
-        thread = self.deliver_mail(self.sender, self.receiver)
+        thread = self.deliver_read_mail()
         account = self.personal_account(self.receiver)
 
         def subjects(category: str) -> list[str]:
             with self.set_user(self.receiver.email):
                 inbox = get_mailbox_id_by_role(account, "inbox", raise_exception=True)
-                threads, _mailbox = get_threads(account, inbox, limit=20, filter_by=category)
+                threads = get_threads(account, inbox, limit=20, filter_by=category)["rows"]
             return [thread["subject"] for thread in threads]
 
         self.wait_until(

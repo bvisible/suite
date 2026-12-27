@@ -1,12 +1,13 @@
-"""Typed Suite administration workflows delegated to the Mail public interface."""
+"""Typed Suite administration workflows: Mail's on a site with a mail directory, Core's without one."""
 
 # //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 import frappe
+from frappe import _
 
 from suite import mail
 from suite.composition.http import BadRequest, Route, refusals_as_bad_request
@@ -25,6 +26,12 @@ class UserInput(TypedDict):
     user: str
 
 
+class NewUser(TypedDict):
+    email: str
+    first_name: str
+    last_name: NotRequired[str]
+
+
 class RecreateInput(UserInput):
     address: str
 
@@ -40,7 +47,7 @@ class TemporaryCredential(TypedDict):
 
 
 class OnboardingOptions(TypedDict):
-    cloud: bool
+    has_mail_directory: bool
     domains: list[str]
     supplied_domain: str | None
     account: str | None
@@ -54,11 +61,12 @@ class OnboardingInput(TypedDict):
 
 
 class ProviderHealth(TypedDict):
-    cloud: bool
+    has_mail_directory: bool
     suspended: bool
     stale: bool
     fetched_at: str | None
     alerts: list[str]
+    mail_service: mail.MailService | None
 
 
 ROUTES = (
@@ -70,6 +78,16 @@ ROUTES = (
         kind="query",
         public_name="admin.health",
         errors=(frappe.PermissionError,),
+    ),
+    Route(
+        "POST",
+        "users",
+        "users_post",
+        body=NewUser,
+        output=TemporaryCredential,
+        kind="mutation",
+        public_name="users.create",
+        errors=(BadRequest, frappe.PermissionError),
     ),
     Route(
         "POST",
@@ -125,7 +143,24 @@ ROUTES = (
 
 @frappe.whitelist(methods=["POST"])
 @refusals_as_bad_request
+def users_post(email: str, first_name: str, last_name: str | None = None) -> TemporaryCredential:
+    """On a site with a mail directory a user comes with a Mail account, so Mail creates them."""
+    from suite.api.account import get_invite_roles
+    from suite.suite_core.administration import create_user, require_admin
+
+    require_admin()
+    if mail.is_directory_configured():
+        frappe.throw(_("Add this user with their Mail account"))
+    return create_user(email, first_name, last_name, roles=get_invite_roles())
+
+
+@frappe.whitelist(methods=["POST"])
+@refusals_as_bad_request
 def temporary_password_post(user: str) -> TemporaryCredential:
+    if not mail.is_directory_configured():
+        from suite.suite_core.administration import replace_temporary_password
+
+        return replace_temporary_password(user)
     return mail.administer_account("replace_temporary", user=user)
 
 

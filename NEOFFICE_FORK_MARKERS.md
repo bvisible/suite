@@ -131,6 +131,16 @@ Frappe 16 requires Python 3.14 (`requires-python` of `version-16`), so every « 
 | `link:` for `@suite/collab-client` | `package.json` | bench installs the root with yarn 1, which does not read `workspace:` | when bench installs with pnpm (not tied to Frappe 16) |
 | SQL and cache behaviours of Mail | `suite/mail/jmap.py`, `suite/mail/directory.py`, `suite/mail/utils/user.py` | v15 renders `!= NULL` and keeps a miss differently | 16 — not checked on `version-16` |
 | realtime poll for Meet guests | `frontend/src/apps/meet/composables/useGuestRealtime.ts` | v15's realtime server loads no app handlers | 16 — not checked on `version-16` |
+| sessions by stored id, cache read past the local copy, `get_single_value(for_update=)`, `throw` with a `PermissionError`, password reuse, `log_table` | `suite/frappe_compat.py` | 27.12.2026: the accounts, the sessions page and the Sheets sync read them | 16 |
+| the disguised file refused at `from_file` | `suite/drive/_core/upload.py` | 27.12.2026: a File of Frappe 15 and 16 keeps no blob, upstream's check against its name never ran | when `File` writes to `frappe.storage` |
+| the sign-in ended before the account goes | `suite/suite_core/frappe_account/oauth.py` | 27.12.2026: Frappe 15 forgets a document's passwords before `on_trash`; disconnecting left the person signed in there | 16 |
+| `File.get_content(encodings=())` | `suite/frappe_compat.py` | 27.12.2026: a File put into Drive (`from_file`) is copied as bytes; Frappe 15 answers a text as `str` | 16 |
+| `itertools.batched(strict=)` left out | `suite/mail/conversation_actions.py` | Python 3.13's; with it any action on a long conversation died on 3.12 | 16 |
+| the shown id of a session | `suite/api/sessions.py`, `shown_session_id` in `suite/frappe_compat.py` | Frappe 15 stores the `sid` in clear, Frappe 16 a hash of it: the page gets a hash on both | 16 |
+| `backports.zstd` | `pyproject.toml`, `suite/store/data_store.py` | `compression.zstd` is Python 3.14's | 16 |
+| the code before its packages | `suite/suite_core/security/webauthn.py`, `suite/store/data_store.py` | 27.12.2026: without `webauthn` five sign-in hooks do not load and nobody signs in; without `backports.zstd` twenty controllers do not load and `bench migrate` deletes their DocTypes. Both are met (`suite/tests/test_code_before_its_packages.py`) | when every bench has them |
+| a stand-in for `orjson` | `suite/sheets/sync/v15_orjson.py`, read by eight modules of the Sheets sync | 27.12.2026: Frappe 16 brings the package, Frappe 15 does not, and its releases up to 3.13.0 have three published flaws without a fix: not installed on the fleet for a module it does not use | 16 |
+| `rq.executions` read inside its test | `suite/sheets/sync/tests/test_converts.py` | RQ 1.15 has no executions | 16 |
 
 Not found by a text search in either branch (so unverified): `db_type_is.SQLITE` and `get_safe_file_name`.
 
@@ -146,6 +156,13 @@ here.
 `write_client_table`). Our change (15.12.2026): the five rows that led to `/home` lead to `/suite/home` (Suite's home; `/home`
 is the reader's own home, the desk, answered by the Neoffice theme), and a stop row `/suite/home` (no target, no lookup)
 keeps the row of `/suite` from sending that page to itself. Regenerate it from the Python table; never edit it alone.
+
+#### `suite/meet/doctype/meet_settings/meet_settings.json` · `suite/meet/doctype/e2ee_device_key/e2ee_device_key.json` · `suite/meet/recording/contracts/v1.json` · `suite/meet/recording/contracts/recorder-stage-v2.json` · `suite/meet/recording/contracts/finalization-v1.json` · `suite/meet/speech-vocabulary.json` · `suite/meet/types/package.json`
+Upstream's own files, removed by its commit `de20a16cc0` with its SFU and kept here as they were: see « Meet on our own
+SFU » below. They go with it.
+
+#### `suite/public/mail/images/neoffice-logo.png`
+Added: Neoffice's wordmark in the e-mails of Mail (maintenance#1592), named by its address in the templates.
 
 #### `suite/drive/doctype/wopi_settings/wopi_settings.json`
 **Entirely ours — a new Single DocType, no upstream equivalent.** The signing secret and the token life of the
@@ -240,10 +257,18 @@ calendar: Frappe rolls back what a GET writes, and the answer would name a calen
 `suite/tests/test_neodesk_requests.py` holds every request Neodesk makes to this app, with its verb: a merge that closes one
 turns it red.
 
+#### `suite/calendar/doctype/calendar_booking/calendar_booking.json`
+
+Upstream's `booking.json` under a name of its own (27.12.2026): « Booking » is the DocType of the site's own bookings
+(`neoffice_theme`), and the migrate of a site would put Suite's definition in its place, with no conflict and no error. The
+folder, the class (`CalendarBooking`) and every call are renamed. A merge that changes upstream's `booking.json` is carried
+into this file. JSON cannot carry a marker.
+
 #### `suite/fixtures/role.json`
-No longer diverges. Upstream's `81975f23f` (07.10.2026, « Suite User and Suite Admin no longer open Desk ») puts both
-roles at `desk_access: 0` and demotes whoever held the desk only through them (`remove_desk_access_from_suite_roles`).
-What stays ours is the backstop `suite/suite_core/patches/keep_portal_accounts_off_the_desk.py`, which runs *ahead* of
+Both Suite roles stay at `desk_access: 0`. Upstream had put them there (`81975f23f`, 07.10.2026) and took it back in
+December 2026 (`desk_access: 1`, and the patch `make_suite_users_system_users`): each holder would become a System User.
+Ours keep a portal account out of the desk; `suite/suite_core/neoffice.py` holds both roles at 0 at every migrate. Take
+upstream's back only if a Suite account must open the desk. Also ours: the backstop `suite/suite_core/patches/keep_portal_accounts_off_the_desk.py`, which runs *ahead* of
 upstream's patch: a portal account must never hold « Suite Admin » (a Drive super-reader), and the staff whose only
 desk role was a Suite role are still System Users at that point, so they are demoted afterwards with their role.
 
@@ -517,6 +542,56 @@ must stay *before* `remove_desk_access_from_suite_roles`.
 
 ---
 
+### Meet on our own SFU
+
+Upstream moved its calls to Flock, its hosted service, and removed its own SFU, recorder and transcriber: `de20a16cc0`
+(« remove Meet's own SFU »), then `baa2dc3074`. **Our calls stay on our central SFU** (one for the fleet, with a tenant
+claim per site; the server is `bvisible/meet`, not this repository), and nothing of a call leaves our servers. So the
+merge of 27.12.2026 took upstream's Meet *without these two commits*:
+
+* a file upstream deleted carries the « added file » header; a file it changed carries one marker per hunk, « our central
+  SFU's call path »; the JSON files are named above;
+* upstream's Flock path is in the tree beside ours, as it was before `de20a16cc0`, and asleep: a site without a
+  « Suite Cloud » connection never takes it;
+* two things of this merge are not shown in a call: « Share a file » (it only knows upstream's own documents, which this
+  fork does not offer: `canShare` follows `DRIVE_OFFERS_UPSTREAM_DOCUMENTS`) and correcting a sent message (`chat:edit`,
+  a message our SFU does not know: the pages do not pass `editMessage`). Polls and reactions were already in that case;
+* the patch `suite.meet.patches.remove_old_call_service` is not played: it deletes the recordings folder and the device
+  keys (contract below).
+
+**How to merge upstream again:** in a scratch clone at upstream's commit, `git revert` `baa2dc3074` then `de20a16cc0`,
+settle there what upstream changed in Meet since, and merge that tree; the merge commit's second parent stays upstream's
+own commit. **Goes** the day our calls run on a Flock of ours: then take upstream's Meet whole and drop this section, its
+markers and its contract. It weighs about 63 000 of the 113 000 lines this fork differs by.
+
+---
+
+### The merge of 27.12.2026 (1 790 upstream commits, `develop` at `b58113c7be53`)
+
+`BASE = b58113c7be535a81a9c596e87da9148084cfc25c` (`develop` of 27.12.2026; no tag after `v0.1.0`). One merge commit with
+two parents, our head and that commit; 237 files conflicted. What upstream changed the most: the Drive's transfers and
+search, the new sync engine of Sheets, the calendar's booking pages and recurrence, contacts, Suite's own accounts and
+sign-in, one API client for the screens (`@/api`).
+
+* **Renamed:** upstream's new DocType « Booking » is « Calendar Booking » here (contract below).
+* **Not taken:** the two commits of « Meet on our own SFU »; Suite's sign-in page, passkeys and compulsory second factor
+  (`/login` is the site's: `refuse_suites_own_sign_in`); the desk for the Suite roles; the report-only policy on the pages
+  that are not Suite's.
+* **Given back to upstream:** our icons in place of its brand marks (`neoffice-app-logos.ts`: upstream has no such file
+  left), `screen_email_address` and `undo_screening_verdict` on POST (upstream does it), `allow_embedding` (its
+  `apply_security_headers`), our own copy of the ways back from a removed address.
+* **Removed with it:** `suite/tests/test_update_account_password.py` (ours): upstream no longer sends a person's password to
+  the mail server at all, so there is nothing left to refuse.
+* **A person given every role is no guest** (`leave_guest_out_of_every_role`): Frappe's setup wizard and ERPNext's
+  `before_tests` give their first account every role of the site, upstream's « Suite Guest » among them, and upstream refuses
+  a guest who administers: no new site could be set up. The theme reads « Suite Guest » as a role of the customer side.
+* **Shims added for Frappe 15:** the table above, rows of 27.12.2026.
+* **Patches:** upstream's new ones run as they are, but the two of the contracts. `store_public_links_default` writes
+  « Allow Public Links » as on unless the site chose: links go on working as before. Played on a copy of osiris (Frappe 15)
+  and of Horus (Frappe 16), twice each: no node, no root, no grant, no share and no file lost, nothing changed the second time.
+
+---
+
 ### The merge of upstream v0.1.0 (11–12.12.2026)
 
 > **Everything above this section describes the tree before this merge.** Since then: `package.json`, `vite.config.ts`,
@@ -582,8 +657,6 @@ the row and say why; never delete a row to get a green run.
 | `package.json` | absent | `"@suite/collab-client": "workspace:` | same. |
 | `suite/patches.txt` | present | `(?m)^suite\.drive\.patches\.normalize_relative_file_urls$` | the Drive code of this fleet wrote `file_url` without the leading slash; Build follows only `/private/files/…`, so without this patch those files become nodes with no bytes (857 rows on the work instance, 12.12.2026). It runs just before Build. |
 | `suite/patches.txt` | present | `(?m)^suite\.drive\.patches\.unlink_content_files_outside_the_tree$` | a Writer, Sheets or Slides document whose legacy File sits outside Drive's tree stops Build (`BuildHistoryError`) although the dry run says GO; the patch cuts that link just before Build so the document is adopted as an orphan (one such trial document on the work instance, 12.12.2026). |
-| `suite/mail/api/mail.py` | present | `methods=\["POST"\]\)  # //// Neoffice[^\n]*\(screen_email_address\)` | a write must answer POST only: Frappe checks the CSRF token on every method but GET, and a cross-site link or image is a GET; upstream v0.1.0 declares `screen_email_address` for any method (neoffice-maintenance#2296, 12.12.2026). Drop the row when upstream restricts it itself. |
-| `suite/mail/api/mail.py` | present | `methods=\["POST"\]\)  # //// Neoffice[^\n]*\(undo_screening_verdict\)` | same as `screen_email_address` above: it changes state and answered a GET too (12.12.2026). |
 | `suite/mail/api/account.py` | present | `methods=\["GET", "POST"\]` | `get_user_info` takes a GET: the Neodesk installed on people's computers asks with one, and upstream's POST alone took its Calendar part away without a word (23.12.2026). Drop the row when no installed Neodesk asks with a GET. |
 | `suite/drive/patches/cleanup/ports.py` | present | `frappe\.cache\.hdel\("table_columns", table\)` | Cleanup refuses to finish on Frappe 15 without it (stale column list after the drop, 12.12.2026). |
 | `.github/scripts/comment-policy.mjs` | present | `permission-check:` | the audit annotation `# permission-check: ok <why>` (frappe-app-audit) passes the policy; ~60 methods carry it |
@@ -598,7 +671,6 @@ the row and say why; never delete a row to get a green run.
 | `suite/www/suite.py` | present | `"translatedMessages": reader_translations\(\)` | maintenance#1392: the reader's catalogue is on the page before any script runs (a guest and an account with no language read the site's) |
 | `suite/www/suite.py` | present | `"first_day_of_the_week"` | maintenance#1346: the calendar's weeks start on the site's first day of the week |
 | `suite/www/suite.py` | present | `context.lang = frappe.local.lang` | maintenance#1316: `<html lang>` is the reader's language, never a fixed « en » |
-| `vite.config.ts` | present | `neofficeAppLogos\(\)` | maintenance#1316: an upstream logo import turns into the brand's icon; a logo we do not name fails the build |
 | `vite.config.ts` | present | `neofficeI18n\(\)` | maintenance#1592: what upstream left English goes through `__()` |
 | `vite.config.ts` | present | `neofficeCalendarI18n\(\)` | maintenance#1321: frappe-ui's calendar grid in the reader's language and week |
 | `vite.config.ts` | present | `sourcemap: false` | the build is committed (`suite/public/frontend`): no source maps in the repository |
@@ -620,13 +692,30 @@ the row and say why; never delete a row to get a green run.
 | `frontend/src/router/index.ts` | absent | `startPath = '/home'` | 15.12.2026: Suite's start page is `/suite/home`; a full load of `/home` opens the desk, not this app. |
 | `frontend/src/apps/calendar/components/Settings/CalendarsSettings.vue` | present | `<ShareCalendarModal` | sharing a calendar with a colleague is ours (upstream has no screen for it): since 24.12.2026 a window opened from the calendar's row in the settings, a calendar kept in Neoffice included. On 16.12.2026 it lived in CalendarModal.vue, and the v0.1.0 merge replaced that dialog: the screen went away while the server methods stayed. |
 | `frontend/src/apps/calendar/components/AppSidebar.vue` | present | `useCalendarMenu\(` | whose a calendar is and who it is shared with is said in the menu: since 24.12.2026 by useCalendarMenu.ts and useStanding.ts, for this sidebar and for the Neoffice menu that takes its place. The v0.1.0 merge had dropped the mark with the sharing dialog (16.12.2026). |
-| `frontend/src/boot/config.ts` | present | `setConfig\('resourceFetcher'` | 16.12.2026: our `createResource` calls (calendar sharing and feed, ERP dates, menu search) answered the app's page once upstream dropped the line. |
+| `frontend/src/boot/resourceFetcher.ts` | present | `setConfig\('resourceFetcher'` | 16.12.2026: our `createResource` calls (calendar sharing and feed, ERP dates, menu search) answered the app's page once upstream dropped the line. |
 | `suite/composition/welcome.py` | absent | `return bool\(frappe\.defaults\.get_user_default\(NEEDS_WELCOME` | 16.12.2026: no welcome screen; upstream's line would send every new account to /suite/welcome again. |
 | `suite/drive/_core/roots.py` | present | `organization = None` | 16.12.2026: an account that may not read the common folder (a portal account) keeps its own files; upstream refuses the whole answer and /drive shows grey bars. |
 | `suite/patches.txt` | present | `neoffice_provision_missing_personal_roots` | 16.12.2026: an account older than Suite Drive has no folder of its own, and /drive answers nothing to it. |
 | `frontend/src/apps/meet/pages/Home.vue` | present | `offeredActions` | 16.12.2026: Meet offers no meeting to create to an account the server would refuse (portal). |
 | `suite/api/account.py` | present | `can_create_meetings` | 16.12.2026: what Meet and the Suite home read to offer creation. |
 | `suite/public/js/ff_integration.bundle.js` | present | `new DeviceFileUploader\(opts\)` | maintenance#3593: a desk window whose caller says `disable_file_browser` itself (the photos of an intervention) shows no Library; upstream adds it to every window. Drop the row when upstream tells « said no » from « says nothing ». |
+| `suite/patches.txt` | absent | `(?m)^suite\.meet\.patches\.remove_old_call_service$` | 27.12.2026: our calls run on our central SFU; upstream's patch deletes its recordings folder and the device keys. Goes the day our calls move to Flock (« Meet on our own SFU »). |
+| `frontend/src/apps/meet/composables/useContentShare.ts` | present | `DRIVE_OFFERS_UPSTREAM_DOCUMENTS &&` | 27.12.2026: a call offers to share upstream's own documents only, which this fork does not offer. Goes when it takes Office files. |
+| `frontend/src/apps/meet/pages/*Meeting.vue` | absent | `:edit-message=` | 27.12.2026: our SFU does not know `chat:edit`: the button would wait for an answer that never comes. Goes when `bvisible/meet` answers it. |
+| `suite/patches.txt` | absent | `(?m)^suite\.suite_core\.patches\.make_suite_users_system_users$` | 27.12.2026: a Suite role never makes a System User (a portal account holds none of them, and a System User is a paid seat with the desk). |
+| `suite/fixtures/role.json` | absent | `"desk_access": 1` | 27.12.2026: same; upstream put the desk back on both Suite roles. |
+| `suite/calendar/doctype/*/*.json` | absent | `^ "name": "Booking"` | 27.12.2026: the DocType of the site's own bookings (neoffice_theme); a migrate would put Suite's in its place. Ours is « Calendar Booking ». |
+| `suite/calendar/**/*.py` | absent | `(get_doc\|get_all\|exists\|get_value\|set_value)\(\s*"Booking"` | 27.12.2026: same: a call by upstream's name would read or write the site's own bookings. |
+| `suite/utils/user.py` | present | `"desk_access": 0` | 27.12.2026: a Suite role made on the fly gives no desk either. |
+| `suite/hooks.py` | absent | `"from_route": "/login"` | 27.12.2026: `/login` is the site's own page (Frappe's, with the site's look and its two-factor rule); upstream serves it itself. |
+| `suite/api/security.py` | present | `refuse_suites_own_sign_in\(\)` | 27.12.2026: the doors that only Suite's own sign-in page can finish are closed on the server: a second factor set up there would shut its owner out. |
+| `suite/composition/security_headers.py` | present | `def _reports\(` | 27.12.2026: the report-only policy is sent on Suite's pages alone; upstream sends it on every page of the site, the desk and the shop included. |
+| `suite/api/sessions.py` | present | `shown_session_id` | 27.12.2026: on Frappe 15 the stored id of a session opens it; the list of one's sessions never carries it. Goes with Frappe 16. |
+| `suite/composition/users.py` | present | `(?m)^    leave_guest_out_of_every_role\(doc\)` | 27.12.2026: Frappe gives the first person of a site every role, « Suite Guest » included; upstream refuses that account, and a new site could not be set up with Suite installed. |
+| `suite/calendar/doctype/calendar_event/guest_copy.py` | present | `is_local_account\(account\)` | 27.12.2026: a calendar kept in Neoffice is shared by the team: what a colleague wrote in it is not « organised by someone else ». |
+| `suite/calendar/**/*.py` | absent | `order_by="start\b` | 27.12.2026: Frappe 15 refuses a bare `start` in an `order_by` (« Illegal SQL Query »). Goes with Frappe 16. |
+| `suite/**/*.py` | absent | `batched\([^()\n]*strict=` | 27.12.2026: `strict=` is Python 3.13's; Frappe 15 runs 3.12. Goes with Frappe 16. |
+| `suite/frappe_compat.py` | present | `def graft\(` | every Frappe 15 shim installs itself only where the API is missing. |
 
 ## Auto-marked (fork-markers workflow)
 

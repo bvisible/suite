@@ -12,6 +12,7 @@ SUITE_RESOURCES = (
     "workspace",
     "users",
     "invitations",
+    "signup",
     "people",
     "preferences",
     "languages",
@@ -19,6 +20,7 @@ SUITE_RESOURCES = (
     "admin",
     "onboarding",
     "errors",
+    "security",
 )
 
 

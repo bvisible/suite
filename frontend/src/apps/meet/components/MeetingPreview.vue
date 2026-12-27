@@ -7,11 +7,14 @@
         <div
           class="relative aspect-video w-full overflow-hidden rounded-7 bg-black shadow-xl lg:aspect-[3/2]"
         >
+          <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
           <ParticipantTile
             class="h-full w-full"
             :participant="previewParticipant"
             :is-local="true"
-            :is-video-enabled="isCameraOn"
+            :is-video-enabled="
+              isCameraOn && (useStockAdmission || Boolean(mediaStream?.getVideoTracks().length))
+            "
             :is-audio-enabled="isMicOn"
             :audio-stream="mediaStream"
             :video-ref="previewVideoRef"
@@ -48,16 +51,27 @@
           <p v-if="!isGuest && isCurrentUserPresent" class="text-base text-ink-gray-7">
             {{ __("You're in this meeting on another device") }}
           </p>
+          <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
           <AvatarGroup
-            v-if="!isGuest && (!isCurrentUserPresent || otherParticipants.length)"
+            v-if="
+              !isGuest &&
+              (useStockAdmission || props.previewParticipants !== undefined) &&
+              (!isCurrentUserPresent || otherParticipants.length)
+            "
             :participants="otherParticipants"
             :error="presenceError"
-            :loading="!hasFetchedParticipants"
+            :loading="useStockAdmission && !hasFetchedParticipants"
             :max-displayed="2"
             :show-text="true"
             alignment="left"
           />
+          <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
+          <div
+            v-else-if="!isGuest && !useStockAdmission && props.previewParticipants === undefined"
+            class="min-h-[4.5rem]"
+          />
 
+          <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
           <div
             v-if="terminalGuestSession"
             class="mt-7 rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-4"
@@ -77,6 +91,7 @@
               autocomplete="off"
             />
 
+            <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
             <Button
               v-if="!presenceError"
               type="submit"
@@ -87,9 +102,12 @@
               class="w-full"
             >
               <template #prefix>
-                <lucide-video class="h-5 w-5" />
+                <span class="lucide-video h-5 w-5" aria-hidden="true" />
               </template>
-              {{ isCurrentUserPresent ? __('Switch here') : __('Join meeting') }}
+              <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
+              {{
+                useStockAdmission && isCurrentUserPresent ? __('Switch here') : __('Join meeting')
+              }}
             </Button>
           </form>
         </div>
@@ -99,16 +117,19 @@
 </template>
 
 <script setup lang="ts">
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { Button, FormControl, toast } from 'frappe-ui'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { api, useMutation } from '@/api'
-import { session } from '@/boot/session'
+import { useSession } from '@/platform/session'
 import { translate as __ } from '@/platform/translation'
 
 import AvatarGroup from '../components/AvatarGroup.vue'
 import ParticipantTile from '../components/ParticipantTile.vue'
 import PreviewToolbar from '../components/PreviewToolbar.vue'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import {
   clearRetryableGuestSession,
   readActiveGuestSession,
@@ -116,6 +137,7 @@ import {
   type StoredGuestSession,
 } from '../composables/useConnectionState'
 import { useMeetingPreviewPresence } from '../composables/useMeetingPreviewPresence'
+import type { PreviewParticipant } from '../media/route'
 import { normalizeJoinPayload, type JoinPayload } from '../types'
 import { refusalOr } from '../utils/error'
 import type { Participant } from '../utils/media/ParticipantManager'
@@ -127,16 +149,21 @@ interface VideoElement {
 
 const props = defineProps<{
   meetingId: string
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+  admission?: 'suite' | 'page'
+  previewParticipants?: PreviewParticipant[]
   meetingTitle?: string
   isCameraOn?: boolean
   isMicOn?: boolean
   mediaStream?: MediaStream | null
   cameraPermissionGranted?: boolean
   microphonePermissionGranted?: boolean
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   isConnecting?: boolean
   userInitials?: string
   userAvatar?: string
   currentUserName?: string
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   guestAuthToken?: string | null
   isWaitingForApproval?: boolean
   setLocalVideoRef?: ((el: HTMLVideoElement | null) => void) | null
@@ -145,18 +172,25 @@ const props = defineProps<{
 const emit = defineEmits<{
   'toggle-microphone': []
   'toggle-camera': []
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   'join-from-preview': [switchHere: boolean]
   'device-changed': [event: unknown]
+  'request-guest-join': [guestName: string]
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   'guest-join-complete': [data: { guestName: string; joinResult: JoinPayload }]
 }>()
 
+const session = useSession()
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+const useStockAdmission = props.admission !== 'page'
 const guestName = ref('')
 const terminalGuestSession = ref<StoredGuestSession | null>(null)
 
 onMounted(() => {
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const guestSession = readGuestSession(props.meetingId)
   const savedGuestName = guestSession?.guestName || props.currentUserName
-  if (savedGuestName && !session.isLoggedIn) {
+  if (savedGuestName && isGuest.value) {
     guestName.value = savedGuestName
   }
   if (guestSession?.status === 'rejected' || guestSession?.status === 'expired') {
@@ -167,20 +201,23 @@ onMounted(() => {
 })
 const guestNameInputRef = ref<VideoElement | null>(null)
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const joinGuestAPI = useMutation(api.meet.guests.join, { silent: true })
 
-const isGuest = computed(() => !session.isLoggedIn)
+const isGuest = computed(() => session.status.value !== 'authenticated')
 
 const previewName = computed(() => {
   if (isGuest.value) {
     return guestName.value.trim() || __('You')
   }
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   return props.currentUserName || props.userInitials || __('You')
 })
 
 const previewParticipant = computed<Participant>(() => ({
   user_id: 'preview-local-user',
   user_name: previewName.value,
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   avatar: props.userAvatar || null,
   initials: getInitials(previewName.value),
   audio_enabled: props.isMicOn,
@@ -191,14 +228,22 @@ const previewVideoRef = (el: unknown) => {
   props.setLocalVideoRef?.(el instanceof HTMLVideoElement ? el : null)
 }
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const {
-  participants,
-  isCurrentUserPresent,
+  participants: sfuParticipants,
+  isCurrentUserPresent: sfuCurrentUserPresent,
   error: presenceError,
   hasFetchedParticipants,
-} = useMeetingPreviewPresence(props.meetingId)
+} = useMeetingPreviewPresence(props.meetingId, useStockAdmission)
+const participants = computed(() => props.previewParticipants ?? sfuParticipants.value)
+const isCurrentUserPresent = computed(() =>
+  useStockAdmission
+    ? sfuCurrentUserPresent.value
+    : otherParticipants.value.length < participants.value.length,
+)
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const otherParticipants = computed(() =>
-  participants.value.filter((participant) => participant.user_id !== session.user?.sessionUser),
+  participants.value.filter((participant) => participant.user_id !== session.user.value?.id),
 )
 
 watch(guestNameInputRef, (inputRef) => {
@@ -210,12 +255,19 @@ watch(guestNameInputRef, (inputRef) => {
   }
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const handleJoin = async () => {
   if (presenceError.value) {
     return
   }
 
   if (joinGuestAPI.isPending || props.isConnecting) {
+    return
+  }
+
+  if (!useStockAdmission) {
+    if (isGuest.value) emit('request-guest-join', guestName.value.trim())
+    else emit('join-from-preview', false)
     return
   }
 

@@ -16,9 +16,10 @@ which supplies the node id, the node title, `drive_check`, `drive_touch`, and
 title, the grants, the lifecycle, the versions, the comments, and the byte
 charge; the app owns the body.
 
-The fifteen calls an app makes are `check`, `throw_again`, `touch`, `take_version`,
+The sixteen calls an app makes are `check`, `throw_again`, `touch`, `take_version`,
 `create_document`, `import_document`, `copy`, `adopt_media`, `get_node`, `read_file`,
-`stream_file`, `push_preview`, `comment_threads`, `has_blank_old_comment`, and `install_threads`. Nothing lower flows from an app to Drive. The `ContentTypeSpec` callbacks flow the other
+`stream_file`, `push_preview`, `comment_threads`, `has_blank_old_comment`, `install_threads`,
+and `taken_file`. Nothing lower flows from an app to Drive. The `ContentTypeSpec` callbacks flow the other
 way, when Drive asks an app to work with its own document body. Each one
 imports its workflow inside the call, so importing `suite.drive` for byte
 accounting alone does not load the node, preview, and imaging modules.
@@ -33,6 +34,17 @@ file node under a free title, charges the root, and consumes the storage
 reservation the producer charged those bytes to in advance, all in one step.
 Both run as the Frappe session user, so a job sets the owner with
 `frappe.set_user` around them.
+
+A producer can also hand out access it controls: Meet sharing a document into
+a call. `create_link` mints an ordinary share link on a node, with a required
+expiry, and answers its grant id and token. The producer delivers the token to
+the people it chooses; they present it like any other link. `rotate_link`
+replaces the token, so only holders of the new one keep access, and
+`revoke_link` deletes the link. All three run as the session user, need MANAGE
+on the node, and apply every share-link rule of §5.9: Edit at most, refused
+while the workspace does not allow public links, recorded in the node's
+activity, and announced to the node's live documents. The producer revokes the
+link when its reason ends; the expiry ends it if the producer cannot.
 
 `create_document` writes the node and the document in one transaction and
 links them reciprocally. Both sides are set once and never change, so a
@@ -61,7 +73,7 @@ right status.
 |---|---|
 | `DriveNotFound` | the root, root pair, reservation key, or node does not exist |
 | `DriveOverQuota` | the admission UPDATE would push `used_bytes` past the effective quota |
-| `DriveStorageUnmeasured` | a combined Mail and Drive check can't run yet: Mail usage or the site allowance isn't measured; a `DriveOverQuota` |
+| `DriveStorageUnmeasured` | a combined Mail and Drive check can't run yet: Mail usage or the site allowance isn't measured, and measuring it now failed, or failed in the last minute; a `DriveOverQuota` |
 | `DriveForbidden` | the caller's role at the node is below the one the workflow needs |
 | `DriveConflict` | a reservation exists with different values, names another root, or a resize runs in the wrong direction; a content type is unregistered, invalid, or already linked to another node |
 | `DriveLinkExpired` | the share link a caller presents has expired or been revoked |
@@ -150,7 +162,9 @@ header, then run the same point check every other Drive workflow runs. A caller 
 principals itself and never composes partial steps.
 
 `ensure_personal_root` refuses `Guest` and `Administrator` by returning `None`
-rather than raising, and returns `None` for any user it will not provision.
+rather than raising, and returns `None` for any user it will not provision:
+a Suite Guest gets a My Drive only when `quota_bytes` gives the storage limit
+an Admin chose for them.
 `personal_root_for` returns `None` when the user has no Active Personal Root,
 which is what an offboarded user looks like.
 
@@ -172,6 +186,12 @@ which is what an offboarded user looks like.
 | `ensure_folder` | one indexed read of the parent's children; on a miss, one folder create under the parent-chain lock |
 | `record_visit` | one READ check and one upsert of the caller's `Drive Recent` row |
 | `store_file` | one pass over the bytes to hash and store them, then one file create under the parent-chain lock |
+| `create_link` / `rotate_link` / `revoke_link` | one grant write under the tree lock, one activity row, and one access announcement to the node's live documents |
+
+On a Suite Cloud site, the first addition that finds Mail usage or the site
+allowance unmeasured first measures it: one Mail provider round trip, made
+before Drive locks the site's storage row and every `Drive Root`. It still runs
+inside the caller's transaction, after any node or root lock the workflow took.
 
 No workflow scans `Drive Node`. Every one is bounded work per call, so a
 migration or a per-request caller can run them in a loop. They hold row locks
@@ -200,6 +220,7 @@ def set_user_active(user: str, *, active: bool, vouched_by: str | None = None) -
 
     Takes the User identity lock before root-node/root metadata locks. Explicit grants,
     retained versions and trash remain unchanged. No new root is substituted on reactivation.
+    A Suite Guest without a My Drive has none to change, and the answer is None.
     """
     from suite.suite_core.administration import require_admin
 
@@ -250,10 +271,11 @@ def transfer_user_drive(
     return transfer(user, to_user, to_drive, fingerprint, _principals(), confirm_access=confirm_access)
 
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
-from typing import IO, TYPE_CHECKING, NoReturn
+from typing import IO, TYPE_CHECKING, NoReturn, TypedDict
 
+from suite.drive._core.activity import MessageActor, MessageApp
 from suite.drive._core.content import (
     ContentTypeSpec,
     DriveContent,
@@ -271,6 +293,7 @@ from suite.drive._core.errors import (
     rollback_savepoint,
 )
 from suite.drive._core.people import IN_DIRECTORY_SQL, MAX_MENTIONS, PersonOnNode
+from suite.drive._core.principals import Agent, agent_columns, stored_agent
 from suite.drive._core.quota import (
     bind_legacy_storage_reservation,
     create_storage_reservation,
@@ -290,7 +313,17 @@ from suite.drive._core.roots import (
 from suite.drive.http.node_shape import NodeShape
 
 if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+
+    from werkzeug.datastructures import FileStorage
     from werkzeug.wrappers import Response
+
+
+class ShareLink(TypedDict):
+    """A share link a producer minted: its grant id, which it keeps, and its token, which it hands out."""
+
+    grant: str
+    token: str
 
 
 def check(node: str, role: int) -> str | None:
@@ -412,18 +445,58 @@ def resolve_share_link(token: str) -> dict:
 
     No role is checked and no password is asked for. Resolution says which node
     a link addresses; whether the holder may read it is decided on every
-    following request from the token they present.
+    following request from the token they present. A link whose node is in
+    Trash resolves to nothing until the node is restored (§6.10).
     """
     from suite.drive._core.access import resolve_link
 
     return resolve_link(token)
 
 
-def notify_user(user: str, subject: str, *, detail: str | None = None, node: str | None = None) -> None:
-    """Add a private inbox message in the caller's transaction. Linking a node grants no access."""
+def notify_user(
+    user: str,
+    subject: str,
+    *,
+    detail: str | None = None,
+    node: str | None = None,
+    names: Sequence[str] = (),
+    path: str | None = None,
+    about: str | None = None,
+    actor: MessageActor | None = None,
+    app: MessageApp | None = None,
+) -> None:
+    """Add a private inbox message in the caller's transaction. Linking a node grants no access.
+
+    The bell's Notifications panel lists it with Drive's own notifications. `subject` may hold
+    `{0}`, `{1}` slots that the panel fills from `names` and shows in bold. A message opens the
+    node when the reader can read it, otherwise `path`, a page of this site. `actor` puts the
+    sender's picture on the row and `app` the badge of the product it is from. `about` names what
+    the message is about, so its product can mark it read with `read_messages_about` once the
+    reader has acted on it elsewhere.
+    """
     from suite.drive._core.activity import notify_user as _notify_user
 
-    _notify_user(user, subject, detail=detail, node=node)
+    _notify_user(
+        user,
+        subject,
+        detail=detail,
+        node=node,
+        names=names,
+        path=path,
+        about=about,
+        actor=actor,
+        app=app,
+    )
+
+
+def read_messages_about(user: str, about: str) -> int:
+    """Mark read the user's unread inbox messages added with this `about`; answer how many.
+
+    Reads the user's unread messages once, in the caller's transaction.
+    """
+    from suite.drive._core.activity import read_messages_about as _read_messages_about
+
+    return _read_messages_about(user, about)
 
 
 def node_url(node: str) -> str:
@@ -437,6 +510,14 @@ def node_url(node: str) -> str:
     from suite.drive._core.nodes import node_url as _node_url
 
     return _node_url(node)
+
+
+def download_disposition(filename: str) -> dict[str, str]:
+    """Answer the `Content-Disposition` parameters that name a download `filename`, for any title: an ASCII
+    `filename`, and the full name in `filename*` when it is not ASCII."""
+    from suite.drive.http.routes import _disposition_names
+
+    return _disposition_names(filename)
 
 
 def get_node(node: str) -> NodeShape:
@@ -592,12 +673,14 @@ def take_version(
     kind: str = "auto",
     label: str | None = None,
     actor: str | None = None,
+    agent: Agent | None = None,
     activity: bool = True,
     site_limit_only: bool = False,
 ) -> int:
     """Store a node's current bytes as an immutable version and return its seq; needs EDIT.
 
-    `actor` credits someone other than the caller, as a sweep versioning other people's edits does.
+    `actor` credits someone other than the caller, as a sweep versioning other people's edits does,
+    and `agent` names the agent that person worked through; an `agent` without an `actor` is ignored.
     `activity=False` records no edit, for a version the system keeps that nobody's edit made.
     `site_limit_only` counts the bytes against the whole site's limit only, not the owner's quota, for a
     version the system needs that the owner didn't ask for.
@@ -610,9 +693,17 @@ def take_version(
         kind=kind,
         label=label,
         actor=actor,
+        agent=agent,
         activity=activity,
         site_limit_only=site_limit_only,
     )
+
+
+def agent_for_request() -> Agent | None:
+    """Name the agent this request works through for its user; None for a session or a key call naming none."""
+    from suite.drive.framework import agent_for_request as _agent_for_request
+
+    return _agent_for_request()
 
 
 def check_history_reader(node: str) -> None:
@@ -636,6 +727,13 @@ def push_preview(node: str, image_bytes: bytes, mime: str) -> None:
     from suite.drive._core.previews import push_preview as _push_preview
 
     _push_preview(_principals(), node, image_bytes, mime)
+
+
+def begin_drive_write() -> None:
+    """Start a Drive write transaction at READ COMMITTED so tree writes take no gap locks."""
+    from suite.drive.framework import begin_drive_write as _begin_drive_write
+
+    _begin_drive_write()
 
 
 def ensure_folder(parent: str, title: str) -> str:
@@ -690,6 +788,93 @@ def store_file(
     )
 
 
+def taken_file(file: str, *, into: str) -> AbstractContextManager[FileStorage]:
+    """Hold the caller's own private, unattached File as an upload into node `into`; it is deleted once the block succeeds."""
+    from suite.drive._core.upload import taken_file as _taken_file
+
+    return _taken_file(_principals(), file, into=into)
+
+
+def create_link(node: str, role: int, *, expires_on: datetime) -> ShareLink:
+    """Mint a share link on `node` giving `role` until `expires_on`; answer its grant id and token. Needs MANAGE."""
+    from suite.drive._core.access import grant
+
+    return _share_link(grant(node, "$LINK", role, _principals(), expires_on=expires_on))
+
+
+def rotate_link(grant: str) -> ShareLink:
+    """Replace the token of the share link `grant`, keeping its role and expiry. Needs MANAGE."""
+    from suite.drive._core.access import rotate_link as _rotate_link
+
+    return _share_link(_rotate_link(grant, _principals()))
+
+
+def revoke_link(grant: str) -> bool:
+    """Delete the share link `grant`; answer False when it is already gone. Needs MANAGE.
+
+    Only a link is revoked here: a grant to a person, a group or the public is left alone, answering False.
+    """
+    import frappe
+
+    from suite.drive._core.access import revoke_grant
+
+    principal = frappe.db.get_value("Drive Grant", grant, "principal")
+    if principal is not None and not str(principal).startswith("$LINK:"):
+        return False
+    try:
+        return revoke_grant(grant, _principals()) > 0
+    except DriveNotFound:
+        return False
+
+
+def share_with_users(node: str, users: Iterable[str], role: int, *, downgrade: bool = False) -> list[str]:
+    """Grant signed-in `users` Drive access on `node` at `role` (READ or EDIT). Needs MANAGE.
+
+    Never overrides an explicit deny (NONE) for a user, and never writes a grant for someone who
+    already holds `role`. With `downgrade=True` it lowers each user's own grant on `node` to `role`
+    instead; what a folder or a group gives them stays. Returns the users whose grant was written.
+    """
+    import frappe
+    from frappe import _
+
+    from suite.drive._core.access import _node_or_not_found, _point_state, grant, require_share
+    from suite.drive._core.roles import NONE
+    from suite.drive.framework import principals_for
+
+    if role not in (READ, EDIT):
+        frappe.throw(_("Drive share role must be Read or Edit"), frappe.ValidationError)
+
+    caller = _principals()
+    node_row = _node_or_not_found(node)
+    require_share(node_row, caller)
+
+    me = frappe.session.user
+    changed: list[str] = []
+    seen: set[str] = set()
+    for user in users:
+        if not user or user in seen or user in (me, "Guest", "Administrator"):
+            continue
+        seen.add(user)
+        current_role, rows, _, _ = _point_state(node_row, principals_for(user).without_open())
+        if any(row.role == NONE and row.principal == user for row in rows):
+            continue
+        if downgrade:
+            if not any(row.principal == user and row.node == node and row.role > role for row in rows):
+                continue
+        elif current_role >= role:
+            continue
+        try:
+            grant(node, user, role, caller, notify=False, tell_target=False)
+        except frappe.ValidationError:
+            continue
+        changed.append(user)
+    return changed
+
+
+def _share_link(row: Mapping[str, object]) -> ShareLink:
+    return {"grant": str(row["name"]), "token": str(row["principal"]).removeprefix("$LINK:")}
+
+
 def root_locations() -> dict | None:
     """Answer the caller's Files locations, as `GET roots` does; `None` when Drive refuses, so the boot goes on.
 
@@ -719,6 +904,7 @@ __all__ = (
     "MAX_MENTIONS",
     "READ",
     "UPLOAD",
+    "Agent",
     "ContentTypeSpec",
     "DriveConflict",
     "DriveContent",
@@ -732,14 +918,19 @@ __all__ = (
     "NodeShape",
     "PersonOnNode",
     "Satellite",
+    "ShareLink",
     "administration_usage",
     "adopt_media",
+    "agent_columns",
+    "agent_for_request",
+    "begin_drive_write",
     "bind_legacy_storage_reservation",
     "check",
     "comment_threads",
     "copy",
     "create_document",
     "create_file",
+    "create_link",
     "create_storage_reservation",
     "ensure_folder",
     "ensure_personal_root",
@@ -764,6 +955,7 @@ __all__ = (
     "preview_user_transfer",
     "push_preview",
     "read_file",
+    "read_messages_about",
     "read_version",
     "record_visit",
     "reduce_storage_reservation",
@@ -772,12 +964,17 @@ __all__ = (
     "refuse_shared_row",
     "release_storage_reservation",
     "resolve_share_link",
+    "revoke_link",
     "rollback_savepoint",
     "root_locations",
+    "rotate_link",
     "set_user_active",
+    "share_with_users",
     "store_file",
+    "stored_agent",
     "stream_file",
     "take_version",
+    "taken_file",
     "throw_again",
     "touch",
     "transfer_user_drive",

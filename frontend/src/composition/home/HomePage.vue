@@ -5,7 +5,7 @@
         <h1 class="min-w-0 truncate md:-ms-1">
           <PageHeaderTitle :title="__('Home')" />
         </h1>
-        <Dropdown :options="newMenuItems" align="end">
+        <Dropdown v-if="createDocumentMutation.canCreate" :options="newMenuItems" align="end">
           <Button
             :loading="createDocumentMutation.isPending"
             :label="__('New')"
@@ -85,7 +85,7 @@
             class="flex items-center justify-between rounded-5 border border-outline-gray-1 px-3 py-4"
           >
             <p class="text-p-sm text-ink-gray-5">{{ __('Nothing yet') }}</p>
-            <Dropdown :options="newMenuItems" align="end">
+            <Dropdown v-if="createDocumentMutation.canCreate" :options="newMenuItems" align="end">
               <Button :label="__('New')" icon-left="lucide-plus" variant="ghost" />
             </Dropdown>
           </div>
@@ -109,7 +109,7 @@
           />
         </section>
 
-        <section aria-labelledby="home-upcoming-heading">
+        <section v-if="isMember" aria-labelledby="home-upcoming-heading">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
             <h2 id="home-upcoming-heading" class="text-lg font-medium text-ink-gray-9">
               {{ __('Upcoming') }}
@@ -170,7 +170,7 @@
           <UpcomingEventList
             v-else
             :events="upcomingRows"
-            :current-user="session.user.value?.id"
+            :current-user="session.user.value?.email"
             data-testid="upcoming-rows"
           />
           <LoadFailed
@@ -191,7 +191,7 @@
 <script setup lang="ts">
 import { useNow } from '@vueuse/core'
 import { Button, PageHeader, PageHeaderTitle, ScrollArea, Skeleton, Spinner } from 'frappe-ui'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, h, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { api, useMutation, useQuery } from '@/api'
@@ -214,6 +214,7 @@ import { ScheduleMeetingDialog } from '@/apps/meet'
 import { documentTypes } from '@/composition/documentRegistry'
 import GetStarted from '@/composition/home/GetStarted.vue'
 import { formatEventTime, groupHomeEvents, homeEventWindow } from '@/composition/home/homeTime'
+import { AppIcon } from '@/platform/app-icons'
 import { Dropdown } from '@/platform/feedback'
 import { LoadFailed } from '@/platform/load-failed'
 import { useRestoredScroll } from '@/platform/scroll-restoration'
@@ -224,6 +225,7 @@ const router = useRouter()
 const session = useSession()
 //// Neoffice — a portal account is refused at creation: the home offers it no meeting to create or schedule.
 const mayCreateMeetings = computed(() => session.capabilities.value.meetings)
+const isMember = computed(() => session.capabilities.value.member !== false)
 const scrollArea = useTemplateRef<InstanceType<typeof ScrollArea>>('home-scroll')
 useRestoredScroll(() => scrollArea.value?.viewportElement)
 const homeNow = new Date()
@@ -275,7 +277,7 @@ const upcomingRows = computed(() =>
 const scheduleDialog = useTemplateRef<InstanceType<typeof ScheduleMeetingDialog>>('schedule-dialog')
 const newMenuItems = documentTypes.map((definition) => ({
   label: definition.newLabel(),
-  icon: definition.icon,
+  icon: () => h(AppIcon, { name: definition.icon }),
   onClick: () => createDocument(definition.contentDoctype),
 }))
 const meetMenuItems = [

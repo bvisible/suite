@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { BottomSheet, Button, Dialog, FormControl, TabButtons } from 'frappe-ui'
-import { Repeat } from 'lucide-vue-next'
 import { computed, inject, reactive, watch } from 'vue'
 
+import WeekdayPills from '@/apps/calendar/components/WeekdayPills.vue'
 //// Neoffice — dayIndex: see WEEKDAYS.
 import { dayIndex, getRepeatMessage, type RecurrenceRule } from '@/apps/calendar/utils/format'
 //// Neoffice — see startDay.
 import { dayCode } from '@/apps/calendar/utils/recurrence'
 import { useScreenSize } from '@/composables/useScreenSize'
+import { PHONE_ACTION } from '@/platform/phone-width'
 
 const show = defineModel<boolean>()
 const { startDate, rRule } = defineProps<{ startDate: string; rRule: any }>()
@@ -133,13 +134,13 @@ const recurrenceRule = computed(() => {
 })
 
 const WEEKDAYS = [
-  { label: __('Su'), value: 'su' },
-  { label: __('Mo'), value: 'mo' },
-  { label: __('Tu'), value: 'tu' },
-  { label: __('We'), value: 'we' },
-  { label: __('Th'), value: 'th' },
-  { label: __('Fr'), value: 'fr' },
-  { label: __('Sa'), value: 'sa' },
+  { label: __('Sunday'), value: 'su' },
+  { label: __('Monday'), value: 'mo' },
+  { label: __('Tuesday'), value: 'tu' },
+  { label: __('Wednesday'), value: 'we' },
+  { label: __('Thursday'), value: 'th' },
+  { label: __('Friday'), value: 'fr' },
+  { label: __('Saturday'), value: 'sa' },
   //// Neoffice — sorted: the week starts on Monday on a French page, here as in the grid.
 ].sort((a, b) => dayIndex(a.value) - dayIndex(b.value))
 
@@ -162,11 +163,6 @@ const DIALOG_OPTIONS = { title: __('Repeat') }
 
 const apply = () => {
   emit('updateRecurrenceRule', recurrenceRule.value)
-  show.value = false
-}
-
-const removeRepeat = () => {
-  emit('updateRecurrenceRule', {})
   show.value = false
 }
 </script>
@@ -200,22 +196,11 @@ const removeRepeat = () => {
           <label class="mb-1.5 block text-xs text-ink-gray-5">
             {{ __('On', undefined, 'Repetition') }}
           </label>
-          <div class="flex gap-1.5">
-            <button
-              v-for="d in WEEKDAYS"
-              :key="d.value"
-              type="button"
-              class="size-7 rounded-full text-xs focus:outline-none"
-              :class="
-                repeat.byDay.some((x) => x.day === d.value)
-                  ? 'bg-surface-gray-10 text-ink-base'
-                  : 'bg-surface-gray-2 text-ink-gray-8'
-              "
-              @click="toggleDay(d.value)"
-            >
-              {{ d.label }}
-            </button>
-          </div>
+          <WeekdayPills
+            :days="WEEKDAYS"
+            :selected="repeat.byDay.map((entry) => entry.day)"
+            @toggle="toggleDay"
+          />
         </div>
 
         <div v-else-if="repeat.frequency === 'monthly'">
@@ -256,18 +241,22 @@ const removeRepeat = () => {
         <div
           class="flex items-start gap-2.5 border-t border-outline-gray-1 pt-3 text-p-sm text-ink-gray-8"
         >
-          <Repeat :size="14" class="mt-1 shrink-0 text-ink-gray-5" />
+          <span class="lucide-repeat mt-1 size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
           <span class="min-w-0 flex-1">{{ getRepeatMessage(recurrenceRule) }}</span>
         </div>
-        <div v-if="isMobile" class="flex gap-2 pt-1">
-          <Button class="flex-1" :label="__('Remove repeat')" @click="removeRepeat" />
-          <Button class="flex-1" :label="__('Apply')" variant="solid" @click="apply" />
-        </div>
+        <Button
+          v-if="isMobile"
+          class="mt-1 w-full"
+          size="lg"
+          :class="PHONE_ACTION"
+          :label="__('Apply')"
+          variant="solid"
+          @click="apply"
+        />
       </div>
     </template>
     <template v-if="!isMobile" #actions>
-      <div class="flex justify-end gap-2">
-        <Button :label="__('Remove repeat')" @click="removeRepeat" />
+      <div class="flex justify-end">
         <Button :label="__('Apply')" variant="solid" @click="apply" />
       </div>
     </template>

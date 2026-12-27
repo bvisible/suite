@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from importlib import import_module
-from threading import Barrier
-from unittest.mock import call, patch
+from threading import Barrier, Event
+from unittest import skipIf
+from unittest.mock import patch
 from uuid import uuid4
 
 import frappe
@@ -326,7 +327,7 @@ class TestRootReservationsAndRecompute(IntegrationTestCase):
 
         self.assertEqual(frappe.db.get_value("Drive Root", self.root, "used_bytes"), 0)
 
-    def test_storage_not_measured_yet_is_its_own_over_quota_and_an_overage_is_not(self):
+    def test_storage_measured_without_a_users_mail_is_its_own_over_quota_and_an_overage_is_not(self):
         from suite.suite_core.storage import state
 
         doc, _policy, _measurements = state()
@@ -339,7 +340,6 @@ class TestRootReservationsAndRecompute(IntegrationTestCase):
         frappe.db.set_value("Drive Root", self.root, "used_bytes", 0, update_modified=False)
         measured = {"site_mail": 10, "allowance": 0, "personal": {self.user: 10}}
         for measurements, refusal in (
-            ({}, DriveStorageUnmeasured),
             ({"site_mail": 10, "allowance": 0}, DriveStorageUnmeasured),
             (measured, DriveOverQuota),
         ):
@@ -353,6 +353,7 @@ class TestRootReservationsAndRecompute(IntegrationTestCase):
             )
             with (
                 patch("suite.suite_core.utils.is_suite_cloud_configured", return_value=True),
+                patch("suite.suite_core.storage.measure", return_value=False),
                 self.assertRaises(DriveOverQuota) as caught,
             ):
                 admit(self.root, 1)
@@ -597,6 +598,55 @@ class TestRootReservationsAndRecompute(IntegrationTestCase):
             frappe.db.delete("Drive Grant", {"node": self.root})
             frappe.db.delete("Drive Root", self.root)
             frappe.db.delete("Drive Node", self.root)
+            frappe.db.commit()
+
+    @skipIf(frappe.conf.db_type == "sqlite", "Requires a REPEATABLE READ snapshot")
+    def test_recompute_counts_bytes_committed_after_the_job_read_its_roots(self):
+        """Issue #1025: the daily repair must not write back an older snapshot's total."""
+        key = f"recompute-race:{uuid4().hex}"
+        frappe.db.commit()
+        site = frappe.local.site
+        job_read_roots = Event()
+        reservation_committed = Event()
+
+        def repair():
+            frappe.init(site, force=True)
+            frappe.connect()
+            try:
+                frappe.get_all("Drive Root", filters={"state": "Active"}, pluck="name")
+                job_read_roots.set()
+                if not reservation_committed.wait(timeout=10):
+                    raise AssertionError("the concurrent reservation did not commit")
+                result = recompute_usage(self.root)
+                frappe.db.commit()
+                return result
+            finally:
+                frappe.destroy()
+
+        def reserve():
+            frappe.init(site, force=True)
+            frappe.connect()
+            try:
+                if not job_read_roots.wait(timeout=10):
+                    raise AssertionError("the repair did not read its roots")
+                create_storage_reservation(self.root, key, 6)
+                frappe.db.commit()
+            finally:
+                reservation_committed.set()
+                frappe.destroy()
+
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                repaired = pool.submit(repair)
+                pool.submit(reserve).result(timeout=30)
+                result = repaired.result(timeout=30)
+            frappe.db.rollback()
+            self.assertEqual((result.reserved, result.drift), (6, 0))
+            self.assertEqual(frappe.db.get_value("Drive Root", self.root, "used_bytes"), 6)
+        finally:
+            frappe.db.rollback()
+            frappe.db.delete("Drive Storage Reservation", {"name": key})
+            self._drop_root(self.root)
             frappe.db.commit()
 
 

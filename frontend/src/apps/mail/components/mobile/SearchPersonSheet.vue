@@ -2,15 +2,15 @@
   <BottomSheet v-model:open="open" :title="title">
     <div class="min-h-[75dvh] px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
       <div class="bg-surface-base sticky top-0 z-10 px-1 pb-2">
-        <input
+        <TextInput
           ref="field"
           v-model="typed"
-          type="text"
+          size="lg"
           enterkeyhint="done"
           autocapitalize="off"
           :placeholder="__('Name or address')"
           :aria-label="__('Name or address')"
-          class="bg-surface-gray-2 text-ink-gray-8 placeholder-ink-gray-4 h-10 w-full rounded-full border-none px-4 text-lg focus:ring-0"
+          class="[&_input]:rounded-full [&_input]:px-4"
           @keydown.enter.prevent="typed.trim() && pick(typed.trim())"
         />
       </div>
@@ -36,7 +36,11 @@
           :contact="{ email: contact.email, display_name: contact.name || '' }"
           :query="asked"
         />
-        <Check v-if="contact.email === value" class="text-ink-gray-6 size-4 shrink-0" />
+        <span
+          v-if="contact.email === value"
+          class="lucide-check text-ink-gray-6 size-4 shrink-0"
+          aria-hidden="true"
+        />
       </button>
       <button
         v-if="typed.trim() && !contacts.length && !lookingUp"
@@ -53,8 +57,7 @@
 
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
-import { Avatar, BottomSheet } from 'frappe-ui'
-import { Check } from 'lucide-vue-next'
+import { Avatar, BottomSheet, TextInput } from 'frappe-ui'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { api, useQuery } from '@/api'
@@ -76,7 +79,7 @@ const ROW =
 
 const store = userStore()
 const contactsOf = computed(() => account ?? store.accountId)
-const field = useTemplateRef<HTMLInputElement>('field')
+const field = useTemplateRef<InstanceType<typeof TextInput>>('field')
 const typed = ref('')
 const asked = refDebounced(typed, 300)
 const contactSearch = useQuery(api.mail.contacts.suggest, () =>

@@ -32,7 +32,7 @@
         <div class="space-y-4 p-4">
           <FormControl v-model="search" :placeholder="__('Search')" class="w-80">
             <template #prefix>
-              <FeatherIcon name="search" class="text-ink-gray-5 w-4" />
+              <NamedIcon name="search" class="text-ink-gray-5 w-4" />
             </template>
           </FormControl>
 
@@ -87,14 +87,12 @@
 import { refDebounced } from '@vueuse/core'
 import { Button, Dialog, FormControl, usePageMeta } from 'frappe-ui'
 import {
-  Icon as FeatherIcon,
   ListEmptyState,
   ListHeader,
   ListRows,
   ListSelectBanner,
   ListView,
 } from 'frappe-ui/experimental'
-import { Pin, Trash2 } from 'lucide-vue-next'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -106,6 +104,7 @@ import { userStore } from '@/apps/people/stores/user'
 import { raiseToast } from '@/apps/people/utils'
 import { DashboardCard, DashboardLayout, InformationField } from '@/platform/dashboard'
 import { Dropdown } from '@/platform/feedback'
+import { NamedIcon } from '@/platform/named-icon'
 import { appPageMeta } from '@/platform/page-meta'
 import { translate as __ } from '@/platform/translation'
 
@@ -161,7 +160,7 @@ function loadMoreContacts(event: Event) {
     void contacts.fetchNext().catch(() => {})
 }
 const addressBookDisplay = computed(() => addressBook.data?._name || addressBookName)
-usePageMeta(() => appPageMeta(addressBookDisplay.value, 'People'))
+usePageMeta(() => appPageMeta(addressBookDisplay.value, 'Contacts'))
 const breadcrumbs = computed(() => [
   {
     label: __('Address Books'),
@@ -236,7 +235,7 @@ const removeContactsOptions = computed(() => ({
 const dropdownOptions = computed(() => [
   {
     label: __('Set as Default'),
-    icon: Pin,
+    icon: 'lucide-pin',
     onClick: () =>
       updateBook.run({
         account: accountId,
@@ -247,7 +246,7 @@ const dropdownOptions = computed(() => [
   },
   {
     label: __('Delete'),
-    icon: Trash2,
+    icon: 'lucide-trash-2',
     onClick: () => (showDeleteAddressBook.value = true),
   },
 ])

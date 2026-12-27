@@ -1,5 +1,7 @@
 import { computed, ref, watch } from 'vue'
 
+import { translate as __ } from '@/platform/translation'
+
 import { COL_HEADER_H, ROW_HEADER_W } from '../../canvas/constants'
 import {
   computePivotModel,
@@ -12,6 +14,7 @@ import {
 } from '../../engine/pivot.js'
 import { cellId, colLabel, parseCellId } from '../../utils/cells.js'
 import { overlayRectStyle } from '../../utils/overlay-rect.js'
+import { showFailure } from './feedback'
 
 const PIVOT_HEADER_FORMAT = { bold: true, backgroundColor: '#d9e0e8' }
 
@@ -46,7 +49,7 @@ function _rectIntersects(ext, sel) {
  *   history: { push: () => void },
  *   isDirty: import('vue').Ref<boolean>,
  *   repopulateGrid: () => void,
- *   localOnly?: <T>(fn: () => T) => T,
+ *   showPivot?: (id: string, table: readonly unknown[][], write: () => void) => void,
  * }} opts
  */
 export function usePivotIntegration({
@@ -64,7 +67,7 @@ export function usePivotIntegration({
   history,
   isDirty,
   repopulateGrid,
-  localOnly = (fn) => fn(),
+  showPivot = (_id, _table, write) => write(),
 }) {
   const pivotDialogOpen = ref(false)
   const pivotInitialRange = ref('')
@@ -230,7 +233,7 @@ export function usePivotIntegration({
       const ac = config.anchorCol || 0
       const prevExtent = pivot.get(config.id)?._extent ?? null
       const out = {}
-      localOnly(() => {
+      showPivot(config.id, table, () => {
         writePivotToSheet(
           table,
           config.outputSheet,
@@ -289,7 +292,9 @@ export function usePivotIntegration({
     const lr = r - (cfg.anchorRow || 0)
     const lc = c - (cfg.anchorCol || 0)
     if (lr < 1 || lc < 0) return false
-    _drillDown(cfg, lr, lc).catch((e) => console.error('[sheets] pivot drill-down failed', e))
+    _drillDown(cfg, lr, lc).catch((e) =>
+      showFailure(__("Couldn't show the rows behind this value"), e),
+    )
     return true
   }
 
@@ -341,6 +346,12 @@ export function usePivotIntegration({
     repopulateGrid()
   }
 
+  const _madeFrom = new Map()
+
+  function returnTabFor(outputSheet) {
+    return _madeFrom.get(outputSheet) ?? null
+  }
+
   async function onPivotConfirm(config) {
     const existing = sheetNames()
     let id, outputSheet
@@ -354,6 +365,7 @@ export function usePivotIntegration({
       outputSheet = baseName
       let n = 2
       while (existing.includes(outputSheet)) outputSheet = `${baseName} ${n++}`
+      _madeFrom.set(outputSheet, currentSheet.value)
       cells.addSheet(outputSheet)
       await cells.idle()
       syncNames()
@@ -410,5 +422,6 @@ export function usePivotIntegration({
     drillDownAt,
     getPivotAt,
     createPastedPivot,
+    returnTabFor,
   }
 }

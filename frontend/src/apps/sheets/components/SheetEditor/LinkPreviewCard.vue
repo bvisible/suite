@@ -1,7 +1,8 @@
 <template>
-  <div
+  <FloatingPanel
     v-if="open"
-    class="sn-lp-card absolute z-40 w-[340px] overflow-hidden rounded-6 border border-outline-gray-1 bg-surface-base shadow-2xl"
+    kind="card"
+    class="sn-lp-card w-85 overflow-hidden"
     :style="style"
     @mouseenter="$emit('enter')"
     @mouseleave="$emit('leave')"
@@ -20,19 +21,20 @@
           @error="faviconFailed = true"
         />
         <Spinner v-else-if="preview.loading" class="h-3.5 w-3.5" />
-        <LucideGlobe v-else class="h-4 w-4" />
+        <span v-else class="lucide-globe h-4 w-4" aria-hidden="true" />
       </span>
 
       <div class="min-w-0 flex-1">
-        <a
-          class="block truncate text-sm font-medium text-ink-gray-8 hover:underline"
-          :href="url"
-          target="_blank"
-          rel="noopener noreferrer"
-          :title="url"
-          @click.prevent="$emit('open')"
-          >{{ titleText }}</a
-        >
+        <Tooltip :text="url">
+          <a
+            class="block truncate text-sm font-medium text-ink-gray-8 hover:underline"
+            :href="url"
+            target="_blank"
+            rel="noopener noreferrer"
+            @click.prevent="$emit('open')"
+            >{{ titleText }}</a
+          >
+        </Tooltip>
         <div class="truncate text-xs text-ink-gray-5">{{ hostText }}</div>
       </div>
 
@@ -80,13 +82,17 @@
       <span class="text-xs text-ink-gray-6">{{ __('Replace URL with its title?') }}</span>
       <Button variant="subtle" size="sm" :label="__('Replace')" @click="$emit('replace')" />
     </div>
-  </div>
+  </FloatingPanel>
 </template>
 
 <script setup>
-import LucideGlobe from '~icons/lucide/globe'
-import { Button, Spinner } from 'frappe-ui'
+import { Button, Spinner, Tooltip } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+
+import { translate as __ } from '@/platform/translation'
+
+import { showFailure } from './feedback'
+import FloatingPanel from './FloatingPanel.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -121,8 +127,13 @@ const showReplaceOffer = computed(
   () => props.offerReplace && props.canEdit && !!props.preview.title && !props.preview.loading,
 )
 
-function copyUrl() {
-  navigator.clipboard?.writeText(props.url).catch(() => {})
+async function copyUrl() {
+  try {
+    await navigator.clipboard?.writeText(props.url)
+  } catch (error) {
+    showFailure(__("Couldn't copy the link"), error)
+    return
+  }
   copied.value = true
   setTimeout(() => {
     copied.value = false
@@ -139,10 +150,6 @@ const style = computed(() => {
 .sn-lp-card {
   transform-origin: top left;
   animation: sn-lp-rise 120ms ease-out;
-  background-color: #fff !important;
-}
-[data-theme='dark'] .sn-lp-card {
-  background-color: #0f0f0f !important;
 }
 @keyframes sn-lp-rise {
   from {

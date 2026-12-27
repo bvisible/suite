@@ -3,8 +3,9 @@ import { Editor, EditorContent } from 'frappe-ui/editor'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, onMounted, useTemplateRef } from 'vue'
 
+import { getAttachmentUrl } from '@/apps/mail/resources'
 import type { ComposeMailData } from '@/apps/mail/types'
-import { raiseToast } from '@/apps/mail/utils'
+import { downloadUrlAsFile, raiseToast } from '@/apps/mail/utils'
 import { CustomImageExtension, mailEditorKit } from '@/apps/mail/utils/text-editor'
 
 import { useComposeMail } from './useComposeMail'
@@ -57,14 +58,17 @@ vi.mock('@/api', async () => {
 })
 vi.mock('@/apps/mail/utils', () => ({
   commitAfterUndo: vi.fn(),
-  processInlineImages: (mail: ComposeMailData) => ({
-    html_body: mail.html_body! + (mail.quoted_content ?? ''),
-    attachments: mail.attachments,
-  }),
+  downloadUrlAsFile: vi.fn(),
   formatBytes: (bytes: number) => `${bytes} bytes`,
   raiseError: vi.fn(),
   raiseToast: vi.fn(),
   randomString: () => 'cid1',
+}))
+vi.mock('@/apps/mail/utils/inlineImages', () => ({
+  processInlineImages: (mail: ComposeMailData) => ({
+    html_body: mail.html_body! + (mail.quoted_content ?? ''),
+    attachments: mail.attachments,
+  }),
 }))
 vi.mock('@/apps/drive', () => ({ useDriveDialogs: () => ({ pickFiles }) }))
 interface TestIdentity {
@@ -759,7 +763,7 @@ describe('a send the mail server refuses', () => {
 
     await composer.sendMail()
 
-    expect(toastError).toHaveBeenCalledWith('Mail not sent', { description: reason })
+    expect(toastError).toHaveBeenCalledWith('Message not sent', { description: reason })
     expect(open).toBe(true)
   })
 
@@ -776,6 +780,58 @@ describe('a send the mail server refuses', () => {
 
     expect(toastError).not.toHaveBeenCalled()
     expect(open).toBe(true)
+  })
+})
+
+describe('recipients the mail server refused while taking the send', () => {
+  const suppressed = {
+    email: 'gone@brightwave.example',
+    smtp_reply: '550 5.1.1 Recipient address suppressed after a hard bounce',
+    suppressed: true,
+  }
+
+  it('names each, with why, beside the toast for the rest that went', async () => {
+    const composer = compose()
+    composer.mail.cc = [{ email: 'gone@brightwave.example' }]
+    server.updateDraft.mockResolvedValueOnce({
+      id: 'sent-1',
+      status: 'Submitted',
+      error: null,
+      refused_recipients: [suppressed],
+    })
+
+    await composer.sendMail()
+
+    expect(raiseToast).toHaveBeenCalledWith('Message sent', 'success', undefined)
+    expect(toastError).toHaveBeenCalledExactlyOnceWith('Not sent to gone@brightwave.example', {
+      description:
+        'This address bounced before, so it is no longer sent to. Ask your admin if it works again.',
+      duration: Infinity,
+    })
+  })
+
+  it('says nothing went when every recipient was refused', async () => {
+    const composer = compose()
+    composer.mail.to = [{ email: 'Gone@Brightwave.example' }]
+    const missing = {
+      email: 'missing@brightwave.example',
+      smtp_reply: '550 5.1.2 Mailbox does not exist.',
+    }
+    composer.mail.bcc = [{ email: missing.email }]
+    server.updateDraft.mockResolvedValueOnce({
+      id: 'sent-1',
+      status: 'Submitted',
+      error: null,
+      refused_recipients: [suppressed, { ...missing, suppressed: false }],
+    })
+
+    await composer.sendMail()
+
+    expect(raiseToast).not.toHaveBeenCalled()
+    expect(toastError).toHaveBeenCalledWith('Not sent to missing@brightwave.example', {
+      description: missing.smtp_reply,
+      duration: Infinity,
+    })
   })
 })
 
@@ -880,5 +936,45 @@ describe("a thread's reply, once sent", () => {
     await composer.saveDraft()
 
     expect(showSent).not.toHaveBeenCalled()
+  })
+})
+
+describe('opening an attachment of the mail being written', () => {
+  const tab = { location: { href: '' }, close: vi.fn() }
+  beforeEach(() => {
+    tab.location.href = ''
+    vi.mocked(getAttachmentUrl).mockReset().mockResolvedValue('blob:attachment')
+    vi.mocked(downloadUrlAsFile).mockReset()
+    vi.spyOn(window, 'open').mockReturnValue(fromPartial(tab))
+  })
+  afterEach(() => vi.mocked(window.open).mockRestore())
+
+  it('downloads a file the browser would show as a page, under its own name', async () => {
+    const composer = compose()
+    for (const type of [
+      'text/html',
+      'image/svg+xml',
+      'application/xhtml+xml',
+      'Text/HTML; charset=utf-8',
+    ]) {
+      await composer.openAttachment('blob-1', type, 'brief.html')
+    }
+
+    expect(window.open).not.toHaveBeenCalled()
+    expect(vi.mocked(getAttachmentUrl).mock.calls.map(([, type]) => type)).toEqual(
+      Array(4).fill('application/octet-stream'),
+    )
+    expect(vi.mocked(downloadUrlAsFile).mock.calls.map(([, name]) => name)).toEqual(
+      Array(4).fill('brief.html'),
+    )
+  })
+
+  it('still opens a PDF in a new tab, as a PDF whatever else its type says', async () => {
+    const composer = compose()
+    await composer.openAttachment('blob-1', 'Application/PDF; name="é.html"', 'brief.pdf')
+
+    expect(getAttachmentUrl).toHaveBeenCalledWith('blob-1', 'application/pdf', 'account')
+    expect(tab.location.href).toBe('blob:attachment')
+    expect(downloadUrlAsFile).not.toHaveBeenCalled()
   })
 })

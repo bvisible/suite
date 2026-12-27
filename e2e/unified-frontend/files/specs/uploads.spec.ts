@@ -16,8 +16,6 @@ import {
 	type DriveNode,
 } from "../../helpers/drive";
 
-test.describe.configure({ mode: "serial" });
-
 const CHUNK_ROUTE = `**${DRIVE}/uploads/*/chunk*`;
 
 let api: APIRequestContext;
@@ -330,9 +328,10 @@ test("a batch larger than the free space offers to upload what fits", async ({ p
 	await expect(page.getByText("Not enough space", { exact: true })).toBeVisible();
 	await expect(page.getByText(/Needs .+, only .+ free/)).toBeVisible();
 	await expect(page.getByRole("dialog", { name: "Not enough space" })).toHaveCount(0);
+	await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("a restore whose folder is gone asks for a destination in the same root", async ({ page }) => {
+test("a restore whose folder is in Trash asks for a destination in the same root", async ({ page }) => {
 	const gone = await createFolder(api, home.name, "gone");
 	const orphan = await uploadFile(api, gone.name, runTag("orphan"), Buffer.from("x"));
 	await patchNode(api, orphan.name, { state: "Trashed" });
@@ -344,7 +343,9 @@ test("a restore whose folder is gone asks for a destination in the same root", a
 
 	const dialog = page.getByRole("dialog", { name: "Restore to" });
 	await expect(dialog).toBeVisible();
-	await expect(dialog.getByText("The folder this item was in is gone.", { exact: false })).toBeVisible();
+	await expect(
+		dialog.getByText(`“${orphan.title}” was in a folder that is in Trash. Choose where to restore it.`),
+	).toBeVisible();
 	await dialog.getByRole("button", { name: home.title }).click();
 	await dialog.getByRole("button", { name: "Restore here", exact: true }).click();
 

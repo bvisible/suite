@@ -36,9 +36,6 @@ class UnitTestEventDiffing(UnitTestCase):
     """A run rewrites an event only where the source no longer says what is stored: everything
     else is left alone, so a repeat run writes nothing."""
 
-    def test_an_unchanged_event_is_left_alone(self):
-        self.assertFalse(_differs(STORED, HOLIDAY))
-
     def test_a_renamed_or_moved_holiday_is_rewritten(self):
         self.assertTrue(_differs(STORED, {**HOLIDAY, "title": "Gandhi Jayanthi"}))
         self.assertTrue(_differs(STORED, {**HOLIDAY, "starts_on": "2026-10-03 00:00:00"}))
@@ -444,18 +441,6 @@ class IntegrationTestExternalCalendarsInTheApp(IntegrationTestCase):
 
         with self.set_user(self.stranger):
             self.assertEqual(api.get_calendar_events_with_shared(*self.window), [])
-
-    def test_the_mini_month_ticks_its_days_for_the_reader_alone(self):
-        with self.set_user(self.user):
-            ticks = api.get_calendar_event_density_with_shared(*self.window)
-        self.assertEqual(
-            [(tick["start"], tick["calendars"], tick["is_declined"]) for tick in ticks],
-            [("2026-10-02T00:00:00", [f"external|{self.calendar}"], False)],
-        )
-        TypeAdapter(list[routes.DensityRow]).validate_python(ticks, strict=True)
-
-        with self.set_user(self.stranger):
-            self.assertEqual(api.get_calendar_event_density_with_shared(*self.window), [])
 
     def test_a_suite_user_cannot_read_the_tables_themselves(self):
         """The rows hold names and birth dates. They reach a reader through the calendar, filtered

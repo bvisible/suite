@@ -15,6 +15,7 @@ import {
   CompositingError,
   getBackgroundImageData,
 } from '../utils/compositing'
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { VideoElementManager, type MediaAttachmentFacade } from '../utils/media/VideoElementManager'
 import { WebGLManager } from '../utils/webglShaders'
 
@@ -75,6 +76,7 @@ interface HaltProcessingOptions {
 
 interface UseBackgroundEffectsOptions {
   autoCleanupOnUnmount?: boolean
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   mediaAttachments?: Pick<
     MediaAttachmentFacade,
     'attachBackgroundEffectsSource' | 'removeBackgroundEffectsSource' | 'attachLocalPreview'
@@ -109,6 +111,7 @@ async function getSelfieSegmentationCtor() {
 
 export function useBackgroundEffects({
   autoCleanupOnUnmount = true,
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   mediaAttachments: providedMediaAttachments,
 }: UseBackgroundEffectsOptions = {}): UseBackgroundEffectsReturn {
   const fallbackMediaAttachments = providedMediaAttachments ? null : new VideoElementManager()
@@ -126,6 +129,7 @@ export function useBackgroundEffects({
 
   let activeSessionCleanup: (() => void) | null = null
   let cameraFramingDisposal: Promise<void> | null = null
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   const backgroundAttachmentId = `background-effects-${Math.random().toString(36).slice(2)}`
 
   let webglManager: WebGLManager | null = null
@@ -371,6 +375,7 @@ export function useBackgroundEffects({
         activeSessionCleanup = null
       }
       if (video) {
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         mediaAttachments.removeBackgroundEffectsSource(backgroundAttachmentId)
         video = null
       }
@@ -388,6 +393,7 @@ export function useBackgroundEffects({
       if (outputTrack && outputTrack.readyState !== 'ended') outputTrack.stop()
       processedVideoTrack = null
       stopCameraFraming()
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       if (inputStream.getVideoTracks().some((track) => track.readyState === 'live')) {
         void mediaAttachments
           .attachLocalPreview(inputStream)
@@ -495,6 +501,7 @@ export function useBackgroundEffects({
       }
 
       video = document.createElement('video')
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       try {
         await racePendingWork(
           mediaAttachments.attachBackgroundEffectsSource(
@@ -507,6 +514,7 @@ export function useBackgroundEffects({
         assertOwnerActive(signal)
       } catch (err) {
         if (isDisposed || signal?.aborted) throw err
+        //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         console.warn('Autoplay prevented, attempting muted playback', err)
       }
 
@@ -656,7 +664,8 @@ export function useBackgroundEffects({
           const sourceFrame = document.hidden
             ? undefined
             : video.getVideoPlaybackQuality?.().totalVideoFrames
-          if (sourceFrame !== undefined && sourceFrame === lastSourceFrame) return
+          if (sourceFrame !== undefined && sourceFrame > 0 && sourceFrame === lastSourceFrame)
+            return
           await drawCameraFrame(video)
           if (!shouldContinueProcessing(sessionId)) return
 
@@ -972,6 +981,7 @@ export function useBackgroundEffects({
     activeInstanceCount = Math.max(0, activeInstanceCount - 1)
     disposePromise = (async () => {
       await haltProcessing({ disposeWebGL: true })
+      //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
       fallbackMediaAttachments?.cleanup()
       if (activeInstanceCount === 0) {
         await releaseSegmentation()

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { CurrentUser } from './useCurrentUser'
 
 export type GuestSessionStatus = 'pending' | 'admitted' | 'rejected' | 'banned' | 'expired'
@@ -99,10 +100,11 @@ interface ConnectionStoreState {
   guestId: string | null
   guestAuthToken: string | null
   guestSessionToken: string | null
-  justCreated: boolean
+  justCreated: string
 }
 
 export const useConnectionState = defineStore('meet-connection', {
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   state: (): ConnectionStoreState => ({
     connectionError: null,
     connectionMoved: false,
@@ -112,8 +114,9 @@ export const useConnectionState = defineStore('meet-connection', {
     guestId: null,
     guestAuthToken: null,
     guestSessionToken: null,
-    justCreated: false,
+    justCreated: '',
   }),
 })
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
 export type ConnectionState = ReturnType<typeof useConnectionState>

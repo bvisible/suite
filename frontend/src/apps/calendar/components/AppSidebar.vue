@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { useNow, useStorage } from '@vueuse/core'
 import { Button, SidebarItem, SidebarSection, Tooltip } from 'frappe-ui'
-import { Ellipsis } from 'lucide-vue-next'
-import { computed, inject } from 'vue'
+import { computed, inject, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import BookingPagesSection from '@/apps/calendar/components/BookingPages/BookingPagesSection.vue'
+import CalendarColorDot from '@/apps/calendar/components/CalendarColorDot.vue'
 //// Neoffice — see the phone's lists.
 import CalendarGroupHead from '@/apps/calendar/components/CalendarGroupHead.vue'
 import MiniMonth from '@/apps/calendar/components/MiniMonth.vue'
@@ -16,8 +17,9 @@ import { useCalendarActions } from '@/apps/calendar/composables/useCalendarActio
 import { DATES, useCalendarMenu } from '@/apps/calendar/composables/useCalendarMenu'
 import { useStanding } from '@/apps/calendar/composables/useStanding'
 import { userStore } from '@/apps/calendar/stores/user'
+//// Neoffice — no calendarsByOwner here: useCalendarMenu makes the lists.
+import { calendarLabel } from '@/apps/calendar/utils/calendars'
 import { eventColor } from '@/apps/calendar/utils/color'
-import dayjs from '@/apps/calendar/utils/dayjs'
 import {
   MOBILE_VIEWS,
   routeDate,
@@ -27,6 +29,7 @@ import {
   viewLabel,
   type MobileView,
 } from '@/apps/calendar/utils/mobileView'
+import { upcomingToday } from '@/apps/calendar/utils/upcomingToday'
 //// Neoffice — the calendars in the Neoffice menu, when it frames the area (neoffice/cockpit.ts).
 import { useCockpitContext } from '@/neoffice/cockpit'
 import { AccountSwitcher, AreaSidebar, AreaSidebarFooter } from '@/platform/area-sidebar'
@@ -48,9 +51,7 @@ const emit = defineEmits<{
   selectEvent: [event: any, e: MouseEvent]
 }>()
 
-const dotStyle = (color: string) => ({ background: eventColor(color) })
-
-//// Neoffice — the lists are made by useCalendarMenu, the dates of the ERP among them; upstream made its two here.
+//// Neoffice — the lists are made by useCalendarMenu, the dates of the ERP among them; upstream made its three here.
 
 const collapsedSections = useStorage<string[]>('calendar-collapsed-sections', [])
 const setSectionCollapsed = (key: string, collapsed: boolean) =>
@@ -61,24 +62,9 @@ const setSectionCollapsed = (key: string, collapsed: boolean) =>
 //// Neoffice — the server says whose calendar it is when it is kept in Neoffice, in the settings too (useStanding.ts).
 const { ownerName } = useStanding()
 
-const calendarLabel = (calendar: any) => {
-  const match = /^(.*?)\s*\(([^()]*@[^()]*)\)$/.exec(calendar._name || '')
-  return match ? { label: match[1], email: match[2] } : { label: calendar._name, email: '' }
-}
-
 const now = useNow({ interval: 30_000 })
 
-const upcoming = computed(() => {
-  const current = dayjs(now.value)
-  const today = current.format('YYYY-MM-DD')
-  return (events || [])
-    .filter((event) => {
-      if (event.status === 'Cancelled' || event.isDeclined) return false
-      if (event.fromDate > today || event.toDate < today) return false
-      return event.isAllDay || dayjs(`${event.toDate} ${event.toTime}`).isAfter(current)
-    })
-    .sort((a, b) => `${a.fromDate} ${a.fromTime}`.localeCompare(`${b.fromDate} ${b.fromTime}`))
-})
+const upcoming = computed(() => upcomingToday(events ?? [], now.value))
 
 const isOpen = (event: any) =>
   !!selectedEvent &&
@@ -125,12 +111,17 @@ const onCalendar = computed(
   () => route.name !== 'calendar-search' && route.name !== 'calendar-profile',
 )
 const currentView = computed<MobileView>(() => viewForRoute(route.name))
-const isCurrentView = (view: MobileView) => onCalendar.value && view === currentView.value
+const picked = ref<MobileView | null>(null)
+const isCurrentView = (view: MobileView) =>
+  onCalendar.value && view === (picked.value ?? currentView.value)
 
+const sidebar = useTemplateRef('sidebar')
 const selectView = (view: MobileView) => {
-  if (onCalendar.value && view === currentView.value) return
+  if (isCurrentView(view)) return
+  picked.value = view
+  sidebar.value?.closeSheet()
   const day = routeDate(route.params)
-  router.push({
+  const to = {
     name: routeForView(view),
     params: {
       accountId: store.accountId,
@@ -139,12 +130,21 @@ const selectView = (view: MobileView) => {
       day: String(day.date()),
     },
     query: onCalendar.value ? route.query : {},
-  })
+  }
+  requestAnimationFrame(() =>
+    setTimeout(() => void router.push(to).finally(() => (picked.value = null))),
+  )
 }
 </script>
 
 <template>
-  <AreaSidebar area="calendar" :title="__('Calendar')" :sheet-title="false" sheet-flush>
+  <AreaSidebar
+    ref="sidebar"
+    area="calendar"
+    :title="__('Calendar')"
+    :sheet-title="false"
+    sheet-flush
+  >
     <AccountSwitcher
       v-if="!isMobile"
       :accounts="user.data.accounts"
@@ -172,11 +172,7 @@ const selectView = (view: MobileView) => {
                 : 'bg-surface-gray-2 active:bg-surface-gray-3'
             "
           >
-            <component
-              :is="viewIcon(view)"
-              class="size-6 shrink-0"
-              :class="isCurrentView(view) ? '[stroke-width:1.75]' : '[stroke-width:1.5]'"
-            />
+            <span :class="viewIcon(view)" class="size-6 shrink-0" aria-hidden="true" />
           </span>
           <span
             class="text-sm leading-none"
@@ -206,11 +202,7 @@ const selectView = (view: MobileView) => {
             @click="calendarActions.toggleVisible(calendar)"
           >
             <span class="grid size-[18px] shrink-0 place-items-center">
-              <span
-                class="size-2.5 rounded-full transition-opacity"
-                :class="!calendar.visible && 'opacity-30'"
-                :style="dotStyle(calendarColor(calendar.name))"
-              />
+              <CalendarColorDot :color="calendarColor(calendar.name)" :hidden="!calendar.visible" />
             </span>
             <span class="flex-1 truncate text-left" :class="!calendar.visible && 'text-ink-gray-4'">
               {{ calendarLabel(calendar).label }}
@@ -234,7 +226,6 @@ const selectView = (view: MobileView) => {
       <MiniMonth
         :month
         :year
-        :calendar-color="calendarColor"
         :selected="day != null ? new Date(year, month, day) : undefined"
         @select="(date) => emit('selectDate', date)"
       />
@@ -256,8 +247,8 @@ const selectView = (view: MobileView) => {
         <!-- //// Neoffice — with how many of the dates are shown. //// -->
         <SidebarSection
           :label="group.count ? `${group.label} · ${group.count}` : group.label"
-          :collapsible="calendarGroups.length > 1"
-          :collapsed="collapsedSections.includes(group.key)"
+          :collapsible="group.key !== 'mine'"
+          :collapsed="group.key !== 'mine' && collapsedSections.includes(group.key)"
           class="!mt-0"
           @update:collapsed="(collapsed) => setSectionCollapsed(group.key, collapsed)"
         >
@@ -269,10 +260,9 @@ const selectView = (view: MobileView) => {
           >
             <template #prefix>
               <span class="grid size-4 place-items-center">
-                <span
-                  class="size-2.5 rounded-full transition-opacity"
-                  :class="!calendar.visible && 'opacity-30'"
-                  :style="dotStyle(calendarColor(calendar.name))"
+                <CalendarColorDot
+                  :color="calendarColor(calendar.name)"
+                  :hidden="!calendar.visible"
                 />
               </span>
             </template>
@@ -289,13 +279,14 @@ const selectView = (view: MobileView) => {
               >
                 <Button
                   variant="ghost"
-                  class="!bg-transparent"
+                  class="[&:not([data-state=open])]:!bg-transparent data-[state=open]:!bg-surface-gray-3"
                   :aria-label="__('Calendar options')"
                   @click.stop
                 >
                   <template #icon>
-                    <Ellipsis
-                      class="size-4 text-ink-gray-6 opacity-0 group-hover/sidebar-item:opacity-100 group-focus-within/sidebar-item:opacity-100 [@media(hover:none)]:opacity-100"
+                    <span
+                      class="lucide-ellipsis size-4 text-ink-gray-6 opacity-0 group-hover/sidebar-item:opacity-100 group-focus-within/sidebar-item:opacity-100 group-has-[button[data-state=open]]/sidebar-item:opacity-100 [@media(hover:none)]:opacity-100"
+                      aria-hidden="true"
                     />
                   </template>
                 </Button>
@@ -316,6 +307,12 @@ const selectView = (view: MobileView) => {
         </SidebarSection>
       </div>
     </template>
+
+    <BookingPagesSection
+      :is-mobile
+      :collapsed="collapsedSections.includes('booking-pages')"
+      @update:collapsed="(collapsed) => setSectionCollapsed('booking-pages', collapsed)"
+    />
 
     <AreaSidebarFooter v-if="!isMobile">
       <UpcomingEvents

@@ -23,9 +23,11 @@ from werkzeug.wrappers import Request
 
 from suite.meet import guest_access
 from suite.meet.api.meeting import (
+    # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     check_meeting_access,
     get_approved_guest_connection_details,
     get_public_meeting_preview,
+    # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     get_sfu_connection_details,
     get_sfu_presence_preview_token,
     join_meeting,
@@ -37,10 +39,13 @@ from suite.meet.api.meeting import (
 from suite.meet.api.schedule import create_meet_link, create_scheduled_meeting
 from suite.meet.doctype.meet_room.meet_room import MeetRoom
 from suite.meet.http.routes import room_preview
+
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 from suite.meet.utils.sfu_config import get_sfu_config
 from suite.suite_core.doctype.rate_limit.rate_limit import create_rate_limit
 
 
+# //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 class IntegrationTestMeetingApi(IntegrationTestCase):
     def setUp(self):
         frappe.conf.sfu_secret = "test-sfu-secret"
@@ -62,6 +67,16 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
             self._ensure_user(email, first_name)
 
         self.meeting = self._create_meeting(self.host_email, meeting_type="restricted")
+
+    def test_the_creator_joins_their_room_in_the_same_write(self):
+        name = self._create_meeting(self.host_email, meeting_type="restricted").name
+
+        members = frappe.get_all(
+            "Meet Room User", filters={"parent": name, "parentfield": "members"}, pluck="user"
+        )
+        self.assertEqual(members, [self.host_email])
+        creation, modified = frappe.db.get_value("Meet Room", name, ["creation", "modified"])
+        self.assertEqual(modified, creation)
 
     def test_member_can_get_sfu_connection_details(self):
         self.meeting.add_user_to_table("members", self.member_email, save=True, ignore_permissions=True)
@@ -258,6 +273,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
             with self.assertRaises(frappe.RateLimitExceededError):
                 room_preview(self.meeting.name)
 
+    # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     def test_private_and_missing_meeting_access_are_indistinguishable(self):
         self.meeting.db_set("allow_guest", 0)
 
@@ -304,6 +320,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
 
         self.assertFalse(frappe.db.exists("Meet Room", self.meeting.name))
 
+    # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     def test_join_meeting_returns_sfu_connection_details(self):
         """join_meeting bundles SFU JWT so clients skip a second RTT."""
         self.meeting.add_user_to_table("members", self.member_email, save=True, ignore_permissions=True)
@@ -393,10 +410,12 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         frappe.set_user("Guest")
 
         with self.assertRaises(frappe.PermissionError):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             get_approved_guest_connection_details(other_room.name, lease.guest_id, session_token)
 
     def test_public_guest_id_cannot_resume_or_get_approved_connection_details(self):
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         first = join_meeting_as_guest(self.meeting.name, "Private Guest")
 
         public_id_join = join_meeting_as_guest(
@@ -407,10 +426,34 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
 
         self.assertNotEqual(public_id_join["guest_id"], first["guest_id"])
         with self.assertRaises(frappe.PermissionError):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             get_approved_guest_connection_details(self.meeting.name, first["guest_id"])
+
+    def test_guests_join_with_names_from_any_script_but_not_with_markup_or_blank_names(self):
+        for name in (
+            "Rahul Sharma",
+            "A. K. Sharma",
+            "José Núñez",
+            "Jose\u0301",
+            "राहुल शर्मा",
+            "O\u2019Brien",
+            "Priya (Accounts)",
+            "ශ\u200dරී",
+            "李雷",
+        ):
+            with self.subTest(accepted=name):
+                # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+                guest_id = join_meeting_as_guest(self.meeting.name, name)["guest_id"]
+                self.assertEqual(guest_access.get_guest(guest_id).guest_name, name)
+
+        for name in ("<b>Ada</b>", "Ada: Bob", "Ada\u202eBob", "\u200d\u200d", "..."):
+            with self.subTest(refused=name), self.assertRaises(frappe.ValidationError):
+                # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+                join_meeting_as_guest(self.meeting.name, name)
 
     def test_guest_proof_resumes_same_room_principal(self):
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         first = join_meeting_as_guest(self.meeting.name, "Stable Guest")
 
         resumed = join_meeting_as_guest(
@@ -423,12 +466,15 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         self.assertEqual(resumed["guest_id"], first["guest_id"])
         self.assertEqual(resumed["guest_name"], "Stable Guest")
 
+    # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     def test_wrong_guest_proof_cannot_get_admitted_token(self):
         self.meeting.db_set("meeting_type", "open")
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         joined = join_meeting_as_guest(self.meeting.name, "Proof Guest")
 
         with self.assertRaises(frappe.PermissionError):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             refresh_guest_sfu_token(
                 self.meeting.name,
                 joined["guest_id"],
@@ -439,6 +485,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         now = int(time.time())
         frappe.set_user("Guest")
         with patch("suite.meet.guest_access.time.time", return_value=now):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             waiting = join_meeting_as_guest(self.meeting.name, "Pending Guest")
 
         frappe.set_user(self.host_email)
@@ -457,6 +504,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         now = int(time.time())
         frappe.set_user("Guest")
         with patch("suite.meet.guest_access.time.time", return_value=now):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             waiting = join_meeting_as_guest(self.meeting.name, "Expired Pending Guest")
 
         with patch(
@@ -565,10 +613,12 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         proof = "private-proof-that-must-not-reach-telemetry"
         endpoints = (
             (
+                # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
                 join_meeting_as_guest,
                 (self.meeting.name, "Telemetry Guest", "guest_telemetry", proof),
                 "suite.meet.api.meeting.validate_guest_name",
             ),
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             (
                 get_approved_guest_connection_details,
                 (self.meeting.name, "guest_telemetry", proof),
@@ -630,6 +680,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
     )
     def test_guest_status_validation_requires_realtime_secret_for_http_requests(self):
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         waiting = join_meeting_as_guest(self.meeting.name, "Socket Auth Guest")
         previous_request = getattr(frappe.local, "request", None)
         self.addCleanup(setattr, frappe.local, "request", previous_request)
@@ -695,6 +746,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         self.assertGreater(frappe.cache.ttl(index_key), guest_access.LEASE_TTL)
         self.assertLessEqual(frappe.cache.ttl(index_key), guest_access.ROOM_INDEX_TTL)
 
+    # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     def test_fresh_guest_join_rate_limit_rejects_before_room_lookup_and_expires(self):
         previous_ip = getattr(frappe.local, "request_ip", None)
         frappe.local.request_ip = f"guest-rate-{frappe.generate_hash(length=12)}"
@@ -716,6 +768,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         self.assertLessEqual(ttl, guest_access.FRESH_JOIN_RATE_WINDOW)
 
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         resumed = join_meeting_as_guest(
             self.meeting.name,
             lease.guest_name,
@@ -724,6 +777,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         )
         self.assertEqual(resumed["guest_id"], lease.guest_id)
 
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         with (
             patch("suite.meet.api.meeting.frappe.db.exists") as room_exists,
             self.assertRaises(frappe.RateLimitExceededError),
@@ -736,6 +790,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         guest_access.enforce_fresh_join_rate_limit(frappe.local.request_ip)
         self.assertGreater(frappe.cache.ttl(rate_key), 0)
 
+    # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     def test_guest_jwt_is_capped_by_five_minutes_and_remaining_lease(self):
         now = int(time.time())
         self.meeting.db_set("meeting_type", "open")
@@ -768,6 +823,42 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         self.assertEqual(refreshed["expires_in"], 120)
         self.assertEqual(decoded["exp"], now + guest_access.LEASE_TTL)
 
+    def test_disallowed_guest_join_keeps_the_stock_validation_error(self):
+        self.meeting.db_set("allow_guest", 0)
+        frappe.set_user("Guest")
+        with self.assertRaisesRegex(frappe.ValidationError, "Guests are not allowed"):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+            join_meeting_as_guest(self.meeting.name, "Policy Guest")
+
+    def test_a_signed_in_suite_guest_joins_only_where_outside_guests_may(self):
+        guest = self._ensure_user("suite-guest-meet@agency.example", "Suite Guest")
+        guest.remove_roles("Suite User")
+        guest.add_roles("Suite Guest")
+        self.meeting.db_set({"meeting_type": "open", "allow_guest": 0})
+
+        frappe.set_user(self.member_email)
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        self.assertEqual(join_meeting(self.meeting.name)["status"], "joined")
+        frappe.set_user(guest.name)
+        with self.assertRaisesRegex(frappe.ValidationError, "Access denied"):
+            join_meeting(self.meeting.name)
+        with self.assertRaises(frappe.PermissionError):
+            get_sfu_presence_preview_token(self.meeting.name)
+
+        self.meeting.db_set("allow_guest", 1)
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        self.assertEqual(get_sfu_presence_preview_token(self.meeting.name), {"restricted_preview": True})
+
+        self.meeting.db_set("meeting_type", "restricted")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        waiting = join_meeting(self.meeting.name)
+        self.assertEqual(waiting["status"], "waiting_for_approval")
+        self.assertNotIn("lobby_token", waiting)
+
+        self.meeting.db_set("meeting_type", "open")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
+        self.assertEqual(join_meeting(self.meeting.name)["status"], "joined")
+
     def test_approved_guest_rechecks_current_guest_policy(self):
         frappe.set_user("Guest")
         waiting = join_meeting_as_guest(self.meeting.name, "Policy Guest")
@@ -795,6 +886,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
 
     def test_expired_or_deleted_guest_session_cannot_reconnect(self):
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         waiting = join_meeting_as_guest(self.meeting.name, "Expired Guest")
         guest_id = waiting["guest_id"]
         frappe.set_user(self.host_email)
@@ -807,10 +899,12 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
             ),
             self.assertRaises(frappe.PermissionError),
         ):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             get_approved_guest_connection_details(self.meeting.name, guest_id, waiting["guest_session_token"])
 
     def test_rejected_guest_session_cannot_reconnect(self):
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         waiting = join_meeting_as_guest(self.meeting.name, "Rejected Guest")
         guest_id = waiting["guest_id"]
         frappe.set_user(self.host_email)
@@ -831,10 +925,12 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
             guest_access.TERMINAL_TTL,
         )
         with self.assertRaises(frappe.PermissionError):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             get_approved_guest_connection_details(self.meeting.name, guest_id, waiting["guest_session_token"])
 
     def test_guest_status_validation_fails_closed_without_valid_proof_or_redis(self):
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         waiting = join_meeting_as_guest(self.meeting.name, "Status Proof Guest")
 
         self.assertEqual(
@@ -855,9 +951,11 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
                 waiting["guest_session_token"],
             )
 
+    # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
     def test_guest_connection_details_recheck_ban_and_session(self):
         self.meeting.db_set("meeting_type", "open")
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         joined = join_meeting_as_guest(self.meeting.name, "Banned Guest")
 
         frappe.set_user(self.host_email)
@@ -873,6 +971,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
             {"valid": False, "status": "banned"},
         )
         with self.assertRaises(frappe.PermissionError):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             refresh_guest_sfu_token(
                 self.meeting.name,
                 joined["guest_id"],
@@ -881,6 +980,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
 
     def test_guest_admission_never_writes_participant_child_rows(self):
         frappe.set_user("Guest")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         waiting = join_meeting_as_guest(self.meeting.name, "Ephemeral Guest")
         frappe.set_user(self.host_email)
 
@@ -897,6 +997,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
             patch("suite.meet.guest_access.frappe.cache.pipeline", side_effect=ConnectionError),
             self.assertRaises(ConnectionError),
         ):
+            # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
             join_meeting_as_guest(self.meeting.name, "Unavailable Redis")
 
         self.meeting.reload()
@@ -930,12 +1031,14 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         self.meeting.add_user_to_table("members", self.member_email, save=True, ignore_permissions=True)
         frappe.set_user(self.host_email)
 
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         with patch("suite.meet.doctype.meet_room.meet_room.frappe.publish_realtime") as publish:
             result = self.meeting.promote_to_cohost(self.member_email)
 
         self.meeting.reload()
         self.assertEqual(result["user_id"], self.member_email)
         self.assertIn(self.member_email, self.meeting.get_co_hosts())
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         publish.assert_any_call(
             "meeting:cohost_promoted",
             message={"meeting": self.meeting.name, "user": self.member_email},
@@ -945,6 +1048,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
 
         frappe.set_user(self.member_email)
         frappe.get_doc("Meet Room", self.meeting.name).check_permission("read")
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         refreshed = refresh_sfu_token(self.meeting.name)
         decoded = jwt.decode(refreshed["auth_token"], frappe.conf.sfu_secret, algorithms=["HS256"])
         self.assertTrue(decoded["is_cohost"])
@@ -1007,6 +1111,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
         self.assertTrue({self.member_email, another}.issubset(self.meeting.get_members()))
 
     def test_approve_all_does_not_reenter_single_guest_endpoint(self):
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         waiting = join_meeting_as_guest(self.meeting.name, "Bulk Guest")
         frappe.set_user(self.host_email)
 
@@ -1024,6 +1129,7 @@ class IntegrationTestMeetingApi(IntegrationTestCase):
 
     def _join_waiting(self, user: str):
         frappe.set_user(user)
+        # //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
         self.assertEqual(join_meeting(self.meeting.name)["status"], "waiting_for_approval")
         self.meeting.reload()
 

@@ -30,14 +30,24 @@ from frappe.utils import now_datetime
 from frappe.utils.background_jobs import get_redis_conn
 from redis.exceptions import RedisError
 
-from suite.content import admission, capacity, ingest, live, restore_notice, restores, stage, updates
+from suite.content import (
+    admission,
+    capacity,
+    ingest,
+    live,
+    restore_notice,
+    restores,
+    scheduling,
+    stage,
+    updates,
+)
 from suite.content.db import Unhex, insert_into
 from suite.content.editors import EditorSpec, spec_of
 from suite.content.log import Refusal, chain_next
 from suite.content.sessions import load_session, session_for
 from suite.content.snapshot import start_clocks
 from suite.content.tables import table
-from suite.content.wire import PACE_MS, PushHeader, busy_refusal
+from suite.content.wire import WRITERS_HIGH, PushHeader, adaptive_pace_ms, busy_refusal
 
 UPGRADING_RETRY_MS = 30_000
 SUSPECT_RETRY_MS = 5 * 60_000
@@ -91,7 +101,6 @@ def replay(app: str, doc_id: str, header: PushHeader, acked_seq: int, head_rev: 
         "chain": bytes(last_row.chain).hex(),
         "acked": acked_seq,
         "head": max(head_rev, int(last_row.rev)),
-        "pace_ms": PACE_MS,
     }
 
 
@@ -206,9 +215,12 @@ def schema_through(steps: list[list[int]], rev: int) -> int:
 
 
 def check_doc_open(doc: frappe._dict, header: PushHeader) -> None:
-    """Refuse a push the document can't take now: purged, another lineage or schema, held or restoring."""
+    """Refuse a push the document can't take now: purged, moved, another lineage or schema, held or restoring."""
     if doc.mode == "purged":
         raise Refusal(404, "not_found")
+
+    if doc.mode == "moved":
+        raise Refusal(409, "moved")
 
     if header.lineage != doc.lineage:
         raise Refusal(409, "lineage")
@@ -244,6 +256,7 @@ def admit_row(
     header: PushHeader,
     row: ingest.Row,
     row_bound: int,
+    session_next_clock: int,
 ) -> None:
     """Refuse a row the document has no room for, or one that doesn't continue its writer's clocks."""
     try:
@@ -252,7 +265,7 @@ def admit_row(
         raise Refusal(423, full.reason, retry_ms=full.retry_ms) from None
 
     try:
-        ingest.check_closed(app, doc_id, row, header.client_id, start_clocks(doc))
+        ingest.check_closed(app, doc_id, row, header.client_id, start_clocks(doc), session_next_clock)
     except ingest.Unclosed as unclosed:
         raise Refusal(409, unclosed.reason, **unclosed.extra) from None
 
@@ -368,6 +381,25 @@ def push(app: str, doc_id: str, head_rev: int, header: PushHeader, payload: byte
     return push_locked(app, doc_id, doc, incoming, user)
 
 
+def active_writer_count(app: str, doc_id: str) -> int:
+    """Count open sessions that pushed to `doc_id` within `QUIET_SPAN`, capped at `WRITERS_HIGH`."""
+    session_table = Table(table(app, "session"))
+    try:
+        rows = (
+            frappe.qb.from_(session_table)
+            .select(1)
+            .where(session_table.doc_id == doc_id)
+            .where(session_table.closed == 0)
+            .where(session_table.last_push_at >= now_datetime() - scheduling.QUIET_SPAN)
+            .limit(WRITERS_HIGH)
+            .run()
+        )
+    except Exception:
+        return WRITERS_HIGH
+
+    return len(rows)
+
+
 def push_locked(app: str, doc_id: str, doc: frappe._dict, incoming: Incoming, user: str) -> dict:
     """Commit the push under the control row's lock; a repeat of committed seqs gets its first answer."""
     try:
@@ -399,7 +431,8 @@ def push_locked(app: str, doc_id: str, doc: frappe._dict, incoming: Incoming, us
         restore_notice.landed(app, doc_id, token, rev)
         live.publish_control(app, doc_id, doc.lineage, kind="restored", restore_rev=rev)
 
-    return {"rev": rev, "head": rev, "chain": chain.hex(), "acked": unsent.header.seq_to, "pace_ms": PACE_MS}
+    pace_ms = adaptive_pace_ms(active_writer_count(app, doc_id), int(doc.tail_rows))
+    return {"rev": rev, "head": rev, "chain": chain.hex(), "acked": unsent.header.seq_to, "pace_ms": pace_ms}
 
 
 def drop_stage_if_full(app: str, doc_id: str, header: PushHeader, refusal: Refusal) -> None:
@@ -430,7 +463,7 @@ def commit_row(
     """Write the push as the next rev, move its session on and commit; answers the rev and its chain."""
     header = unsent.header
     row_bound = capacity.row_bound(unsent.row.update, len(unsent.payload))
-    admit_row(app, doc_id, doc, header, unsent.row, row_bound)
+    admit_row(app, doc_id, doc, header, unsent.row, row_bound, int(session.next_clock or 0))
     rev = int(doc.head_rev) + 1
     now = now_datetime()
     chain = insert_row(app, doc_id, doc, header, unsent.payload, row_bound, rev, now)

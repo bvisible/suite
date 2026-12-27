@@ -2,19 +2,25 @@ import fs from 'fs'
 import path from 'path'
 import vue from '@vitejs/plugin-vue'
 import frappeui from 'frappe-ui/vite'
-import { defineConfig, type Plugin } from 'vite'
+import { lucideIconsPlugin } from 'frappe-ui/vite/lucideIconsPlugin'
+import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// //// Neoffice — Neoffice's app icons in place of upstream's brand marks (frontend/neoffice-app-logos.ts).
-import { neofficeAppLogos } from './frontend/neoffice-app-logos'
 // //// Neoffice — frappe-ui's calendar in the reader's language (frontend/neoffice-calendar-i18n.ts, maintenance#1321).
 import { neofficeCalendarI18n } from './frontend/neoffice-calendar-i18n'
 // //// Neoffice — what upstream left English, through __() (frontend/neoffice-i18n.ts, maintenance#1592): a text already
 // //// said through __() is never touched, so what upstream v0.1.0 wrapped itself is a no-op.
 import { neofficeI18n } from './frontend/neoffice-i18n'
+import { appSideEffects } from './scripts/vite-app-side-effects.mjs'
+import { gzippedAsset } from './scripts/vite-gzipped-asset.mjs'
 
 const frappeUIPath = path.resolve(__dirname, 'frappe-ui/src/index.ts')
 const frappeUIExperimentalPath = path.resolve(__dirname, 'frappe-ui/experimental.ts')
+const flockSdkPath = path.resolve(__dirname, 'flock/packages/core/src/index.ts')
+const localFlockSdk = process.env.SUITE_FLOCK_SDK === 'local'
+if (localFlockSdk && !fs.existsSync(flockSdkPath)) {
+  throw new Error('No Flock checkout at flock/. Run `git submodule update --init flock`.')
+}
 
 const emitSlidesServiceWorker = () => ({
   name: 'slides-service-worker',
@@ -55,20 +61,6 @@ const serveNoiseSuppressionAssets = () => {
   }
 }
 
-const dropFrappeUICodeLanguagesEsbuildPlugin = (): Plugin => ({
-  name: 'drop-frappeui-code-languages-esbuild-plugin',
-  apply: 'serve',
-  enforce: 'post',
-  config(config) {
-    const esbuildOptions = config.optimizeDeps?.esbuildOptions
-    if (esbuildOptions?.plugins) {
-      esbuildOptions.plugins = esbuildOptions.plugins.filter(
-        (plugin: { name: string }) => plugin.name !== 'frappeui-code-languages',
-      )
-    }
-  },
-})
-
 const benchRoot = path.resolve(__dirname, '../..')
 const commonSiteConfigPath = path.join(benchRoot, 'sites/common_site_config.json')
 const commonSiteConfig = fs.existsSync(commonSiteConfigPath)
@@ -94,13 +86,16 @@ export default defineConfig(({ mode }) => ({
   base: mode === 'production' ? '/assets/suite/frontend/' : '/',
   plugins: [
     // //// Neoffice — see the imports above.
-    neofficeAppLogos(),
     neofficeCalendarI18n(),
     neofficeI18n(),
+    appSideEffects(path.resolve(__dirname, 'frontend/src')),
+    gzippedAsset(),
+    lucideIconsPlugin(),
     serveNoiseSuppressionAssets(),
     frappeui({
-      frappeProxy: { source: '^/(desk|app|login|api|assets|files|private|f/|(drive/)?l/)' },
-      lucideIcons: true,
+      frappeProxy: { source: '^/(desk|app|api|assets|files|private|f/|(drive/)?l/)' },
+      codeLanguages: false,
+      lucideIcons: false,
       jinjaBootData: true,
       buildConfig: {
         outDir: path.resolve(__dirname, 'suite/public/frontend'),
@@ -110,12 +105,21 @@ export default defineConfig(({ mode }) => ({
         sourcemap: false, //// Neoffice: assets are committed — keep the repo lean
       },
     }),
-    dropFrappeUICodeLanguagesEsbuildPlugin(),
     vue(),
     {
       name: 'suite-build-stamp',
       transformIndexHtml: (html) =>
         html.replace('</head>', `<meta name="suite-build" content="${suiteBuild}">\n</head>`),
+    },
+    {
+      name: 'suite-link-preview',
+      apply: 'build',
+      transformIndexHtml: (html) => {
+        //// Neoffice — the page of this fork is titled « Neoffice » (frontend/index.html).
+        const title = '<title>Neoffice</title>'
+        if (!html.includes(title)) throw new Error(`frontend/index.html must contain ${title}`)
+        return html.replace(title, '{% include "suite/templates/includes/link_preview.html" %}')
+      },
     },
     emitSlidesServiceWorker(),
     VitePWA({
@@ -133,6 +137,9 @@ export default defineConfig(({ mode }) => ({
       },
     }),
   ],
+  worker: {
+    plugins: () => [gzippedAsset()],
+  },
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(__dirname, 'frontend/src') },
@@ -141,6 +148,10 @@ export default defineConfig(({ mode }) => ({
       // //// French account read « Oct 14, 2026 » in the event form. Every `dayjs` and `dayjs/…` import lands on this
       // //// package (maintenance#1321, #1316).
       { find: /^dayjs(\/.*)?$/, replacement: path.resolve(__dirname, 'node_modules/dayjs') + '$1' },
+      {
+        find: './fonts/Inter/inter.css',
+        replacement: path.resolve(__dirname, 'frontend/src/platform/fonts/inter.css'),
+      },
       {
         find: 'tailwind.config.js',
         replacement: path.resolve(__dirname, 'tailwind.config.js'),
@@ -151,8 +162,10 @@ export default defineConfig(({ mode }) => ({
             { find: /^frappe-ui\/experimental$/, replacement: frappeUIExperimentalPath },
           ]
         : []),
+      ...(localFlockSdk ? [{ find: /^@frappe\/finch$/, replacement: flockSdkPath }] : []),
     ],
     dedupe: [
+      'mediasoup-client',
       'vue',
       'vue-router',
       'yjs',
@@ -171,6 +184,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     manifest: process.env.SUITE_BUILD_MANIFEST || false,
     sourcemap: false, //// Neoffice: assets are committed — keep the repo lean
+    reportCompressedSize: false,
     target: 'esnext',
     commonjsOptions: {
       include: [/tailwind.config.js/, /node_modules/],

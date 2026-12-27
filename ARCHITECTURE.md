@@ -296,6 +296,11 @@ is declared in `suite/hooks.py` and points to Mail's package-root provider inter
 owns Suite Cloud delivery; Suite Core owns the local Email Account fallback, post-commit scheduling,
 and retries.
 
+Suite Core owns combined storage measurement on demand. At most one `suite_storage_measure` Frappe hook
+points to Mail's package-root `refresh_storage`. Drive asks Suite Core to measure, before it locks the
+site's storage row, when an addition finds storage unmeasured. A failed measurement keeps the site from
+measuring again for a minute; a successful one does not.
+
 1. Introduce a seam only when behavior genuinely varies or a remote/external dependency requires one.
 2. A proposed seam SHOULD have at least two justified adapters.
 3. HTTP and WebDAV are adapters into the same Drive workflows; they MUST NOT own Drive policy.
@@ -324,7 +329,7 @@ and retries.
 1. The module interface is the primary test surface.
 2. Tests MUST assert observable outcomes, documented errors, and invariants through the same interface callers use.
 3. HTTP and WebDAV adapter tests MUST verify translation and protocol behavior; Drive policy is tested through the Drive interface.
-4. Internal tests MAY cover complex algorithms such as nearest-grant resolution or subtree path rewrites.
+4. Internal tests MAY cover complex algorithms such as grant resolution or subtree path rewrites.
 5. Tests MUST NOT require a public seam solely to reach private implementation.
 6. When interface tests replace tests of shallow legacy modules, the legacy tests SHOULD be deleted rather than layered indefinitely.
 7. Migration tests MUST prove reruns, partial progress, and failure safety.

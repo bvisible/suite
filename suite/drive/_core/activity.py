@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, Literal, get_args
+from typing import Any, Literal, TypedDict, get_args
 from uuid import uuid4
 
 import frappe
@@ -19,7 +19,7 @@ from suite.drive._core.errors import (
     DriveNotFound,
     rollback_savepoint,
 )
-from suite.drive._core.principals import Principals
+from suite.drive._core.principals import Principals, agent_columns
 from suite.drive._core.roles import COMMENT, EDIT, MANAGE, NONE, READ, UPLOAD
 from suite.suite_core import suite_email
 
@@ -41,6 +41,18 @@ SHARE_ACTIONS: tuple[ActivityAction, ...] = ("share_add", "share_edit", "share_r
 DEFAULT_RECORD_LIMIT = 60
 
 MAX_CLIENT_LENGTH = 255
+ACTIVITY_FIELDS = (
+    "name",
+    "node",
+    "action",
+    "actor",
+    "at",
+    "via_link",
+    "client",
+    "agent_via",
+    "agent_name",
+    "detail",
+)
 
 
 def bind_client(client: str | None) -> None:
@@ -85,6 +97,7 @@ def record(
             "at": now_datetime(),
             "via_link": via_link,
             "client": client,
+            **agent_columns(principals.agent),
             "detail": detail or {},
         }
     ).insert(ignore_permissions=True)
@@ -123,7 +136,7 @@ def history(
     rows = frappe.get_all(
         "Drive Activity",
         filters=filters,
-        fields=["name", "node", "action", "actor", "at", "via_link", "client", "detail"],
+        fields=ACTIVITY_FIELDS,
         order_by="at desc, creation desc",
         limit=window,
         start=offset,
@@ -499,17 +512,63 @@ def send_share_email(node: str, recipient: str, role: int, path: str, sharer: st
     )
 
 
-def notify_user(user: str, subject: str, *, detail: str | None, node: str | None) -> None:
+class MessageActor(TypedDict):
+    """Who a private inbox message is from: a site user or anyone else with an address."""
+
+    name: str
+    email: str | None
+
+
+MessageApp = Literal["calendar"]
+
+
+def notify_user(
+    user: str,
+    subject: str,
+    *,
+    detail: str | None,
+    node: str | None,
+    names: Sequence[str] = (),
+    path: str | None = None,
+    about: str | None = None,
+    actor: MessageActor | None = None,
+    app: MessageApp | None = None,
+) -> None:
     from suite.drive._core.changes import emit_for_users
 
+    if path is not None and (not path.startswith("/") or path.startswith("//")):
+        raise DriveError(_("A notification links only to a page of this site"))
+    message = {"subject": subject, "detail": detail, "node": node}
+    for key, value in (
+        ("names", list(names)),
+        ("path", path),
+        ("about", about),
+        ("actor", actor),
+        ("app", app),
+    ):
+        if value:
+            message[key] = value
     frappe.get_doc(
-        {
-            "doctype": "Drive Notification",
-            "to_user": user,
-            "inbox_message": frappe.as_json({"subject": subject, "detail": detail, "node": node}),
-        }
+        {"doctype": "Drive Notification", "to_user": user, "inbox_message": frappe.as_json(message)}
     ).insert(ignore_permissions=True)
     emit_for_users((user,))
+
+
+def read_messages_about(user: str, about: str) -> int:
+    """Mark read the user's unread private inbox messages about one thing; answer how many."""
+    rows = frappe.get_all(
+        "Drive Notification",
+        filters={"to_user": user, "read": 0, "inbox_message": ["is", "set"]},
+        fields=["name", "inbox_message"],
+    )
+    ids = [row.name for row in rows if _json_value(row.inbox_message, {}).get("about") == about]
+    if not ids:
+        return 0
+    frappe.db.set_value("Drive Notification", {"name": ["in", ids]}, "read", 1, update_modified=False)
+    from suite.drive._core.changes import emit_for_users
+
+    emit_for_users((user,))
+    return len(ids)
 
 
 def notifications(
@@ -593,8 +652,15 @@ def _visible_notifications(
         if payload := row.pop("inbox_message"):
             message = _json_value(payload, {})
             node = _readable_node(principals, message["node"]) if message.get("node") else None
-            url = node_url(node.name, kind=node.kind) if node is not None else None
-            row.message = {"subject": message["subject"], "detail": message.get("detail"), "url": url}
+            url = node_url(node.name, kind=node.kind) if node is not None else message.get("path")
+            row.message = {
+                "subject": message["subject"],
+                "detail": message.get("detail"),
+                "url": url,
+                "names": message.get("names") or [],
+                "actor": message.get("actor"),
+                "app": message.get("app"),
+            }
             visible.append(row)
             continue
         if row.download:
@@ -607,7 +673,7 @@ def _visible_notifications(
         activity = frappe.db.get_value(
             "Drive Activity",
             row.activity,
-            ["name", "node", "action", "actor", "at", "via_link", "client", "detail"],
+            ACTIVITY_FIELDS,
             as_dict=True,
         )
         if not activity:
@@ -621,7 +687,30 @@ def _visible_notifications(
         row.activity = activity
         visible.append(row)
     _quote_comments_as_they_are([row.activity for row in visible if row.activity])
+    _show_message_actors([row.message for row in visible if row.get("message")])
     return visible, len(rows)
+
+
+def _show_message_actors(messages: Sequence[dict]) -> None:
+    """Replace each message's stored sender with a person: a site user as they are now, anyone else
+    by the name the message was written with."""
+    from suite.drive._core.people import person
+
+    wanted = [message["actor"]["email"] for message in messages if (message.get("actor") or {}).get("email")]
+    found = (
+        frappe.get_all("User", filters={"name": ["in", wanted]}, fields=["name", "full_name", "user_image"])
+        if wanted
+        else []
+    )
+    users = {row.name: row for row in found}
+    for message in messages:
+        if not (actor := message.get("actor")):
+            continue
+        email = actor.get("email")
+        if user := users.get(email):
+            message["actor"] = person(user.name, user.full_name, user.user_image, email)
+        else:
+            message["actor"] = person(email or actor["name"], actor["name"], None, email)
 
 
 def _is_mentioned_without_access(principals: Principals, activity: frappe._dict) -> bool:

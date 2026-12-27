@@ -1,10 +1,17 @@
 import { computed, nextTick, reactive, watch } from 'vue'
 
+import { translate as __ } from '@/platform/translation'
+
 import { formatsAfterSort } from '../../engine/sortFilter.js'
-import { numFmtFromEngine } from '../../engine/xlsx-io.js'
 import { parseCellId } from '../../utils/cells.js'
+import { showFailure } from './feedback'
 
 const FILTER_PANEL_W = 286
+const BLOCK_STRIP_ROWS = 16384
+const BLOCK_FIRST_ROWS = 64
+const BLOCK_MAX_ROWS = BLOCK_STRIP_ROWS * 16
+const EMPTY = 1
+const FILLED = 2
 function clampFilterLeft(left, wrapWidth) {
   const GAP = 6
   const maxLeft = wrapWidth - FILTER_PANEL_W - GAP
@@ -27,8 +34,6 @@ export function useSortFilter({
   markDirty,
   formats,
   captureFormatsRange,
-  readEngineFormats,
-  resetEngineFormats,
   sheetExtent,
   sortDialog,
 }) {
@@ -46,7 +51,8 @@ export function useSortFilter({
       return sortFilter.hasFilter(currentSheet.value)
     },
     set(v) {
-      if (v) _createFilterOnSelection().catch((e) => console.error('[sheets] filter failed', e))
+      if (v)
+        _createFilterOnSelection().catch((e) => showFailure(__("Couldn't create the filter"), e))
       else _removeFilter()
     },
   })
@@ -113,29 +119,81 @@ export function useSortFilter({
 
   async function detectContiguousBlock(r, c) {
     const sn = currentSheet.value
-    for (let rows = 1000, cols = 26; ; rows *= 8, cols *= 8) {
-      const win = {
-        r0: Math.max(0, r - rows),
-        c0: Math.max(0, c - cols),
-        r1: r + rows,
-        c1: c + cols,
+    const columns = new Map()
+    let extent = null
+    const lastRow = () =>
+      (extent ??= Promise.resolve(sheetExtent?.(sn)).then((ext) => ext?.maxRow ?? Infinity))
+    for (;;) {
+      const missing = new Map()
+      let anchorMissing = false
+      const hasVal = (rr, cc) => {
+        const col = columns.get(cc)
+        const seen = col?.cells.get(Math.floor(rr / BLOCK_STRIP_ROWS))?.[rr % BLOCK_STRIP_ROWS]
+        if (seen) return seen === FILLED
+        const onAnchor = rr === r || rr === r + 1 || cc === c || cc === c + 1
+        if (onAnchor && !anchorMissing) missing.clear()
+        anchorMissing ||= onAnchor
+        if (anchorMissing && !onAnchor) return false
+        const rows = Math.min(BLOCK_MAX_ROWS, BLOCK_FIRST_ROWS * 16 ** (col?.reads ?? 0))
+        const r0 = rr - (rr % rows)
+        missing.set(`${cc}:${r0}:${rows}`, { cc, r0, rows })
+        return false
       }
-      const { inputs } = await readRect(sn, win)
-      const hasVal = (rr, cc) =>
-        rr >= win.r0 &&
-        cc >= win.c0 &&
-        rr <= win.r1 &&
-        cc <= win.c1 &&
-        (inputs[rr - win.r0]?.[cc - win.c0] ?? '') !== ''
       const block = _blockAround(r, c, hasVal)
-      if (!block) return null
-      const atEdge =
-        (block.r0 === win.r0 && win.r0 > 0) ||
-        block.r1 === win.r1 ||
-        (block.c0 === win.c0 && win.c0 > 0) ||
-        block.c1 === win.c1
-      if (!atEdge || rows >= 1_000_000) return block
+      if (!missing.size) return block
+      await _readColumns(sn, [...missing.values()], columns, lastRow)
     }
+  }
+
+  async function _readColumns(sn, pieces, columns, lastRowOf) {
+    pieces.sort((a, b) => a.cc - b.cc || a.r0 - b.r0)
+    const wanted = []
+    for (const piece of pieces) {
+      const last = wanted.at(-1)
+      if (last?.cc === piece.cc && last.r0 + last.rows >= piece.r0)
+        last.rows = Math.max(last.rows, piece.r0 + piece.rows - last.r0)
+      else wanted.push({ ...piece })
+    }
+    wanted.sort((a, b) => a.r0 - b.r0 || a.rows - b.rows || a.cc - b.cc)
+    const rects = []
+    for (let i = 0; i < wanted.length;) {
+      const { cc, r0, rows } = wanted[i]
+      let j = i
+      while (
+        wanted[j + 1]?.r0 === r0 &&
+        wanted[j + 1].rows === rows &&
+        wanted[j + 1].cc === wanted[j].cc + 1
+      )
+        j++
+      rects.push({ r0, c0: cc, r1: r0 + rows - 1, c1: wanted[j].cc })
+      i = j + 1
+    }
+    const lastRow = rects.some((rect) => rect.r1 - rect.r0 + 1 > BLOCK_STRIP_ROWS)
+      ? await lastRowOf()
+      : Infinity
+    const reads = await Promise.all(
+      rects.map((rect) =>
+        rect.r0 > lastRow
+          ? { inputs: [] }
+          : readRect(sn, { ...rect, r1: Math.min(rect.r1, lastRow) }),
+      ),
+    )
+    rects.forEach((rect, i) => {
+      const { inputs } = reads[i]
+      const { r0 } = rect
+      const rows = rect.r1 - r0 + 1
+      for (let col = rect.c0; col <= rect.c1; col++) {
+        if (!columns.has(col)) columns.set(col, { reads: 0, cells: new Map() })
+        const known = columns.get(col)
+        known.reads++
+        for (let k = 0; k < rows; k++) {
+          const at = Math.floor((r0 + k) / BLOCK_STRIP_ROWS)
+          if (!known.cells.has(at)) known.cells.set(at, new Uint8Array(BLOCK_STRIP_ROWS))
+          const filled = (inputs[k]?.[col - rect.c0] ?? '') !== ''
+          known.cells.get(at)[(r0 + k) % BLOCK_STRIP_ROWS] = filled ? FILLED : EMPTY
+        }
+      }
+    })
   }
 
   function _blockAround(r, c, hasVal) {
@@ -205,10 +263,10 @@ export function useSortFilter({
 
   async function openFilterPanel(colIdx) {
     const sn = currentSheet.value
-    await sortFilter.refresh(sn)
+    const values = await sortFilter.readColumnValues(colIdx, sn)
     const cfg = sortFilter.getFilterConfig(sn)
     filterPanel.col = colIdx
-    filterPanel.allValues = sortFilter.getColumnValues(colIdx, sn)
+    filterPanel.allValues = values
     filterPanel.spec = cfg[colIdx] || null
     filterPanel.seq++
     filterPanel.open = true
@@ -262,17 +320,7 @@ export function useSortFilter({
   async function _sortWithFormats(sn, rect, sort) {
     const moveFormats = rect && formats && captureFormatsRange && _rectCells(rect) <= 50000
     let beforeFmt = null
-    let engineIds = []
-    if (moveFormats) {
-      const engineFmts = (await readEngineFormats?.(rect, sn)) ?? {}
-      engineIds = Object.keys(engineFmts)
-      for (const id of engineIds) {
-        const ours = numFmtFromEngine(engineFmts[id], { dates: true })
-        if (ours && !formats.get(id, sn).numberFormat)
-          formats.applyToRange([id], { numberFormat: ours }, sn)
-      }
-      beforeFmt = captureFormatsRange(rect, sn)
-    }
+    if (moveFormats) beforeFmt = captureFormatsRange(rect, sn)
     const sorted = await sort()
     if (!sorted) return
     let extra = {}
@@ -282,7 +330,6 @@ export function useSortFilter({
         formats.clear(id, sn)
         if (fmt) formats.set(id, fmt, sn)
       }
-      if (engineIds.length) resetEngineFormats?.(engineIds, sn)
       extra = { beforeFormats: beforeFmt, afterFormats: captureFormatsRange(sorted.rect, sn) }
     }
     pushEditOp(sn, sorted.before, sorted.after, 'Sort', extra)

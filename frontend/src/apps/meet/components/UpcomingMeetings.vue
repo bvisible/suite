@@ -32,6 +32,7 @@ interface CalendarEvent {
   time_zone?: string | null
   duration?: string
   show_without_time?: boolean | 0 | 1
+  draft?: boolean | 0 | 1
   participants?: CalendarEventParticipant[]
   links?: CalendarEventLink[]
   description?: string | null
@@ -68,6 +69,11 @@ const isCalendarEvent = (value: unknown): value is CalendarEvent =>
     typeof value.show_without_time === 'boolean' ||
     value.show_without_time === 0 ||
     value.show_without_time === 1) &&
+  (!('draft' in value) ||
+    value.draft === undefined ||
+    typeof value.draft === 'boolean' ||
+    value.draft === 0 ||
+    value.draft === 1) &&
   (!('description' in value) || isOptionalString(value.description)) &&
   (!('participants' in value) ||
     value.participants === undefined ||
@@ -115,6 +121,7 @@ const meetings = computed(() => {
       const start = eventStart(event)
       const end = start.add(dayjs.duration(event.duration || 'PT0S'))
       return (
+        !event.draft &&
         getMeetingUrl(event) &&
         end.isAfter(currentTime) &&
         start.valueOf() >= eventWindow.value.from.getTime() &&
@@ -240,37 +247,40 @@ defineExpose({ reload })
 
 <template>
   <section
-    v-if="meetings.length || accountError || upcomingEvents.error || upcomingEvents.data"
+    v-if="
+      meetings.length ||
+      accountError ||
+      upcomingEvents.error ||
+      upcomingEvents.data ||
+      (accountReady && !accountId)
+    "
     :aria-label="__('Scheduled meetings')"
   >
     <div class="mb-3 flex h-7 items-center justify-between">
       <h2 class="text-base font-medium text-ink-gray-8">{{ __('Upcoming meetings') }}</h2>
       <Button
+        v-if="accountId || accountError"
         variant="ghost"
         :label="__('Open Calendar')"
         icon-right="lucide-chevron-right"
         :route="{ path: '/calendar' }"
       />
     </div>
-    <div
-      v-if="(accountError || upcomingEvents.error) && !meetings.length"
-      class="rounded-5 border border-dashed border-outline-gray-2 px-4 py-8 text-center text-base text-ink-gray-5"
-      role="alert"
-    >
-      {{ __('Could not load meetings.') }}
-      <Button variant="outline" :label="__('Retry')" @click="reload" />
-    </div>
-    <p
-      v-else-if="!meetings.length"
-      class="rounded-5 border border-outline-gray-1 px-3 py-8 text-center text-p-sm text-ink-gray-5"
-    >
-      {{ __('No upcoming meetings') }}
-    </p>
     <UpcomingEventList
-      v-else
+      v-if="meetings.length"
       :events="meetingRows"
-      :current-user="session.user.value?.id"
+      :current-user="session.user.value?.email"
       @select="joinRow"
     />
+    <div v-else class="rounded-5 border border-outline-gray-1 px-3 py-8 text-center text-p-sm">
+      <div v-if="accountError || upcomingEvents.error" role="alert" class="text-ink-gray-5">
+        {{ __('Could not load meetings.') }}
+        <Button variant="outline" :label="__('Retry')" @click="reload" />
+      </div>
+      <p v-else class="font-medium text-ink-gray-8">{{ __('No upcoming meetings') }}</p>
+      <p class="mt-1 text-ink-gray-5">
+        {{ __('Start an instant meet or use Join with code to open a meeting link.') }}
+      </p>
+    </div>
   </section>
 </template>

@@ -1,29 +1,24 @@
 import { KeyboardShortcut, type DropdownOptions } from 'frappe-ui'
 import { computed, h, type ComputedRef } from 'vue'
 
-import type { AccountArea, AccountSheetArea, AreaDefinition } from '@/platform/contracts'
+import type { AccountSheetArea, AreaDefinition } from '@/platform/contracts'
 import { useSession } from '@/platform/session'
 import { openAreaShortcuts } from '@/platform/shortcuts'
 import { translate as __ } from '@/platform/translation'
-
-export function accountAreas(areas: readonly AreaDefinition[]): AccountArea[] {
-  return areas.filter((area): area is AccountArea => area.placement === 'account')
-}
+import { setUpTwoFactor, useTwoFactorDeadline } from '@/shell/twoFactorDeadline'
 
 export function accountSheetAreas(areas: readonly AreaDefinition[]): AccountSheetArea[] {
-  return areas.filter(
-    (area): area is AccountSheetArea =>
-      area.placement === 'account' || area.phonePlacement === 'account',
-  )
+  return areas.filter((area): area is AccountSheetArea => area.phonePlacement === 'account')
 }
 
-export function useAccountMenu(areas: () => readonly AccountArea[]): ComputedRef<DropdownOptions> {
+export function useAccountMenu(): ComputedRef<DropdownOptions> {
   const session = useSession()
+  const { due } = useTwoFactorDeadline()
 
   return computed<DropdownOptions>(() => {
     const user = session.user.value
     const name = user?.fullName || user?.id || __('Account')
-    const email = user?.email ?? user?.id ?? ''
+    const email = user?.email ?? ''
 
     return [
       {
@@ -49,7 +44,12 @@ export function useAccountMenu(areas: () => readonly AccountArea[]): ComputedRef
         group: __('Go to'),
         hideLabel: true,
         options: [
-          ...areas().map((area) => ({ label: area.label(), icon: area.menuIcon, route: area.to })),
+          {
+            label: __('Set up 2FA'),
+            icon: 'lucide-shield-alert',
+            condition: () => due.value !== null,
+            onClick: setUpTwoFactor,
+          },
           {
             label: __('Keyboard shortcuts'),
             icon: 'lucide-keyboard',

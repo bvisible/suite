@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useEventListener, useIntervalFn, useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { Button, Spinner, TabButtons } from 'frappe-ui'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationPathRaw } from 'vue-router'
@@ -10,12 +10,14 @@ import { nodeContentUrl, openAsSpreadsheet, opensAsSpreadsheet } from '@/apps/dr
 import { useSession } from '@/platform/session'
 import { translate as __ } from '@/platform/translation'
 
+import { formatBytes } from '../../internal/format'
 import { rootPath, trashLocation, useLocationTitle } from '../../internal/locations'
 import { previewKind } from '../../internal/previewKind'
 import { announceTrash } from '../changeToast'
 import DocumentHeader from '../document/DocumentHeader.vue'
 import DocumentMenu from '../document/DocumentMenu.vue'
 import { starAction } from '../document/header'
+import { hasFolderToPick } from '../folderPicker'
 import { nodeActions } from '../nodeActions'
 //// Neoffice — an Office document or a PDF opens in our Craft editors (office/CraftPreview.vue)
 import CraftPreview from '../office/CraftPreview.vue'
@@ -36,6 +38,7 @@ import type { FilePreviewSession } from './session'
 import { TEXT_PREVIEW_LIMIT } from './textContent'
 import TextPreview from './TextPreview.vue'
 import UploadNewVersion from './UploadNewVersion.vue'
+import { usePreviewContent } from './usePreviewContent'
 
 const props = defineProps<{ session: FilePreviewSession }>()
 const route = useRoute()
@@ -45,41 +48,28 @@ const locationTitle = useLocationTitle()
 const file = computed(() => props.session)
 const mime = computed(() => file.value.mime ?? '')
 const previewUrl = computed(() => file.value.preview.value?.url ?? '')
-const revision = ref(0)
 const viaLink = computed(() => !!props.session.access.value.via_link)
-const signedView = useQuery(api.drive.nodes.contentUrl, () =>
-  viaLink.value ? { node: props.session.nodeId } : false,
+const narrow = useMediaQuery('(max-width: 767px)')
+const preview = computed(() =>
+  previewKind({
+    title: props.session.title.value,
+    mime: file.value.mime,
+    hasPreview: !!previewUrl.value,
+  }),
 )
-const signedDownload = useQuery(api.drive.nodes.contentUrl, () =>
-  viaLink.value ? { node: props.session.nodeId, download: true } : false,
-)
-useIntervalFn(() => viaLink.value && void signedDownload.refetch(), 10 * 60_000)
-const shownUrl = ref('')
-let renewed = false
-watch(
-  [() => props.session.nodeId, () => signedView.data?.url],
-  ([node, url], [previous]) => {
-    if (node !== previous) {
-      shownUrl.value = url ?? ''
-      renewed = false
-    } else if (!shownUrl.value) shownUrl.value = url ?? ''
-  },
-  { immediate: true },
-)
-async function renewShown() {
-  await signedView.refetch()
-  shownUrl.value = signedView.data?.url ?? ''
-}
-const contentUrl = computed(() =>
-  viaLink.value
-    ? shownUrl.value
-    : nodeContentUrl(props.session.nodeId, { revision: revision.value }),
-)
-const downloadUrl = computed(() =>
-  viaLink.value
-    ? (signedDownload.data?.url ?? '')
-    : nodeContentUrl(props.session.nodeId, { download: true, revision: revision.value }),
-)
+const {
+  url: contentUrl,
+  downloadUrl,
+  signingFailed,
+  mediaFailed,
+  loadFailed,
+  mediaLoaded,
+  replaced: contentReplaced,
+} = usePreviewContent({
+  node: () => props.session.nodeId,
+  viaLink: () => viaLink.value,
+  autoRenew: () => preview.value.kind === 'pdf' && !narrow.value,
+})
 const empty = computed(() => file.value.size.value === 0)
 const account = useSession()
 const signedIn = computed(() => account.status.value === 'authenticated')
@@ -154,6 +144,7 @@ const inTrashedFolder = computed(
 )
 const trash = useTrashActions(() => (trashed.value ? file.value.root : null))
 const discovered = useQuery(api.drive.roots.list, () => (signedIn.value ? {} : false))
+const canPickFolder = computed(() => hasFolderToPick(discovered.data))
 const trashMutation = useMutation(api.drive.nodes.trash)
 
 const header = ref<{ focusTitle(): void } | null>(null)
@@ -240,8 +231,14 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
   else if (event.key === 'ArrowRight') show(next.value)
 })
 
+const downloadInMenu = computed(() => narrow.value && !empty.value && !!downloadUrl.value)
+const fullscreenInMenu = computed(() => narrow.value && canFullscreen.value)
+
 const menu = computed(() => ({
   link: [
+    ...(fullscreenInMenu.value
+      ? [{ label: __('Fullscreen'), icon: 'lucide-maximize', onClick: enterFullscreen }]
+      : []),
     ...(opensAsSheet.value
       ? [{ label: __('Open as spreadsheet'), icon: 'lucide-sheet', onClick: openAsSheet }]
       : []),
@@ -254,15 +251,34 @@ const menu = computed(() => ({
       onClick: () => void dialogs.showDetails(props.session.nodeId),
     },
   ],
-  transfer: canReplace.value
-    ? [{ label: 'Upload new version', icon: 'lucide-upload', onClick: () => upload.value?.pick() }]
-    : [],
+  transfer: [
+    ...(downloadInMenu.value
+      ? [
+          {
+            label: __('Download'),
+            icon: 'lucide-download',
+            onClick: () => window.location.assign(downloadUrl.value),
+          },
+        ]
+      : []),
+    ...(canReplace.value
+      ? [
+          {
+            label: 'Upload new version',
+            icon: 'lucide-upload',
+            onClick: () => upload.value?.pick(),
+          },
+        ]
+      : []),
+  ],
   file: [
     ...(can.value.rename
       ? [{ label: 'Rename', icon: 'lucide-pencil', onClick: () => header.value?.focusTitle() }]
       : []),
-    ...(can.value.move ? [{ label: 'Move', icon: 'lucide-folder-input', onClick: move }] : []),
-    ...(can.value.copy
+    ...(can.value.move && canPickFolder.value
+      ? [{ label: 'Move', icon: 'lucide-folder-input', onClick: move }]
+      : []),
+    ...(can.value.copy && canPickFolder.value
       ? [
           {
             label: 'Make a copy',
@@ -328,23 +344,14 @@ async function move() {
 
 async function replaced() {
   await file.value.refreshPreview()
-  revision.value += 1
-  if (viaLink.value) await Promise.all([renewShown(), signedDownload.refetch()])
+  await contentReplaced()
 }
-const preview = computed(() =>
-  previewKind({
-    title: props.session.title.value,
-    mime: file.value.mime,
-    hasPreview: !!previewUrl.value,
-  }),
-)
 const markdown = computed(
   () =>
     preview.value.kind === 'text' &&
     preview.value.language === 'markdown' &&
     file.value.size.value <= TEXT_PREVIEW_LIMIT,
 )
-const narrow = useMediaQuery('(max-width: 767px)')
 const markdownViews = computed(() => [
   { label: 'Preview', value: 'preview', icon: narrow.value ? 'lucide-eye' : undefined },
   { label: 'Source', value: 'source', icon: narrow.value ? 'lucide-code' : undefined },
@@ -400,27 +407,6 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(releaseImages)
-const mediaFailed = ref(false)
-watch(contentUrl, () => (mediaFailed.value = false))
-let resumeAt: number | null = null
-
-async function loadFailed(event?: Event) {
-  if (!viaLink.value || renewed) {
-    mediaFailed.value = true
-    return
-  }
-  renewed = true
-  const player = event?.currentTarget
-  resumeAt = player instanceof HTMLMediaElement ? player.currentTime : null
-  await renewShown()
-}
-
-function mediaLoaded(event: Event) {
-  renewed = false
-  const player = event.currentTarget
-  if (resumeAt !== null && player instanceof HTMLMediaElement) player.currentTime = resumeAt
-  resumeAt = null
-}
 const pagerLoading = computed(() => !!folder.value && siblings.status === 'pending')
 </script>
 
@@ -434,6 +420,11 @@ const pagerLoading = computed(() => !!folder.value && siblings.status === 'pendi
       :location="location"
     >
       <template #status>
+        <span
+          class="relative top-[0.5px] shrink-0 whitespace-nowrap ps-0.5 text-sm text-ink-gray-5"
+          data-testid="file-size"
+          >{{ formatBytes(file.size.value) }}</span
+        >
         <UploadNewVersion
           v-if="canReplace && parent"
           ref="upload"
@@ -480,7 +471,7 @@ const pagerLoading = computed(() => !!folder.value && siblings.status === 'pendi
           />
         </div>
         <Button
-          v-if="(opensAsSheet || sheetLoading) && preview.kind === 'text' && !empty"
+          v-if="(opensAsSheet || sheetLoading) && preview.kind === 'text' && !empty && !narrow"
           :class="sheetLoading && 'invisible'"
           :label="__('Open as spreadsheet')"
           icon-left="lucide-sheet"
@@ -488,7 +479,7 @@ const pagerLoading = computed(() => !!folder.value && siblings.status === 'pendi
           @click="openAsSheet"
         />
         <Button
-          v-if="!empty && downloadUrl"
+          v-if="!empty && downloadUrl && !downloadInMenu"
           variant="ghost"
           icon="lucide-download"
           :tooltip="__('Download')"
@@ -496,7 +487,7 @@ const pagerLoading = computed(() => !!folder.value && siblings.status === 'pendi
           :href="downloadUrl"
         />
         <Button
-          v-if="canFullscreen"
+          v-if="canFullscreen && !fullscreenInMenu"
           variant="ghost"
           icon="lucide-maximize"
           :tooltip="__('Fullscreen')"
@@ -526,10 +517,7 @@ const pagerLoading = computed(() => !!folder.value && siblings.status === 'pendi
         @hands-back="handedBack = true"
       />
       <!-- //// Neoffice — v-else-if: the editors' branch above comes first. -->
-      <PreviewFailed
-        v-else-if="!empty && viaLink && !contentUrl && signedView.status === 'error'"
-        :download="downloadUrl"
-      />
+      <PreviewFailed v-else-if="!empty && signingFailed" :download="downloadUrl" />
       <div v-else-if="!empty && !contentUrl" class="flex min-h-0 flex-1">
         <Spinner size="lg" theme="gray" class="m-auto" />
       </div>

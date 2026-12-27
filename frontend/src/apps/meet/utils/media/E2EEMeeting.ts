@@ -1,3 +1,4 @@
+//// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 import {
   createDecryptionTransformStream,
   createEncryptionTransformStream,
@@ -8,13 +9,9 @@ import {
   type TransformableSender,
 } from './e2ee'
 import { notifyE2EEContextReady, resetE2EEContextReady } from './E2EEContextReady'
-import { encodeInfo, INFO_CHAT, INFO_POLL } from './e2eePrimitives'
+import { deriveContentKey, INFO_CHAT, sessionFingerprintOf } from './e2eePrimitives'
 
-function getSubtle(): SubtleCrypto {
-  const subtle = globalThis.crypto?.subtle
-  if (!subtle) throw new Error('SubtleCrypto not available')
-  return subtle
-}
+const INFO_POLL = 'meet-e2ee|poll'
 
 interface PendingSender {
   sender: RTCRtpSender
@@ -96,20 +93,7 @@ export class E2EEMeeting {
 
   async getSessionFingerprint(): Promise<string | null> {
     if (!this.meetingSecret || this.keyVersion === null) return null
-    const subtle = getSubtle()
-    const prefix = new TextEncoder().encode(`meet-e2ee-session|${this.keyVersion}|`)
-    const input = new Uint8Array(prefix.length + this.meetingSecret.length)
-    input.set(prefix, 0)
-    input.set(this.meetingSecret, prefix.length)
-    const digest = await subtle.digest('SHA-256', input)
-    return (
-      Array.from(new Uint8Array(digest))
-        .slice(0, 16)
-        .map((byte) => byte.toString(16).padStart(2, '0').toUpperCase())
-        .join('')
-        .match(/.{1,4}/g)
-        ?.join(' ') ?? null
-    )
+    return sessionFingerprintOf(this.meetingSecret, this.keyVersion)
   }
 
   setSenderSigningPub(senderId: number, signingPub: CryptoKey): void {
@@ -169,20 +153,7 @@ export class E2EEMeeting {
     if (this.chatKeyCache && this.chatKeyCache.meetingSecretVersion === this.keyVersion) {
       return this.chatKeyCache.key
     }
-    const subtle = getSubtle()
-    const ikm = this.meetingSecret
-    const salt = new Uint8Array(32)
-    const info = encodeInfo(INFO_CHAT)
-    const hkdfKey = await subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits'])
-    const bits = await subtle.deriveBits(
-      { name: 'HKDF', hash: 'SHA-256', salt, info },
-      hkdfKey,
-      256,
-    )
-    const key = await subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, [
-      'encrypt',
-      'decrypt',
-    ])
+    const key = await deriveContentKey(this.meetingSecret, INFO_CHAT)
     this.chatKeyCache = { meetingSecretVersion: this.keyVersion, key }
     return key
   }
@@ -192,20 +163,7 @@ export class E2EEMeeting {
     if (this.pollKeyCache && this.pollKeyCache.meetingSecretVersion === this.keyVersion) {
       return this.pollKeyCache.key
     }
-    const subtle = getSubtle()
-    const ikm = this.meetingSecret
-    const salt = new Uint8Array(32)
-    const info = encodeInfo(INFO_POLL)
-    const hkdfKey = await subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits'])
-    const bits = await subtle.deriveBits(
-      { name: 'HKDF', hash: 'SHA-256', salt, info },
-      hkdfKey,
-      256,
-    )
-    const key = await subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, [
-      'encrypt',
-      'decrypt',
-    ])
+    const key = await deriveContentKey(this.meetingSecret, INFO_POLL)
     this.pollKeyCache = { meetingSecretVersion: this.keyVersion, key }
     return key
   }

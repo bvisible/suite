@@ -1,3 +1,7 @@
+# //// Neoffice — Python 3.12 graft (upstream targets 3.14, where PEP 649 makes
+# //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
+from __future__ import annotations
+
 # //// Neoffice — added file (no upstream equivalent): puts back the leading slash on the `file_url` of the files the
 # //// Drive code of this fleet kept on local disk (`private/files/…`, `public/files/…`). Build follows only the two
 # //// shapes the framework writes (`/private/files/…`, `/files/…`): a row without the slash would become a node with

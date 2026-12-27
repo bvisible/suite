@@ -6,7 +6,6 @@
      upstream's side panel is gone. //// -->
 <script setup lang="ts">
 import { Badge, Button, Tooltip } from 'frappe-ui'
-import { CalendarDays, ExternalLink, X } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
 import { eventColor } from '@/apps/calendar/utils/color'
@@ -59,7 +58,7 @@ onMounted(() => rootRef.value?.focus({ preventScroll: true }))
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-1">
         <Button variant="ghost" :tooltip="__('Close')" @click="emit('close')">
-          <X class="icon size-3.5 text-ink-gray-7" />
+          <span class="lucide-x icon size-3.5 text-ink-gray-7" aria-hidden="true" />
         </Button>
       </div>
     </div>
@@ -81,7 +80,10 @@ onMounted(() => rootRef.value?.focus({ preventScroll: true }))
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <!-- Whose it is: a date of the ERP has no organizer, so the source it comes from. -->
       <div v-if="calendar?.calendar_name" class="flex items-center gap-2.5 px-4.5 py-3">
-        <CalendarDays class="icon text-ink-gray-5 size-4 shrink-0" />
+        <span
+          class="lucide-calendar-days icon text-ink-gray-5 size-4 shrink-0"
+          aria-hidden="true"
+        />
         <span class="text-ink-gray-7 min-w-0 truncate text-sm">{{ calendar.calendar_name }}</span>
       </div>
 
@@ -93,7 +95,7 @@ onMounted(() => rootRef.value?.focus({ preventScroll: true }))
           :href="route"
           class="bg-surface-gray-2 hover:bg-surface-gray-3 text-ink-gray-8 flex w-full items-center justify-center gap-2 rounded-4 py-1.5 text-sm"
         >
-          <ExternalLink class="icon size-4 shrink-0" />
+          <span class="lucide-external-link icon size-4 shrink-0" aria-hidden="true" />
           <!-- An intervention opens the planning on its day, where it is moved: the ERP then says so (`open_label`). -->
           {{ calendarEvent.open_label || __('Open the document') }}
         </a>

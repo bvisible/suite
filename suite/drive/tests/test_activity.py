@@ -2,6 +2,7 @@
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
+from dataclasses import replace
 from unittest.mock import patch
 
 import frappe
@@ -25,7 +26,7 @@ from suite.drive._core.activity import (
 )
 from suite.drive._core.errors import DriveForbidden, DriveNotFound
 from suite.drive._core.nodes import copy, create_folder, purge, update, views
-from suite.drive._core.principals import Principals
+from suite.drive._core.principals import Agent, Principals
 from suite.drive._core.roles import EDIT, MANAGE, NONE, READ
 from suite.drive._core.roots import create_root
 from suite.drive.tests.fixtures import drop_personal_root
@@ -163,7 +164,15 @@ class TestActivityAndPersonalRecords(IntegrationTestCase):
         (row,) = notifications(self.outsider)["rows"]
         self.addCleanup(frappe.db.delete, "Drive Notification", {"name": row.name})
         self.assertEqual(
-            row.message, {"subject": "Recording ready", "detail": "Partial recording", "url": None}
+            row.message,
+            {
+                "subject": "Recording ready",
+                "detail": "Partial recording",
+                "url": None,
+                "names": [],
+                "actor": None,
+                "app": None,
+            },
         )
         self.assertEqual(notifications(self.owner)["rows"], [])
         self.assertEqual(unread_count(self.outsider), 1)
@@ -247,6 +256,15 @@ class TestActivityAndPersonalRecords(IntegrationTestCase):
         self.assertEqual((row["node_title"], row["node_kind"]), ("Records", "folder"))
         self.assertEqual(row["actor"]["id"], OWNER)
         self.assertEqual(row["actor"]["full_name"], frappe.utils.get_fullname(OWNER))
+
+    def test_a_notification_names_the_agent_the_person_shared_through(self):
+        from suite.drive.http import routes
+
+        grant(self.node, OUTSIDER, READ, replace(self.owner, agent=Agent("MCP", "Claude")))
+        frappe.set_user(OUTSIDER)
+        row = routes.notifications_list()["rows"][0]
+        self.assertEqual(row["actor"]["id"], OWNER)
+        self.assertEqual(row["activity"]["agent"], {"via": "MCP", "name": "Claude"})
 
     def test_grant_write_creates_one_activity_pointer_for_target_user(self):
         before = frappe.db.count("Drive Notification", {"to_user": OUTSIDER})

@@ -13,9 +13,6 @@ import unittest
 from unittest.mock import Mock, patch
 
 import frappe
-
-# //// Neoffice — the document of these tests answers with Frappe's own reading of networks
-from frappe.utils.ip_network import get_ip_networks, is_ip_in_networks
 from werkzeug.datastructures import Headers
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
@@ -27,17 +24,7 @@ from suite.drive.webdav import auth, dispatch
 class TestWebDAVIPPolicy(unittest.TestCase):
     def setUp(self) -> None:
         self.user = "dav-policy@example.com"
-        # //// Neoffice — a `Mock` only fits Frappe 16, which asks the document for `get_restricted_ip_list()`.
-        # //// Frappe 15 reads the fields (`get_cached_value` -> `restrict_ip` as text) and splits the text itself,
-        # //// which a `Mock` answers with another `Mock`. A dict carries both: the fields, and the method.
-        # //// Since 15.132 and 16.67 it holds networks, and Frappe 16 asks the document whether it holds the address.
-        self.user_doc = frappe._dict(
-            restrict_ip="192.0.2.0/24",
-            bypass_restrict_ip_check_if_2fa_enabled=0,
-            # //// Neoffice — what Frappe 16.67 asks the document (see above)
-            get_restricted_ip_list=lambda: ["192.0.2.0/24"],
-            is_ip_in_restricted_networks=lambda ip: is_ip_in_networks(ip, get_ip_networks("192.0.2.0/24")),
-        )
+        self.user_doc = frappe.get_doc({"doctype": "User", "restrict_ip": "192.0.2.10"})
         self.tracker = Mock()
         self.tracker.is_user_allowed.return_value = True
         self.db = Mock()
@@ -60,17 +47,18 @@ class TestWebDAVIPPolicy(unittest.TestCase):
         frappe.local.response = frappe._dict()
         frappe.local.message_log = []
         frappe.local.form_dict = frappe._dict()
+        docs = {"User": self.user_doc, "Drive Disk Settings": frappe._dict(webdav_enabled=1)}
+        # //// Neoffice — Frappe 15 reads the whole of System Settings to check the address. To remove with Frappe 15.
+        docs["System Settings"] = frappe._dict()
+        self.enterContext(patch("frappe.get_cached_doc", side_effect=lambda doctype, *args: docs[doctype]))
         for target, value in (
-            ("frappe.get_cached_doc", self.user_doc),
             ("frappe.log_error", None),
             ("frappe.translate.get_all_translations", {}),
             ("suite.drive.webdav.auth._trackers", [self.tracker]),
             ("suite.drive.webdav.auth.check_password", self.user),
             ("suite.drive.webdav.auth._requires_two_factor", False),
             ("suite.drive.webdav.auth._store_cache", None),
-            ("suite.drive.webdav.settings.global_webdav_enabled", True),
             ("suite.drive.webdav.settings.user_webdav_enabled", True),
-            ("suite.drive.webdav.settings.allowed_webdav_methods", ("PROPFIND",)),
             ("suite.drive.webdav.context.build", Mock()),
             ("suite.composition.access.require_access", None),
             ("suite.drive.webdav.log.start_request", None),

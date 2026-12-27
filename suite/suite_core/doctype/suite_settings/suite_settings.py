@@ -7,6 +7,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from suite.mail import mailroom, suite_cloud
+from suite.suite_core import inference
 from suite.suite_core.utils import is_suite_cloud_configured, uses_suite_cloud_fake
 
 
@@ -19,34 +20,28 @@ class SuiteSettings(Document):
     if TYPE_CHECKING:
         from frappe.types import DF
 
+        allow_public_links: DF.Check
+        allow_signup: DF.Check
         contact_email: DF.Data | None
+        inference_api_key: DF.Password | None
+        inference_base_url: DF.Data | None
+        inference_connection_source: DF.Data | None
+        inference_model: DF.Data | None
         is_onboarded: DF.Check
-        mail_connection_source: DF.Data | None
-        mail_tenant: DF.Data | None
-        mail_tenant_secret: DF.Password | None
-        mailroom_url: DF.Data | None
-        suite_cloud_secret: DF.Password | None
-        suite_cloud_tenant: DF.Data | None
-        suite_cloud_url: DF.Data | None
+        signup_domains: DF.SmallText | None
         workspace_logo: DF.AttachImage | None
         workspace_name: DF.Data | None
     # end: auto-generated types
 
+    def onload(self) -> None:
+        if not is_suite_cloud_configured() and self.get("inference_connection_source"):
+            self.inference_connection_source = ""
+
+    def before_validate(self) -> None:
+        inference.keep_connection(self)
+
     def validate(self) -> None:
-        if not frappe.flags.in_migrate:
-            self.warn_about_plain_http()
-        mailroom.prepare_settings(self)
-
-    def warn_about_plain_http(self) -> None:
-        """The tenant secret travels with every request; over http it is readable on the way."""
-
-        url = (self.suite_cloud_url or "").strip().lower()
-        if url and not url.startswith("https://") and not frappe.conf.developer_mode:
-            frappe.msgprint(
-                _("Suite Cloud URL is not https: the tenant secret would travel in the clear."),
-                indicator="orange",
-                alert=True,
-            )
+        inference.validate_settings(self)
 
     def on_update(self) -> None:
         """Suite Cloud shows the workspace name as the site's title and mails the contact address.
@@ -55,7 +50,6 @@ class SuiteSettings(Document):
         hold up, or undo, an admin saving the settings.
         """
 
-        mailroom.finish_settings(self)
         changes = self._profile_changes()
         if changes:
             frappe.enqueue(
@@ -79,11 +73,8 @@ class SuiteSettings(Document):
 
     @frappe.whitelist()
     def validate_suite_cloud_credentials(self) -> dict:
-        """Checks the Suite Cloud credentials, then reads and saves the site's mail settings again.
-
-        Reads the effective configuration, so credentials written to the site config by Frappe
-        Cloud are checked too; unsaved edits on the form are not. Suite Cloud calls this after it
-        sets up a site or changes one of its secrets.
+        """Checks the site config's Suite Cloud credentials, then reads and saves the site's mail
+        and Meet connections again. Suite Cloud calls this after it sets up a site or changes one of its secrets.
         """
 
         frappe.only_for("System Manager")
@@ -98,5 +89,8 @@ class SuiteSettings(Document):
         else:
             message += "<br>" + _("This tenant has no mail.")
             indicator = "orange"
+        if not uses_suite_cloud_fake():
+            for path in frappe.get_hooks("suite_cloud_credentials_validated", app_name="suite"):
+                message += "<br>" + frappe.get_attr(path)()
         frappe.msgprint(message, title=_("Suite Cloud"), indicator=indicator)
         return site

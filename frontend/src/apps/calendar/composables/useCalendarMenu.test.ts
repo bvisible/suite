@@ -125,22 +125,26 @@ describe('the calendars in the Neoffice menu', () => {
     expect([showSettings.value, settingsTab.value]).toEqual([true, 'calendar.calendars'])
   })
 
-  it('shows and hides a calendar with a click on its row, and puts it back when that failed', async () => {
+  it('asks to hide a shown calendar and to show a hidden one, with a click on its row', async () => {
     const row = reactive(cal('Personal'))
     store.calendars.data = [row]
     menu().nav.value[0].items[0].onClick?.()
-    expect(row.visible).toBe(0)
     expect(update).toHaveBeenCalledWith('update', {
       account: 'mine',
       id: 'Personal',
       visible: false,
     })
 
+    //// The row itself is turned by the client, before the answer, and back when it failed (client/optimisticReads.ts).
+    row.visible = 0
     update.mockRejectedValueOnce(new Error('offline'))
     menu().nav.value[0].items[0].onClick?.()
-    expect(row.visible).toBe(1)
+    expect(update).toHaveBeenLastCalledWith('update', {
+      account: 'mine',
+      id: 'Personal',
+      visible: true,
+    })
     await flush()
-    expect(row.visible).toBe(0)
   })
 
   it('folds the dates of Neoffice away, and says how many of them are shown', () => {
@@ -188,6 +192,7 @@ describe('the calendars in the Neoffice menu', () => {
     click()
     await flush()
     expect(store.datesChanged).toBe(1)
+    leaves.visible = 1
     click()
     await flush()
     expect(store.datesChanged).toBe(1)

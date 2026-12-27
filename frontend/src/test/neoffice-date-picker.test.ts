@@ -80,6 +80,8 @@ it('finds every text it rewrites in the frappe-ui this build installs', () => {
     const code = fs.readFileSync(path.join(pickerDir, file), 'utf8')
     const rewritten = rewriteCalendarFile(file, code, DATE_PICKER_REWRITES)
     expect(rewritten.missing, file).toBeUndefined()
-    expect(rewritten.code, file).not.toMatch(/:label="todayLabel"|\['S', 'M', 'T'|date\.day\(\)/)
+    expect(rewritten.code, file).not.toMatch(
+      /:label="todayLabel"|WEEKDAYS\[date|startOf\('week'\)|weekStart: 'sunday'/,
+    )
   }
 })

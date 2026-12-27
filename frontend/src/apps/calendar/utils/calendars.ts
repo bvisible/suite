@@ -32,10 +32,27 @@ export const calendarsByOwner = <T extends Pick<CalendarRow, 'account'>>(
   account: string,
 ) => ({
   own: calendars.filter((calendar) => calendar.account === account),
-  shared: calendars.filter((calendar) => calendar.account !== account),
+  shared: calendars.filter((calendar) => calendar.account !== account && !isFromFrappe(calendar)),
+  frappe: calendars.filter(isFromFrappe),
 })
 
+export const calendarLabel = (calendar: { _name?: string }) => {
+  const match = /^(.*?)\s*\(([^()]*@[^()]*)\)$/.exec(calendar._name || '')
+  return match ? { label: match[1], email: match[2] } : { label: calendar._name ?? '', email: '' }
+}
+
 export const EXTERNAL_ACCOUNT = 'external'
+export const FRAPPE_ACCOUNT = 'frappe'
+export const FRAPPE_HOLIDAYS = 'holidays'
+export const FRAPPE_LEAVE = 'leave'
+
+export const isFromFrappe = (row: { account?: string }) => row.account === FRAPPE_ACCOUNT
+
+export const drawnAsDraft = (event: {
+  account?: string
+  draft?: unknown
+  status?: string | null
+}) => !!event.draft || (isFromFrappe(event) && event.status === 'Tentative')
 
 //// Neoffice — whether a calendar that is not one's own is shown is kept with the person (suite/calendar/shown.py), for
 //// Neodesk and every browser. Upstream kept it in this one, under two names in turn: what was hidden here, for the

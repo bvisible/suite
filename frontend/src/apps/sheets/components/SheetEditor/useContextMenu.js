@@ -1,6 +1,19 @@
 import { reactive, watch } from 'vue'
 
-const MENU_HEIGHT_EST = { cell: 660, colHeader: 240, rowHeader: 240 }
+/**
+ * @param {Element | null} back
+ * @param {() => void} [refocusGrid]
+ * @returns {() => void}
+ */
+export function focusReturner(back, refocusGrid) {
+  return () =>
+    setTimeout(() => {
+      const focused = document.activeElement
+      if (focused && focused !== document.body) return
+      if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true })
+      else refocusGrid?.()
+    })
+}
 
 /**
  * @param {{ getGrid: () => object, getViewport?: () => { width: number, height: number },
@@ -15,20 +28,21 @@ export function useContextMenu({
     open: false,
     x: 0,
     y: 0,
-    bottom: 0,
-    useBottom: false,
-    maxH: 0,
     targetRow: 0,
     targetCol: 0,
     mode: 'cell',
   })
 
   const tabMenu = reactive({ open: false, x: 0, bottom: 0, name: '' })
+  let returnTo = null
 
   watch(
     () => contextMenu.open || tabMenu.open,
     (open, was) => {
-      if (was && !open) refocusGrid?.()
+      if (!was || open) return
+      const restore = returnTo ?? refocusGrid
+      returnTo = null
+      restore?.()
     },
   )
 
@@ -61,25 +75,55 @@ export function useContextMenu({
       hit.headerCol != null ? 'colHeader' : hit.headerRow != null ? 'rowHeader' : 'cell'
 
     const vp = getViewport()
-    const spaceBelow = vp.height - e.clientY
-    const spaceAbove = e.clientY
-    contextMenu.useBottom =
-      spaceBelow < (MENU_HEIGHT_EST[contextMenu.mode] ?? 300) && spaceAbove > spaceBelow
     contextMenu.x = Math.min(e.clientX, vp.width - 260)
     contextMenu.y = e.clientY
-    contextMenu.bottom = vp.height - e.clientY
-    contextMenu.maxH = (contextMenu.useBottom ? spaceAbove : spaceBelow) - 8
     contextMenu.open = true
   }
 
-  function openTabMenu(e, name) {
+  function openContextMenuAtActiveCell(canvasEl) {
+    const grid = getGrid()
+    if (!grid) return
+    tabMenu.open = false
+    const sel = grid.getSelection()
+    const rect = grid.getCellRect?.(sel.r0, sel.c0)
+    const canvasBox = canvasEl?.getBoundingClientRect?.()
+    const vp = getViewport()
+    contextMenu.targetRow = sel.r0
+    contextMenu.targetCol = sel.c0
+    contextMenu.mode = sel.mode === 'col' ? 'colHeader' : sel.mode === 'row' ? 'rowHeader' : 'cell'
+    contextMenu.x = Math.min((canvasBox?.left ?? 0) + (rect?.x ?? 0), vp.width - 260)
+    contextMenu.y = Math.min(
+      (canvasBox?.top ?? 0) + (rect ? rect.y + rect.height : 0),
+      vp.height - 260,
+    )
+    contextMenu.open = true
+  }
+
+  function placeTabMenu(x, y, name, restore) {
     const vp = getViewport()
     contextMenu.open = false
+    returnTo = restore
     tabMenu.name = name
-    tabMenu.x = Math.min(e.clientX, vp.width - 220)
-    tabMenu.bottom = vp.height - e.clientY + 2
+    tabMenu.x = Math.min(x, vp.width - 220)
+    tabMenu.bottom = vp.height - y + 2
     tabMenu.open = true
   }
 
-  return { contextMenu, tabMenu, openCanvasContextMenu, openTabMenu }
+  function openTabMenu(e, name) {
+    placeTabMenu(e.clientX, e.clientY, name, null)
+  }
+
+  function openTabMenuAt(tabEl, name, restore) {
+    const box = tabEl.getBoundingClientRect()
+    placeTabMenu(box.left, box.top, name, restore)
+  }
+
+  return {
+    contextMenu,
+    tabMenu,
+    openCanvasContextMenu,
+    openContextMenuAtActiveCell,
+    openTabMenu,
+    openTabMenuAt,
+  }
 }

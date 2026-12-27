@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import type { RecordingState } from '../composables/useRecording'
 import { captureActivityLabel, captureLabel, captureNotice } from '../utils/capturePresentation'
 
@@ -15,6 +16,7 @@ const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
 
 const elapsed = computed(() => {
+  //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   if (!props.recording.started_at) return '00:00'
   const startedAt = props.recording.started_at.includes('T')
     ? props.recording.started_at
@@ -29,6 +31,7 @@ const elapsed = computed(() => {
     .join(':')
 })
 
+//// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const interruptionLabel = computed(() => {
   const activity = captureActivityLabel(props.recording) || __('Capture')
   if (!props.recording.interruption_deadline) return __('{0} interrupted', [activity])

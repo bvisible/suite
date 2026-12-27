@@ -2,6 +2,10 @@ import { expect, test } from "@playwright/test";
 
 import { patchAccount } from "../../helpers/shell";
 
+test.afterEach(async ({ page }) => {
+	await page.unrouteAll({ behavior: "wait" });
+});
+
 //// Neoffice — the Calendar no longer needs a mailbox: a desk user without one has the local calendar (maintenance#1387).
 //// An account with neither a mailbox nor a desk seat (`can_use_calendar: false`) is the one that sees no Calendar item.
 test("an account without jmap or a desk seat sees no Mail or Calendar rail item", async ({ page }) => {

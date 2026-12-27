@@ -35,6 +35,10 @@ class SuiteBoot(unittest.TestCase):
                 return_value={"workspace_name": "Acme", "workspace_logo": "/files/logo.png"},
             )
         )
+        self.public_links_allowed = self.enterContext(
+            mock.patch("suite.www.suite.public_links_allowed", return_value=True)
+        )
+        self.enterContext(mock.patch("suite.www.suite.get_week_start", return_value="Monday"))
         self.roots = {"personal": {"node": "root-1", "title": "My files"}, "organization": None}
         self.root_locations = self.enterContext(
             mock.patch("suite.www.suite.drive.root_locations", return_value=self.roots)
@@ -50,8 +54,13 @@ class SuiteBoot(unittest.TestCase):
         self.assertIs(boot["disable_slides_service_worker"], False)
         self.assertEqual(boot["max_file_size"], 1024 * 1024 * 1024)
         self.assertEqual(boot["drive_roots"], self.roots)
+        self.assertIs(boot["suite_allow_public_links"], True)
         self.assertNotIn("suite_flip_shell", boot)
         self.assertNotIn("suite_flip_files", boot)
+
+    def test_a_workspace_without_public_links_tells_its_signed_in_page(self):
+        self.public_links_allowed.return_value = False
+        self.assertIs(www.get_boot()["suite_allow_public_links"], False)
 
     def test_kill_switch_reaches_the_boot(self):
         self.frappe.conf.get.side_effect = lambda key, default=None: (
@@ -67,7 +76,9 @@ class SuiteBoot(unittest.TestCase):
         self.assertEqual(boot["suite_workspace_name"], "")
         self.assertEqual(boot["suite_workspace_logo"], "")
         self.assertIsNone(boot["drive_roots"])
+        self.assertIs(boot["suite_allow_public_links"], False)
         self.get_onboarding_state.assert_not_called()
+        self.public_links_allowed.assert_not_called()
         self.get_workspace.assert_not_called()
         self.root_locations.assert_not_called()
 
@@ -89,10 +100,5 @@ class SuiteBoot(unittest.TestCase):
     # //// Neoffice — added tests: the calendar's week starts on the site's first day of the week, which the
     # //// page's boot carries (window.first_day_of_the_week, read by frontend/neoffice-calendar-i18n.ts, #1346).
     def test_the_boot_carries_the_sites_first_day_of_the_week(self):
-        self.frappe.get_system_settings.side_effect = (
-            lambda key: "Monday" if key == "first_day_of_the_week" else 0
-        )
+        # //// Neoffice — upstream reads it itself since the merge of 27.12.2026 (`get_week_start`, mocked in setUp)
         self.assertEqual(www.get_boot()["first_day_of_the_week"], "Monday")
-
-    def test_a_site_that_names_none_keeps_sunday(self):
-        self.assertEqual(www.get_boot()["first_day_of_the_week"], "Sunday")

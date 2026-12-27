@@ -28,8 +28,9 @@ export interface ViewSnapshot {
 
 export type IndexMap = (i: number) => number | null | undefined
 
-export const DEFAULT_COL_W = 120
-export const DEFAULT_ROW_H = 28
+export const DEFAULT_COL_W = 100
+export const DEFAULT_ROW_H = 26
+export const DEFAULT_FONT_SIZE = 13
 export const DEFAULT_TOTAL_ROWS = 1000
 export const DEFAULT_TOTAL_COLS = 26
 export const MIN_COL_W = 30
@@ -40,6 +41,7 @@ export const MAX_ZOOM = 2.5
 export interface ViewModel {
   readonly colW: { readonly [col: number]: number }
   readonly rowH: { readonly [row: number]: number }
+  readonly fitRowH: { readonly [row: number]: number }
   readonly scroll: { x: number; y: number }
   readonly freeze: { readonly rows: number; readonly cols: number }
   readonly hiddenRows: ReadonlySet<number>
@@ -52,12 +54,14 @@ export interface ViewModel {
   readonly zoom: number
   readonly defaultRowHeight: number
   readonly defaultColWidth: number
+  readonly sizesRevision: number
 
   colWidth(c: number): number
   rowHeight(r: number): number
   setColWidth(c: number, w: number): void
   setRowHeight(r: number, h: number): void
   setRowManual(r: number, manual: boolean): void
+  setRowFit(r: number, h: number | null): void
   shiftCols(at: number, delta: number): void
   shiftRows(at: number, delta: number): void
   remapCols(map: IndexMap): void
@@ -71,7 +75,10 @@ export interface ViewModel {
   setZoom(z: number): void
 
   serialize(): ViewSnapshot
-  restore(snap: Partial<ViewSnapshot> | null | undefined): void
+  restore(
+    snap: Partial<ViewSnapshot> | null | undefined,
+    opts?: { keepFits?: boolean; keepFilter?: boolean },
+  ): void
 }
 
 type Sizes = { [i: number]: number }
@@ -138,6 +145,7 @@ const sheetDefault = (v: unknown, grid: number, min: number): number =>
 export function createViewModel(): ViewModel {
   const colW: Sizes = {}
   const rowH: Sizes = {}
+  const fitRowH: Sizes = {}
   const scroll = { x: 0, y: 0 }
   const freeze = { rows: 0, cols: 0 }
   const hiddenRows = new Set<number>()
@@ -150,10 +158,12 @@ export function createViewModel(): ViewModel {
   let zoom = 1
   let defaultRowH = DEFAULT_ROW_H
   let defaultColW = DEFAULT_COL_W
+  let sizesRevision = 0
 
   return {
     colW,
     rowH,
+    fitRowH,
     scroll,
     freeze,
     hiddenRows,
@@ -176,28 +186,49 @@ export function createViewModel(): ViewModel {
     get defaultColWidth() {
       return defaultColW
     },
+    get sizesRevision() {
+      return sizesRevision
+    },
 
     colWidth: (c) => colW[c] ?? defaultColW,
-    rowHeight: (r) => rowH[r] ?? defaultRowH,
+    rowHeight: (r) =>
+      (manualRows.has(r) ? rowH[r] : (fitRowH[r] ?? rowH[r])) ?? fitRowH[r] ?? defaultRowH,
     setColWidth(c, w) {
       colW[c] = Math.max(MIN_COL_W, w)
+      sizesRevision++
     },
     setRowHeight(r, h) {
       rowH[r] = Math.max(MIN_ROW_H, h)
+      sizesRevision++
     },
     setRowManual(r, manual) {
       if (manual) manualRows.add(r)
       else manualRows.delete(r)
     },
-    shiftCols: (at, delta) => shiftSizes(colW, at, delta),
+    setRowFit(r, h) {
+      if (h == null) delete fitRowH[r]
+      else fitRowH[r] = Math.max(MIN_ROW_H, h)
+      sizesRevision++
+    },
+    shiftCols(at, delta) {
+      shiftSizes(colW, at, delta)
+      sizesRevision++
+    },
     shiftRows(at, delta) {
       shiftSizes(rowH, at, delta)
+      shiftSizes(fitRowH, at, delta)
       shiftSet(manualRows, at, delta)
+      sizesRevision++
     },
-    remapCols: (map) => remap(colW, hiddenCols, map),
+    remapCols(map) {
+      remap(colW, hiddenCols, map)
+      sizesRevision++
+    },
     remapRows(map) {
       remap(rowH, hiddenRows, map)
+      remap(fitRowH, new Set(), map)
       remapSet(manualRows, map)
+      sizesRevision++
     },
 
     setFreeze(rows, cols) {
@@ -206,9 +237,18 @@ export function createViewModel(): ViewModel {
       scroll.x = 0
       scroll.y = 0
     },
-    setHiddenRows: (rows) => replace(hiddenRows, rows),
-    setHiddenCols: (cols) => replace(hiddenCols, cols),
-    setFilterHiddenRows: (rows) => replace(filterHiddenRows, rows),
+    setHiddenRows(rows) {
+      replace(hiddenRows, rows)
+      sizesRevision++
+    },
+    setHiddenCols(cols) {
+      replace(hiddenCols, cols)
+      sizesRevision++
+    },
+    setFilterHiddenRows(rows) {
+      replace(filterHiddenRows, rows)
+      sizesRevision++
+    },
     setTotalRows(n) {
       totalRows = clampTotal(n)
     },
@@ -237,10 +277,11 @@ export function createViewModel(): ViewModel {
       return snap
     },
 
-    restore(snap) {
+    restore(snap, { keepFits = false, keepFilter = false } = {}) {
       if (!snap) return
       clearSizes(colW)
       clearSizes(rowH)
+      if (!keepFits) clearSizes(fitRowH)
       Object.assign(colW, snap.colW || {})
       Object.assign(rowH, snap.rowH || {})
       replace(
@@ -250,7 +291,10 @@ export function createViewModel(): ViewModel {
       freeze.rows = snap.freezeRows || 0
       freeze.cols = snap.freezeCols || 0
       replace(hiddenRows, snap.hiddenRows || [])
-      filterHiddenRows.clear()
+      if (keepFilter) {
+        for (const r of hiddenRows) filterHiddenRows.delete(r)
+        for (const r of filterHiddenRows) hiddenRows.add(r)
+      } else filterHiddenRows.clear()
       replace(hiddenCols, snap.hiddenCols || [])
       totalRows = clampTotal(
         typeof snap.totalRows === 'number' ? snap.totalRows : DEFAULT_TOTAL_ROWS,
@@ -261,6 +305,7 @@ export function createViewModel(): ViewModel {
       if (typeof snap.zoom === 'number') zoom = clampZoom(snap.zoom)
       defaultRowH = sheetDefault(snap.defaultRowH, DEFAULT_ROW_H, MIN_ROW_H)
       defaultColW = sheetDefault(snap.defaultColW, DEFAULT_COL_W, MIN_COL_W)
+      sizesRevision++
     },
   }
 }

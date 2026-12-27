@@ -3,6 +3,14 @@ import type { Validators } from '@/platform/transport'
 import { assertSchema } from '@/platform/transport/schema'
 
 import type {
+  ActivityCreatePollInput,
+  ActivityCreatePollOutput,
+  ActivityHandInput,
+  ActivityHandOutput,
+  ActivityReactInput,
+  ActivityReactOutput,
+  ActivityVoteInput,
+  ActivityVoteOutput,
   ApproveAllJoinRequestsInput,
   ApproveAllJoinRequestsOutput,
   ApproveJoinRequestInput,
@@ -11,6 +19,28 @@ import type {
   BanGuestOutput,
   CalendarMeetingInput,
   CalendarMeetingOutput,
+  ChatEditInput,
+  ChatEditOutput,
+  ChatHistoryInput,
+  ChatHistoryOutput,
+  ChatPinInput,
+  ChatPinOutput,
+  ChatReactInput,
+  ChatReactOutput,
+  ChatSendInput,
+  ChatSendOutput,
+  ContentShareCurrentInput,
+  ContentShareCurrentOutput,
+  ContentShareKeepAliveInput,
+  ContentShareKeepAliveOutput,
+  ContentShareRoleInput,
+  ContentShareRoleOutput,
+  ContentShareStartInput,
+  ContentShareStartNewInput,
+  ContentShareStartNewOutput,
+  ContentShareStartOutput,
+  ContentShareStopInput,
+  ContentShareStopOutput,
   DefaultInviteRoomInput,
   DefaultInviteRoomOutput,
   E2eeDeviceInput,
@@ -27,6 +57,24 @@ import type {
   GuestRoomTokenOutput,
   GuestSessionStatusInput,
   GuestSessionStatusOutput,
+  KeysChangesInput,
+  KeysChangesOutput,
+  KeysCommitInput,
+  KeysCommitOutput,
+  KeysOfferInput,
+  KeysOfferOutput,
+  MediaControlInput,
+  MediaControlOutput,
+  MediaEnterInput,
+  MediaEnterOutput,
+  MediaLeaveInput,
+  MediaLeaveOutput,
+  MediaRenewInput,
+  MediaRenewOutput,
+  MediaRouteInput,
+  MediaRouteOutput,
+  MediaStatusInput,
+  MediaStatusOutput,
   MyRoomsInput,
   MyRoomsOutput,
   PromoteToCohostInput,
@@ -910,6 +958,287 @@ export const operationRecordingList: Validators<RecordingListInput, RecordingLis
   },
 }
 
+export const operationContentShareStart: Validators<
+  ContentShareStartInput,
+  ContentShareStartOutput
+> = {
+  validateInput(value: unknown): asserts value is ContentShareStartInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          node: { title: 'Node', type: 'string' },
+          role: { enum: ['view', 'edit'], title: 'Role', type: 'string' },
+          replace: { title: 'Replace', type: 'boolean' },
+        },
+        required: ['meeting_id', 'node', 'role'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'content_share_start input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ContentShareStartOutput {
+    assertSchema(
+      value,
+      {
+        properties: {
+          name: { title: 'Name', type: 'string' },
+          version: { title: 'Version', type: 'integer' },
+          sharer: { title: 'Sharer', type: 'string' },
+          sharer_name: { title: 'Sharer Name', type: 'string' },
+          node: { title: 'Node', type: 'string' },
+          content_doctype: { title: 'Content Doctype', type: 'string' },
+          title: { title: 'Title', type: 'string' },
+          role: { enum: ['view', 'edit'], title: 'Role', type: 'string' },
+          granted: { title: 'Granted', type: 'boolean' },
+          token: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Token' },
+        },
+        required: [
+          'name',
+          'version',
+          'sharer',
+          'sharer_name',
+          'node',
+          'content_doctype',
+          'title',
+          'role',
+          'granted',
+        ],
+        title: 'ContentShare',
+        type: 'object',
+      },
+      'content_share_start output',
+    )
+  },
+}
+
+export const operationContentShareStartNew: Validators<
+  ContentShareStartNewInput,
+  ContentShareStartNewOutput
+> = {
+  validateInput(value: unknown): asserts value is ContentShareStartNewInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          content_doctype: {
+            enum: ['Writer Document', 'Sheet', 'Presentation', 'Drawing'],
+            title: 'Content Doctype',
+            type: 'string',
+          },
+          role: { enum: ['view', 'edit'], title: 'Role', type: 'string' },
+          replace: { title: 'Replace', type: 'boolean' },
+        },
+        required: ['meeting_id', 'content_doctype', 'role'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'content_share_start_new input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ContentShareStartNewOutput {
+    assertSchema(
+      value,
+      {
+        properties: {
+          name: { title: 'Name', type: 'string' },
+          version: { title: 'Version', type: 'integer' },
+          sharer: { title: 'Sharer', type: 'string' },
+          sharer_name: { title: 'Sharer Name', type: 'string' },
+          node: { title: 'Node', type: 'string' },
+          content_doctype: { title: 'Content Doctype', type: 'string' },
+          title: { title: 'Title', type: 'string' },
+          role: { enum: ['view', 'edit'], title: 'Role', type: 'string' },
+          granted: { title: 'Granted', type: 'boolean' },
+          token: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Token' },
+        },
+        required: [
+          'name',
+          'version',
+          'sharer',
+          'sharer_name',
+          'node',
+          'content_doctype',
+          'title',
+          'role',
+          'granted',
+        ],
+        title: 'ContentShare',
+        type: 'object',
+      },
+      'content_share_start_new output',
+    )
+  },
+}
+
+export const operationContentShareRole: Validators<ContentShareRoleInput, ContentShareRoleOutput> =
+  {
+    validateInput(value: unknown): asserts value is ContentShareRoleInput {
+      assertSchema(
+        value,
+        {
+          type: 'object',
+          properties: {
+            meeting_id: { title: 'Meeting Id', type: 'string' },
+            share: { title: 'Share', type: 'string' },
+            role: { enum: ['view', 'edit'], title: 'Role', type: 'string' },
+          },
+          required: ['meeting_id', 'share', 'role'],
+          additionalProperties: false,
+          $defs: {},
+        },
+        'content_share_role input',
+      )
+    },
+    validateOutput(value: unknown): asserts value is ContentShareRoleOutput {
+      assertSchema(
+        value,
+        {
+          properties: {
+            name: { title: 'Name', type: 'string' },
+            version: { title: 'Version', type: 'integer' },
+            sharer: { title: 'Sharer', type: 'string' },
+            sharer_name: { title: 'Sharer Name', type: 'string' },
+            node: { title: 'Node', type: 'string' },
+            content_doctype: { title: 'Content Doctype', type: 'string' },
+            title: { title: 'Title', type: 'string' },
+            role: { enum: ['view', 'edit'], title: 'Role', type: 'string' },
+            granted: { title: 'Granted', type: 'boolean' },
+            token: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Token' },
+          },
+          required: [
+            'name',
+            'version',
+            'sharer',
+            'sharer_name',
+            'node',
+            'content_doctype',
+            'title',
+            'role',
+            'granted',
+          ],
+          title: 'ContentShare',
+          type: 'object',
+        },
+        'content_share_role output',
+      )
+    },
+  }
+
+export const operationContentShareStop: Validators<ContentShareStopInput, ContentShareStopOutput> =
+  {
+    validateInput(value: unknown): asserts value is ContentShareStopInput {
+      assertSchema(
+        value,
+        {
+          type: 'object',
+          properties: {
+            meeting_id: { title: 'Meeting Id', type: 'string' },
+            share: { title: 'Share', type: 'string' },
+          },
+          required: ['meeting_id', 'share'],
+          additionalProperties: false,
+          $defs: {},
+        },
+        'content_share_stop input',
+      )
+    },
+    validateOutput(value: unknown): asserts value is ContentShareStopOutput {
+      assertSchema(value, { type: 'null' }, 'content_share_stop output')
+    },
+  }
+
+export const operationContentShareKeepAlive: Validators<
+  ContentShareKeepAliveInput,
+  ContentShareKeepAliveOutput
+> = {
+  validateInput(value: unknown): asserts value is ContentShareKeepAliveInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          share: { title: 'Share', type: 'string' },
+        },
+        required: ['meeting_id', 'share'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'content_share_keep_alive input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ContentShareKeepAliveOutput {
+    assertSchema(value, { type: 'boolean' }, 'content_share_keep_alive output')
+  },
+}
+
+export const operationContentShareCurrent: Validators<
+  ContentShareCurrentInput,
+  ContentShareCurrentOutput
+> = {
+  validateInput(value: unknown): asserts value is ContentShareCurrentInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+        },
+        required: ['meeting_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'content_share_current input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ContentShareCurrentOutput {
+    assertSchema(
+      value,
+      {
+        $defs: {
+          ContentShare: {
+            properties: {
+              name: { title: 'Name', type: 'string' },
+              version: { title: 'Version', type: 'integer' },
+              sharer: { title: 'Sharer', type: 'string' },
+              sharer_name: { title: 'Sharer Name', type: 'string' },
+              node: { title: 'Node', type: 'string' },
+              content_doctype: { title: 'Content Doctype', type: 'string' },
+              title: { title: 'Title', type: 'string' },
+              role: { enum: ['view', 'edit'], title: 'Role', type: 'string' },
+              granted: { title: 'Granted', type: 'boolean' },
+              token: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Token' },
+            },
+            required: [
+              'name',
+              'version',
+              'sharer',
+              'sharer_name',
+              'node',
+              'content_doctype',
+              'title',
+              'role',
+              'granted',
+            ],
+            title: 'ContentShare',
+            type: 'object',
+          },
+        },
+        anyOf: [{ $ref: '#/$defs/ContentShare' }, { type: 'null' }],
+      },
+      'content_share_current output',
+    )
+  },
+}
+
 export const operationDefaultInviteRoom: Validators<
   DefaultInviteRoomInput,
   DefaultInviteRoomOutput
@@ -1041,6 +1370,786 @@ export const operationRoomSearch: Validators<RoomSearchInput, RoomSearchOutput> 
         type: 'array',
       },
       'room_search output',
+    )
+  },
+}
+
+export const operationMediaRoute: Validators<MediaRouteInput, MediaRouteOutput> = {
+  validateInput(value: unknown): asserts value is MediaRouteInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: { meeting_id: { title: 'Meeting Id', type: 'string' } },
+        required: ['meeting_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'media_route input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is MediaRouteOutput {
+    assertSchema(value, { additionalProperties: true, type: 'object' }, 'media_route output')
+  },
+}
+
+export const operationMediaEnter: Validators<MediaEnterInput, MediaEnterOutput> = {
+  validateInput(value: unknown): asserts value is MediaEnterInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          call_id: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Call Id' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          guest_name: { title: 'Guest Name', type: 'string' },
+          switch_from: { title: 'Switch From', type: 'string' },
+          action: { title: 'Action', type: 'string' },
+          target: { title: 'Target', type: 'string' },
+        },
+        required: ['meeting_id', 'connection_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'media_enter input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is MediaEnterOutput {
+    assertSchema(value, { additionalProperties: true, type: 'object' }, 'media_enter output')
+  },
+}
+
+export const operationMediaRenew: Validators<MediaRenewInput, MediaRenewOutput> = {
+  validateInput(value: unknown): asserts value is MediaRenewInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          call_id: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Call Id' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          guest_name: { title: 'Guest Name', type: 'string' },
+          switch_from: { title: 'Switch From', type: 'string' },
+          action: { title: 'Action', type: 'string' },
+          target: { title: 'Target', type: 'string' },
+        },
+        required: ['meeting_id', 'connection_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'media_renew input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is MediaRenewOutput {
+    assertSchema(value, { additionalProperties: true, type: 'object' }, 'media_renew output')
+  },
+}
+
+export const operationMediaStatus: Validators<MediaStatusInput, MediaStatusOutput> = {
+  validateInput(value: unknown): asserts value is MediaStatusInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          call_id: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Call Id' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          guest_name: { title: 'Guest Name', type: 'string' },
+          switch_from: { title: 'Switch From', type: 'string' },
+          action: { title: 'Action', type: 'string' },
+          target: { title: 'Target', type: 'string' },
+        },
+        required: ['meeting_id', 'connection_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'media_status input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is MediaStatusOutput {
+    assertSchema(value, { additionalProperties: true, type: 'object' }, 'media_status output')
+  },
+}
+
+export const operationMediaLeave: Validators<MediaLeaveInput, MediaLeaveOutput> = {
+  validateInput(value: unknown): asserts value is MediaLeaveInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          call_id: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Call Id' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          guest_name: { title: 'Guest Name', type: 'string' },
+          switch_from: { title: 'Switch From', type: 'string' },
+          action: { title: 'Action', type: 'string' },
+          target: { title: 'Target', type: 'string' },
+        },
+        required: ['meeting_id', 'connection_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'media_leave input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is MediaLeaveOutput {
+    assertSchema(value, { additionalProperties: true, type: 'object' }, 'media_leave output')
+  },
+}
+
+export const operationMediaControl: Validators<MediaControlInput, MediaControlOutput> = {
+  validateInput(value: unknown): asserts value is MediaControlInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          call_id: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Call Id' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          guest_name: { title: 'Guest Name', type: 'string' },
+          switch_from: { title: 'Switch From', type: 'string' },
+          action: { title: 'Action', type: 'string' },
+          target: { title: 'Target', type: 'string' },
+        },
+        required: ['meeting_id', 'connection_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'media_control input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is MediaControlOutput {
+    assertSchema(value, { additionalProperties: true, type: 'object' }, 'media_control output')
+  },
+}
+
+export const operationChatHistory: Validators<ChatHistoryInput, ChatHistoryOutput> = {
+  validateInput(value: unknown): asserts value is ChatHistoryInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'chat_history input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ChatHistoryOutput {
+    assertSchema(
+      value,
+      {
+        $defs: {
+          Message: {
+            properties: {
+              messageId: { title: 'Messageid', type: 'string' },
+              fromName: { title: 'Fromname', type: 'string' },
+              message: { title: 'Message', type: 'string' },
+              fromUser: { title: 'Fromuser', type: 'string' },
+              timestamp: { title: 'Timestamp', type: 'string' },
+              edited: { title: 'Edited', type: 'boolean' },
+              replyTo: { $ref: '#/$defs/Quote' },
+              roomId: { title: 'Roomid', type: 'string' },
+              clientId: { title: 'Clientid', type: 'string' },
+            },
+            required: ['messageId', 'fromName', 'message', 'fromUser', 'timestamp'],
+            title: 'Message',
+            type: 'object',
+          },
+          PinnedMessage: {
+            properties: {
+              messageId: { title: 'Messageid', type: 'string' },
+              fromName: { title: 'Fromname', type: 'string' },
+              message: { title: 'Message', type: 'string' },
+              fromUser: { title: 'Fromuser', type: 'string' },
+              timestamp: { title: 'Timestamp', type: 'string' },
+              edited: { title: 'Edited', type: 'boolean' },
+              replyTo: { $ref: '#/$defs/Quote' },
+            },
+            required: ['messageId', 'fromName', 'message', 'fromUser', 'timestamp'],
+            title: 'PinnedMessage',
+            type: 'object',
+          },
+          PollOption: {
+            properties: {
+              id: { title: 'Id', type: 'string' },
+              text: { title: 'Text', type: 'string' },
+              votes: { title: 'Votes', type: 'integer' },
+            },
+            required: ['id', 'text', 'votes'],
+            title: 'PollOption',
+            type: 'object',
+          },
+          PollSnapshot: {
+            properties: {
+              pollId: { title: 'Pollid', type: 'string' },
+              createdBy: { title: 'Createdby', type: 'string' },
+              createdByName: { title: 'Createdbyname', type: 'string' },
+              question: { title: 'Question', type: 'string' },
+              options: { items: { $ref: '#/$defs/PollOption' }, title: 'Options', type: 'array' },
+              isActive: { title: 'Isactive', type: 'boolean' },
+              createdAt: { title: 'Createdat', type: 'string' },
+              hasVoted: { title: 'Hasvoted', type: 'boolean' },
+            },
+            required: [
+              'pollId',
+              'createdBy',
+              'createdByName',
+              'question',
+              'options',
+              'isActive',
+              'createdAt',
+              'hasVoted',
+            ],
+            title: 'PollSnapshot',
+            type: 'object',
+          },
+          Quote: {
+            properties: {
+              messageId: { title: 'Messageid', type: 'string' },
+              fromName: { title: 'Fromname', type: 'string' },
+              message: { title: 'Message', type: 'string' },
+            },
+            required: ['messageId', 'fromName', 'message'],
+            title: 'Quote',
+            type: 'object',
+          },
+          Reaction: {
+            properties: {
+              emoji: { title: 'Emoji', type: 'string' },
+              userIds: { items: { type: 'string' }, title: 'Userids', type: 'array' },
+            },
+            required: ['emoji', 'userIds'],
+            title: 'Reaction',
+            type: 'object',
+          },
+          ReactionUpdate: {
+            properties: {
+              messageId: { title: 'Messageid', type: 'string' },
+              reactions: { items: { $ref: '#/$defs/Reaction' }, title: 'Reactions', type: 'array' },
+            },
+            required: ['messageId', 'reactions'],
+            title: 'ReactionUpdate',
+            type: 'object',
+          },
+        },
+        properties: {
+          messages: { items: { $ref: '#/$defs/Message' }, title: 'Messages', type: 'array' },
+          reactions: {
+            items: { $ref: '#/$defs/ReactionUpdate' },
+            title: 'Reactions',
+            type: 'array',
+          },
+          pinnedId: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Pinnedid' },
+          pinnedRetained: { title: 'Pinnedretained', type: 'boolean' },
+          hostOnlyChat: { title: 'Hostonlychat', type: 'boolean' },
+          pinned: { anyOf: [{ $ref: '#/$defs/PinnedMessage' }, { type: 'null' }] },
+          channel: { title: 'Channel', type: 'string' },
+          revision: { title: 'Revision', type: 'integer' },
+          hands: { additionalProperties: { type: 'string' }, title: 'Hands', type: 'object' },
+          polls: { items: { $ref: '#/$defs/PollSnapshot' }, title: 'Polls', type: 'array' },
+        },
+        required: [
+          'messages',
+          'reactions',
+          'pinnedId',
+          'pinnedRetained',
+          'hostOnlyChat',
+          'pinned',
+          'channel',
+          'revision',
+          'hands',
+          'polls',
+        ],
+        title: 'Snapshot',
+        type: 'object',
+      },
+      'chat_history output',
+    )
+  },
+}
+
+export const operationChatSend: Validators<ChatSendInput, ChatSendOutput> = {
+  validateInput(value: unknown): asserts value is ChatSendInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          message: { title: 'Message', type: 'string' },
+          reply_to_id: { title: 'Reply To Id', type: 'string' },
+          client_id: { title: 'Client Id', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'message'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'chat_send input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ChatSendOutput {
+    assertSchema(
+      value,
+      {
+        properties: {
+          messageId: { title: 'Messageid', type: 'string' },
+          timestamp: { title: 'Timestamp', type: 'string' },
+          success: { title: 'Success', type: 'boolean' },
+        },
+        required: ['messageId', 'timestamp', 'success'],
+        title: 'SentMessage',
+        type: 'object',
+      },
+      'chat_send output',
+    )
+  },
+}
+
+export const operationChatEdit: Validators<ChatEditInput, ChatEditOutput> = {
+  validateInput(value: unknown): asserts value is ChatEditInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          message_id: { title: 'Message Id', type: 'string' },
+          message: { title: 'Message', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'message_id', 'message'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'chat_edit input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ChatEditOutput {
+    assertSchema(
+      value,
+      {
+        properties: { ok: { title: 'Ok', type: 'boolean' } },
+        required: ['ok'],
+        title: 'ChatResult',
+        type: 'object',
+      },
+      'chat_edit output',
+    )
+  },
+}
+
+export const operationChatReact: Validators<ChatReactInput, ChatReactOutput> = {
+  validateInput(value: unknown): asserts value is ChatReactInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          message_id: { title: 'Message Id', type: 'string' },
+          emoji: { title: 'Emoji', type: 'string' },
+          active: { title: 'Active', type: 'boolean' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'message_id', 'emoji', 'active'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'chat_react input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ChatReactOutput {
+    assertSchema(
+      value,
+      {
+        properties: { ok: { title: 'Ok', type: 'boolean' } },
+        required: ['ok'],
+        title: 'ChatResult',
+        type: 'object',
+      },
+      'chat_react output',
+    )
+  },
+}
+
+export const operationChatPin: Validators<ChatPinInput, ChatPinOutput> = {
+  validateInput(value: unknown): asserts value is ChatPinInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          message_id: { title: 'Message Id', type: 'string' },
+          action: { enum: ['pin', 'unpin'], title: 'Action', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'message_id', 'action'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'chat_pin input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ChatPinOutput {
+    assertSchema(
+      value,
+      {
+        properties: { ok: { title: 'Ok', type: 'boolean' } },
+        required: ['ok'],
+        title: 'ChatResult',
+        type: 'object',
+      },
+      'chat_pin output',
+    )
+  },
+}
+
+export const operationActivityReact: Validators<ActivityReactInput, ActivityReactOutput> = {
+  validateInput(value: unknown): asserts value is ActivityReactInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          emoji: { title: 'Emoji', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'emoji'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'activity_react input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ActivityReactOutput {
+    assertSchema(
+      value,
+      {
+        properties: { ok: { title: 'Ok', type: 'boolean' } },
+        required: ['ok'],
+        title: 'ChatResult',
+        type: 'object',
+      },
+      'activity_react output',
+    )
+  },
+}
+
+export const operationActivityHand: Validators<ActivityHandInput, ActivityHandOutput> = {
+  validateInput(value: unknown): asserts value is ActivityHandInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          raised: { title: 'Raised', type: 'boolean' },
+          target: { title: 'Target', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'raised'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'activity_hand input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ActivityHandOutput {
+    assertSchema(
+      value,
+      {
+        properties: { ok: { title: 'Ok', type: 'boolean' } },
+        required: ['ok'],
+        title: 'ChatResult',
+        type: 'object',
+      },
+      'activity_hand output',
+    )
+  },
+}
+
+export const operationActivityCreatePoll: Validators<
+  ActivityCreatePollInput,
+  ActivityCreatePollOutput
+> = {
+  validateInput(value: unknown): asserts value is ActivityCreatePollInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          question: { title: 'Question', type: 'string' },
+          options: { items: { type: 'string' }, title: 'Options', type: 'array' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'question', 'options'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'activity_create_poll input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ActivityCreatePollOutput {
+    assertSchema(
+      value,
+      {
+        $defs: {
+          PollOption: {
+            properties: {
+              id: { title: 'Id', type: 'string' },
+              text: { title: 'Text', type: 'string' },
+              votes: { title: 'Votes', type: 'integer' },
+            },
+            required: ['id', 'text', 'votes'],
+            title: 'PollOption',
+            type: 'object',
+          },
+        },
+        properties: {
+          pollId: { title: 'Pollid', type: 'string' },
+          createdBy: { title: 'Createdby', type: 'string' },
+          createdByName: { title: 'Createdbyname', type: 'string' },
+          question: { title: 'Question', type: 'string' },
+          options: { items: { $ref: '#/$defs/PollOption' }, title: 'Options', type: 'array' },
+          isActive: { title: 'Isactive', type: 'boolean' },
+          createdAt: { title: 'Createdat', type: 'string' },
+        },
+        required: [
+          'pollId',
+          'createdBy',
+          'createdByName',
+          'question',
+          'options',
+          'isActive',
+          'createdAt',
+        ],
+        title: 'Poll',
+        type: 'object',
+      },
+      'activity_create_poll output',
+    )
+  },
+}
+
+export const operationActivityVote: Validators<ActivityVoteInput, ActivityVoteOutput> = {
+  validateInput(value: unknown): asserts value is ActivityVoteInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          poll_id: { title: 'Poll Id', type: 'string' },
+          option_id: { title: 'Option Id', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'poll_id', 'option_id'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'activity_vote input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is ActivityVoteOutput {
+    assertSchema(
+      value,
+      {
+        properties: { ok: { title: 'Ok', type: 'boolean' } },
+        required: ['ok'],
+        title: 'ChatResult',
+        type: 'object',
+      },
+      'activity_vote output',
+    )
+  },
+}
+
+export const operationKeysOffer: Validators<KeysOfferInput, KeysOfferOutput> = {
+  validateInput(value: unknown): asserts value is KeysOfferInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          sender_id: { title: 'Sender Id', type: 'integer' },
+          key_package: { title: 'Key Package', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'sender_id', 'key_package'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'keys_offer input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is KeysOfferOutput {
+    assertSchema(
+      value,
+      {
+        properties: { accepted: { title: 'Accepted', type: 'boolean' } },
+        required: ['accepted'],
+        title: 'KeyResult',
+        type: 'object',
+      },
+      'keys_offer output',
+    )
+  },
+}
+
+export const operationKeysCommit: Validators<KeysCommitInput, KeysCommitOutput> = {
+  validateInput(value: unknown): asserts value is KeysCommitInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          epoch: { title: 'Epoch', type: 'integer' },
+          joined: { items: { type: 'integer' }, title: 'Joined', type: 'array' },
+          commit: { title: 'Commit', type: 'string' },
+          welcome: { title: 'Welcome', type: 'string' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'epoch', 'joined'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'keys_commit input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is KeysCommitOutput {
+    assertSchema(
+      value,
+      {
+        properties: { accepted: { title: 'Accepted', type: 'boolean' } },
+        required: ['accepted'],
+        title: 'KeyResult',
+        type: 'object',
+      },
+      'keys_commit output',
+    )
+  },
+}
+
+export const operationKeysChanges: Validators<KeysChangesInput, KeysChangesOutput> = {
+  validateInput(value: unknown): asserts value is KeysChangesInput {
+    assertSchema(
+      value,
+      {
+        type: 'object',
+        properties: {
+          meeting_id: { title: 'Meeting Id', type: 'string' },
+          call_id: { title: 'Call Id', type: 'string' },
+          connection_id: { title: 'Connection Id', type: 'string' },
+          guest_id: { title: 'Guest Id', type: 'string' },
+          guest_session_token: { title: 'Guest Session Token', type: 'string' },
+          after: { title: 'After', type: 'integer' },
+        },
+        required: ['meeting_id', 'call_id', 'connection_id', 'after'],
+        additionalProperties: false,
+        $defs: {},
+      },
+      'keys_changes input',
+    )
+  },
+  validateOutput(value: unknown): asserts value is KeysChangesOutput {
+    assertSchema(
+      value,
+      {
+        $defs: {
+          KeyEpoch: {
+            properties: {
+              epoch: { title: 'Epoch', type: 'integer' },
+              commit: { anyOf: [{ type: 'string' }, { type: 'null' }], title: 'Commit' },
+              joined: { items: { type: 'integer' }, title: 'Joined', type: 'array' },
+              welcome: { title: 'Welcome', type: 'string' },
+            },
+            required: ['epoch', 'commit', 'joined'],
+            title: 'KeyEpoch',
+            type: 'object',
+          },
+          KeyMember: {
+            properties: {
+              participant: { title: 'Participant', type: 'string' },
+              sender_id: { title: 'Sender Id', type: 'integer' },
+              key_package: { title: 'Key Package', type: 'string' },
+              keyed: { title: 'Keyed', type: 'boolean' },
+            },
+            required: ['participant', 'sender_id', 'key_package', 'keyed'],
+            title: 'KeyMember',
+            type: 'object',
+          },
+        },
+        properties: {
+          revision: { title: 'Revision', type: 'integer' },
+          epoch: { title: 'Epoch', type: 'integer' },
+          epochs: { items: { $ref: '#/$defs/KeyEpoch' }, title: 'Epochs', type: 'array' },
+          members: { items: { $ref: '#/$defs/KeyMember' }, title: 'Members', type: 'array' },
+        },
+        required: ['revision', 'epoch', 'epochs', 'members'],
+        title: 'KeyChanges',
+        type: 'object',
+      },
+      'keys_changes output',
     )
   },
 }
