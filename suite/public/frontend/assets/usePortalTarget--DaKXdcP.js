@@ -1,0 +1,1 @@
+import{D as e,W as t,u as n}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{k as r}from"./reactivity.esm-bundler-DtcXieVE.js";var i=Symbol.for(`frappe-ui:portal-target`);function a(e){t(i,e)}function o(t){let a=e(i,void 0);return n(()=>r(t)??r(a))}export{o as n,a as t};

@@ -1,0 +1,1 @@
+import{et as e}from"./runtime-core.esm-bundler-DLHCRlMc.js";function t(){return`frappe-ui-`+e()}export{t};

@@ -1,0 +1,1 @@
+import{p as e}from"./reactivity.esm-bundler-DtcXieVE.js";import{at as t}from"./runtime-core.esm-bundler-DLHCRlMc.js";var n=0;function r(r=()=>!0){let i=!1,a=e=>{e!==i&&(i=e,n+=e?1:-1,document.body.classList.toggle(`calendar-app`,n>0))};t(r,a,{immediate:!0}),e(()=>a(!1))}export{r as t};

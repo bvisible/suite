@@ -1,0 +1,1 @@
+var e=e=>{let t=e?.type??(e?.forwarded_from_id?`forward`:e?.in_reply_to?`reply`:void 0);return t===`forward`?__(`Forward`):t===`replyAll`?__(`Reply all`):t===`reply`?__(`Reply`):__(`New message`)};export{e as t};

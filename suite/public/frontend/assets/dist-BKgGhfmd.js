@@ -1,1 +1,0 @@
-import{n as e}from"./dist-CzX-n5CW.js";export{e as javascript};

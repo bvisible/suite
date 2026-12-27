@@ -1,0 +1,1 @@
+import{v as e}from"./reactivity.esm-bundler-DtcXieVE.js";var t=e(),n=()=>({threadReloadRequest:t,requestThreadReload:e=>t.value={threadId:e}});export{n as t};

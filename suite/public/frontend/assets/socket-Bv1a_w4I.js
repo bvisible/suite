@@ -1,0 +1,1 @@
+import{D as e}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{t}from"./realtime-DwtBphxW.js";var n=()=>t({reconnectionAttempts:1/0});function r(){let t=e(`$socket`);if(!t)throw Error(`Mail socket is unavailable outside the Mail layout`);return t}export{r as n,n as t};

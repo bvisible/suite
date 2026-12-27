@@ -1,0 +1,1 @@
+import{C as e,v as t}from"./reactivity.esm-bundler-DtcXieVE.js";var n=t(!1),r=e(),i=e();function a(e,t){r.value=e,i.value=t,n.value=!0}var o=()=>({open:n,page:r,booking:i});export{o as n,a as t};

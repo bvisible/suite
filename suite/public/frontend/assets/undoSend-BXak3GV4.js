@@ -1,0 +1,1 @@
+var e=[5,10,20,30],t=5,n=n=>{let r=Number(n?.undo_send_period);return e.some(e=>e===r)?r:t};export{n,e as t};

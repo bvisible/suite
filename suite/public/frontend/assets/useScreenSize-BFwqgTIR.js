@@ -1,1 +1,0 @@
-import{yt as e}from"./vue.runtime.esm-bundler-BMttC9b1.js";var t=e(window.innerWidth<640),n=()=>({isMobile:t});export{n as t};

@@ -1,5 +1,5 @@
 let node_crypto = require("node:crypto");
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/map.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/map.js
 /**
 * Utility module to work with key-value stores.
 *
@@ -71,16 +71,14 @@ var any = (m, f) => {
 	for (const [key, value] of m) if (f(value, key)) return true;
 	return false;
 };
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/set.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/set.js
 /**
 * Utility module to work with sets.
 *
 * @module set
 */
 var create$3 = () => /* @__PURE__ */ new Set();
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/array.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/array.js
 /**
 * Return the last element of an array. The element must exist
 *
@@ -109,8 +107,7 @@ var appendTo = (dest, src) => {
 */
 var from = Array.from;
 var isArray = Array.isArray;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/observable.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/observable.js
 /**
 * Observable class prototype.
 *
@@ -187,8 +184,7 @@ var ObservableV2 = class {
 	}
 };
 /* c8 ignore end */
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/math.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/math.js
 /**
 * Common Math expressions.
 *
@@ -218,49 +214,18 @@ Number.isNaN;
 * @return {boolean} Wether n is negative. This function also distinguishes between -0 and +0
 */
 var isNegativeZero = (n) => n !== 0 ? n < 0 : 1 / n < 0;
-var BIT18 = 1 << 17;
-var BIT19 = 1 << 18;
-var BIT20 = 1 << 19;
-var BIT21 = 1 << 20;
-var BIT22 = 1 << 21;
-var BIT23 = 1 << 22;
-var BIT24 = 1 << 23;
-var BIT25 = 1 << 24;
-var BIT26 = 1 << 25;
-var BIT27 = 1 << 26;
-var BIT28 = 1 << 27;
-var BIT29 = 1 << 28;
-var BIT30 = 1 << 29;
-var BIT31 = 1 << 30;
-BIT18 - 1;
-BIT19 - 1;
-BIT20 - 1;
-BIT21 - 1;
-BIT22 - 1;
-BIT23 - 1;
-BIT24 - 1;
-BIT25 - 1;
-BIT26 - 1;
-BIT27 - 1;
-BIT28 - 1;
-BIT29 - 1;
-BIT30 - 1;
-BIT31 - 1;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/number.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/number.js
 /**
 * Utility helpers for working with numbers.
 *
 * @module number
 */
 var MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
-Number.MIN_SAFE_INTEGER;
 /* c8 ignore next */
 var isInteger = Number.isInteger || ((num) => typeof num === "number" && isFinite(num) && floor(num) === num);
 Number.isNaN;
 Number.parseInt;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/string.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/string.js
 /**
 * Utility module to work with strings.
 *
@@ -320,8 +285,7 @@ var utf8TextDecoder = typeof TextDecoder === "undefined" ? null : new TextDecode
 if (utf8TextDecoder && utf8TextDecoder.decode(/* @__PURE__ */ new Uint8Array()).length === 1)
  /* c8 ignore next */
 utf8TextDecoder = null;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/encoding.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/encoding.js
 /**
 * Efficient schema-less binary encoding with support for variable length encoding.
 *
@@ -642,7 +606,7 @@ var writeAny = (encoder, data) => {
 			writeVarString(encoder, data);
 			break;
 		case "number":
-			if (isInteger(data) && abs(data) <= 2147483647) {
+			if (isInteger(data) && abs(data) <= 0x7fffffff) {
 				write(encoder, 125);
 				writeVarInt(encoder, data);
 			} else if (isFloat32(data)) {
@@ -874,8 +838,7 @@ var StringEncoder = class {
 		return toUint8Array(encoder);
 	}
 };
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/error.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/error.js
 /**
 * Error helpers.
 *
@@ -903,8 +866,7 @@ var methodUnimplemented = () => {
 var unexpectedCase = () => {
 	throw create$2("Unexpected case");
 };
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/decoding.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/decoding.js
 /**
 * Efficient schema-less binary decoding with support for variable length encoding.
 *
@@ -1277,8 +1239,7 @@ var StringDecoder = class {
 };
 node_crypto.webcrypto.subtle;
 var getRandomValues = node_crypto.webcrypto.getRandomValues.bind(node_crypto.webcrypto);
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/random.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/random.js
 var uint32 = () => getRandomValues(/* @__PURE__ */ new Uint32Array(1))[0];
 var uuidv4Template = "10000000-1000-4000-8000-100000000000";
 /**
@@ -1289,16 +1250,14 @@ var uuidv4 = () => uuidv4Template.replace(
 	/** @param {number} c */
 	(c) => (c ^ uint32() & 15 >> c / 4).toString(16)
 );
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/time.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/time.js
 /**
 * Return current unix time.
 *
 * @return {number}
 */
 var getUnixTime = Date.now;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/promise.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/promise.js
 /**
 * @template T
 * @callback PromiseResolve
@@ -1311,8 +1270,7 @@ var getUnixTime = Date.now;
 */
 var create$1 = (f) => new Promise(f);
 Promise.all.bind(Promise);
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/conditions.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/conditions.js
 /**
 * Often used conditions.
 *
@@ -1325,8 +1283,7 @@ Promise.all.bind(Promise);
 */
 /* c8 ignore next */
 var undefinedToNull = (v) => v === void 0 ? null : v;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/storage.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/storage.js
 /**
 * Isomorphic variable storage.
 *
@@ -1368,8 +1325,7 @@ try {
 */
 /* c8 ignore next */
 var varStorage = _localStorage;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/trait/equality.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/trait/equality.js
 var EqualityTraitSymbol = Symbol("Equality");
 /**
 * @typedef {{ [EqualityTraitSymbol]:(other:EqualityTrait)=>boolean }} EqualityTrait
@@ -1394,8 +1350,7 @@ var EqualityTraitSymbol = Symbol("Equality");
 * @return {boolean}
 */
 var equals = (a, b) => a === b || !!a?.[EqualityTraitSymbol]?.(b) || false;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/object.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/object.js
 /**
 * Object.assign
 */
@@ -1468,8 +1423,7 @@ var deepFreeze = (o) => {
 	}
 	return freeze(o);
 };
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/function.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/function.js
 /**
 * Calls all functions in `fs` with args. Only throws after all functions were called.
 *
@@ -1498,8 +1452,7 @@ var id = (a) => a;
 * @param {Array<OPTS>} options
 */
 var isOneOf = (value, options) => options.includes(value);
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/environment.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/environment.js
 /**
 * Isomorphic module to work access the environment (query params, env variables).
 *
@@ -1515,31 +1468,33 @@ var params;
 var args = [];
 /* c8 ignore start */
 var computeParams = () => {
-	if (params === void 0) if (isNode) {
-		params = create$4();
-		const pargs = process.argv;
-		let currParamName = null;
-		for (let i = 0; i < pargs.length; i++) {
-			const parg = pargs[i];
-			if (parg[0] === "-") {
-				if (currParamName !== null) params.set(currParamName, "");
-				currParamName = parg;
-			} else if (currParamName !== null) {
-				params.set(currParamName, parg);
-				currParamName = null;
-			} else args.push(parg);
-		}
-		if (currParamName !== null) params.set(currParamName, "");
-	} else if (typeof location === "object") {
-		params = create$4();
-		(location.search || "?").slice(1).split("&").forEach((kv) => {
-			if (kv.length !== 0) {
-				const [key, value] = kv.split("=");
-				params.set(`--${fromCamelCase(key, "-")}`, value);
-				params.set(`-${fromCamelCase(key, "-")}`, value);
+	if (params === void 0) {
+		if (isNode) {
+			params = create$4();
+			const pargs = process.argv;
+			let currParamName = null;
+			for (let i = 0; i < pargs.length; i++) {
+				const parg = pargs[i];
+				if (parg[0] === "-") {
+					if (currParamName !== null) params.set(currParamName, "");
+					currParamName = parg;
+				} else if (currParamName !== null) {
+					params.set(currParamName, parg);
+					currParamName = null;
+				} else args.push(parg);
 			}
-		});
-	} else params = create$4();
+			if (currParamName !== null) params.set(currParamName, "");
+		} else if (typeof location === "object") {
+			params = create$4();
+			(location.search || "?").slice(1).split("&").forEach((kv) => {
+				if (kv.length !== 0) {
+					const [key, value] = kv.split("=");
+					params.set(`--${fromCamelCase(key, "-")}`, value);
+					params.set(`-${fromCamelCase(key, "-")}`, value);
+				}
+			});
+		} else params = create$4();
+	}
 	return params;
 };
 /* c8 ignore stop */
@@ -1576,8 +1531,7 @@ var supportsColor = isNode && isOneOf(process.env.FORCE_COLOR, [
 	"2"
 ]) || !hasParam("--no-colors") && !hasConf("no-color") && (!isNode || process.stdout.isTTY) && (!isNode || hasParam("--color") || getVariable("COLORTERM") !== null || (getVariable("TERM") || "").includes("color"));
 /* c8 ignore stop */
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/buffer.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/buffer.js
 /**
 * Utility functions to work with buffers (Uint8Array).
 *
@@ -1598,8 +1552,7 @@ var copyUint8Array = (uint8Array) => {
 	newBuf.set(uint8Array);
 	return newBuf;
 };
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/symbol.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/symbol.js
 /**
 * Utility module to work with EcmaScript Symbols.
 *
@@ -1609,8 +1562,7 @@ var copyUint8Array = (uint8Array) => {
 * Return fresh symbol.
 */
 var create = Symbol;
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/logging.common.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/logging.common.js
 var BOLD = create();
 var UNBOLD = create();
 var BLUE = create();
@@ -1645,8 +1597,7 @@ var computeNoColorLoggingArgs = (args) => {
 };
 getUnixTime();
 /* c8 ignore stop */
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/logging.node.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/logging.node.js
 /**
 * Isomorphic logging module with support for colors!
 *
@@ -1708,8 +1659,7 @@ var print = (...args) => {
 var warn = (...args) => {
 	console.warn(...computeLoggingArgs(args));
 };
-//#endregion
-//#region node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/iterator.js
+// node_modules/.pnpm/lib0@0.2.117/node_modules/lib0/iterator.js
 /**
 * @template T
 * @param {function():IteratorResult<T>} next
@@ -1748,8 +1698,7 @@ var iteratorMap = (iterator, fmap) => createIterator(() => {
 		value: done ? void 0 : fmap(value)
 	};
 });
-//#endregion
-//#region node_modules/.pnpm/yjs@13.6.31/node_modules/yjs/dist/yjs.mjs
+// node_modules/.pnpm/yjs@13.6.31/node_modules/yjs/dist/yjs.mjs
 var DeleteItem = class {
 	/**
 	* @param {number} clock
@@ -2205,22 +2154,24 @@ var Doc = class Doc extends ObservableV2 {
 			return t;
 		});
 		const Constr = type.constructor;
-		if (TypeConstructor !== AbstractType && Constr !== TypeConstructor) if (Constr === AbstractType) {
-			const t = new TypeConstructor();
-			t._map = type._map;
-			type._map.forEach(
-				/** @param {Item?} n */
-				(n) => {
-					for (; n !== null; n = n.left) n.parent = t;
-				}
-			);
-			t._start = type._start;
-			for (let n = t._start; n !== null; n = n.right) n.parent = t;
-			t._length = type._length;
-			this.share.set(name, t);
-			t._integrate(this, null);
-			return t;
-		} else throw new Error(`Type with the name ${name} has already been defined with a different constructor`);
+		if (TypeConstructor !== AbstractType && Constr !== TypeConstructor) {
+			if (Constr === AbstractType) {
+				const t = new TypeConstructor();
+				t._map = type._map;
+				type._map.forEach(
+					/** @param {Item?} n */
+					(n) => {
+						for (; n !== null; n = n.left) n.parent = t;
+					}
+				);
+				t._start = type._start;
+				for (let n = t._start; n !== null; n = n.right) n.parent = t;
+				t._length = type._length;
+				this.share.set(name, t);
+				t._integrate(this, null);
+				return t;
+			} else throw new Error(`Type with the name ${name} has already been defined with a different constructor`);
+		}
 		return type;
 	}
 	/**
@@ -4099,19 +4050,22 @@ var mergeUpdatesV2 = (updates, YDecoder = UpdateDecoderV2, YEncoder = UpdateEnco
 					offset: 0
 				};
 				currDecoder.next();
-			} else if (currWrite.struct.id.clock + currWrite.struct.length < curr.id.clock) if (currWrite.struct.constructor === Skip) currWrite.struct.length = curr.id.clock + curr.length - currWrite.struct.id.clock;
-			else {
-				writeStructToLazyStructWriter(lazyStructEncoder, currWrite.struct, currWrite.offset);
-				const diff = curr.id.clock - currWrite.struct.id.clock - currWrite.struct.length;
-				currWrite = {
-					struct: new Skip(createID(firstClient, currWrite.struct.id.clock + currWrite.struct.length), diff),
-					offset: 0
-				};
-			}
-			else {
+			} else if (currWrite.struct.id.clock + currWrite.struct.length < curr.id.clock) {
+				if (currWrite.struct.constructor === Skip) currWrite.struct.length = curr.id.clock + curr.length - currWrite.struct.id.clock;
+				else {
+					writeStructToLazyStructWriter(lazyStructEncoder, currWrite.struct, currWrite.offset);
+					const diff = curr.id.clock - currWrite.struct.id.clock - currWrite.struct.length;
+					currWrite = {
+						struct: new Skip(createID(firstClient, currWrite.struct.id.clock + currWrite.struct.length), diff),
+						offset: 0
+					};
+				}
+			} else {
 				const diff = currWrite.struct.id.clock + currWrite.struct.length - curr.id.clock;
-				if (diff > 0) if (currWrite.struct.constructor === Skip) currWrite.struct.length -= diff;
-				else curr = sliceStruct(curr, diff);
+				if (diff > 0) {
+					if (currWrite.struct.constructor === Skip) currWrite.struct.length -= diff;
+					else curr = sliceStruct(curr, diff);
+				}
 				if (!currWrite.struct.mergeWith(curr)) {
 					writeStructToLazyStructWriter(lazyStructEncoder, currWrite.struct, currWrite.offset);
 					currWrite = {
@@ -4338,11 +4292,12 @@ var YEvent = class {
 					if (this.adds(item)) {
 						let prev = item.left;
 						while (prev !== null && this.adds(prev)) prev = prev.left;
-						if (this.deletes(item)) if (prev !== null && this.deletes(prev)) {
-							action = "delete";
-							oldValue = last(prev.content.getContent());
-						} else return;
-						else if (prev !== null && this.deletes(prev)) {
+						if (this.deletes(item)) {
+							if (prev !== null && this.deletes(prev)) {
+								action = "delete";
+								oldValue = last(prev.content.getContent());
+							} else return;
+						} else if (prev !== null && this.deletes(prev)) {
 							action = "update";
 							oldValue = last(prev.content.getContent());
 						} else {
@@ -5704,9 +5659,7 @@ var ItemTextListPosition = class {
 			case ContentFormat:
 				if (!this.right.deleted) updateCurrentAttributes(this.currentAttributes, this.right.content);
 				break;
-			default:
-				if (!this.right.deleted) this.index += this.right.length;
-				break;
+			default: if (!this.right.deleted) this.index += this.right.length;
 		}
 		this.left = this.right;
 		this.right = this.right.right;
@@ -5727,13 +5680,11 @@ var findNextPosition = (transaction, pos, count) => {
 			case ContentFormat:
 				if (!pos.right.deleted) updateCurrentAttributes(pos.currentAttributes, pos.right.content);
 				break;
-			default:
-				if (!pos.right.deleted) {
-					if (count < pos.right.length) getItemCleanStart(transaction, createID(pos.right.id.client, pos.right.id.clock + count));
-					pos.index += pos.right.length;
-					count -= pos.right.length;
-				}
-				break;
+			default: if (!pos.right.deleted) {
+				if (count < pos.right.length) getItemCleanStart(transaction, createID(pos.right.id.client, pos.right.id.clock + count));
+				pos.index += pos.right.length;
+				count -= pos.right.length;
+			}
 		}
 		pos.left = pos.right;
 		pos.right = pos.right.right;
@@ -5912,7 +5863,6 @@ var formatText = (transaction, parent, currPos, length, attributes) => {
 			default:
 				if (length < currPos.right.length) getItemCleanStart(transaction, createID(currPos.right.id.client, currPos.right.id.clock + length));
 				length -= currPos.right.length;
-				break;
 		}
 		currPos.forward();
 	}
@@ -5967,8 +5917,10 @@ var cleanupFormattingGap = (transaction, start, curr, startAttributes, currAttri
 					if (endFormats.get(key) !== content || startAttrValue === value) {
 						start.delete(transaction);
 						cleanups++;
-						if (!reachedCurr && (currAttributes.get(key) ?? null) === value && startAttrValue !== value) if (startAttrValue === null) currAttributes.delete(key);
-						else currAttributes.set(key, startAttrValue);
+						if (!reachedCurr && (currAttributes.get(key) ?? null) === value && startAttrValue !== value) {
+							if (startAttrValue === null) currAttributes.delete(key);
+							else currAttributes.set(key, startAttrValue);
+						}
 					}
 					if (!reachedCurr && !start.deleted) updateCurrentAttributes(currAttributes, content);
 					break;
@@ -6023,7 +5975,6 @@ var cleanupYTextFormatting = (type) => {
 					res += cleanupFormattingGap(transaction, start, end, startAttributes, currentAttributes);
 					startAttributes = copy(currentAttributes);
 					start = end;
-					break;
 			}
 			end = end.right;
 		}
@@ -6083,7 +6034,6 @@ var deleteText = (transaction, currPos, length) => {
 				if (length < currPos.right.length) getItemCleanStart(transaction, createID(currPos.right.id.client, currPos.right.id.clock + length));
 				length -= currPos.right.length;
 				currPos.right.delete(transaction);
-				break;
 		}
 		currPos.forward();
 	}
@@ -6225,7 +6175,6 @@ var YTextEvent = class extends YEvent {
 									if (!isEmpty(attributes)) op.attributes = assign({}, attributes);
 								}
 								retain = 0;
-								break;
 						}
 						if (op) delta.push(op);
 						action = null;
@@ -6538,12 +6487,10 @@ var YText = class YText extends AbstractType {
 						ops.push(op);
 						break;
 					}
-					case ContentFormat:
-						if (isVisible(n, snapshot)) {
-							packStr();
-							updateCurrentAttributes(currentAttributes, n.content);
-						}
-						break;
+					case ContentFormat: if (isVisible(n, snapshot)) {
+						packStr();
+						updateCurrentAttributes(currentAttributes, n.content);
+					}
 				}
 				n = n.right;
 			}
@@ -6801,7 +6748,7 @@ var YXmlTreeWalker = class {
 		};
 		this._currentNode = n;
 		return {
-			value: n.content.type,
+			value: /** @type {any} */ n.content.type,
 			done: false
 		};
 	}
@@ -8920,8 +8867,7 @@ if (glo[importIdentifier] === true)
 */
 console.error("Yjs was already imported. This breaks constructor checks and will lead to issues! - https://github.com/yjs/yjs/issues/438");
 glo[importIdentifier] = true;
-//#endregion
-//#region frontend/packages/collab-client/src/covers.ts
+// frontend/packages/collab-client/src/covers.ts
 function covers(body, rows) {
 	const doc = new Doc();
 	try {
@@ -8935,8 +8881,7 @@ function covers(body, rows) {
 		doc.destroy();
 	}
 }
-//#endregion
-//#region frontend/packages/collab-client/src/judge.ts
+// frontend/packages/collab-client/src/judge.ts
 var HALVES = 2;
 function faultAfter(checkpoint, rows, fault, release) {
 	const doc = new Doc();
@@ -8982,9 +8927,10 @@ function judge(checkpoint, rows, fault, release) {
 	};
 	return firstBadRow(rows.length, faultAt);
 }
+new TextDecoder();
+new TextEncoder();
 encodeStateAsUpdate(new Doc());
-//#endregion
-//#region frontend/src/apps/sheets/collab/child-input.ts
+// frontend/src/apps/sheets/collab/child-input.ts
 var LENGTH_BYTES = 4;
 function readFrames(input) {
 	const frames = [];
@@ -8996,8 +8942,7 @@ function readFrames(input) {
 	}
 	return frames;
 }
-//#endregion
-//#region frontend/src/apps/sheets/collab/schema.ts
+// frontend/src/apps/sheets/collab/schema.ts
 var ROOT = {
 	meta: "meta",
 	sheets: "sheets",
@@ -9018,8 +8963,7 @@ var ROOT = {
 	sheetState: "sheetState",
 	tails: "tails"
 };
-//#endregion
-//#region frontend/src/apps/sheets/collab/fault.ts
+// frontend/src/apps/sheets/collab/fault.ts
 var ROOT_NAMES = new Set(Object.values(ROOT));
 var LIST_ROOTS = /* @__PURE__ */ new Set([ROOT.sheets]);
 var isString = (v) => typeof v === "string";
@@ -9057,8 +9001,7 @@ function sheetsFault(doc) {
 	}
 	return null;
 }
-//#endregion
-//#region frontend/src/apps/sheets/collab/checker-entry.ts
+// frontend/src/apps/sheets/collab/checker-entry.ts
 for (const name of [
 	"fetch",
 	"WebSocket",
@@ -9084,4 +9027,3 @@ function judgeInput() {
 }
 process.stdin.on("data", (chunk) => stdinChunks.push(chunk));
 process.stdin.on("end", judgeInput);
-//#endregion

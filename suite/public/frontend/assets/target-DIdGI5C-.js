@@ -1,0 +1,1 @@
+import{u as e}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{v as t}from"./reactivity.esm-bundler-DtcXieVE.js";var n=t([]),r=e(()=>n.value[n.value.length-1]??null);function i(e){n.value=[...n.value,e]}function a(e){n.value=n.value.filter(t=>t!==e)}var o=Symbol(`pageHeaderTarget`);export{a as i,o as n,i as r,r as t};

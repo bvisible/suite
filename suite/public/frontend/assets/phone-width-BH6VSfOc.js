@@ -1,0 +1,1 @@
+import{S as e}from"./Primitive-CgjfItRg.js";var t=`max-sm:!h-9`,n=`max-sm:[&>div]:p-0.5 max-sm:[&_[data-slot=tab-button]>span]:h-8`,r=e(`(max-width: 767px)`);export{n,r,t};

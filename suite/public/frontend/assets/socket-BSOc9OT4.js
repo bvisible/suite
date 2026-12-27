@@ -1,0 +1,1 @@
+import{p as e}from"./reactivity.esm-bundler-DtcXieVE.js";import{t}from"./realtime-DwtBphxW.js";var n=null,r=0;function i(){return n??=t(),r+=1,e(()=>{--r,r>0||(n?.disconnect(),n=null)}),n}export{i as t};

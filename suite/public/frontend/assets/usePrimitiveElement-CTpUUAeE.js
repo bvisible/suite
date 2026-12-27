@@ -1,0 +1,1 @@
+import{u as e}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{v as t}from"./reactivity.esm-bundler-DtcXieVE.js";import{m as n}from"./Primitive-CgjfItRg.js";function r(){let r=t();return{primitiveElement:r,currentElement:e(()=>[`#text`,`#comment`].includes(r.value?.$el.nodeName)?r.value?.$el.nextElementSibling:n(r))}}export{r as t};

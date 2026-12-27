@@ -1,0 +1,1 @@
+import{n as e}from"./translate-CfbpaE9b.js";function t(t,n){return n?n.name?e(`{0} for {1}`,[n.name,t]):e(`Agent for {0}`,[t]):t}export{t};

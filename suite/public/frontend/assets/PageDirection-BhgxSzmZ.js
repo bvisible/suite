@@ -1,0 +1,1 @@
+import{T as e,x as t}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{o as n}from"./Primitive-CgjfItRg.js";import{n as r}from"./document-6Pd-rGhb.js";var i=t({name:`PageDirection`,setup(t,{slots:i}){return()=>e(n,{dir:r()},i)}});export{i as t};

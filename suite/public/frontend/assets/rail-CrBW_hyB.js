@@ -1,0 +1,1 @@
+import{at as e,u as t}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{k as n,p as r,v as i}from"./reactivity.esm-bundler-DtcXieVE.js";var a=i(0),o=t(()=>a.value>0);function s(t=!0){let i=!1;function o(e){e!==i&&(i=e,e?a.value+=1:--a.value)}e(()=>n(t),o,{immediate:!0}),r(()=>o(!1))}export{s as n,o as t};

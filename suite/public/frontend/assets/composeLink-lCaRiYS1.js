@@ -1,0 +1,1 @@
+var e=e=>({path:`/mail`,query:{compose:`1`,to:e.map(({email:e})=>e).join(`,`)}});export{e as t};

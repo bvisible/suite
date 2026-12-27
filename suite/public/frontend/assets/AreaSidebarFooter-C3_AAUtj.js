@@ -1,0 +1,1 @@
+import{D as e,U as t,f as n,o as r,p as i,q as a,x as o}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{P as s}from"./reactivity.esm-bundler-DtcXieVE.js";import{t as c}from"./state-B0YPhnSf.js";var l=o({__name:`AreaSidebarFooter`,setup(o){let l=e(c,null);return(e,o)=>s(l)?(t(),n(r,{key:0,to:s(l)},[a(e.$slots,`default`)],8,[`to`])):i(``,!0)}});export{l as t};

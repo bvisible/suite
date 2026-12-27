@@ -1,0 +1,1 @@
+function e(e,t){let n=Symbol.for(`frappe-ui.${e}`),r=globalThis;return n in r||(r[n]=t()),r[n]}export{e as t};

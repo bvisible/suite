@@ -1,0 +1,1 @@
+import{v as e}from"./reactivity.esm-bundler-DtcXieVE.js";var t=e(window.innerWidth<640),n=()=>({isMobile:t});export{n as t};

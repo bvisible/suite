@@ -1,0 +1,1 @@
+export{t as default}from"./OpeningEditor-CVOUt-CR.js";
