@@ -94,7 +94,8 @@ def is_outside_organization(user: str) -> bool:
     roles = set(frappe.get_roles(user))
     if GUEST_ROLE in roles:
         return True
-    if roles.intersection(MEMBER_ROLES):  # read first: the roles are at hand, the account may cost queries
+    # //// Neoffice — read before the account's type: the roles are at hand, the account may cost queries.
+    if roles.intersection(MEMBER_ROLES):
         return False
     return frappe.get_cached_value("User", user, "user_type") == "Website User"
 
