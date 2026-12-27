@@ -1166,6 +1166,8 @@ class TestDavPrincipals(DavCase):
         self.start(patch.object(framework, "_user_groups", return_value=("team",)))
         self.start(patch.object(framework, "is_drive_admin", return_value=False))
         self.start(patch.object(framework, "is_suite_guest", return_value=False))
+        # //// Neoffice — `principals_for` also asks whether the account is the company's own; there is no database here.
+        self.start(patch.object(framework, "is_outside_organization", return_value=False))
 
     def build_ctx(self, headers=None):
         builder = EnvironBuilder(method="PROPFIND", path="/dav/", headers=dict(headers or {}))

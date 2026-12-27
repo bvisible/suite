@@ -28,6 +28,10 @@ from suite.drive.webdav import settings as webdav_settings
 from suite.sheets.api import create_sheet
 from suite.suite_core.storage import state
 from suite.tests.utils import ensure_user
+from suite.utils.user import (  # //// Neoffice — for the added test
+    is_outside_organization,
+    outside_organization,
+)
 
 GB = 1024**3
 
@@ -138,6 +142,42 @@ class TestGuests(IntegrationTestCase):
             grant(named.name, self.guest, MANAGE, member)
         with self.assertRaises(DriveForbidden):
             grant(managed.name, self.member, READ, guest)
+
+    # //// Neoffice — added test (no upstream equivalent): a customer of the portal is no Suite Guest and no member either.
+    def test_a_customer_of_the_portal_is_not_everyone_in_the_organization(self):
+        customer = f"customer-{frappe.generate_hash(length=8)}@shop.example"
+        frappe.get_doc(
+            {"doctype": "User", "email": customer, "first_name": "Customer", "user_type": "Website User"}
+        ).insert(ignore_permissions=True)
+        self.assertEqual(frappe.db.get_value("User", customer, "user_type"), "Website User")
+        self.assertNotIn("Suite User", frappe.get_roles(customer))
+
+        everyone, member = self.member_folder("Shared with everyone")
+        inside = _node(create_folder(member, everyone.name, "Inside"))
+        grant(everyone.name, "$GENERAL", UPLOAD, member)
+        named, _member = self.member_folder("Shared with the customer")
+        grant(named.name, customer, READ, member)
+        colleague = f"colleague-{frappe.generate_hash(length=8)}@example.com"
+        ensure_user(colleague)
+
+        reader = principals_for(customer)
+        self.assertEqual(effective_role(everyone, reader), NONE)
+        self.assertEqual(effective_role(inside, reader), NONE)
+        self.assertEqual(effective_role(named, reader), READ)
+        self.assertEqual(effective_role(everyone, principals_for(colleague)), UPLOAD)
+        # what the share window says of them is what they get
+        self.assertEqual(outside_organization([customer, colleague, self.member]), {customer})
+        for person in (customer, colleague, self.member):
+            self.assertEqual(is_outside_organization(person), person == customer)
+
+        # an account of the desk with no Suite role, and a Website User given one, are the staff
+        frappe.db.set_value("User", customer, "user_type", "System User")
+        self.assertEqual(effective_role(everyone, principals_for(customer)), UPLOAD)
+        self.assertEqual(outside_organization([customer]), set())
+        frappe.db.set_value("User", customer, "user_type", "Website User")
+        frappe.get_doc("User", customer).add_roles("Suite User")
+        self.assertEqual(effective_role(everyone, principals_for(customer)), UPLOAD)
+        self.assertEqual(outside_organization([customer]), set())
 
     def test_a_guest_can_manage_what_is_in_their_own_my_drive_but_not_share_it(self):
         self.invite_and_accept(self.guest, drive_bytes=GB)
