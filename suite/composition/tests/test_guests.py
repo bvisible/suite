@@ -165,12 +165,10 @@ class TestGuests(IntegrationTestCase):
         self.assertEqual(effective_role(inside, reader), NONE)
         self.assertEqual(effective_role(named, reader), READ)
         self.assertEqual(effective_role(everyone, principals_for(colleague)), UPLOAD)
-        # what the share window says of them is what they get
         self.assertEqual(outside_organization([customer, colleague, self.member]), {customer})
         for person in (customer, colleague, self.member):
             self.assertEqual(is_outside_organization(person), person == customer)
 
-        # an account of the desk with no Suite role, and a Website User given one, are the staff
         frappe.db.set_value("User", customer, "user_type", "System User")
         self.assertEqual(effective_role(everyone, principals_for(customer)), UPLOAD)
         self.assertEqual(outside_organization([customer]), set())
