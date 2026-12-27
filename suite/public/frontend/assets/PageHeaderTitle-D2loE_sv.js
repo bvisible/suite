@@ -1,0 +1,1 @@
+import{U as e,m as t,q as n,v as r,x as i}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{pt as a}from"./reactivity.esm-bundler-DtcXieVE.js";var o={class:`truncate text-lg font-semibold text-ink-gray-9`},s=i({__name:`PageHeaderTitle`,props:{title:{}},setup(i){return(s,c)=>(e(),t(`span`,o,[n(s.$slots,`default`,{},()=>[r(a(i.title),1)])]))}});export{s as t};

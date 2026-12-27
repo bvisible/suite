@@ -1,0 +1,1 @@
+import{B as e,at as t}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{o as n,s as r}from"./vue-router-BYIfeq8B.js";function i(i,a=()=>!0){let o=n(),s=r();e(()=>{t(a,e=>{if(!e||o.query.add!==`1`)return;i.value=!0;let{add:t,...n}=o.query;s.replace({query:n})},{immediate:!0})})}export{i as t};

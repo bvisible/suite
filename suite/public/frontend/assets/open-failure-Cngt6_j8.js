@@ -1,0 +1,1 @@
+import{n as e}from"./translate-CfbpaE9b.js";import{a as t}from"./transport-BrB8L-fO.js";function n(n){return n===null?null:n===0?e(`Couldn't reach the server. Check your connection and try again.`):t(n)?e(`The server is busy. Try again in a moment.`):n>=500?e(`The server had a problem opening this document. Try again in a moment.`):null}export{n as t};

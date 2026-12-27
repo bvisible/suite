@@ -1,0 +1,1 @@
+import{n as e}from"./toast-Dg1kBVRK.js";import{t}from"./htmlText-DwztkohX.js";import{n}from"./translate-CfbpaE9b.js";var r=(r,i=`success`)=>{if(i===`success`)return e.success(r);e.error(t(r)||n(`Could not perform the action. Try again later.`))},i=e=>e.split(`@`)[0].replace(/[._-]/g,` `).replace(/\b\w/g,e=>e.toUpperCase());export{r as n,i as t};

@@ -1,1 +1,0 @@
-var e=Symbol(`suite:document-types`),t=Symbol(`suite:guest-frame`),n=Symbol(`suite:palette-search`);export{t as n,n as r,e as t};

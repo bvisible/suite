@@ -1,0 +1,1 @@
+import{t as e}from"./moduleSingleton-Drf_4iV8.js";var t=e(`config`,()=>({}));function n(e,n){t[e]=n}function r(e){return t[e]??null}export{n,r as t};

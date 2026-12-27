@@ -1,0 +1,1 @@
+var e=new WeakSet;function t(t){typeof t==`object`&&t&&e.add(t)}function n(t){return typeof t==`object`&&!!t&&e.has(t)}export{n,t};

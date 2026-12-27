@@ -1,0 +1,1 @@
+function e(e,t){let n=e.find(e=>e.id===t);return n?.placement===`nested`?n.parent:t}var t=Symbol(`suite:document-types`),n=Symbol(`suite:guest-frame`),r=Symbol(`suite:palette-search`);export{e as i,n,r,t};

@@ -1,0 +1,1 @@
+import{S as e}from"./runtime-core.esm-bundler-DLHCRlMc.js";function t(){let t=e()?.vnode?.scopeId;return t?{[t]:``}:{}}export{t};

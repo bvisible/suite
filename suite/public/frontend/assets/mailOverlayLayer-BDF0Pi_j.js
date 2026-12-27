@@ -1,0 +1,1 @@
+import{t as e}from"./usePortalTarget--DaKXdcP.js";import{p as t}from"./reactivity.esm-bundler-DtcXieVE.js";function n(){let n=document.createElement(`div`);n.className=`mail-app`,document.body.append(n),e(n),t(()=>n.remove())}export{n as t};

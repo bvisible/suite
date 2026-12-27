@@ -1,0 +1,1 @@
+export{t as default}from"./MailScope-dF7blOJW.js";

@@ -1,0 +1,1 @@
+var e=()=>navigator.connection?.saveData===!0;export{e as t};

@@ -1,0 +1,1 @@
+var e={policy(e){if(e.kind===`query`)return{};throw TypeError(`Missing Draw effects: ${e.id}`)}};export{e as registration};

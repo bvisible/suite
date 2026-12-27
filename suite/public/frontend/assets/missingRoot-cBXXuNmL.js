@@ -1,0 +1,1 @@
+function e(e,t,n){if(!t)return null;let r=t.personal?{name:`files`}:t.organization?{name:`files-organization`}:{name:`files-shared-with-me`};return e===`personal`&&!t.personal||e===`organization`&&!t.organization?r:e===`trash`?!t.personal&&!t.organization?r:n===`organization`&&!t.organization?{name:`files-trash`}:null:null}export{e as t};

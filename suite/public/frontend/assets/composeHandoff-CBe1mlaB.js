@@ -1,0 +1,1 @@
+import{t as e}from"./page-slide-DOUEG2no.js";var t=e(),n=()=>t.take()??{},r=(e,n,r,i)=>t.open(e,{name:`mail-compose`,params:{accountId:n}},{draft:r,startAt:i});export{n,r as t};

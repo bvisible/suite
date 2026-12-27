@@ -1,0 +1,1 @@
+function e(e,t){let{onClick:n,...r}=t;return{...e,...r}}export{e as t};

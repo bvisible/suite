@@ -1,0 +1,1 @@
+import{t as e}from"./reminders--cgvqqdI.js";var t=(t,n)=>e(t,n,`/assets/suite/calendar/images/logo.png`,`calendar`);function n(){typeof Notification<`u`&&Notification.permission==="default"&&Notification.requestPermission()}export{t as n,n as t};
