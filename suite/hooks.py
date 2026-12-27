@@ -558,7 +558,19 @@ DENIED_WILDCARD_PATHS = [
 # //// stays open while the website is in maintenance (Website Profile maintenance_mode, an instance without a showcase
 # //// site); the apps of the suite are mounted by route rules, open by themselves. Read by
 # //// frappe/website/path_resolver.py (website_route_stays_open, neoffice-maintenance#2171).
-website_maintenance_open_routes = ["event_rsvp", "p"]
+# //// So do the two addresses of the Drive that no application's mount covers: a file or a folder shared by a link
+# //// (/l/<token>, then its page), and where the Office editors read and write a document (/wopi/files/<id>/contents,
+# //// called with a signed token). Closed with the showcase, a link sent to a customer answered « The site will be
+# //// available soon », and 404 on an offer without a website (neoffice_theme/offer_gate.py, 27.12.2026).
+website_maintenance_open_routes = [
+    "event_rsvp",
+    "p",
+    "l",
+    "drive_link",
+    "wopi",
+    "wopi_handler",
+    "notifications",
+]
 
 # //// Neoffice — a presentation of the Drive shared by a link (/p/<token>, suite/drive/presentation/): one renderer
 # //// answers the visitor's page, the logo of its opening and the presentation's files (with ranges, for the videos).
