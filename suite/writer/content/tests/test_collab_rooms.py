@@ -154,6 +154,9 @@ class TestWriterCollabRooms(CollabCase):
             (event.args, event.kwargs)
             for event in publish.call_args_list
             if event.args[0] == "suite_collab_ctl"
+            # //// Neoffice — turning public links off moves the rooms of every shared document of the site, including the
+            # //// ones other tests left behind; this test speaks only about its own document.
+            and event.args[1].get("lineage") == lineage
         ]
         told_old_room = (
             ("suite_collab_ctl", {"lineage": lineage, "kind": "access"}),
