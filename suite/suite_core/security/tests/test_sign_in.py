@@ -17,7 +17,6 @@ from frappe.www.login import _generate_temporary_login_link
 from werkzeug.exceptions import HTTPException
 
 from suite.composition import access
-from suite.drive.http.tests import local_attribute  # //// Neoffice — see _open_email_link
 from suite.suite_core import security
 from suite.suite_core.account_state import write as write_account_state
 from suite.suite_core.security import challenges, policy, recovery_codes, totp
@@ -30,6 +29,7 @@ from suite.suite_core.security.errors import (
     SecurityError,
 )
 from suite.suite_core.security.tests.software_key import SoftwareKey
+from suite.tests.local_attribute import local_attribute  # //// Neoffice — see _open_email_link
 from suite.tests.utils import ABSENT, restore_local  # //// Neoffice — see setUp
 
 USER = "second-factor@example.com"

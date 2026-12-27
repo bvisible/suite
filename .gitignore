@@ -46,6 +46,11 @@ htmlcov/
 # //// pinned releases by suite/drive/wopi/craft_install.py, never committed.
 /suite/public/craft/
 
+# //// Neoffice — upstream removed Meet's own call server and, with it, the .gitignore of that folder. An instance that once
+# //// ran it keeps its build and its `.env` (a secret) there: they must not show up as files to commit. Drop this line once
+# //// no instance has the folder any more.
+/suite/meet/sfu-server/
+
 # Stray Playwright output created relative to the Python package root
 /suite/e2e/
 
