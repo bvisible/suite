@@ -308,8 +308,10 @@ const selectView = (view: MobileView) => {
       </div>
     </template>
 
+    <!-- //// Neoffice — can-create: a new page only for who has a mailbox to take bookings in (stores/user.ts). -->
     <BookingPagesSection
       :is-mobile
+      :can-create="store.hasMailbox"
       :collapsed="collapsedSections.includes('booking-pages')"
       @update:collapsed="(collapsed) => setSectionCollapsed('booking-pages', collapsed)"
     />

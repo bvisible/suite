@@ -836,7 +836,8 @@ const openNewEventFromRoute = async (flag) => {
 
 watch(() => route.query.new, openNewEventFromRoute)
 
-const unregisterPaletteGroups = useRootStore().registerPaletteGroups('calendar-view', [
+//// Neoffice — a function, for the filter below to follow the account once it is read.
+const unregisterPaletteGroups = useRootStore().registerPaletteGroups('calendar-view', () => [
   {
     commands: [
       {
@@ -863,7 +864,8 @@ const unregisterPaletteGroups = useRootStore().registerPaletteGroups('calendar-v
         keywords: ['create', 'add', 'booking', 'scheduling', 'appointment', 'link'],
         run: () => openBookingPageForm(),
       },
-    ],
+      //// Neoffice — no new booking page for who has no mailbox to take bookings in (stores/user.ts, hasMailbox).
+    ].filter(({ id }) => store.hasMailbox || id !== 'calendar-new-booking-page'),
   },
 ])
 onScopeDispose(unregisterPaletteGroups)

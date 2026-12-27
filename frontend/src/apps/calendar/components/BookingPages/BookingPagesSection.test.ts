@@ -315,6 +315,21 @@ describe('Booking pages in the Calendar sidebar', () => {
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/book/welcome`)
   })
 
+  //// Neoffice — no new page for who has no mailbox to take bookings in, what they already have stays theirs.
+  it('proposes no new page to who cannot take bookings, and keeps the pages they have', async () => {
+    const section = () => h(BookingPagesSection, { isMobile: false, canCreate: false })
+    const root = await mount(section, [page()])
+    expect(pageRow('Intro call')).toBeTruthy()
+    expect(root.innerHTML).not.toContain('New booking page')
+  })
+
+  it('is not there at all for who cannot take bookings and has no page', async () => {
+    const section = () => h(BookingPagesSection, { isMobile: false, canCreate: false })
+    const root = await mount(() => h('div', [h('i', 'Booking pages'), section()]), [])
+    expect(root.querySelectorAll('button')).toHaveLength(0)
+    expect(root.textContent).toBe('Booking pages')
+  })
+
   it('says the old link stops working while the slug is changed, and saves without asking', async () => {
     await render(page())
     await openPage('Intro call')
