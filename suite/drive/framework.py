@@ -32,7 +32,7 @@ from suite.drive._core.errors import DriveConflict, DriveForbidden, DriveNotFoun
 from suite.drive._core.principals import Agent, Principals, parse_link_header
 from suite.drive._core.roles import DEFAULT_PTYPE_ROLE, EDIT, PTYPE_ROLE, READ
 from suite.suite_core.utils import public_links_allowed
-from suite.utils.user import is_suite_guest
+from suite.utils.user import is_outside_organization, is_suite_guest  # //// Neoffice — the first is ours
 
 ACCESS_NODE_FIELDS = ("name", "kind", "root", "path", "state")
 
@@ -211,9 +211,12 @@ def principals_for(user: str | None = None) -> Principals:
                 "Drive Root", {"kind": "Personal", "user": user, "state": "Active"}, "node"
             ),
         )
+    # //// Neoffice — upstream gives `$GENERAL` to every account here: a customer of the portal read what the staff had shared
+    # //// with « everyone in your organization ». They keep what is shared with them by name, by a group or with everyone.
+    organization = () if is_outside_organization(user) else ("$GENERAL",)
     return Principals(
         user=user,
-        own=(user, *groups, "$GENERAL"),
+        own=(user, *groups, *organization),  # //// Neoffice — upstream: `$GENERAL` for all
         open=open_principals,
         is_admin=is_drive_admin(user),
         link_tickets=tickets,

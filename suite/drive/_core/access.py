@@ -33,7 +33,9 @@ from suite.drive._core.roles import COMMENT, EDIT, MANAGE, NONE, READ, ROLES
 from suite.drive._core.roots import lock_trees
 from suite.drive._core.times import publish
 from suite.suite_core.utils import public_links_allowed
-from suite.utils.user import is_suite_guest, suite_guests
+
+# //// Neoffice — `outside_organization` is ours: the customers of the portal are not the organization.
+from suite.utils.user import is_suite_guest, outside_organization, suite_guests
 
 POINT_SQL = """
 SELECT node, principal, role, password_hash
@@ -931,7 +933,7 @@ def _access_of(node: Mapping, named: Iterable[str]) -> list[dict]:
     """Answer the role each named principal holds on `node`, and the grant that gives it.
 
     A person is resolved with the groups the chain's grants name, `$GENERAL`
-    and `$PUBLIC`, whatever their number in three queries. Any other principal
+    and `$PUBLIC`, whatever their number in five queries. Any other principal
     is resolved as `principals_for_principal` builds it: what its own grants
     confer on whoever holds it. Share links are left out, since a link gives
     exactly what its row says.
@@ -942,6 +944,7 @@ def _access_of(node: Mapping, named: Iterable[str]) -> list[dict]:
     titles = {row.node: row.source_title for row in rows}
     users = [name for name in principals if not name.startswith("$")]
     guests = suite_guests(users)
+    outside = outside_organization(users)  # //// Neoffice — the same people `principals_for` leaves out
     groups = _groups_among(users, {row.principal for row in rows})
     answer = []
     for principal in principals:
@@ -950,7 +953,8 @@ def _access_of(node: Mapping, named: Iterable[str]) -> list[dict]:
         elif principal.startswith("$"):
             own = (principal,)
         else:
-            own = (principal, *groups[principal], *(() if principal in guests else ("$GENERAL",)))
+            # //// Neoffice — `outside`, where upstream reads `guests`.
+            own = (principal, *groups[principal], *(() if principal in outside else ("$GENERAL",)))
         subject = Principals(principal, own, ("$PUBLIC",), is_guest=principal in guests)
         held = [row for row in rows if row.principal in subject.all()]
         found = _describe_rows(held, {node_id: at for at, node_id in enumerate(chain)}, subject, {})

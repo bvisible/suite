@@ -716,6 +716,8 @@ the row and say why; never delete a row to get a green run.
 | `suite/calendar/doctype/calendar_event/guest_copy.py` | present | `is_local_account\(account\)` | 27.12.2026: a calendar kept in Neoffice is shared by the team: what a colleague wrote in it is not « organised by someone else ». |
 | `suite/calendar/**/*.py` | absent | `order_by="start\b` | 27.12.2026: Frappe 15 refuses a bare `start` in an `order_by` (« Illegal SQL Query »). Goes with Frappe 16. |
 | `suite/**/*.py` | absent | `batched\([^()\n]*strict=` | 27.12.2026: `strict=` is Python 3.13's; Frappe 15 runs 3.12. Goes with Frappe 16. |
+| `suite/drive/framework.py` | present | `if is_outside_organization\(user\) else \("\$GENERAL",\)` | 27.12.2026: « everyone in your organization » is the staff. Upstream gives it to every account but its Suite Guests, so a customer of the portal read what was shared with the organization. |
+| `suite/drive/_core/access.py` | absent | `if principal in guests else \("\$GENERAL",\)` | 27.12.2026: same, in what the share window says of each person. |
 | `suite/frappe_compat.py` | present | `def graft\(` | every Frappe 15 shim installs itself only where the API is missing. |
 
 ## Auto-marked (fork-markers workflow)

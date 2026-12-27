@@ -13,6 +13,7 @@ from suite.utils import user_context
 
 RESERVED_USERS = ("Guest", "Administrator")
 GUEST_ROLE = "Suite Guest"
+MEMBER_ROLES = ("Suite User", "Suite Admin")  # //// Neoffice — read by `outside_organization`
 
 
 def is_administrator(user: str) -> bool:
@@ -79,6 +80,39 @@ def suite_guests(users: Iterable[str]) -> set[str]:
             pluck="parent",
         )
     )
+
+
+# //// Neoffice — upstream knows two kinds of account, its members and its Suite Guests, and counts every account that is not a
+# //// Suite Guest as the organization. Our sites also hold the accounts of a shop's customers, suppliers and club members:
+# //// Website Users with no Suite role, and whatever the staff shared with « everyone in your organization » opened for them
+# //// (27.12.2026). The organization is the staff: a desk account, or whoever holds a Suite role. Drop these two when upstream
+# //// asks as much of an account.
+def is_outside_organization(user: str) -> bool:
+    """Returns True for a signed-in account that is not the company's own: a Suite Guest, or a customer of the portal."""
+    if user in RESERVED_USERS:
+        return False
+    roles = set(frappe.get_roles(user))
+    if GUEST_ROLE in roles:
+        return True
+    if roles.intersection(MEMBER_ROLES):  # read first: the roles are at hand, the account may cost queries
+        return False
+    return frappe.get_cached_value("User", user, "user_type") == "Website User"
+
+
+def outside_organization(users: Iterable[str]) -> set[str]:
+    """Answer which of `users` are from outside the company, in two queries (see `is_outside_organization`)."""
+    wanted = sorted({user for user in users if user and user not in RESERVED_USERS})
+    if not wanted:
+        return set()
+    portal = frappe.get_all("User", {"name": ["in", wanted], "user_type": "Website User"}, pluck="name")
+    held = frappe.get_all(
+        "Has Role",
+        filters={"parenttype": "User", "role": ["in", [GUEST_ROLE, *MEMBER_ROLES]], "parent": ["in", wanted]},
+        fields=["parent", "role"],
+    )
+    guests = {row.parent for row in held if row.role == GUEST_ROLE}
+    members = {row.parent for row in held if row.role != GUEST_ROLE}
+    return guests | (set(portal) - members)
 
 
 MEMBER_RANK = 0
