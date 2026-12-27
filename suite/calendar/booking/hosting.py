@@ -112,9 +112,10 @@ def page_bookings(user: str, name: str, now: datetime) -> list[dict]:
             "Calendar Booking",
             filters={**filters, "end": ("<", stored_now)},
             fields=BOOKING_FIELDS,
-            # //// Neoffice — quoted: Frappe 15's check of a list query reads a bare « start » as the statement that opens a
-            # //// transaction, and refuses the whole list. To remove on Frappe 16.
-            order_by="`start` desc",
+            # //// Neoffice — with its table: Frappe 15's check of a list query reads a bare « start » as the statement
+            # //// that opens a transaction and refuses the whole list, and Frappe 16 refuses a quoted name that stands
+            # //// alone. Back to upstream's « start desc » on Frappe 16.
+            order_by="`tabCalendar Booking`.`start` desc",
             limit=PAST_SHOWN,
         ),
     ]

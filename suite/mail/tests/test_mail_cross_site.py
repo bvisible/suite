@@ -24,6 +24,7 @@ from frappe.tests.roles import as_role
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from suite.drive.http.tests import local_attribute
 from suite.mail.api import jmap as jmap_api
 from suite.mail.doctype.push_subscription.push_subscription import get_push_url_token
 
@@ -227,7 +228,7 @@ class TestPushNotification(UnitTestCase):
             # the endpoint refuses a user that is not an enabled account of the site (upstream v0.1.0)
             patch.object(jmap_api.frappe.db, "get_value", side_effect=self.enabled_user),
             # its limit counts per user and per address (suite/mail/patches/add_push_notification_rate_limit.py)
-            patch.object(frappe.local, "request_ip", "203.0.113.9", create=True),
+            local_attribute("request_ip", "203.0.113.9"),
             patch.object(jmap_api, "get_push_subscription_keys", return_value=None),
             patch.object(jmap_api, "is_jmap_push_notifications_frozen", return_value=False),
             patch.object(
