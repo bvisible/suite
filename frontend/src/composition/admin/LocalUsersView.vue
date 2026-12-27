@@ -63,6 +63,7 @@
         <DashboardSkeletonText v-if="loading" class="flex-none text-sm" width="4rem" />
         <p v-else class="text-sm text-ink-gray-5">{{ __('{0} users', [filtered.length]) }}</p>
         <div class="min-w-0 flex-1 sm:w-40 sm:flex-none">
+          <!-- //// Neoffice — « Guests » with a context: the bare word is the till's (DatesFirstEvent.vue). -->
           <FormControl
             v-model="roleFilter"
             type="select"
@@ -71,7 +72,7 @@
               { label: __('All roles'), value: 'all' },
               { label: __('Admins'), value: 'admin' },
               { label: __('Members'), value: 'user' },
-              { label: __('Guests'), value: 'guest' },
+              { label: __('Guests', null, 'Accounts'), value: 'guest' },
             ]"
           />
         </div>

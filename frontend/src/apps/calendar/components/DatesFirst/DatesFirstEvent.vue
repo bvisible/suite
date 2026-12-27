@@ -361,7 +361,8 @@ const guests = ref<FormParticipant[]>([])
 //// Neoffice — a calendar kept in Neoffice sends no invitation (maintenance#1387): the button does not say it does.
 const invites = computed(() => guests.value.length > 0 && !isKeptInNeoffice(account.value))
 
-const GUESTS = __('Guests')
+//// Neoffice — a context: the bare word is the till's, where it counts the people at a table (« Convives »).
+const GUESTS = __('Guests', null, 'Calendar event')
 const subpage = inject(FORM_SUBPAGE, null)
 const shownGuests = computed(() => listed.value ?? guests.value)
 const guestFaces = computed(() =>

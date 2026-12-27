@@ -2,6 +2,9 @@ const EFFECT_MODULES = [
   'main.ts',
   'start.ts',
   'boot/config.ts',
+  //// Neoffice — our own calls through frappe-ui (its file says when to drop it). main.ts asks for it with `.catch(…)`, which
+  //// the check below does not see: left out of this list, the build kept an empty file and said nothing.
+  'boot/resourceFetcher.ts',
   'apps/mail/runtime.ts',
   'apps/meet/runtime.ts',
   'platform/pdf/index.ts',
