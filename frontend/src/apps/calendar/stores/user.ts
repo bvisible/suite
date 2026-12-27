@@ -87,6 +87,12 @@ export const userStore = defineStore('calendar-user', () => {
     refetch: userQuery.refetch,
   })
   const loadUser = () => userQuery.refetch()
+  //// Neoffice — whether the person has a mailbox of their own. A booking page takes its bookings on the calendar of that
+  //// mailbox, and the server refuses it to anyone else (booking_page.py, _validate_hosts); upstream has no account without
+  //// one. Whatever proposes a new booking page asks this first: the form was filled in, then refused.
+  const hasMailbox = computed(
+    () => !!userQuery.data?.accounts.some((account) => account.is_personal),
+  )
   //// Neoffice — with the local calendar account (maintenance#1387), which the account call answers beside the mail ones.
   const localCalendarAccount = () =>
     (userQuery.data as { local_calendar_account?: string | null } | undefined)
@@ -220,6 +226,8 @@ export const userStore = defineStore('calendar-user', () => {
     accountId,
     //// Neoffice — isLocal added (maintenance#1387).
     isLocal,
+    //// Neoffice — see above.
+    hasMailbox,
     preferredAccountId,
     resolveAccount,
     userResource,

@@ -28,8 +28,9 @@
       </template>
     </template>
 
-    <div v-else class="relative mt-4">
-      <Tooltip v-if="pages.data.length" :text="__('New booking page')">
+    <!-- //// Neoffice — canCreate: see below; without it and without a page, there is nothing to show. -->
+    <div v-else-if="canCreate || pages.data.length" class="relative mt-4">
+      <Tooltip v-if="canCreate && pages.data.length" :text="__('New booking page')">
         <button
           type="button"
           class="text-ink-gray-5 hover:text-ink-gray-8 absolute right-2 top-1.5 z-10 flex size-4 items-center justify-center"
@@ -118,7 +119,9 @@ import type { HostedBookingPage } from '@/apps/calendar/utils/bookingPage'
 import AdaptiveDropdown from '@/platform/feedback/AdaptiveDropdown.vue'
 import { translate as __ } from '@/platform/translation'
 
-const { isMobile } = defineProps<{ isMobile: boolean }>()
+//// Neoffice — canCreate: whether a new page is proposed. A page takes its bookings in its host's own mailbox, and many of
+//// our people have none (stores/user.ts, hasMailbox); the pages they have stay shown.
+const { isMobile, canCreate = true } = defineProps<{ isMobile: boolean; canCreate?: boolean }>()
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 
 const { pages, isOn, pageOptions } = useBookingPages()

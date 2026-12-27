@@ -1,10 +1,15 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest' //// Neoffice — afterEach
 import { nextTick, reactive } from 'vue'
 
 import { api } from '@/api' //// Neoffice — see « who may organize ».
 import { userStore } from '@/apps/calendar/stores/user'
 import type { CalendarRow } from '@/apps/calendar/utils/calendars'
+
+//// Neoffice — what the account call answers, see « who may take bookings ».
+interface AccountAnswer {
+  data?: { accounts: { id: string; is_personal: boolean }[] }
+}
 
 const server = vi.hoisted(() => {
   const calendars: CalendarRow[] = []
@@ -12,7 +17,9 @@ const server = vi.hoisted(() => {
   const update = vi.fn(async (_door: unknown, _input: unknown) => undefined)
   //// Neoffice — of whom each list is asked, see « who may organize ».
   const asked = new Map<unknown, unknown>()
-  return { calendars, update, asked }
+  //// Neoffice — see AccountAnswer.
+  const user: AccountAnswer = {}
+  return { calendars, update, asked, user }
 })
 
 vi.mock('@/api', async (original) => {
@@ -25,7 +32,13 @@ vi.mock('@/api', async (original) => {
     useQuery: (query: unknown, input: unknown) => {
       server.asked.set(query, input)
       return reactive({
-        data: query === actual.api.calendar.calendars.list ? server.calendars : undefined,
+        //// Neoffice — `server.user`: see above.
+        data:
+          query === actual.api.calendar.calendars.list
+            ? server.calendars
+            : query === actual.api.mail.account.get
+              ? server.user.data
+              : undefined,
         refetch: vi.fn().mockResolvedValue(undefined),
       })
     }, //// Neoffice — a body, to keep what was asked.
@@ -107,6 +120,31 @@ describe('who may organize', () => {
     userStore().resolveAccount([account], undefined, 'local-1')
     expect(accountAsked(api.mail.participantIdentities.list)).toEqual({ account: 'acc' })
     expect(accountAsked(api.mail.identities.list)).toEqual({ account: 'acc' })
+  })
+})
+
+//// Neoffice — a booking page takes its bookings on the calendar of its host's own mailbox, and the server refuses it to
+//// anyone else (booking_page.py, _validate_hosts): the page was still proposed to them, and refused once filled in.
+describe('who may take bookings', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  afterEach(() => (server.user.data = undefined))
+
+  it('is who has a mailbox of their own', () => {
+    server.user.data = { accounts: [{ id: 'acc', is_personal: true }] }
+    expect(userStore().hasMailbox).toBe(true)
+  })
+
+  it('is neither who has none, nor who only reads one that is shared', () => {
+    server.user.data = { accounts: [] }
+    expect(userStore().hasMailbox).toBe(false)
+
+    setActivePinia(createPinia())
+    server.user.data = { accounts: [{ id: 'team', is_personal: false }] }
+    expect(userStore().hasMailbox).toBe(false)
+  })
+
+  it('is nobody yet while the account is being read', () => {
+    expect(userStore().hasMailbox).toBe(false)
   })
 })
 
