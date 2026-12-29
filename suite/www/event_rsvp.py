@@ -34,6 +34,8 @@ def get_context(context):
         }
 
     context.no_cache = 1
+    # //// Neoffice — the page declares the language it is written in (event_rsvp.html); upstream: always "en".
+    context.lang = frappe.local.lang
     context.update(result)
     context.auto_close_seconds = AUTO_CLOSE_SECONDS
     return context

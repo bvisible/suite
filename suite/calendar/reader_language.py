@@ -12,9 +12,17 @@ from datetime import datetime
 
 import frappe
 from babel.dates import format_date, format_time
+from frappe.gettext.translate import get_locales
 from frappe.translate import get_user_lang
 
 from suite.calendar.notices import _locale
+
+
+def spoken(lang: str) -> str:
+    """`lang`, or English when Suite has no catalogue for it: the site would give the few words its other apps know
+    (« Wann », « Abbrechen »), and the e-mail would be half in one language, half in the other."""
+
+    return lang if lang.partition("-")[0] in ("en", *get_locales("suite")) else "en"
 
 
 @contextmanager
@@ -22,7 +30,7 @@ def speaking(lang: str | None) -> Iterator[None]:
     """Everything written inside is in `lang`; without one, the language already set stays."""
 
     before = frappe.local.lang
-    frappe.local.lang = lang or before
+    frappe.local.lang = spoken(lang or before)
     try:
         yield
     finally:

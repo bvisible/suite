@@ -42,7 +42,7 @@ from suite.calendar.doctype.calendar_event.invite_templates import (
 from suite.calendar.jscalendar import is_conference_link, parse_duration, parse_local_datetime
 
 # //// Neoffice — see above.
-from suite.calendar.reader_language import clock_of, day_of, language_of, moment_of, speaking
+from suite.calendar.reader_language import clock_of, day_of, language_of, moment_of, speaking, spoken
 from suite.mail.doctype.mail_queue.mail_queue import MailQueue
 from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
 from suite.mail.jmap import get_account_client, get_participant_identities
@@ -166,7 +166,7 @@ def notify_organizer_of_response(account: str, event_id: str, participant_email:
     # //// Neoffice — written in the organizer's language: a job has none of its own.
     original_lang = frappe.local.lang
     frappe.set_user(owner)
-    frappe.local.lang = get_user_lang(owner)
+    frappe.local.lang = spoken(get_user_lang(owner))
     try:
         events = jmap_events.get_events(get_account_client(account), [event_id])
         if not events:
