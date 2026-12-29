@@ -4,6 +4,7 @@ import { api, useQuery } from '@/api'
 import MailIcon from '@/apps/mail/AreaIcon.vue'
 import type { MountedComposeHost } from '@/apps/mail/composables/mountComposeHost'
 import { showMailReminder } from '@/apps/mail/reminders'
+import { loadAccountExport, loadAccountImport } from '@/apps/mail/settings'
 import type { MailRecipient } from '@/apps/mail/types'
 import type { AreaDefinition } from '@/platform/contracts'
 import { toast } from '@/platform/feedback'
@@ -116,6 +117,9 @@ export function useMailCompose(): MailCompose {
 export const MailStorageUsage = defineAsyncComponent(
   () => import('@/apps/mail/components/Settings/MailStorageUsage.vue'),
 )
+
+export const AccountImport = defineAsyncComponent(loadAccountImport)
+export const AccountExport = defineAsyncComponent(loadAccountExport)
 
 export const MailRegionSettings = defineAsyncComponent(
   () => import('@/apps/mail/components/Settings/MailRegionSettings.vue'),

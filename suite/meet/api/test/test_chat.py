@@ -13,9 +13,9 @@ class AlternateCallTestCase(IntegrationTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
         self.addCleanup(frappe.set_user, "Administrator")
+        prev_allow_guest = frappe.db.get_single_value("Meet Settings", "allow_guest")
         frappe.db.set_single_value("Meet Settings", "allow_guest", 1)
         frappe.clear_document_cache("Meet Settings", "Meet Settings")
-        self.addCleanup(frappe.clear_document_cache, "Meet Settings", "Meet Settings")
 
         self.host = "alternate-chat-host@example.com"
         if not frappe.db.exists("User", self.host):
@@ -42,6 +42,18 @@ class AlternateCallTestCase(IntegrationTestCase):
         media_route.save(room, self.call)
         history = History(self.call_id)
         media.chat_access(room, self.call, self.host, None)
+        frappe.db.commit()
+
+        def _cleanup_room():
+            frappe.set_user("Administrator")
+            frappe.db.rollback()
+            if frappe.db.exists("Meet Room", self.room):
+                frappe.delete_doc("Meet Room", self.room, force=True, ignore_permissions=True)
+            frappe.db.set_single_value("Meet Settings", "allow_guest", prev_allow_guest)
+            frappe.clear_document_cache("Meet Settings", "Meet Settings")
+            frappe.db.commit()
+
+        self.addCleanup(_cleanup_room)
         self.addCleanup(history.clear)
 
     def make_guest(self, *, admitted=True, connected=True):
@@ -52,6 +64,7 @@ class AlternateCallTestCase(IntegrationTestCase):
             self.call["connections"][lease.guest_id] = {"connection": connection, "endpoint": uuid4().hex}
             room = frappe.get_doc("Meet Room", self.room)
             media_route.save(room, self.call)
+            frappe.db.commit()
             if admitted:
                 media.chat_access(room, self.call, lease.guest_id, lease)
         return {
@@ -167,6 +180,7 @@ class TestAlternateCallChat(AlternateCallTestCase):
         current = chat.history(**guest)["channel"]
         frappe.set_user(self.host)
         frappe.db.set_value("Meet Room", self.room, "allow_guest", 0)
+        frappe.db.commit()
         with patch("frappe.publish_realtime") as publish:
             chat.send(self.room, self.call_id, self.host_connection, message="Guests disabled")
         self.assertNotEqual(publish.call_args.kwargs["room"], f"task_progress:{current}")
@@ -189,6 +203,7 @@ class TestAlternateCallChat(AlternateCallTestCase):
         frappe.set_user(self.host)
         with patch("frappe.publish_realtime") as publish:
             frappe.get_doc("Meet Room", self.room).update_settings(host_only_chat=1)
+        frappe.db.commit()
         self.assertIn(["chat:restriction_updated", {"enabled": True}], publish.call_args.args[1]["events"])
         self.assertTrue(publish.call_args.kwargs["after_commit"])
         chat.send(self.room, self.call_id, self.host_connection, message="Host can still send")
@@ -212,6 +227,13 @@ class TestAlternateCallChat(AlternateCallTestCase):
         self.assertTrue(snapshot["messages"][0]["edited"])
         self.assertEqual(snapshot["messages"][0]["timestamp"], sent["timestamp"])
         self.assertEqual(len(snapshot["messages"]), 3)
+
+    def test_a_message_sent_again_under_its_client_id_is_kept_once(self):
+        guest = self.make_guest()
+        frappe.set_user("Guest")
+        first, again = (chat.send(**guest, message="Hello", client_id="one-send") for _attempt in range(2))
+        self.assertEqual(first["messageId"], again["messageId"])
+        self.assertEqual(len(chat.history(**guest)["messages"]), 1)
 
     def test_stock_utf8_size_whitespace_and_burst_rules(self):
         guest = self.make_guest()
@@ -554,6 +576,7 @@ class TestAlternateCallChat(AlternateCallTestCase):
         member_connection = uuid4().hex
         self.call["connections"][member] = {"connection": member_connection, "endpoint": uuid4().hex}
         media_route.save(room, self.call)
+        frappe.db.commit()
         member_args = (self.room, self.call_id, member_connection)
 
         poll = activity.create_poll(*host, question="Where?", options=["Here", "There"])
@@ -591,6 +614,7 @@ class TestAlternateCallChat(AlternateCallTestCase):
         replacement = uuid4().hex
         self.call["connections"][member]["connection"] = replacement
         media_route.save(frappe.get_doc("Meet Room", self.room), self.call)
+        frappe.db.commit()
         History(self.call_id).rotate()
         frappe.set_user(member)
         rejoined = (self.room, self.call_id, replacement)
@@ -612,6 +636,7 @@ class TestAlternateCallChat(AlternateCallTestCase):
 
         room = frappe.get_doc("Meet Room", self.room)
         room.promote_to_cohost(member)
+        frappe.db.commit()
         activity.hand(*host, raised=True)
         frappe.set_user(member)
         with self.assertRaises(frappe.PermissionError):

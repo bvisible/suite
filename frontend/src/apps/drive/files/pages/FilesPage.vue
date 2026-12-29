@@ -844,13 +844,11 @@ onMounted(() => {
   stopRealtime = () => {}
   syncSavedViewQuery()
   if (presentation.value.view === 'grid') startPreviewObservation()
-  window.addEventListener('popstate', onMobileBack)
   window.addEventListener('paste', onPaste)
 })
 onBeforeUnmount(() => {
   stopRealtime?.()
   stopPreviews?.()
-  window.removeEventListener('popstate', onMobileBack)
   window.removeEventListener('paste', onPaste)
 })
 
@@ -1385,9 +1383,6 @@ function onPaste(event: ClipboardEvent) {
   if (!files.length) return
   event.preventDefault()
   void uploads.value?.upload({ files, folders: [] }, target)
-}
-function onMobileBack() {
-  if (selectionMode.value) clearSelected()
 }
 function requestPanel() {
   openAreaSidebar('files')

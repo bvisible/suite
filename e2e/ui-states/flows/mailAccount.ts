@@ -28,20 +28,10 @@ type Event =
 	| { type: "LOG_OUT" }
 	| { type: "CONFIRM_LOG_OUT" }
 	| { type: "PHONE_WIDTH" }
-	| { type: "OPEN_EXCHANGES" }
-	| { type: "OPEN_EXCHANGES_SLOW" }
-	| { type: "EXCHANGES_FAIL" }
-	| { type: "OPEN_EXCHANGES_FILLED" }
-	| { type: "SHOW_EXPORTS" }
-	| { type: "OPEN_RUNNING" }
-	| { type: "OPEN_DONE" }
-	| { type: "OPEN_FAILED" }
-	| { type: "OPEN_EXCHANGE_SLOW" }
-	| { type: "OPEN_MISSING_EXCHANGE" }
-	| { type: "BACK_BY_BREADCRUMB" }
-	| { type: "OPEN_CALENDAR_EXCHANGES" }
-	| { type: "OPEN_CONTACTS_EXCHANGES" }
-	| { type: "OPEN_CONTACTS_DONE" };
+	| { type: "OPEN_EXPORTS" }
+	| { type: "OPEN_EXPORTS_SLOW" }
+	| { type: "EXPORTS_FAIL" }
+	| { type: "OPEN_EXPORTS_FILLED" };
 
 const machine = setupFlow<Event>().createMachine({
 	id: "mailAccount",
@@ -70,17 +60,9 @@ const machine = setupFlow<Event>().createMachine({
 			meta: { description: "Signed in: Maya lands in her Inbox." },
 			on: {
 				OPEN_PROFILE: "profile",
-				OPEN_EXCHANGES: "exchangesEmpty",
-				OPEN_EXCHANGES_SLOW: "exchangesLoading",
-				OPEN_EXCHANGES_FILLED: "exchangesImports",
-				OPEN_RUNNING: "exchangeCrashed",
-				OPEN_DONE: "exchangeDone",
-				OPEN_FAILED: "exchangeFailed",
-				OPEN_EXCHANGE_SLOW: "exchangeLoading",
-				OPEN_MISSING_EXCHANGE: "exchangeMissing",
-				OPEN_CALENDAR_EXCHANGES: "calendarExchanges",
-				OPEN_CONTACTS_EXCHANGES: "contactsExchanges",
-				OPEN_CONTACTS_DONE: "contactsExchangeCrashed",
+				OPEN_EXPORTS: "exportsEmpty",
+				OPEN_EXPORTS_SLOW: "exportsLoading",
+				OPEN_EXPORTS_FILLED: "exportsFilled",
 			},
 		},
 		loginFailed: {
@@ -158,50 +140,18 @@ const machine = setupFlow<Event>().createMachine({
 		loggedOut: {
 			meta: { description: "Logged out: the page goes to the site's generic /login (\"Sign In\", Continue, Login with Email Link), not to Mail's own \"Sign in to your account\" page." },
 		},
-		exchangesLoading: {
-			meta: { description: "Mail Exchanges while the list loads: the table header over \"No mail exchanges found.\", the same as an empty history." },
-			on: { EXCHANGES_FAIL: "exchangesFailed" },
+		exportsLoading: {
+			meta: { description: "Imports and exports, on the Export tab, while the list loads: the table header over placeholder rows." },
+			on: { EXPORTS_FAIL: "exportsFailed" },
 		},
-		exchangesFailed: {
-			meta: { description: "The list failed: \"No mail exchanges found.\" stays, with the error in red under the table." },
+		exportsFailed: {
+			meta: { description: "The list failed: \"Could not load your exports\" under the table header, with a way to try again." },
 		},
-		exchangesEmpty: {
-			meta: { description: "Mail Exchanges with none run: the Import and Export tabs, a Status filter whose \"any\" choice is blank, and \"No mail exchanges found.\"" },
+		exportsEmpty: {
+			meta: { description: "Imports and exports with no export run: the Import and Export tabs, the Status filter, and \"No exports found.\"" },
 		},
-		exchangesImports: {
-			meta: { description: "Imports with one of each state: In Progress, Completed, Failed and Queued badges, with when each started and its format. The rows are shaped: the demo site has no exchanges." },
-			on: { SHOW_EXPORTS: "exchangesExports" },
-		},
-		exchangesExports: {
-			meta: { description: "The Export tab adds an Archive Type column." },
-		},
-		exchangeLoading: {
-			meta: { description: "An exchange's page while it loads: a blank page with no header, breadcrumb or spinner, only the app rail." },
-		},
-		exchangeCrashed: {
-			meta: { description: "A running import's page once its data arrives: still blank. The template reads `user.data.is_system_manager`, the page never defines `user`, and the render throws \"Cannot read properties of undefined (reading 'data')\". Every exchange page, in all three areas, ends here." },
-		},
-		exchangeDone: {
-			meta: { transient: true, description: "A finished export would show a Completed badge, the server's log and the archive to download. Not reachable: the page crashes on render (see the crashed state)." },
-			on: { BACK_BY_BREADCRUMB: "exchangeBreadcrumbBroken" },
-		},
-		exchangeFailed: {
-			meta: { transient: true, description: "A failed import would show a Failed badge and the server's log, with no way to retry. Not reachable: the page crashes on render." },
-		},
-		exchangeMissing: {
-			meta: { description: "An exchange that does not exist: the page goes to the Import list without saying why." },
-		},
-		exchangeBreadcrumbBroken: {
-			meta: { transient: true, description: "The Mail Exchanges breadcrumb on an exchange's page links to /mail-exchanges, without /mail, so it would leave Mail. Not reachable while the page crashes on render; read from the code." },
-		},
-		calendarExchanges: {
-			meta: { description: "Calendar Exchanges, the same page for calendar imports and exports, with ICS and JMAP formats. The rows are shaped." },
-		},
-		contactsExchanges: {
-			meta: { description: "Contacts Exchanges, the same page again for contacts, with VCF and JMAP formats. The rows are shaped." },
-		},
-		contactsExchangeCrashed: {
-			meta: { description: "A finished contacts export's page: blank for the same reason as the Mail one, since the Contacts page is a copy of it." },
+		exportsFilled: {
+			meta: { description: "Account exports with one of each state: In progress, Completed, Failed and Queued badges, with when each started, the account, what it holds, its result, its file size and how long it stays, and a Download link on the completed one. The rows are shaped: the demo site has no exports." },
 		},
 	},
 });
@@ -214,100 +164,50 @@ const SIGNUP_SETTINGS = /suite\.mail\.api\.get_signup_settings/;
 const SIGNUP_DOMAINS = /suite\.mail\.api\.get_signup_domains/;
 const SIGNUP = /suite\.mail\.api\.account\.signup$/;
 const INVITATION = /\/api\/suite\/mail\/invitations\/[^/?]+(\?|$)/;
-const EXCHANGE_LIST = /\/api\/suite\/mail\/exchanges(\?|$)/;
-const EXCHANGE = /\/api\/suite\/mail\/exchanges\/get/;
-const ATTACHMENT = /\/api\/suite\/mail\/exchanges\/attachment/;
-
-type Doctype = "Mail Exchange" | "Calendar Exchange" | "Contacts Exchange";
-
-interface Job {
-	name: string;
-	status: string;
-	operation: "Import" | "Export";
-	started_at: string;
-	completed_at: string | null;
-	output: string | null;
-	import_format: string | null;
-	export_format: string | null;
-	export_archive_type: string | null;
-}
-
-const FORMATS: Record<Doctype, { import: string; export: string }> = {
-	"Mail Exchange": { import: "mbox", export: "maildir" },
-	"Calendar Exchange": { import: "ics", export: "jmap" },
-	"Contacts Exchange": { import: "vcf", export: "vcf" },
-};
-
-const DONE_LOG = [
-	"Exporting mailbox Inbox (412 messages)",
-	"Exporting mailbox Sent (188 messages)",
-	"Exporting mailbox Archive (1,204 messages)",
-	"Wrote maya-mail-export.zip (182.4 MB)",
-	"Export completed in 3m 12s",
-].join("\n");
-
-const FAILED_LOG = [
-	"Reading archive vendor-mail-2023.mbox",
-	"Imported 1,180 of 2,407 messages",
-	"Error: message 1,181 is not valid MIME: missing boundary in multipart/mixed",
-	"Import stopped.",
-].join("\n");
+const EXPORT_HISTORY = /\/api\/suite\/mail\/account-exports\/history(\?|$)/;
 
 function utc(minutesAgo: number): string {
 	return new Date(Date.now() - minutesAgo * 60_000).toISOString().replace("T", " ").replace(/\.\d+Z$/, "");
 }
 
-function job(doctype: Doctype, name: string, operation: "Import" | "Export", status: string, minutesAgo: number): Job {
-	const done = status === "Completed" || status === "Failed";
+function accountExport(name: string, status: string, minutesAgo: number, account: string) {
+	const done = status === "Completed";
 	return {
 		name,
+		account,
 		status,
-		operation,
-		started_at: utc(minutesAgo),
-		completed_at: done ? utc(minutesAgo - 3) : null,
-		output: status === "Completed" ? DONE_LOG : status === "Failed" ? FAILED_LOG : null,
-		import_format: operation === "Import" ? FORMATS[doctype].import : null,
-		export_format: operation === "Export" ? FORMATS[doctype].export : null,
-		export_archive_type: operation === "Export" ? ".zip" : null,
+		stage: status === "In Progress" ? "Reading" : "",
+		failure: status === "Failed" ? "Timed Out" : "",
+		contents: ["Mail", "Calendars", "Contacts", "Filters"],
+		progress: status === "In Progress" ? 30 : done ? 100 : 0,
+		messages_found: status === "In Progress" ? 2_407 : 0,
+		messages_read: status === "In Progress" ? 1_180 : 0,
+		messages: done ? 1_804 : 0,
+		events: done ? 96 : 0,
+		contacts: done ? 212 : 0,
+		filters: done ? 3 : 0,
+		items_failed: 0,
+		size: done ? 191_266_406 : 0,
+		is_downloadable: done,
+		retries_left: 0,
+		creation: utc(minutesAgo),
+		completed_at: done || status === "Failed" ? utc(minutesAgo - 3) : null,
+		expires_at: done ? utc(minutesAgo - 3 - 60 * 24 * 7) : null,
 	};
 }
 
-function jobs(doctype: Doctype, operation: "Import" | "Export"): Job[] {
-	const prefix = operation === "Import" ? "7f3k9" : "2b8q4";
-	return [
-		job(doctype, `${prefix}a01c`, operation, "In Progress", 4),
-		job(doctype, `${prefix}b02d`, operation, "Completed", 60 * 26),
-		job(doctype, `${prefix}c03e`, operation, "Failed", 60 * 24 * 6),
-		job(doctype, `${prefix}d04f`, operation, "Queued", 1),
+async function shapeExportHistory(page: Page, account: string): Promise<void> {
+	const rows = [
+		accountExport("2b8q4a01c", "In Progress", 4, account),
+		accountExport("2b8q4b02d", "Completed", 60 * 26, account),
+		accountExport("2b8q4c03e", "Failed", 60 * 24 * 6, account),
+		accountExport("2b8q4d04f", "Queued", 1, account),
 	];
-}
-
-async function shapeExchangeList(page: Page): Promise<void> {
-	await page.route(EXCHANGE_LIST, async (route) => {
-		const query = new URL(route.request().url()).searchParams;
-		// SAFETY: the page only asks with one of the three exchange doctypes and operations.
-		const doctype = (query.get("doctype") ?? "Mail Exchange") as Doctype;
-		const operation = query.get("operation") === "Export" ? "Export" : "Import";
-		const status = query.get("status");
-		const items = jobs(doctype, operation).filter((item) => !status || item.status === status);
+	await page.route(EXPORT_HISTORY, async (route) => {
+		const status = new URL(route.request().url()).searchParams.get("status");
+		const items = rows.filter((item) => !status || item.status === status);
 		await route.fulfill({ json: { data: { items, total: items.length } } });
 	});
-}
-
-async function shapeExchange(page: Page, found: Job): Promise<void> {
-	await page.route(EXCHANGE, (route) => route.fulfill({ json: { data: found } }));
-	const archive =
-		found.status === "Completed" && found.operation === "Export"
-			? { file_name: "maya-mail-export.zip", file_url: "/private/files/maya-mail-export.zip", file_type: "ZIP", file_size: 191_266_406 }
-			: null;
-	await page.route(ATTACHMENT, (route) => route.fulfill({ json: { data: archive } }));
-}
-
-async function openCrashingExchange(scene: BaseScene, found: Job, path: string): Promise<void> {
-	await shapeExchange(scene.page, found);
-	const crashed = scene.page.waitForEvent("console", { predicate: (message) => message.text().includes("reading 'data'") });
-	await scene.goto(`/mail/${path}/${found.name}`);
-	await crashed;
 }
 
 async function answer(page: Page, url: RegExp, message: unknown): Promise<void> {
@@ -479,62 +379,27 @@ export const mailAccount = defineFlow<Event, BaseScene>({
 			await scene.page.reload();
 			await expect(scene.page.getByText("Search", { exact: true })).toBeVisible();
 		},
-		async OPEN_EXCHANGES(scene) {
-			await scene.goto("/mail/mail-exchanges");
-			await expect(scene.page.getByText("No mail exchanges found.")).toBeVisible();
+		async OPEN_EXPORTS(scene) {
+			await scene.goto("/mail/imports-exports?tab=export");
+			await expect(scene.page.getByText("No exports found.")).toBeVisible();
 		},
-		async OPEN_EXCHANGES_SLOW(scene) {
-			await scene.hold(EXCHANGE_LIST);
-			const asked = scene.page.waitForRequest(EXCHANGE_LIST);
-			await scene.goto("/mail/mail-exchanges");
+		async OPEN_EXPORTS_SLOW(scene) {
+			await scene.hold(EXPORT_HISTORY);
+			const asked = scene.page.waitForRequest(EXPORT_HISTORY);
+			await scene.goto("/mail/imports-exports?tab=export");
 			await asked;
-			await expect(scene.page.getByText("Mail Exchanges").first()).toBeVisible();
+			await expect(scene.page.getByText("Imports and exports").first()).toBeVisible();
 		},
-		async EXCHANGES_FAIL(scene) {
+		async EXPORTS_FAIL(scene) {
 			await scene.lastHold.abort(500);
-			await expect(scene.page.getByText("Something went wrong").first()).toBeVisible({ timeout: 30_000 });
+			await expect(scene.page.getByText("Could not load your exports").first()).toBeVisible({ timeout: 30_000 });
 		},
-		async OPEN_EXCHANGES_FILLED(scene) {
-			await shapeExchangeList(scene.page);
-			await scene.goto("/mail/mail-exchanges");
-			await expect(scene.page.getByText("In Progress", { exact: true }).first()).toBeVisible();
-		},
-		async SHOW_EXPORTS(scene) {
-			await scene.page.getByRole("tab", { name: "Export" }).click();
-			await expect(scene.page.getByText("Archive Type")).toBeVisible();
-			await expect(scene.page).toHaveURL(/operation=Export/);
-		},
-		async OPEN_RUNNING(scene) {
-			await openCrashingExchange(scene, job("Mail Exchange", "7f3k9a01c", "Import", "In Progress", 4), "mail-exchanges");
-		},
-		async OPEN_DONE() {},
-		async OPEN_FAILED() {},
-		async OPEN_EXCHANGE_SLOW(scene) {
-			await scene.hold(EXCHANGE);
-			const asked = scene.page.waitForRequest(EXCHANGE);
-			await scene.goto("/mail/mail-exchanges/7f3k9a01c");
-			await asked;
-		},
-		async OPEN_MISSING_EXCHANGE(scene) {
-			await scene.goto("/mail/mail-exchanges/9z9z9z9z9z");
-			await expect(scene.page).toHaveURL(/\/mail\/mail-exchanges$/, { timeout: 15_000 });
-			await expect(scene.page.getByText("No mail exchanges found.")).toBeVisible();
-		},
-		async BACK_BY_BREADCRUMB() {},
-		async OPEN_CALENDAR_EXCHANGES(scene) {
-			await shapeExchangeList(scene.page);
-			await scene.goto("/mail/calendar-exchanges");
-			await expect(scene.page.getByText("Calendar Exchanges").first()).toBeVisible();
-			await expect(scene.page.getByText("In Progress", { exact: true }).first()).toBeVisible();
-		},
-		async OPEN_CONTACTS_EXCHANGES(scene) {
-			await shapeExchangeList(scene.page);
-			await scene.goto("/mail/contacts-exchanges");
-			await expect(scene.page.getByText("Contacts Exchanges").first()).toBeVisible();
-			await expect(scene.page.getByText("In Progress", { exact: true }).first()).toBeVisible();
-		},
-		async OPEN_CONTACTS_DONE(scene) {
-			await openCrashingExchange(scene, job("Contacts Exchange", "2b8q4b02d", "Export", "Completed", 60 * 26), "contacts-exchanges");
+		async OPEN_EXPORTS_FILLED(scene) {
+			await shapeExportHistory(scene.page, await personalAccount(scene.api));
+			await scene.goto("/mail/imports-exports?tab=export");
+			await expect(scene.page.getByText("In progress", { exact: true }).first()).toBeVisible();
+			await expect(scene.page.getByRole("link", { name: "Download", exact: true })).toBeVisible();
+			await expect(scene.page.getByRole("tab", { name: "Import" })).toBeVisible();
 		},
 	},
 });

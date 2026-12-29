@@ -33,6 +33,8 @@ def graft() -> None:
     _graft_throw_permission_error()
     _graft_password_reuse()
     _graft_file_content_encodings()
+    _graft_private_file_name()
+    _graft_list_offset()
 
 
 def _module_exists(name: str) -> bool:
@@ -199,8 +201,9 @@ def _graft_rate_limit_user_based() -> None:
     address, and per endpoint: the counter is named after the decorated function. v15 has the argument since
     15.132, but names its counter after `form_dict.cmd`, which a path-routed endpoint does not carry: a person
     had one counter for the whole of Suite, and the endpoint with the lowest limit refused them after thirty
-    calls of any other. `endpoint` is the argument that came with v16's naming. Without `user_based`, v15's own
-    decorator runs. Remove when Frappe is 16."""
+    calls of any other. `endpoint`, the argument that came with v16's naming, names the counter itself, and each
+    window has its own: v15 counts the limit of an hour and the one of a day of a method in the same counter. A
+    caller that gives neither argument gets v15's own decorator. Remove when Frappe is 16."""
     import inspect
     from collections.abc import Callable
     from functools import wraps
@@ -219,12 +222,15 @@ def _graft_rate_limit_user_based() -> None:
         seconds: int = 24 * 60 * 60,
         methods: str | list = "ALL",
         ip_based: bool = True,
+        endpoint: str | None = None,
         user_based: bool = False,
     ):
-        if not user_based:
+        if not user_based and endpoint is None:
             return original(key=key, limit=limit, seconds=seconds, methods=methods, ip_based=ip_based)
 
         def decorator(fn):
+            counter = endpoint or f"{fn.__module__}.{fn.__qualname__}"
+
             @wraps(fn)
             def wrapper(*args, **kwargs):
                 if not frappe.request or (
@@ -236,15 +242,21 @@ def _graft_rate_limit_user_based() -> None:
 
                 # The identity and the key are v16's, character for character (`rl:<endpoint>:<identity>:<seconds>`):
                 # a test, or an operator, that clears a counter by name finds the same key on both versions.
-                user = frappe.session.user
-                if user and user != "Guest":
-                    identity = user
-                else:  # v16 reads the address of a guest whether or not `ip_based` is set
-                    identity = getattr(frappe.local, "request_ip", None) or "Guest"
                 user_key = frappe.form_dict.get(key, "") if key else ""
-                if user_key:
-                    identity = f"{identity}:{user_key}"
-                cache_key = frappe.cache.make_key(f"rl:{fn.__module__}.{fn.__qualname__}:{identity}")
+                if user_based:
+                    user = frappe.session.user
+                    if user and user != "Guest":
+                        identity = user
+                    else:  # v16 reads the address of a guest whether or not `ip_based` is set
+                        identity = getattr(frappe.local, "request_ip", None) or "Guest"
+                    if user_key:
+                        identity = f"{identity}:{user_key}"
+                else:
+                    ip = frappe.local.request_ip if ip_based else None
+                    identity = f"{ip}:{user_key}" if key and ip else ip or user_key
+                    if not identity:
+                        frappe.throw(_("Either key, IP flag, or User flag is required."))
+                cache_key = frappe.cache.make_key(f"rl:{counter}:{identity}")
                 if not callable(seconds):
                     cache_key += f":{seconds}".encode()
                 # nosemgrep: frappe-cache-breaks-multitenancy
@@ -519,3 +531,51 @@ def _graft_file_content_encodings() -> None:
         return content.encode()
 
     File.get_content = get_content
+
+
+def _graft_private_file_name() -> None:
+    """`frappe.utils.response.send_private_file(path, filename)` (v16): a private file sent under another name than the one
+    it has on the disk. The zip of an account's export is sent so, and v15 takes the path alone: every download of an export
+    failed. The person's browser saves the file under that name. Remove when Frappe is 16."""
+    import inspect
+    from functools import wraps
+
+    from frappe.utils import response
+
+    original = response.send_private_file
+    if "filename" in inspect.signature(original).parameters:
+        return
+
+    @wraps(original)
+    def send_private_file(path: str, filename: str | None = None):
+        sent = original(path)
+        if filename:
+            sent.headers.set("Content-Disposition", "attachment", filename=filename)
+        return sent
+
+    response.send_private_file = send_private_file
+
+
+def _graft_list_offset() -> None:
+    """`frappe.get_all(…, offset=n)` (v16, whose lists the query engine makes): v15 calls it `limit_start` and refuses the
+    other name, so the pages of a person's imports and exports did not open. Remove when Frappe is 16."""
+    import inspect
+    from functools import wraps
+
+    import frappe
+
+    if "db_query.DatabaseQuery(" not in inspect.getsource(frappe.get_list):
+        return
+    from frappe.model.db_query import DatabaseQuery
+
+    execute = DatabaseQuery.execute
+    if "offset" in inspect.signature(execute).parameters:
+        return
+
+    @wraps(execute)
+    def execute_from(self, *args, offset: int | None = None, **kwargs):
+        if offset is not None:
+            kwargs["limit_start"] = offset
+        return execute(self, *args, **kwargs)
+
+    DatabaseQuery.execute = execute_from

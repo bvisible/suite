@@ -24,6 +24,8 @@ suite.mail.patches.delete_client_module
 suite.mail.patches.capture_user_outgoing_settings
 suite.mail.patches.rebuild_rate_limit_unique_constraint
 suite.mail.patches.rename_account_settings_to_jmap_account
+# Imports are Account Imports: rename the doctypes, and move what they keep, before the model syncs.
+suite.mail.patches.rename_to_account_import
 # --- suite_core ---
 suite.suite_core.patches.move_rate_limit_to_suite_core
 suite.suite_core.patches.move_signup_settings_to_suite_settings
@@ -57,6 +59,7 @@ suite.meet.patches.migrate_document_method_rate_limits
 suite.meet.patches.drop_meet_flock_room
 # //// Neoffice — `suite.meet.patches.remove_old_call_service` is not played: it removes what the calls on our own call
 # //// server still use (E2EE Device Key, rate limits, unfinished recordings). See suite/meet/utils/sfu_config.py.
+suite.meet.patches.add_meet_media_rate_limits
 # --- writer ---
 # After model sync, which makes the Suite Collab Settings tables on an old site
 suite.writer.patches.turn_collaboration_on
@@ -227,3 +230,19 @@ suite.sheets.patches.retry_sheets_a_stale_converter_left
 # //// manifest): Desk comes from a role that grants it itself. Drop when upstream lets a site choose.
 # Sheets: imports wait in their own table, not in sheets_data and a moved content log.
 suite.sheets.patches.move_waiting_imports
+# The exchange imports are gone: drop their rate limits, which name methods that no longer exist.
+suite.mail.patches.remove_exchange_import_rate_limits
+# The exchange imports are gone: cancel those left running, and delete their uploads and working files.
+suite.mail.patches.end_exchange_imports
+# Starting, resuming and uploading for an import from another account are rate limited.
+suite.mail.patches.add_account_import_rate_limits
+# An import reads and writes with as many workers as Mail Settings says.
+suite.mail.patches.set_account_import_threads
+# Exports go through Vandelay: delete the exchange exports' downloads and doctypes, and limit how often an account export starts.
+suite.mail.patches.replace_exchange_exports
+# An export reads Suite's own mail server with as many workers as Mail Settings says.
+suite.mail.patches.set_account_export_threads
+# Mail: Gmail reactions quoting more than a line or two were remembered as ordinary replies. Ask about them again.
+suite.mail.patches.forget_kept_reactions
+# Downloading a mail's attachments as one zip is rate limited.
+suite.mail.patches.add_attachments_zip_rate_limit

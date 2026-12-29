@@ -15,7 +15,7 @@ from suite.calendar.doctype.calendar_event.calendar_event import (
     format_calendar_event,
     get_calendar_events,
 )
-from suite.calendar.doctype.calendar_exchange.calendar_exchange import SERVER_MANAGED_KEYS
+from suite.calendar.jscalendar import SERVER_MANAGED_KEYS
 from suite.mail.jmap import (
     SuiteJMAPClient,
     format_set_error,
@@ -24,9 +24,12 @@ from suite.mail.jmap import (
     get_participant_identities,
 )
 from suite.utils import log_error
+from suite.utils.lock import write_lock
 from suite.utils.rate_limiter import dynamic_rate_limit
 
 SETTLE_TIMEOUT = 3.0
+ADD_WAIT_SECONDS = 20
+JUST_ADDED_SECONDS = 10
 
 
 @frappe.whitelist()
@@ -78,7 +81,7 @@ def get_invite_details(account: str, blob_id: str) -> dict | None:
     }
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 @dynamic_rate_limit()
 def add_invite_to_calendar(account: str, blob_id: str) -> dict:
     """Creates the invite's event(s) from a text/calendar mail attachment on the account's default
@@ -94,7 +97,7 @@ def add_invite_to_calendar(account: str, blob_id: str) -> dict:
     frappe.throw(_("Could not add the event to the calendar."))
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 @dynamic_rate_limit()
 def rsvp_to_invite(account: str, blob_id: str, response: str) -> dict:
     """Records the viewer's RSVP to an invite attachment: puts the event on their calendar first
@@ -123,7 +126,19 @@ def ensure_on_calendar(client: SuiteJMAPClient, account: str, events: list[dict]
         frappe.throw(_("The attachment does not contain a valid calendar event."))
 
     invite_uid = uids[0]
-    ids_by_uid = _master_ids_by_uid(client, uids)
+    with write_lock(f"calendar-invite:{account}:{invite_uid}", acquire_timeout=ADD_WAIT_SECONDS):
+        return _add_missing(client, account, events, uids)
+
+
+def _add_missing(client: SuiteJMAPClient, account: str, events: list[dict], uids: list[str]) -> str:
+    """Create those of `events` that the calendar lacks, and return the master id of the first."""
+
+    invite_uid = uids[0]
+    just_added = f"calendar-invite-added:{account}:{invite_uid}"
+    ids_by_uid = {
+        **(frappe.cache.get_value(just_added, expires=True) or {}),
+        **_master_ids_by_uid(client, uids),
+    }
     default_calendar_id = None
 
     payload = {}
@@ -145,6 +160,7 @@ def ensure_on_calendar(client: SuiteJMAPClient, account: str, events: list[dict]
         result = h.result
         for creation_id, created in result.created.items():
             ids_by_uid[payload[creation_id]["uid"]] = str(created.id)
+        frappe.cache.set_value(just_added, ids_by_uid, expires_in_sec=JUST_ADDED_SECONDS)
 
         refused = {payload[creation_id]["uid"]: error for creation_id, error in result.not_created.items()}
         if (error := refused.pop(invite_uid, None)) and invite_uid not in ids_by_uid:

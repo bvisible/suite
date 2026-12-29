@@ -134,6 +134,7 @@ class TestBookings(IntegrationTestCase):
             ).db_insert()
 
     def setUp(self):
+        self.addCleanup(frappe.db.commit)
         # //// Neoffice — « Booking » is the record of our own bookings (neoffice_theme): see calendar_booking.py.
         self.addCleanup(frappe.db.delete, "Calendar Booking", {"host": HOST})
         self.addCleanup(frappe.db.delete, "Meet Room", {"owner": HOST})
@@ -192,12 +193,13 @@ class TestBookings(IntegrationTestCase):
                     **settings,
                 }
             ).insert()
+        frappe.db.commit()
         self.addCleanup(frappe.delete_doc, "Booking Page", page.name, force=True, ignore_permissions=True)
         return slug
 
     def book(self, start: datetime, slug: str = "intro-call", address: str = BOOKER, **fields) -> dict:
         with self.set_user("Guest"):
-            return routes.booking_page_book(
+            made = routes.booking_page_book(
                 slug=slug,
                 start=iso(start),
                 time_zone="Asia/Kolkata",
@@ -205,6 +207,8 @@ class TestBookings(IntegrationTestCase):
                 email=address,
                 **fields,
             )
+        frappe.db.commit()
+        return made
 
     def question(self, slug: str, index: int = 0) -> str:
         return frappe.get_doc("Booking Page", {"slug": slug}).questions[index].name
@@ -280,6 +284,12 @@ class TestBookings(IntegrationTestCase):
         with self.assertRaises(booking.BookingSlotTaken):
             self.book(utc(1, 9), address="someone@else.example")
         self.assertEqual(len(self.calendar.events), 1)
+
+    def test_a_form_sent_twice_books_once(self):
+        self.make_page()
+        self.assertEqual(self.book(utc(1, 9)), self.book(utc(1, 9)))
+        # //// Neoffice — « Booking » is the record of our own bookings (neoffice_theme): see calendar_booking.py.
+        self.assertEqual(frappe.db.count("Calendar Booking", {"booker_email": BOOKER}), 1)
 
     def test_one_email_holds_at_most_two_upcoming_bookings_on_a_page(self):
         self.make_page()

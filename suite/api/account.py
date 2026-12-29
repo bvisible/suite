@@ -5,7 +5,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import validate_email_address
+from frappe.utils import escape_html, validate_email_address
 from frappe.utils.caching import redis_cache
 
 from suite import mail
@@ -188,12 +188,25 @@ def request_signup(email: str) -> None:
     if mail.is_directory_configured() or not frappe.db.get_single_value("Suite Settings", "allow_signup"):
         frappe.throw(_("Signup is disabled."))
     email = email.strip().lower()
-    validate_email_address(email, throw=True)
+    if (
+        not email
+        or any(ch in email for ch in ',;\r\n<>"')
+        or any(ch.isspace() for ch in email)
+        or validate_email_address(email, throw=True) != email
+    ):
+        frappe.throw(
+            _("{0} is not a valid Email Address").format(escape_html(email)),
+            frappe.InvalidEmailAddressError,
+        )
     domains = (frappe.db.get_single_value("Suite Settings", "signup_domains") or "").split("\n")
     if email.rsplit("@", 1)[-1] not in domains:
         frappe.throw(_("Signup is not open to this email address."))
     invited = {"email": email, "status": "Pending", "app_name": "suite"}
     if frappe.db.exists("User", {"email": email}) or frappe.db.exists("User Invitation", invited):
+        return
+
+    frappe.db.get_value("DocType", "User Invitation", "name", for_update=True)
+    if frappe.db.get_value("User Invitation", invited, "name", for_update=True):
         return
 
     from frappe.core.api.user_invitation import invite_by_email

@@ -106,7 +106,8 @@ def book(
     """Book `start` on the page at `slug` for the booker in `fields` (`name`, `email`,
     `answers` by question id), and mail both sides.
 
-    A filled `trap`, the field people do not see, drops the booking as if it were made.
+    A filled `trap`, the field people do not see, drops the booking as if it were made. A time
+    this booker already holds on the page is answered as made, so a form sent twice books once.
     """
 
     page = load_public(slug)
@@ -120,10 +121,15 @@ def book(
     now = now or datetime.now(UTC)
     if page.verifies_email:
         codes.check(page.name, booker.email, code)
+    frappe.db.rollback()
+    _hold(page)
+    if _is_booked(page.name, booker.email, start):
+        return made
+
+    if page.verifies_email:
+        codes.check(page.name, booker.email, code)
     if upcoming(page.name, booker.email, now) >= MAX_UPCOMING:
         frappe.throw(_("This time cannot be booked. Contact the host."), BookingRefused)
-
-    _hold(page)
     if not _is_free(page, start, now):
         frappe.throw(_("That time was just taken. Pick another."), BookingSlotTaken)
 
@@ -131,11 +137,11 @@ def book(
     event_id, room = _make_event(page, host, booker, start)
     try:
         _keep(page, host, booker, made, event_id, room)
+        if page.verifies_email:
+            codes.spend(page.name, booker.email)
     except Exception:
         _unmake_event(host, event_id)
         raise
-    if page.verifies_email:
-        codes.spend(page.name, booker.email)
     return made
 
 
@@ -185,9 +191,13 @@ def move(token: str, start: datetime, now: datetime | None = None) -> BookingVie
     """Move the booking to `start`, moving the same event, and mail both sides."""
 
     now = now or datetime.now(UTC)
-    booking, page = _changeable(token, now, moving=True)
+    _booking, page = _changeable(token, now, moving=True)
     start = start.astimezone(UTC)
     _hold(page)
+    booking, page = _changeable(token, now, moving=True, lock=True)
+    if start == _instant(booking.start):
+        return _shown(booking, page, now)
+
     if not _is_free(page, start, now, ignoring=booking.event_id):
         frappe.throw(_("That time was just taken. Pick another."), BookingSlotTaken)
 
@@ -206,7 +216,7 @@ def cancel(token: str, reason: str | None = None, now: datetime | None = None) -
     or gone too, as long as the event is there."""
 
     now = now or datetime.now(UTC)
-    booking, page = _changeable(token, now, moving=False)
+    booking, page = _changeable(token, now, moving=False, lock=True)
     reason = " ".join((reason or "").split())[:MAX_REASON] or None
     _patch_event(booking, {"status": "cancelled"})
     booking.status = "Cancelled"
@@ -223,7 +233,8 @@ def cancel_as_host(user: str, name: str, reason: str | None = None, now: datetim
 
     now = now or datetime.now(UTC)
     # //// Neoffice — « Booking » is the record of our own bookings (neoffice_theme): see calendar_booking.py.
-    booking = frappe.get_doc("Calendar Booking", name) if frappe.db.exists("Calendar Booking", name) else None
+    exists = frappe.db.exists("Calendar Booking", name)
+    booking = frappe.get_doc("Calendar Booking", name, for_update=True) if exists else None
     if booking is None or booking.host != user:
         raise frappe.DoesNotExistError(_("That booking does not exist."))
     follow_events([booking], booking.booking_page)
@@ -300,18 +311,28 @@ def upcoming(page: str, email: str, now: datetime) -> int:
     """The email's bookings on the page that are still on. One the booker cancelled, or whose
     event the host deleted or cancelled, does not count."""
 
-    rows = frappe.get_all(
+    rows = frappe.db.get_values(
         # //// Neoffice — « Booking » is the record of our own bookings (neoffice_theme): see calendar_booking.py.
         "Calendar Booking",
-        filters={
+        {
             "booking_page": page,
             "booker_email": email,
             "status": "Booked",
             "start": (">", _stored(now)),
         },
-        fields=["name", "status", "host", "calendar", "event_id", "start", "end"],
+        ["name", "status", "host", "calendar", "event_id", "start", "end"],
+        as_dict=True,
+        for_update=True,
     )
     return sum(row.status == "Booked" for row in follow_events(rows, page))
+
+
+def _is_booked(page: str, email: str, start: datetime) -> bool:
+    """Whether the email already holds this time. Reads past the request's snapshot, to a booking
+    made while this one waited for the hosts."""
+    held = {"booking_page": page, "booker_email": email, "start": _stored(start), "status": "Booked"}
+    # //// Neoffice — « Booking » is the record of our own bookings (neoffice_theme): see calendar_booking.py.
+    return bool(frappe.db.get_value("Calendar Booking", held, "name", for_update=True))
 
 
 def notes(booker: Booker) -> str:
@@ -323,20 +344,20 @@ def notes(booker: Booker) -> str:
     return "\n".join(lines)
 
 
-def _open(token: str) -> tuple:
+def _open(token: str, *, lock: bool = False) -> tuple:
     name = links.booking_of(token)
     # //// Neoffice — « Booking » is the record of our own bookings (neoffice_theme): see calendar_booking.py.
     if not name or not frappe.db.exists("Calendar Booking", name):
         raise frappe.DoesNotExistError(_("This booking link no longer works."))
-    booking = frappe.get_doc("Calendar Booking", name)
+    booking = frappe.get_doc("Calendar Booking", name, for_update=lock)
     return booking, load_named(booking.booking_page)
 
 
-def _changeable(token: str, now: datetime, *, moving: bool) -> tuple:
+def _changeable(token: str, now: datetime, *, moving: bool, lock: bool = False) -> tuple:
     """The booking and its page, while the booker may still move it, or cancel it when not
-    `moving`."""
+    `moving`. `lock` keeps other changes to the booking out until the request ends."""
 
-    booking, page = _open(token)
+    booking, page = _open(token, lock=lock)
     shown = _shown(booking, page, now)
     if shown.cancelled or shown.start <= now:
         raise frappe.DoesNotExistError(_("This booking link no longer works."))
@@ -524,7 +545,7 @@ def _event_times(event: dict, page: LoadedPage | None) -> tuple[datetime, dateti
 
 
 def _meet_url(event: dict) -> str | None:
-    from suite.calendar.doctype.calendar_exchange.calendar_exchange import is_conference_link
+    from suite.calendar.jscalendar import is_conference_link
 
     return next(
         (

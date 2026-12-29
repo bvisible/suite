@@ -34,6 +34,7 @@ def before_insert(doc, method: str | None = None) -> None:
         leave_guest_out_of_every_role,
     )
 
+    # //// Neoffice — see guests.py: the first account of a site is given every role, and is no guest.
     leave_guest_out_of_every_role(doc)
     if is_guest_doc(doc) or invited_as_guest(doc.email):
         doc.set("roles", [row for row in doc.get("roles") or [] if row.role != MEMBER_ROLE])
@@ -45,13 +46,21 @@ def before_insert(doc, method: str | None = None) -> None:
 def on_trash(doc, method: str | None = None) -> None:
     from suite.calendar.shares import forget_person  # //// Neoffice — see below.
     from suite.drive.install import on_user_trash
-    from suite.mail.events import delete_account, delete_user_accounts, delete_user_settings
+    from suite.mail.events import (
+        delete_account,
+        delete_account_exports,
+        delete_account_imports,
+        delete_user_accounts,
+        delete_user_settings,
+    )
     from suite.suite_core import security
 
     # //// Neoffice — the calendars colleagues shared with them (suite/calendar/shares.py): that link would refuse it.
     forget_person(doc.name)
     on_user_trash(doc, method)
     delete_account(doc, method)
+    delete_account_imports(doc, method)
+    delete_account_exports(doc, method)
     delete_user_accounts(doc, method)
     delete_user_settings(doc, method)
     security.delete_user_security_data(doc.name)
