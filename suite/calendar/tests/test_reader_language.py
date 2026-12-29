@@ -149,6 +149,22 @@ class TestReaderLanguage(IntegrationTestCase):
                 language_of(frappe.db.get_value("User", "Guest", "email"), "Administrator"), "fr"
             )
 
+    def test_a_language_suite_has_no_words_in_is_answered_in_english(self):
+        from suite.calendar import reader_language
+
+        with patch.object(reader_language, "get_locales", return_value=["fr"]):
+            for lang, expected in (("de", "en"), ("fr", "fr"), ("fr-CH", "fr-CH"), ("en", "en")):
+                with reader_language.speaking(lang):
+                    self.assertEqual(frappe.local.lang, expected, lang)
+        self.assertEqual(frappe.local.lang, "en")
+
+    def test_the_answer_page_says_the_language_it_is_written_in(self):
+        from suite.www import event_rsvp
+
+        frappe.local.lang = "fr"
+        with patch.object(frappe, "form_dict", frappe._dict()):
+            self.assertEqual(event_rsvp.get_context(frappe._dict()).lang, "fr")
+
     def test_an_all_day_event_has_its_day_alone(self):
         frappe.local.lang = "fr"
         self.assertEqual(
