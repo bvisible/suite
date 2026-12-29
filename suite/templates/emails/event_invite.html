@@ -1,10 +1,13 @@
 {% extends "templates/emails/_event_base.html" %}
 {% block card %}
 {% import "templates/emails/_event_macros.html" as m with context %}
-						{{ m.eyebrow(organizer_name ~ ' invited you to') }}
+{#- //// Neoffice — every text goes through the catalog, in the language of the reader (see
+    //// calendar/reader_language.py); upstream writes this e-mail in English for everyone. -#}
+						{{ m.eyebrow(_('{0} invited you to').format(organizer_name)) }}
 						{{ m.heading(title) }}
-						{{ m.details_table('When', when, timezone, location, organizer_name, organizer_email, bold=true) }}
+						{{ m.details_table(_('When'), when, timezone, location, organizer_name, organizer_email, bold=true) }}
 						{{ m.description(description) }}
 						{{ m.meet_card(meet) }}
-						{{ m.rsvp_block(rsvp, 'Will you attend?') }}
+{#- //// Neoffice — through the catalog, as said above. -#}
+						{{ m.rsvp_block(rsvp, _('Will you attend?')) }}
 {% endblock %}

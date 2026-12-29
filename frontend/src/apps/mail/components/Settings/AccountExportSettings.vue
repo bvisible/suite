@@ -61,7 +61,8 @@
       <div class="flex min-w-0 flex-col gap-1">
         <div class="flex items-center gap-2">
           <span class="text-base text-ink-gray-8">
-            {{ formatSystemDateTime(latest.creation, 'MMM D, YYYY h:mm A') }}
+            <!-- //// Neoffice — dayjs' `lll`, in the reader's language (maintenance#1321); upstream: 'MMM D, YYYY h:mm A'. -->
+            {{ formatSystemDateTime(latest.creation) }}
           </span>
           <Badge :theme="statusTheme(latest.status)" :label="statusLabel(latest.status)" />
         </div>

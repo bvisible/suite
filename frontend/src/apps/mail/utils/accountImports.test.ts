@@ -271,4 +271,16 @@ describe('in the person’s language', () => {
       '1,204 messages lus sur 5,000. A large account can take hours.',
     )
   })
+
+  //// Neoffice — « 2 messages copié »: the site says « {0} copié » for one thing copied to the clipboard.
+  it('says what an import copied in words of its own', () => {
+    setCatalog({
+      '{0} copied': '{0} copié',
+      '{0} copied:What an import copied': 'Copié : {0}',
+    })
+    const results = [{ type: 'Calendar events' as const, copied: 12, skipped: 3, failed: 0 }]
+    expect(describeResult(row({ status: 'Completed', stage: '', results }))).toBe(
+      'Copié : 12 events',
+    )
+  })
 })

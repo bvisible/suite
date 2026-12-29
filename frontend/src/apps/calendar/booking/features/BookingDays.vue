@@ -68,6 +68,8 @@ import { computed } from 'vue'
 import { dayFirstFormat } from '@/apps/calendar/booking/internal/labels'
 import type { Month } from '@/apps/calendar/booking/internal/slotDays'
 import { weekStart } from '@/apps/calendar/utils/weekStart'
+//// Neoffice — the page's language for the names of the month and of the days; upstream: the browser's.
+import { pageLocale } from '@/platform/page-locale'
 import { translate as __ } from '@/platform/translation'
 
 const props = defineProps<{
@@ -85,12 +87,14 @@ const emit = defineEmits<{ select: [day: string]; page: [months: -1 | 1] }>()
 const utcDate = (key: string) => new Date(`${key}T00:00:00Z`)
 
 const title = computed(() =>
-  new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+  //// Neoffice — see `pageLocale`.
+  new Intl.DateTimeFormat(pageLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(props.month.year, props.month.month, 1)),
   ),
 )
 
-const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' })
+//// Neoffice — see `pageLocale`.
+const weekdayFormat = new Intl.DateTimeFormat(pageLocale(), { weekday: 'short', timeZone: 'UTC' })
 const labelFormat = dayFirstFormat({
   weekday: 'long',
   day: 'numeric',

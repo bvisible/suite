@@ -174,12 +174,14 @@ const rows = computed(() => {
       }).format(start),
     },
     {
-      label: __('Time'),
+      //// Neoffice — a context of its own: the site says « Temps » (a duration) for the bare word.
+      label: __('Time', null, 'When a booking is'),
       icon: 'lucide-clock',
       value: `${timeLabel(booking.start, zone)} – ${timeLabel(booking.end, zone)}`,
     },
     {
-      label: __('Length'),
+      //// Neoffice — a context of its own: the site says « Longueur » (a measure) for the bare word.
+      label: __('Length', null, 'How long a booking lasts'),
       icon: 'lucide-hourglass',
       value: lengthLabel(minutes),
     },

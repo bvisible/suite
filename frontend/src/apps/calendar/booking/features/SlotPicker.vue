@@ -100,6 +100,8 @@ import {
   slotsByDay,
   type Month,
 } from '@/apps/calendar/booking/internal/slotDays'
+//// Neoffice — the page's language for the name of the month; upstream: the browser's.
+import { pageLocale } from '@/platform/page-locale'
 import { translate as __ } from '@/platform/translation'
 
 const props = defineProps<{ slots?: string[]; bookableUntil?: string }>()
@@ -167,7 +169,8 @@ watch(
 const zones = computed(() => zoneOptions(zone.value))
 
 const monthName = computed(() =>
-  new Intl.DateTimeFormat(undefined, { month: 'long', timeZone: 'UTC' }).format(
+  //// Neoffice — see `pageLocale`.
+  new Intl.DateTimeFormat(pageLocale(), { month: 'long', timeZone: 'UTC' }).format(
     new Date(Date.UTC(month.value.year, month.value.month, 1)),
   ),
 )

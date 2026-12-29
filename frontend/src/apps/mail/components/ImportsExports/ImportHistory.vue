@@ -115,7 +115,8 @@ onScopeDispose(() => socket.off('account_import_updated', refresh))
 const rows = computed(() =>
   imports.rows.map((row) => ({
     name: row.name,
-    started: formatSystemDateTime(row.creation, 'MMM D, YYYY h:mm A'),
+    //// Neoffice — dayjs' `lll`, in the reader's language (maintenance#1321); upstream: 'MMM D, YYYY h:mm A'.
+    started: formatSystemDateTime(row.creation),
     status: row.status,
     what: SOURCE_OPTIONS.find((option) => option.value === row.source)?.label,
     from: importOrigin(row),

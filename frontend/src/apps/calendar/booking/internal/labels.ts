@@ -1,3 +1,5 @@
+//// Neoffice — the dates of a booking in the language of the page.
+import { pageLocale } from '@/platform/page-locale'
 import { normalizeTimezone } from '@/platform/time-zone'
 import { translate as __ } from '@/platform/translation'
 
@@ -16,6 +18,10 @@ export function lengthLabel(minutes: number): string {
 }
 
 export function dayFirstFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  //// Neoffice — upstream writes « Wednesday 30 December » and « 2:00 pm » for every reader: English keeps it, any other
+  //// page has its own words and its own clock.
+  const locale = pageLocale()
+  if (locale && !locale.startsWith('en')) return new Intl.DateTimeFormat(locale, options)
   return new Intl.DateTimeFormat('en-GB', { hourCycle: 'h12', ...options })
 }
 
@@ -33,7 +39,8 @@ export function rangeLabel(start: string, minutes: number, zone: string): string
 }
 
 export function timeLabel(instant: string, zone: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+  //// Neoffice — the page's language; upstream: the browser's.
+  return new Intl.DateTimeFormat(pageLocale(), {
     hour: 'numeric',
     minute: '2-digit',
     timeZone: zone,

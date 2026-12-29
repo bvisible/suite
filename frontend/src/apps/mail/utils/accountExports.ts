@@ -109,7 +109,8 @@ function describeFailedResult(row: AccountExport) {
 export function describeDownload(row: AccountExport) {
   if (row.status !== 'Completed') return ''
   if (!row.is_downloadable) return __('No longer available to download')
-  const until = formatSystemDateTime(row.expires_at, 'MMM D, YYYY')
+  //// Neoffice — dayjs' `ll`, in the reader's language (maintenance#1321); upstream: 'MMM D, YYYY'.
+  const until = formatSystemDateTime(row.expires_at, 'll')
   return until
     ? __('{0}. Available until {1}', [formatBytes(row.size), until])
     : formatBytes(row.size)

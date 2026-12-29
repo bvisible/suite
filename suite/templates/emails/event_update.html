@@ -1,10 +1,13 @@
 {% extends "templates/emails/_event_base.html" %}
 {% block card %}
 {% import "templates/emails/_event_macros.html" as m with context %}
-						{{ m.eyebrow('This event was updated') }}
+{#- //// Neoffice — every text goes through the catalog, in the language of the reader (see
+    //// calendar/reader_language.py); upstream writes this e-mail in English for everyone. -#}
+						{{ m.eyebrow(_('This event was updated')) }}
 						{{ m.heading(title) }}
-						{{ m.details_table('When', when, timezone, location, organizer_name, organizer_email, bold=true) }}
+						{{ m.details_table(_('When'), when, timezone, location, organizer_name, organizer_email, bold=true) }}
 						{{ m.description(description) }}
 						{{ m.meet_card(meet) }}
-						{{ m.rsvp_block(rsvp, 'Does this still work for you?') }}
+{#- //// Neoffice — through the catalog, as said above. -#}
+						{{ m.rsvp_block(rsvp, _('Does this still work for you?')) }}
 {% endblock %}

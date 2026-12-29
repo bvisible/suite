@@ -449,7 +449,9 @@ def _make_event(page: LoadedPage, host: Host, booker: Booker, start: datetime) -
     from suite import meet
     from suite.calendar.booking.busy import acting_as
 
-    title = _("{0} with {1}").format(page.title, booker.name)
+    # //// Neoffice — a context of its own: another app says « {0} chez {1} » (a service at its house) in these words, and the
+    # //// last app installed gives its word to the whole site.
+    title = _("{0} with {1}", context="A booking and a person").format(page.title, booker.name)
     organizer = host_calendar.organizer(host)
     if not organizer:
         frappe.throw(_("This page cannot take bookings now."), BookingRefused)
