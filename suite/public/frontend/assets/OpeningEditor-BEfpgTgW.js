@@ -1,1 +1,0 @@
-export{t as default}from"./OpeningEditor-D5hwut-o.js";
