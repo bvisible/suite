@@ -121,7 +121,7 @@ Frappe 16 requires Python 3.14 (`requires-python` of `version-16`), so every « 
 | `delete_keys(key, user=…)` | `suite/api/account.py` | the `user` argument exists on v16, not v15 | 16 |
 | response headers per request | `suite/hooks.py`, `suite/suite_core/v15_response_headers.py` | `frappe.local.response_headers` exists on v16 | 16 |
 | `deprecation_dumpster` shim | `suite/__init__.py` | module present on v16 | 16 |
-| seven APIs: transaction control, permission type map, system settings cache, `Interval`, `expire_key`, `rate_limit(user_based=)`, `clear_meta_cache` | `suite/frappe_compat.py` | present on v16 | 16 |
+| nine APIs: transaction control, permission type map, system settings cache, `Interval`, `expire_key`, `rate_limit(user_based=, endpoint=)`, `clear_meta_cache`, `send_private_file(filename=)`, `get_all(offset=)` | `suite/frappe_compat.py` | present on v16 | 16 |
 | `get_attr`, `respond_as_web_page` (utils), `get_boot_translations`, `connection_for` | `suite/frappe_compat.py` | **not on v16**, only on `develop` | 17 |
 | `frappe.storage` (15 files) | `bvisible/frappe`, `frappe/storage/` | Suite imports it at startup; **404 on `version-16`**, present on `develop` | 17 |
 | `streaming_request_paths` hook | our `frappe` fork (WebDAV streaming) | **not on v16**, only on `develop` | 17, or carry it into the v16 fork |
@@ -566,6 +566,31 @@ markers and its contract. It weighs about 63 000 of the 113 000 lines this fork 
 
 ---
 
+### The merge of 29.12.2026 (111 upstream commits, `develop` at `b4c8f8c6463e`)
+
+`BASE = b4c8f8c6463edecd2f3df07712f7004ab038eb1a` (`develop` of 29.12.2026). One merge commit with two parents, our head
+`d3172922fa` and that commit; 37 files conflicted. What upstream changed the most: the imports and exports of a mailbox
+(« Account Import », « Account Export », in place of the three « … Exchange » DocTypes), guest requests held tighter
+(#2111), repeated requests that did the work twice (#2137), the legacy files of Slides.
+
+* **Not taken:** the one line of #2111 that puts Suite's own `send_login_link` in place of Frappe's. Upstream sends no
+  sign-in link where the site hosts mailboxes, and says nothing; here that method is the shop's and the helpdesk's
+  sign-in by e-mailed code (contract below). The rest of #2111 is in.
+* **Given back to upstream:** our `methods=["POST"]` on the calendar's writes (upstream has them now), the sender of a mail
+  opened without a referrer (`noopener,noreferrer`), the export and import calls of our cross-site test.
+* **Gone with upstream's files:** « Mail Exchange », « Contacts Exchange », « Calendar Exchange » and their tests.
+* **Vandelay** (`suite/mail/account_import/vandelay.py`) is a program, not a Python package: a pinned release (2.0.3, checked by
+  its SHA-256) from `github.com/stalwartlabs/vandelay`, put in `bin/` (never committed) when the app is installed, or by
+  the first import or export that does not find it. Nothing to install by hand; the server must reach github.com once.
+* **A patch of upstream mended** (`end_exchange_imports`, contract below): played on a copy of osiris with imports and
+  exports planted in it, upstream's stopped the migrate on the first import that had its file.
+* **Shims added for Frappe 15:** `send_private_file(path, filename)`, the download of an account's export, and
+  `get_all(offset=)`, the pages of a person's imports and exports. The second one passed on a site with every app of ours
+  (Commera brings the same shim) and failed on a site with Suite alone.
+* **Shim changed for Frappe 15:** `rate_limit(endpoint=)` counts as Frappe 16 does, one counter for each window of an
+  endpoint: v15 put the limit of an hour and the one of a day of a method in the same counter. Our branch in
+  `test_rate_limit.py` is gone with it, the file is upstream's again.
+
 ### The merge of 27.12.2026 (1 790 upstream commits, `develop` at `b58113c7be53`)
 
 `BASE = b58113c7be535a81a9c596e87da9148084cfc25c` (`develop` of 27.12.2026; no tag after `v0.1.0`). One merge commit with
@@ -710,6 +735,9 @@ the row and say why; never delete a row to get a green run.
 | `suite/calendar/**/*.py` | absent | `(get_doc\|get_all\|exists\|get_value\|set_value)\(\s*"Booking"` | 27.12.2026: same: a call by upstream's name would read or write the site's own bookings. |
 | `suite/utils/user.py` | present | `"desk_access": 0` | 27.12.2026: a Suite role made on the fly gives no desk either. |
 | `suite/hooks.py` | absent | `"from_route": "/login"` | 27.12.2026: `/login` is the site's own page (Frappe's, with the site's look and its two-factor rule); upstream serves it itself. |
+| `suite/mail/patches/end_exchange_imports.py` | present | `if not frappe\.db\.table_exists\(doctype\):` | 29.12.2026: without it the migrate stops on a site that never had « Contacts Exchange ». Goes once every instance has played the patch. |
+| `suite/mail/patches/end_exchange_imports.py` | present | `"attached_to_doctype": None, "attached_to_name": None` | 29.12.2026: without it the migrate stops on a site that kept one import with its file. Goes once every instance has played the patch. |
+| `suite/hooks.py` | absent | `"frappe\.www\.login\.send_login_link":` | 29.12.2026: the shop and the helpdesk sign people in by the code Frappe e-mails; upstream's own version sends nothing, without a word, where the site hosts mailboxes. |
 | `suite/api/security.py` | present | `refuse_suites_own_sign_in\(\)` | 27.12.2026: the doors that only Suite's own sign-in page can finish are closed on the server: a second factor set up there would shut its owner out. |
 | `suite/composition/security_headers.py` | present | `def _reports\(` | 27.12.2026: the report-only policy is sent on Suite's pages alone; upstream sends it on every page of the site, the desk and the shop included. |
 | `suite/api/sessions.py` | present | `shown_session_id` | 27.12.2026: on Frappe 15 the stored id of a session opens it; the list of one's sessions never carries it. Goes with Frappe 16. |

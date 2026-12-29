@@ -182,14 +182,6 @@ export const userStore = defineStore('calendar-user', () => {
     )
   })
 
-  const accountCalendarOptions = (account: string) =>
-    calendarOptions.value
-      .filter((option) => option.account === account)
-      .map((option) => ({
-        ...option,
-        value: option.value.split('|')[1],
-      }))
-
   //// Neoffice — who organizes a new event on a calendar kept in Neoffice (maintenance#1387): the account has no mail
   //// identity to send from, so upstream's rule (an identity both sendable and attendable) is empty there and no event
   //// could be saved. Its own participant identity organizes, and nothing is sent anyway.
@@ -239,7 +231,6 @@ export const userStore = defineStore('calendar-user', () => {
     //// Neoffice — see above.
     datesChanged,
     calendarOptions,
-    accountCalendarOptions,
     organizerIdentity,
     ownEmails,
   }

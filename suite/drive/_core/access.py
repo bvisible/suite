@@ -5,11 +5,12 @@
 from __future__ import annotations
 
 import dataclasses
+import hmac
 import secrets
 import string
 import time
 from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 from typing import Literal
 from uuid import uuid4
@@ -18,6 +19,11 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, get_email_address, now, now_datetime, validate_email_address
 from frappe.utils.password import passlibctx
+
+try:
+    from frappe.utils.password import MAX_PASSWORD_SIZE
+except ImportError:
+    from frappe.auth import MAX_PASSWORD_SIZE
 
 from suite.drive._core.errors import (
     DriveConflict,
@@ -36,6 +42,8 @@ from suite.suite_core.utils import public_links_allowed
 
 # //// Neoffice — `outside_organization` is ours: the customers of the portal are not the organization.
 from suite.utils.user import is_suite_guest, outside_organization, suite_guests
+
+SAME_SHARE = timedelta(seconds=2)
 
 POINT_SQL = """
 SELECT node, principal, role, password_hash
@@ -71,7 +79,7 @@ WHERE node IN %(chain)s
 """
 
 LINK_CAPABILITIES_SQL = """
-SELECT g.name, g.node, g.role, g.expires_on, g.password_hash
+SELECT g.name, g.node, g.principal, g.role, g.expires_on, g.password_hash
 FROM `tabDrive Grant` g
 JOIN `tabDrive Node` n ON n.name = g.node
 WHERE g.principal = %(principal)s
@@ -1111,7 +1119,7 @@ def grant(
         existing = frappe.db.get_value(
             "Drive Grant",
             {"node": node_id, "principal": stored_principal},
-            ["name", "role", "expires_on", "password_hash", "sent_to"],
+            ["name", "role", "expires_on", "password_hash", "sent_to", "modified"],
             as_dict=True,
             for_update=True,
         )
@@ -1121,8 +1129,12 @@ def grant(
             raise DriveForbidden(_("A trashed Drive node cannot gain access"))
         changes = {"role": role, "expires_on": normalized_expiry}
         if password is not KEEP:
+            if password is not None and len(password) > MAX_PASSWORD_SIZE:
+                frappe.throw(_("Password size exceeded the maximum allowed size."), frappe.ValidationError)
             changes["password_hash"] = passlibctx.hash(password) if password is not None else None
         if existing:
+            if existing.role == role and now_datetime() - existing.modified < SAME_SHARE:
+                notify = False
             frappe.db.set_value("Drive Grant", existing.name, changes)
             grant_name = existing.name
             action = "share_edit"
@@ -1414,10 +1426,11 @@ def unlock_link(token: str, password: str) -> dict:
     else:
         raise DriveForbidden(_("This Drive link does not require a password"))
 
-    cache_key = f"drive:link_unlock:{token}"
+    canonical_token = row.principal.removeprefix("$LINK:")
+    cache_key = f"drive:link_unlock:{canonical_token}"
     cache = frappe.cache()
     raw_cache_key = cache.make_key(cache_key)
-    raw_lock_key = cache.make_key(f"drive:link_unlock:lock:{token}")
+    raw_lock_key = cache.make_key(f"drive:link_unlock:lock:{canonical_token}")
     outcome = _verify_link_password(
         cache,
         raw_cache_key,
@@ -1435,14 +1448,15 @@ def unlock_link(token: str, password: str) -> dict:
         raise DriveLocked(_("The Drive link password is incorrect"))
     expires = int(time.time()) + TICKET_TTL
     return {
-        "ticket": make_ticket(token, row.password_hash, expires),
+        "ticket": make_ticket(canonical_token, row.password_hash, expires),
         "expires": expires,
     }
 
 
 def _link_capabilities(principal: str) -> list[frappe._dict]:
     """Answer one link principal's rows that give a role, leaving out those on a Trashed node."""
-    return frappe.db.sql(LINK_CAPABILITIES_SQL, {"principal": principal}, as_dict=True)
+    rows = frappe.db.sql(LINK_CAPABILITIES_SQL, {"principal": principal}, as_dict=True)
+    return [row for row in rows if hmac.compare_digest(row.principal, principal)]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1484,7 +1498,7 @@ def _verify_link_password(
     try:
         if _unlock_bucket_locked(cache, raw_cache_key):
             return _locked_out(cache, raw_cache_key)
-        if passlibctx.verify(password, password_hash):
+        if len(password) <= MAX_PASSWORD_SIZE and passlibctx.verify(password, password_hash):
             cache.delete(raw_cache_key)
             return UnlockOutcome("success")
         failures = _record_unlock_failure(cache, raw_cache_key)

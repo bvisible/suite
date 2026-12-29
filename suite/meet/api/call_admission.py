@@ -34,12 +34,22 @@ def admit(
     guest_id: str | None,
     guest_session_token: str | None,
     *,
-    lock: bool = False,
+    lock: bool = True,
 ) -> Admission:
+    """Admit a participant, holding the room until the transaction ends.
+
+    `History` reads, changes and writes back, so two commands may not do it at once. `lock=False` is
+    for a command that only reads.
+    """
     _redact_guest_proof_from_request()
-    room = media.room_doc(meeting_id, lock=lock)
+    room = media.room_doc(meeting_id)
     call = media.current_call(room, call_id)
     user, lease, _ = media.admitted_connection(room, call, connection_id, guest_id, guest_session_token)
+    if lock:
+        frappe.db.rollback()
+        room = media.room_doc(meeting_id, lock=True)
+        call = media.current_call(room, call_id)
+        user, lease, _ = media.admitted_connection(room, call, connection_id, guest_id, guest_session_token)
     name = lease.guest_name if lease else frappe.get_cached_value("User", user, "full_name") or user
     history = media.chat_history_for(room, call, lease)
     participant = media_route.subject(user)

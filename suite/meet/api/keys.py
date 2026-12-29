@@ -99,6 +99,7 @@ def commit(
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"], rate_limit=None)
+@dynamic_rate_limit()
 def changes(
     meeting_id: str,
     call_id: str,

@@ -25,7 +25,8 @@ from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, get_datetime, get_system_timezone
+from frappe.utils import add_to_date, escape_html, get_datetime, get_system_timezone
+from frappe.utils.html_utils import clean_email_html
 
 from suite import mail
 from suite.calendar import jmap_events
@@ -35,11 +36,7 @@ from suite.calendar.doctype.calendar_event.invite_templates import (
     DEFAULT_TEMPLATES,
     template_path,
 )
-from suite.calendar.doctype.calendar_exchange.calendar_exchange import (
-    _parse_duration,
-    _parse_local_datetime,
-    is_conference_link,
-)
+from suite.calendar.jscalendar import is_conference_link, parse_duration, parse_local_datetime
 from suite.mail.doctype.mail_queue.mail_queue import MailQueue
 from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
 from suite.mail.jmap import get_account_client, get_participant_identities
@@ -63,6 +60,10 @@ RESPONSE_DISPLAY: dict[str, tuple[str, str]] = {
 EMAIL_FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
 SMTP_MAX_LINE_LENGTH = 998
+
+FORMATTING_TAG = re.compile(
+    r"<(a|p|br|div|span|b|strong|i|em|u|s|ul|ol|li|blockquote|code|pre|h[1-6]|table)\b[^<>@]*>", re.IGNORECASE
+)
 
 
 def custom_event_invites_enabled() -> bool:
@@ -329,7 +330,9 @@ def _render(kind, event, organizer, organizer_name, participant, links) -> tuple
     context = _context(event, organizer, organizer_name, participant, links)
 
     subject = frappe.render_template(DEFAULT_SUBJECTS[kind], context, is_path=False)
-    html = frappe.render_template(template_path(DEFAULT_TEMPLATES[kind]), context, is_path=True)
+    html = frappe.render_template(
+        template_path(DEFAULT_TEMPLATES[kind]), _html_context(context), is_path=True
+    )
     return subject, html
 
 
@@ -358,7 +361,9 @@ def _render_response(
     )
 
     subject = frappe.render_template(DEFAULT_SUBJECTS["response"], context, is_path=False)
-    html = frappe.render_template(template_path(DEFAULT_TEMPLATES["response"]), context, is_path=True)
+    html = frappe.render_template(
+        template_path(DEFAULT_TEMPLATES["response"]), _html_context(context), is_path=True
+    )
     return subject, html
 
 
@@ -402,6 +407,25 @@ def _context(event, organizer, organizer_name, participant, links) -> dict:
         "meet": _meet_link(event),
         "rsvp": links,
         "logo_src_attr": 'src="cid:eventlogo"',
+    }
+
+
+def _html_context(context: dict) -> dict:
+    """The context as the HTML body shows it: every typed value escaped, as Frappe's Jinja does not. A
+    description may be HTML written in another calendar app, and keeps its safe formatting."""
+
+    def escaped(value):
+        if isinstance(value, dict):
+            return {key: escaped(item) for key, item in value.items()}
+        return escape_html(value)
+
+    description = context["description"]
+    formatted = FORMATTING_TAG.search(description)
+    return {
+        **escaped(context),
+        "font": context["font"],
+        "logo_src_attr": context["logo_src_attr"],
+        "description": clean_email_html(description) if formatted else escape_html(description),
     }
 
 
@@ -551,7 +575,7 @@ def _address(participant: dict) -> str:
 def _format_when(event: dict) -> str:
     """Formats the event date and time slot in its own time zone."""
 
-    start = _parse_local_datetime(event.get("start"), event.get("timeZone"))
+    start = parse_local_datetime(event.get("start"), event.get("timeZone"))
     if not start:
         return ""
 
@@ -561,7 +585,7 @@ def _format_when(event: dict) -> str:
     date_format = "%A, %d %b %Y"
     time_format = "%I:%M %p"
     formatted_start = start.strftime(f"{date_format}, {time_format}")
-    duration = _parse_duration(event.get("duration"), start)
+    duration = parse_duration(event.get("duration"), start)
     if not duration or duration.total_seconds() <= 0:
         return formatted_start
 
@@ -607,7 +631,7 @@ def _rsvp_expiry(event: dict) -> int:
     expires is a standing replay of participation-status changes on the organizer's calendar.
     """
 
-    start = _parse_local_datetime(event.get("start"), event.get("timeZone") or get_system_timezone())
+    start = parse_local_datetime(event.get("start"), event.get("timeZone") or get_system_timezone())
     if start and start.tzinfo is None:
         start = start.replace(tzinfo=ZoneInfo(get_system_timezone()))
 

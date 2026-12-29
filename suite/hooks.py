@@ -166,12 +166,11 @@ permission_query_conditions = {
     "Screened Email Address": "suite.mail.doctype.screened_email_address.screened_email_address.get_permission_query_condition",
     "Vacation Response": "suite.mail.doctype.vacation_response.vacation_response.get_permission_query_condition",
     "Booking Page": "suite.calendar.doctype.booking_page.booking_page.get_permission_query_conditions",
-    "Mail Exchange": "suite.utils.permissions.hide_higher_ranked_users",
-    "Contacts Exchange": "suite.utils.permissions.hide_higher_ranked_users",
-    "Calendar Exchange": "suite.utils.permissions.hide_higher_ranked_users",
     "Mail Signature": "suite.utils.permissions.hide_higher_ranked_users",
     "User Settings": "suite.utils.permissions.hide_user_settings_records",
     "User Account": "suite.utils.permissions.hide_higher_ranked_users",
+    "Account Import": "suite.utils.permissions.hide_higher_ranked_users",
+    "Account Export": "suite.utils.permissions.hide_higher_ranked_users",
 }
 
 has_permission = {
@@ -202,14 +201,13 @@ has_permission = {
     "Mailbox": "suite.mail.doctype.mailbox.mailbox.has_permission",
     "Mailbox Settings": "suite.mail.doctype.mailbox_settings.mailbox_settings.has_permission",
     "Participant Identity": "suite.mail.doctype.participant_identity.participant_identity.has_permission",
+    "Account Import": "suite.mail.doctype.account_import.account_import.has_permission",
+    "Account Export": "suite.mail.doctype.account_export.account_export.has_permission",
     "Push Subscription": "suite.mail.doctype.push_subscription.push_subscription.has_permission",
     "Quota": "suite.mail.doctype.quota.quota.has_permission",
     "Screened Email Address": "suite.mail.doctype.screened_email_address.screened_email_address.has_permission",
     "Sieve Script": "suite.mail.doctype.sieve_script.sieve_script.has_permission",
     "Vacation Response": "suite.mail.doctype.vacation_response.vacation_response.has_permission",
-    "Mail Exchange": "suite.utils.permissions.refuse_higher_ranked_user",
-    "Contacts Exchange": "suite.utils.permissions.refuse_higher_ranked_user",
-    "Calendar Exchange": "suite.utils.permissions.refuse_higher_ranked_user",
     "Mail Signature": "suite.utils.permissions.refuse_higher_ranked_user",
     "User Settings": "suite.utils.permissions.refuse_user_settings_access",
     "User Account": "suite.utils.permissions.refuse_higher_ranked_user",
@@ -217,7 +215,11 @@ has_permission = {
 
 override_whitelisted_methods = {
     "frappe.www.login.login_via_key": "suite.composition.access.login_via_key",
+    # //// Neoffice — `frappe.www.login.send_login_link` is not taken over: upstream sends no link where the site hosts
+    # //// mailboxes, and says nothing. Here it is the shop's sign-in (webshop auth_dialog.js), which waits for the code
+    # //// our frappe sends (frappe/passwordless.py). Take upstream's line back if the site ever signs in on Suite's own page.
     "frappe.core.doctype.user.user.update_password": "suite.mail.events.update_password",
+    "frappe.client.get_password": "suite.mail.framework.get_password",
     "mail.api.auth.validate": "suite.mail.api.auth.validate",
     "mail.api.outbound.upload_attachment": "suite.mail.api.outbound.upload_attachment",
     "mail.api.outbound.send": "suite.mail.api.outbound.send",
@@ -323,11 +325,8 @@ scheduler_events = {
         "suite.drive.jobs.sweep_unused_document_media",
         "suite.mail.doctype.jmap_account.jmap_account.delete_orphaned_jmap_accounts",
         "suite.mail.store.quota.enforce_message_cache_quotas",
-        "suite.mail.doctype.mail_exchange.mail_exchange.clean_import_export_directories",
         "suite.mail.api.outbound.clean_abandoned_chunked_uploads",
         "suite.mail.doctype.push_subscription.push_subscription.renew_expiring_push_subscriptions",
-        "suite.mail.doctype.contacts_exchange.contacts_exchange.clean_contacts_import_export_directories",
-        "suite.calendar.doctype.calendar_exchange.calendar_exchange.clean_calendar_import_export_directories",
     ],
     "daily_long": [
         "suite.mail.reminders.return_unheld",
@@ -335,14 +334,15 @@ scheduler_events = {
         "suite.drive.presentation.sources.refresh_all",
         "suite.sheets.sync.copy_jobs.trim_old_changes",
     ],
+    "hourly_long": [
+        "suite.mail.account_import.expire",
+        "suite.mail.account_export.expire",
+    ],
     "hourly": [
         "suite.content.jobs.trim_logs",
         "suite.composition.admin_jobs.refresh_storage",
         "suite.drive.webdav.locks.purge_expired_locks",
         "suite.drive.jobs.purge_expired_downloads",
-        "suite.mail.doctype.mail_exchange.mail_exchange.retry_stuck_mail_exchanges",
-        "suite.calendar.doctype.calendar_exchange.calendar_exchange.retry_stuck_calendar_exchanges",
-        "suite.mail.doctype.contacts_exchange.contacts_exchange.retry_stuck_contacts_exchanges",
         "suite.sheets.sync.converts.retry_left",
     ],
     "all": [
@@ -367,6 +367,8 @@ scheduler_events = {
         ],
         "*/5 * * * *": [
             "suite.mail.doctype.mail_queue.mail_queue.enqueue_process_pending_emails",
+            "suite.mail.account_import.retry",
+            "suite.mail.account_export.retry",
             "suite.meet.media_recording.retry_queued_deliveries",
             "suite.meet.summary.retry_queued_summaries",
         ],
@@ -438,7 +440,7 @@ neo_task_places = {"Drive Node": "suite.drive.neo_tasks.places"}
 neo_task_open = {"Drive Node": "suite.drive.neo_tasks.open_to"}
 neo_task_share = {"Drive Node": "suite.drive.neo_tasks.share_with"}
 
-streaming_request_paths = ["/dav/", "/api/suite/drive/uploads/"]
+streaming_request_paths = ["/dav/", "/api/suite/drive/uploads/", "/api/suite/mail/account-imports/uploads/"]
 
 fixtures = [
     {"dt": "Role", "filters": [["role_name", "like", "Drive %"]]},
@@ -468,7 +470,6 @@ ignore_links_on_delete = [
     "JMAP Account",
     "User Account",
     "Screened Email Address",
-    "Mail Exchange",
     "Mail Queue",
     "Mail Signature",
     "Mail Sync History",

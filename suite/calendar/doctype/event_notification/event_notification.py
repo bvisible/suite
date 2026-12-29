@@ -133,7 +133,7 @@ def _get_total_cache_key(account: str) -> str:
 
 
 # permission-check: ok get_account_client (via delete_event_notifications) refuses another's account
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def bulk_delete(names: JSONList[str]) -> None:
     """Deletes multiple event notifications given their names."""
 
@@ -190,7 +190,7 @@ def get_event_notifications(account: str, ids: list[str]) -> list[dict]:
     return [notifications[id] for id in ids if id in notifications]
 
 
-@frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
+@frappe.whitelist(methods=["POST"])
 def delete_event_notifications(account: str, ids: list[str]) -> None:
     """Deletes event notifications for the specified account and ID(s)."""
 

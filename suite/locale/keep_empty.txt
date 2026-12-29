@@ -431,3 +431,22 @@ Zoom
 {0}. {1}
 ÉTÉ
 ⇧q
+1 contact
+1 message
+AccountExport
+AccountExportPage
+AccountExports
+AccountImport
+AccountImportPage
+AccountImports
+CardDAV
+Gmail
+Invitations
+Maildir
+ManageSieve
+SourceOption
+Takeout
+Yahoo
+iCloud
+via {0}
+{0} contacts

@@ -10,6 +10,7 @@ import base64
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import cint
 from jmap.push import PushKeyPair
 
 from suite.mail import mailroom
@@ -29,6 +30,7 @@ class MailSettings(Document):
             MailClientConfiguration,
         )
 
+        account_export_read_threads: DF.Int
         custom_event_invites: DF.Check
         default_gravatar: DF.Literal[
             "404", "mp", "identicon", "monsterid", "wavatar", "retro", "robohash", "blank"
@@ -36,11 +38,6 @@ class MailSettings(Document):
         enable_email_classification: DF.Check
         enable_gravatar: DF.Check
         enable_jmap_push_encryption: DF.Check
-        exchange_export_batch_size: DF.Int
-        exchange_export_timeout: DF.Int
-        exchange_import_timeout: DF.Int
-        exchange_max_export: DF.Int
-        exchange_max_import: DF.Int
         expand_mailing_list_participants: DF.Check
         jmap_push_auth: DF.Password | None
         jmap_push_p256dh: DF.Data | None
@@ -60,6 +57,8 @@ class MailSettings(Document):
         process_pending_emails_batch_size: DF.Int
         process_pending_emails_max_batch_size: DF.Int
         process_pending_emails_timeout: DF.Int
+        account_import_read_threads: DF.Int
+        account_import_write_threads: DF.Int
         scan_message_timeout: DF.Int
         server_url: DF.Data | None
         show_calendar_client_config: DF.Check
@@ -78,6 +77,7 @@ class MailSettings(Document):
 
     def validate(self) -> None:
         if not frappe.flags.in_migrate:
+            self.validate_threads()
             self.validate_jmap_push_subscription_keys()
             mailroom.prepare_settings(self)
 
@@ -101,6 +101,15 @@ class MailSettings(Document):
 
         accounts = frappe.get_all("JMAP Account", pluck="name")
         enqueue_automation_sieve_rebuilds(accounts, job_id_prefix="rebuild-category-sieves")
+
+    def validate_threads(self) -> None:
+        for field in (
+            "account_import_read_threads",
+            "account_import_write_threads",
+            "account_export_read_threads",
+        ):
+            if cint(self.get(field)) < 1:
+                frappe.throw(_("{0} must be at least 1.").format(_(self.meta.get_label(field))))
 
     def validate_jmap_push_subscription_keys(self) -> None:
         """Validates site-level JMAP push subscription encryption keys."""

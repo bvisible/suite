@@ -2,8 +2,7 @@
 # //// annotations lazy): without it `"X" | None` raises TypeError. Drop it at 3.14.
 from __future__ import annotations
 
-import json
-from typing import Literal
+from datetime import timedelta
 
 import frappe
 from frappe import _
@@ -19,7 +18,7 @@ from frappe.utils.data import sha256_hash
 
 from suite.mail import classification, mailroom, resolve_business_user
 from suite.mail.account_setup import InvitationClosed, WeakPassword
-from suite.mail.api.mail import MAX_ATTACHMENT_SIZE, normalize_filter
+from suite.mail.api.mail import MAX_ATTACHMENT_SIZE
 from suite.mail.api.utils import get_avatar_url
 from suite.mail.directory import get_domains
 from suite.mail.doctype.identity.identity import fetch_identities
@@ -124,10 +123,16 @@ def resend_otp(account_request: str) -> None:
     """Resend OTP to the user"""
 
     _plain_text(account_request)  # //// Neoffice — see _plain_text (neoffice-maintenance#2296)
-    account_request = frappe.get_doc("Mail Account Request", account_request)
-    account_request.set_otp()
-    account_request.save(ignore_permissions=True)
-    account_request.send_verification_email()
+    if not frappe.db.get_single_value("Suite Settings", "allow_signup"):
+        frappe.throw(_("Signup is disabled."))
+
+    doc = frappe.get_doc("Mail Account Request", account_request)
+    if doc.is_verified or doc.invited_by:
+        frappe.throw(_("Verification code cannot be resent for this request."), frappe.PermissionError)
+    doc.validate_expired()
+    doc.set_otp()
+    doc.save(ignore_permissions=True)
+    doc.send_verification_email()
 
 
 # permission-check: ok the mailed code is the right
@@ -218,8 +223,8 @@ def create_account(
     from suite.suite_core.storage import state
 
     state(lock=True)
-    frappe.db.get_value("Mail Account Request", account_request.name, "name", for_update=True)
-    account_request.reload()
+    account_request.flags.for_update = True
+    account_request.load_from_db()
     if account_request.request_key != request_key:
         frappe.throw(_("This invitation link has been replaced"), InvitationClosed)
     if account_request.is_verified:
@@ -538,8 +543,6 @@ def send_reset_password_link(user: str) -> None:
     email = get_backup_email(user_id)
     key = set_reset_password_key(user_id)
 
-    # //// Neoffice — the link carries the key: it is built on the site's configured address, never on the Host
-    # //// header a visitor sent with the request, as core's reset_password does (neoffice-maintenance#2296).
     link = get_url("/mail/reset-password/" + key, allow_header_override=False)
     printed = len(frappe.local.message_log)
     try:
@@ -564,190 +567,23 @@ def get_user_for_reset_password_key(key: str) -> str | None:
 
     _plain_text(key)  # //// Neoffice — see _plain_text (neoffice-maintenance#2296)
     hashed_key = sha256_hash(key)
-    user = frappe.db.get_value("User", {"reset_password_key": hashed_key})
-    return get_own_address(user) if user else None
-
-
-@frappe.whitelist(methods=["POST"])
-@dynamic_rate_limit()
-def create_mail_import(
-    account: str,
-    format: Literal["eml", "jmap", "mbox", "maildir", "maildir-nested"],
-    file: str,
-    mailbox: str | None = None,
-    seen: bool = False,
-) -> None:
-    """Creates mail exchange of operation import"""
-
-    doc = frappe.new_doc("Mail Exchange")
-    doc.user = frappe.session.user
-    doc.account = account
-    doc.operation = "Import"
-    doc.import_format = format
-    doc.import_file = file
-    if format in ["eml", "maildir", "mbox"] and mailbox:
-        doc.import_metadata = json.dumps({"mailboxIds": {mailbox: True}, "keywords": {"$seen": seen}})
-    doc.insert()
-    doc.submit()
-
-
-@frappe.whitelist(methods=["POST"])
-@dynamic_rate_limit()
-def create_mail_export(
-    account: str,
-    format: Literal["jmap", "mbox", "maildir", "maildir-nested"],
-    archive_type: Literal[".zip", ".tgz", ".tar.gz"],
-    sort: Literal["Received At (ASC)", "Received At (DESC)"],
-    limit: int | None = None,
-    filter: dict | None = None,
-) -> None:
-    """Creates mail exchange of operation export"""
-
-    doc = frappe.new_doc("Mail Exchange")
-    doc.user = frappe.session.user
-    doc.account = account
-    doc.operation = "Export"
-    doc.export_format = format
-    doc.export_archive_type = archive_type
-    doc.export_sort = sort
-    doc.export_limit = limit
-    if filter:
-        filter = {k: v for k, v in filter.items() if v}
-        if filter:
-            doc.export_filter = json.dumps(normalize_filter(filter))
-    doc.insert()
-    doc.submit()
-
-
-@frappe.whitelist(methods=["POST"])
-@dynamic_rate_limit()
-def create_calendar_import(
-    account: str,
-    format: Literal["ics", "jmap"],
-    file: str,
-    calendar: str | None = None,
-) -> None:
-    """Creates calendar exchange of operation import"""
-
-    doc = frappe.new_doc("Calendar Exchange")
-    doc.user = frappe.session.user
-    doc.account = account
-    doc.operation = "Import"
-    doc.import_format = format
-    doc.import_file = file
-    if calendar:
-        doc.import_metadata = json.dumps({"calendarIds": {calendar: True}})
-    doc.insert()
-    doc.submit()
-
-
-@frappe.whitelist(methods=["POST"])
-@dynamic_rate_limit()
-def create_calendar_export(
-    account: str,
-    format: Literal["ics", "jmap"],
-    archive_type: Literal[".zip", ".tgz", ".tar.gz"],
-    sort: Literal["Start (ASC)", "Start (DESC)"],
-    limit: int | None = None,
-    filter: dict | None = None,
-) -> None:
-    """Creates calendar exchange of operation export"""
-
-    doc = frappe.new_doc("Calendar Exchange")
-    doc.user = frappe.session.user
-    doc.account = account
-    doc.operation = "Export"
-    doc.export_format = format
-    doc.export_archive_type = archive_type
-    doc.export_sort = sort
-    doc.export_limit = limit
-    if filter:
-        filter = {k: v for k, v in filter.items() if v}
-        if normalized := normalize_calendar_filter(filter):
-            doc.export_filter = json.dumps(normalized)
-    doc.insert()
-    doc.submit()
-
-
-def normalize_calendar_filter(filter: dict) -> dict:
-    """Normalize a calendar export filter into a JMAP CalendarEvent/query FilterCondition."""
-
-    from suite.mail.utils.dt import normalize_utc_z
-
-    normalized = {}
-    if title := filter.get("title"):
-        normalized["title"] = title
-    if in_calendar := filter.get("inCalendar"):
-        normalized["inCalendar"] = in_calendar
-    for key in ("after", "before"):
-        if value := filter.get(key):
-            normalized[key] = normalize_utc_z(value)
-
-    return normalized
-
-
-@frappe.whitelist(methods=["POST"])
-@dynamic_rate_limit()
-def create_contacts_import(
-    account: str,
-    format: Literal["vcf", "jmap"],
-    file: str,
-    address_book: str | None = None,
-) -> None:
-    """Creates contacts exchange of operation import"""
-
-    doc = frappe.new_doc("Contacts Exchange")
-    doc.user = frappe.session.user
-    doc.account = account
-    doc.operation = "Import"
-    doc.import_format = format
-    doc.import_file = file
-    if address_book:
-        doc.import_metadata = json.dumps({"addressBookIds": {address_book: True}})
-    doc.insert()
-    doc.submit()
-
-
-@frappe.whitelist(methods=["POST"])
-@dynamic_rate_limit()
-def create_contacts_export(
-    account: str,
-    format: Literal["jmap", "vcf"],
-    archive_type: Literal[".zip", ".tgz", ".tar.gz"],
-    limit: int | None = None,
-    filter: dict | None = None,
-) -> None:
-    """Creates contacts exchange of operation export"""
-
-    doc = frappe.new_doc("Contacts Exchange")
-    doc.user = frappe.session.user
-    doc.account = account
-    doc.operation = "Export"
-    doc.export_format = format
-    doc.export_archive_type = archive_type
-    doc.export_limit = limit
-    if filter:
-        filter = {k: v for k, v in filter.items() if v}
-        if normalized := normalize_contacts_filter(filter):
-            doc.export_filter = json.dumps(normalized)
-    doc.insert()
-    doc.submit()
-
-
-def normalize_contacts_filter(filter: dict) -> dict:
-    """Normalize a contacts export filter into a JMAP ContactCard/query FilterCondition."""
-
-    normalized = {}
-    if text := filter.get("text"):
-        normalized["text"] = text
-    if name := filter.get("name"):
-        normalized["name"] = name
-    if email := filter.get("email"):
-        normalized["email"] = email
-    if in_address_book := filter.get("inAddressBook"):
-        normalized["inAddressBook"] = in_address_book
-
-    return normalized
+    row = frappe.db.get_value(
+        "User",
+        {"reset_password_key": hashed_key},
+        ["name", "last_reset_password_key_generated_on"],
+        as_dict=True,
+    )
+    if not row:
+        return None
+    expiry = cint(frappe.get_system_settings("reset_password_link_expiry_duration"))
+    if (
+        expiry
+        and row.last_reset_password_key_generated_on
+        and now_datetime()
+        > get_datetime(row.last_reset_password_key_generated_on) + timedelta(seconds=expiry)
+    ):
+        return None
+    return get_own_address(row.name)
 
 
 @frappe.whitelist()

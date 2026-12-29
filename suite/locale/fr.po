@@ -54505,3 +54505,1415 @@ msgstr "Invités"
 msgctxt "Calendar event"
 msgid "Guests"
 msgstr "Invités"
+
+#: frontend/src/apps/calendar/components/DatesFirst/alertPresets.ts:28
+msgid "1 hour before"
+msgstr "1 heure avant"
+
+#: frontend/src/apps/mail/utils/accountExports.ts:98
+msgid "1 item couldn’t be read"
+msgstr "1 élément n'a pas pu être lu"
+
+#. Description of the 'Port' (Int) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:263
+msgid "993 for IMAP and 4190 for ManageSieve when left empty."
+msgstr "993 pour IMAP et 4190 pour ManageSieve si ce champ est laissé vide."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:292
+msgid "A .zip, .tgz or .tar.gz file of a Maildir folder."
+msgstr "Un fichier .zip, .tgz ou .tar.gz d'un dossier Maildir."
+
+#. Description of the 'Max Retries' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:94
+msgid "A failed export is tried again every few minutes until its retries reach this."
+msgstr "Un export en échec est réessayé toutes les quelques minutes jusqu'à atteindre ce nombre de tentatives."
+
+#. Description of the 'Max Retries' (Int) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:140
+msgid "A failed import is tried again every few minutes until its retries reach this."
+msgstr "Un import en échec est réessayé toutes les quelques minutes jusqu'à atteindre ce nombre de tentatives."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:17
+msgid "A Google Takeout or Suite export"
+msgstr "Un export Google Takeout ou Neoffice"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:126
+msgid "A large account can take hours."
+msgstr "Un gros compte peut prendre plusieurs heures."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:125
+msgid "A large archive can take hours."
+msgstr "Une grosse archive peut prendre plusieurs heures."
+
+#. Description of the 'Max Log File Size (MB)' (Int) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:481
+msgid "A log file is rotated once it passes this size."
+msgstr "Un fichier journal est archivé dès qu'il dépasse cette taille."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:16
+msgid "A Maildir archive"
+msgstr "Une archive Maildir"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:338
+msgid "A password made for other apps, not the one you sign in with."
+msgstr "Un mot de passe créé pour d'autres applications, et non celui avec lequel vous vous connectez."
+
+#. Description of the 'File' (Attach) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:291
+msgid "A private .zip, .tgz or .tar.gz of a Maildir folder or a Google Takeout. Deleted once the import is over."
+msgstr "Un fichier privé .zip, .tgz ou .tar.gz d'un dossier Maildir ou d'un export Google Takeout. Il est supprimé une fois l'importation terminée."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:129
+msgid "About a minute left in this step."
+msgstr "Il reste environ une minute à cette étape."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:131
+#, python-brace-format
+msgid "About {0} hours left in this step."
+msgstr "Il reste environ {0} heures à cette étape."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:130
+#, python-brace-format
+msgid "About {0} minutes left in this step."
+msgstr "Il reste environ {0} minutes à cette étape."
+
+#. Name of a DocType
+#. Linked DocType in JMAP Account's connections
+#: suite/mail/doctype/account_export/account_export.json:319
+#: suite/mail/doctype/jmap_account/jmap_account.json:336
+msgid "Account Export"
+msgstr "Exportation de compte"
+
+#. Label of a Int field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:425
+msgid "Account Export Read Threads"
+msgstr "Connexions de lecture de l'exportation de compte"
+
+#. Name of a DocType
+#. Linked DocType in JMAP Account's connections
+#: suite/mail/doctype/account_import/account_import.json:350
+#: suite/mail/doctype/jmap_account/jmap_account.json:331
+msgid "Account Import"
+msgstr "Importation de compte"
+
+#. Label of a Int field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:405
+msgid "Account Import Read Threads"
+msgstr "Connexions de lecture de l'importation de compte"
+
+#. Name of a DocType
+#: suite/mail/doctype/account_import_result/account_import_result.json:59
+msgid "Account Import Result"
+msgstr "Résultat d'importation de compte"
+
+#. Label of a Int field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:413
+msgid "Account Import Write Threads"
+msgstr "Connexions d'écriture de l'importation de compte"
+
+#. Option for the 'Item' (Select) field in DocType 'Account Import Result'
+#: suite/mail/doctype/account_import_result/account_import_result.json:19
+msgid "Address books"
+msgstr "Carnets d'adresses"
+
+#. Description of the 'Mailroom URL' (Data) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:111
+msgid "Address of the Mailroom this site uses."
+msgstr "Adresse du Mailroom utilisé par ce site."
+
+#. Option for the 'Failure' (Select) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:79
+msgid "Address Refused"
+msgstr "Adresse refusée"
+
+#: frontend/src/apps/mail/components/ImportsExports/statuses.ts:27
+msgid "All statuses"
+msgstr "Tous les statuts"
+
+#. Label of a Int field in DocType 'Account Import Result'
+#: suite/mail/doctype/account_import_result/account_import_result.json:38
+msgid "Already There"
+msgstr "Déjà présent"
+
+#: frontend/src/neoffice/i18nRegistry.ts:103
+msgid "An upload session, and how many of its bytes Suite holds."
+msgstr "Une session de téléversement, et le nombre de ses octets que Neoffice conserve."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:272
+msgid "Another calendar or contacts server"
+msgstr "Un autre serveur d'agenda ou de contacts"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:272
+msgid "Another mail server"
+msgstr "Un autre serveur de courrier"
+
+#. Description of the 'Step Should End At' (Datetime) field in DocType 'Account
+#. Import'
+#: suite/mail/doctype/account_import/account_import.json:97
+msgid "At the pace the step has kept so far."
+msgstr "Au rythme que l'étape a tenu jusqu'ici."
+
+#. Option for the 'Item' (Select) field in DocType 'Account Import Result'
+#: suite/mail/doctype/account_import_result/account_import_result.json:19
+msgid "Calendar events"
+msgstr "Événements de calendrier"
+
+#. Description of the 'Events' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:211
+msgid "Calendar events in the zip."
+msgstr "Événements de calendrier dans le .zip."
+
+#: suite/mail/account_import/sources.py:185
+#, python-brace-format
+msgid "Calendars and contacts from {0} can't be imported this way. Use a Google Takeout archive."
+msgstr "Les calendriers et contacts de {0} ne peuvent pas être importés de cette façon. Utilisez une archive Google Takeout."
+
+#: frontend/src/neoffice/i18nRegistry.ts:217
+msgid "Can Resume"
+msgstr "Peut reprendre"
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:88
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:211
+msgid "Cancel export"
+msgstr "Annuler l'export"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:123
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:382
+msgid "Cancel import"
+msgstr "Annuler l'importation"
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:209
+msgid "Cancel this export?"
+msgstr "Annuler cet export ?"
+
+#: suite/mail/doctype/account_export/account_export.js:9
+msgid "Cancel this export? What was read so far is thrown away."
+msgstr "Annuler cet export ? Ce qui a été lu jusqu'ici est perdu."
+
+#: suite/mail/doctype/account_import/account_import.js:24
+msgid "Cancel this import? Mail already copied stays in the account."
+msgstr "Annuler cette importation ? Le courrier déjà copié reste dans le compte."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:164
+msgid "Cancelled before anything was copied"
+msgstr "Annulé avant toute copie"
+
+#: frontend/src/apps/mail/utils/accountExports.ts:93
+msgid "Cancelled before it was ready"
+msgstr "Annulé avant d'être prêt"
+
+#. Description of the 'Verify SSL' (Check) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:99
+msgid "Check the mail server's SSL certificate. Turn off only for local development."
+msgstr "Vérifiez le certificat SSL du serveur de courrier. Désactivez-le uniquement pour le développement local."
+
+#: suite/mail/account_export/__init__.py:181
+#: suite/mail/account_export/__init__.py:206
+msgid "Choose what to export."
+msgstr "Choisissez ce qu'il faut exporter."
+
+#: suite/mail/account_import/sources.py:151
+msgid "Choose what to import."
+msgstr "Choisissez ce qu'il faut importer."
+
+#: suite/mail/account_import/sources.py:155
+msgid "Choose where to import from."
+msgstr "Choisissez d'où importer."
+
+#. Description of the 'Account Export Read Threads' (Int) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:422
+msgid "Connections an export uses to read the account. Never more than the mail server allows per account."
+msgstr "Connexions qu'un export utilise pour lire le compte. Jamais plus que le serveur de courrier n'en autorise par compte."
+
+#. Description of the 'Account Import Read Threads' (Int) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:402
+msgid "Connections an import uses to read the other account or archive. Providers limit connections per account; IMAP uses at most 8."
+msgstr "Connexions qu'une importation utilise pour lire l'autre compte ou l'archive. Les fournisseurs limitent les connexions par compte ; IMAP en utilise au plus 8."
+
+#. Option for the 'Item' (Select) field in DocType 'Account Import Result'
+#: suite/mail/doctype/account_import_result/account_import_result.json:19
+msgid "Contact cards"
+msgstr "Cartes de contact"
+
+#. Description of the 'Contacts' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:223
+msgid "Contacts in the zip."
+msgstr "Contacts dans le .zip."
+
+#: frontend/src/composition/ImportExportSettings.vue:9
+#: frontend/src/composition/settings.ts:80
+msgid "Copy your mail, calendars, contacts and filters from another account, or from a Maildir or Google Takeout archive."
+msgstr "Copiez votre courrier, vos agendas, vos contacts et vos filtres depuis un autre compte, ou depuis une archive Maildir ou Google Takeout."
+
+#. Option for the 'Stage' (Select) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:70
+msgid "Copying"
+msgstr "Copie en cours"
+
+#: frontend/src/apps/mail/components/ImportsExports/ExportHistory.vue:19
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:14
+msgid "Could not load your exports"
+msgstr "Impossible de charger vos exports"
+
+#: frontend/src/apps/mail/components/ImportsExports/ImportHistory.vue:26
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:14
+msgid "Could not load your imports"
+msgstr "Impossible de charger vos importations"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:75
+msgid "Couldn’t reach the server"
+msgstr "Impossible de joindre le serveur"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:73
+msgid "Couldn’t sign in"
+msgstr "Connexion impossible"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:173
+#, python-brace-format
+msgid "Couldn’t sign in as {0}. Check the app password, and that IMAP is turned on for the account."
+msgstr "Connexion impossible avec {0}. Vérifiez le mot de passe d'application et que IMAP est activé pour le compte."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:177
+#, python-brace-format
+msgid "Couldn’t sign in as {0}. Check the app password."
+msgstr "Connexion impossible avec {0}. Vérifiez le mot de passe d'application."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:113
+msgid "Counting your messages"
+msgstr "Comptage de vos messages en cours"
+
+#. Description of the 'JMAP Push Private Key' (Password) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json
+msgid "Decrypts push notifications. Set by Actions › Generate JMAP Push Keys."
+msgstr "Déchiffre les notifications push. Défini par Actions › Générer les clés push JMAP."
+
+#: frontend/src/neoffice/i18nRegistry.ts:350
+msgid "Default Port"
+msgstr "Port par défaut"
+
+#: frontend/src/composition/ImportExportSettings.vue:21
+#: frontend/src/composition/settings.ts:92
+msgid "Download a copy of your mail, calendars, contacts and filters as a .zip file."
+msgstr "Téléchargez une copie de votre courrier, de vos agendas, de vos contacts et de vos filtres dans un fichier .zip."
+
+#: suite/mail/account_export/job.py:256
+#, python-brace-format
+msgid "Download it within {0} days."
+msgstr "Téléchargez-le dans les {0} jours."
+
+#: frontend/src/composition/settings.ts:93
+msgid "download, backup, events, takeout, mbox, ics, vcf, sieve, zip"
+msgstr "télécharger, sauvegarde, événements, takeout, mbox, ics, vcf, sieve, zip"
+
+#. Description of the 'Results' (Table) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:195
+msgid "Each kind of item the import wrote: how many were copied, were in the account already, or failed."
+msgstr "Pour chaque type d'élément écrit par l'importation : combien ont été copiés, existaient déjà dans le compte, ou ont échoué."
+
+#. Label of a Data field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:242
+msgid "Email Address or User Name"
+msgstr "Adresse e-mail ou nom d'utilisateur"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:88
+msgid "Email address or user name"
+msgstr "Adresse e-mail ou nom d'utilisateur"
+
+#: suite/mail/account_import/sources.py:199
+#, python-brace-format
+msgid "Enter a port from 1 to {0}."
+msgstr "Saisissez un port de 1 à {0}."
+
+#: suite/mail/account_import/sources.py:210
+#, python-brace-format
+msgid "Enter a server address of {0} characters or fewer."
+msgstr "Saisissez une adresse de serveur de {0} caractères maximum."
+
+#: suite/mail/account_import/sources.py:171
+#, python-brace-format
+msgid "Enter a sign-in name of {0} characters or fewer."
+msgstr "Saisissez un identifiant de connexion de {0} caractères maximum."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:324
+msgid "Enter it again, or a new one."
+msgstr "Saisissez-le à nouveau, ou créez-en un nouveau."
+
+#: suite/mail/account_import/sources.py:225
+msgid "Enter the address of the server, starting with https://."
+msgstr "Saisissez l'adresse du serveur, commençant par https://."
+
+#: suite/mail/account_import/lifecycle.py:104
+msgid "Enter the app password again: Suite no longer has it."
+msgstr "Saisissez à nouveau le mot de passe d'application : Neoffice ne le conserve plus."
+
+#: suite/mail/account_import/lifecycle.py:50
+msgid "Enter the app password of the account you are importing."
+msgstr "Saisissez le mot de passe d'application du compte que vous importez."
+
+#: suite/mail/account_import/sources.py:176
+msgid "Enter the email address or user name you sign in with there."
+msgstr "Saisissez l'adresse e-mail ou le nom d'utilisateur avec lequel vous vous connectez là-bas."
+
+#: suite/mail/account_import/sources.py:197
+msgid "Enter the name of the server, such as mail.example.com."
+msgstr "Saisissez le nom du serveur, par exemple mail.example.com."
+
+#. Description of the 'Progress' (Percent) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:87
+msgid "Every message is read once and written once. An import without messages is halfway once it is read."
+msgstr "Chaque message est lu une fois et écrit une fois. Une importation sans messages est à moitié faite dès qu'elle est lue."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:37
+#, python-brace-format
+msgid "Everything is copied into {0}."
+msgstr "Tout est copié dans {0}."
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:6
+msgid "Export from"
+msgstr "Exporter depuis"
+
+#. Description of the 'Contacts' (Check) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:182
+msgid "Export the account's address books as vCard files."
+msgstr "Exporte les carnets d'adresses du compte au format de fichiers vCard."
+
+#. Description of the 'Calendars' (Check) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:174
+msgid "Export the account's calendars as iCalendar files."
+msgstr "Exporte les agendas du compte au format de fichiers iCalendar."
+
+#. Description of the 'Filters' (Check) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:190
+msgid "Export the account's filters as Sieve scripts."
+msgstr "Exporte les filtres du compte sous forme de scripts Sieve."
+
+#. Description of the 'Mail' (Check) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:166
+msgid "Export the account's mail."
+msgstr "Exporte le courrier du compte."
+
+#: suite/mail/account_export/__init__.py:204
+msgid "Exporting is not available on this server."
+msgstr "L'exportation n'est pas disponible sur ce serveur."
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:27
+msgid "Exporting isn’t available on this server."
+msgstr "L'exportation n'est pas disponible sur ce serveur."
+
+#. Option for the 'Failure' (Select) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:79
+msgid "File Refused"
+msgstr "Fichier refusé"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:60
+msgid "Filter server"
+msgstr "Serveur de filtres"
+
+#. Description of the 'Filters' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:231
+msgid "Filters in the zip."
+msgstr "Filtres dans le .zip."
+
+#. Description of the 'Log Level' (Select) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:468
+msgid "For the admin, push, inbound and outbound logs. Use DEBUG only while investigating."
+msgstr "Pour le journal d'administration, des notifications push et des flux entrants et sortants. N'utilisez DEBUG que pendant une investigation."
+
+#. Description of the 'Provider' (Select) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:229
+msgid "Gmail calendars and contacts come in a Takeout archive."
+msgstr "Les agendas et contacts Gmail sont fournis dans une archive Takeout."
+
+#. Description of the 'Enable Push Encryption' (Check) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:158
+msgid "Have the mail server encrypt push notifications with the keys below."
+msgstr "Demander au serveur de courrier de chiffrer les notifications push avec les clés ci-dessous."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:113
+msgid "How to create one"
+msgstr "Comment en créer un"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:50
+msgid "Import from"
+msgstr "Importer depuis"
+
+#: frontend/src/composition/ImportExportSettings.vue:6
+#: frontend/src/composition/settings.ts:78
+msgid "Import from another account"
+msgstr "Importer depuis un autre compte"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:6
+msgid "Import into"
+msgstr "Importer dans"
+
+#: frontend/src/composition/home/GetStarted.vue:62
+msgid "Import mail, calendars, contacts and filters from another account"
+msgstr "Importer le courrier, les agendas, les contacts et les filtres d'un autre compte"
+
+#: suite/mail/account_import/lifecycle.py:286
+msgid "Importing from another account is not available on this server."
+msgstr "L'importation depuis un autre compte n'est pas disponible sur ce serveur."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:27
+msgid "Importing from another account isn’t available on this server."
+msgstr "L'importation depuis un autre compte n'est pas disponible sur ce serveur."
+
+#. Group in JMAP Account's connections
+#. Label of a Section Break field in DocType 'Mail Settings'
+#: suite/mail/doctype/jmap_account/jmap_account.json:330
+#: suite/mail/doctype/mail_settings/mail_settings.json:398
+msgid "Imports and Exports"
+msgstr "Importations et exportations"
+
+#: frontend/src/apps/mail/pages/ImportsExportsView.vue:4
+msgid "Imports and exports"
+msgstr "Importations et exportations"
+
+#. Description of the 'Already There' (Int) field in DocType 'Account Import
+#. Result'
+#: suite/mail/doctype/account_import_result/account_import_result.json:34
+msgid "In the account already, so left as they were."
+msgstr "Déjà présents dans le compte, donc laissés tels quels."
+
+#. Label of a Section Break field in DocType 'Account Import'
+#: frontend/src/apps/mail/components/ImportsExports/ImportHistory.vue:90
+#: suite/mail/doctype/account_import/account_import.json:301
+msgid "Into"
+msgstr "Vers"
+
+#. Description of the 'Expand Mailing List Participants' (Check) field in
+#. DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:344
+msgid "Invite each member of a mailing list added to an event, so the event reaches their calendars."
+msgstr "Invite chaque membre d'une liste de diffusion ajoutée à un événement, pour que l'événement arrive dans leurs agendas."
+
+#: frontend/src/neoffice/i18nRegistry.ts:672
+msgid "Is Available"
+msgstr "Disponible"
+
+#: frontend/src/neoffice/i18nRegistry.ts:675
+msgid "Is Downloadable"
+msgstr "Téléchargeable"
+
+#: frontend/src/neoffice/i18nRegistry.ts:690
+msgid "Is Upload"
+msgstr "Est un envoi"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:37
+msgid "It will try again in about an hour."
+msgstr "Il réessaiera dans environ une heure."
+
+#. Label of a Int field in DocType 'Account Export'
+#: frontend/src/neoffice/i18nRegistry.ts:697
+#: suite/mail/doctype/account_export/account_export.json:246
+msgid "Items Failed"
+msgstr "Éléments en échec"
+
+#. Description of the 'Items Failed' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:243
+msgid "Items that could not be read from the account."
+msgstr "Éléments qui n'ont pas pu être lus dans le compte."
+
+#. Description of the 'JMAP URL' (Data) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:85
+msgid "JMAP URL of the mail server. Set by Mailroom once connected."
+msgstr "URL JMAP du serveur de courrier. Définie par Mailroom une fois connecté."
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:212
+msgid "Keep exporting"
+msgstr "Continuer l'exportation"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:383
+msgid "Keep importing"
+msgstr "Continuer l'importation"
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:59
+msgid "Latest export"
+msgstr "Dernière exportation"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:127
+msgid "Less than a minute left in this step."
+msgstr "Il reste moins d'une minute à cette étape."
+
+#. Description of the 'Mailroom' (Section Break) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:105
+msgid "Mailroom manages this site's mail domains, accounts, groups and lists. Suite Cloud fills this in on sites it runs."
+msgstr "Mailroom gère les domaines, comptes, groupes et listes de courrier de ce site. Suite Cloud les renseigne sur les sites qu'il exploite."
+
+#. Label of a Section Break field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:151
+msgid "Message Progress"
+msgstr "Progression des messages"
+
+#. Description of the 'Account Import Write Threads' (Int) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:410
+msgid "Messages an import uploads at once. Never more than the mail server allows per account."
+msgstr "Messages envoyés d'un seul coup par une importation. Jamais plus que ce que le serveur de courrier accepte par compte."
+
+#. Description of the 'Messages Written' (Int) field in DocType 'Account
+#. Import'
+#: suite/mail/doctype/account_import/account_import.json:180
+msgid "Messages copied into the account so far."
+msgstr "Messages copiés dans le compte jusqu'ici."
+
+#. Label of a Int field in DocType 'Account Export'
+#. Label of a Int field in DocType 'Account Import'
+#: frontend/src/neoffice/i18nRegistry.ts:852
+#: suite/mail/doctype/account_export/account_export.json:118
+#: suite/mail/doctype/account_import/account_import.json:157
+msgid "Messages Found"
+msgstr "Messages trouvés"
+
+#. Description of the 'Messages Found' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:115
+msgid "Messages in the account when the export started."
+msgstr "Messages présents dans le compte au début de l'exportation."
+
+#. Description of the 'Messages' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:203
+msgid "Messages in the zip. A message in several folders counts once for each."
+msgstr "Messages du fichier zip. Un message présent dans plusieurs dossiers compte une fois pour chacun."
+
+#. Label of a Int field in DocType 'Account Export'
+#. Label of a Int field in DocType 'Account Import'
+#: frontend/src/neoffice/i18nRegistry.ts:853
+#: suite/mail/doctype/account_export/account_export.json:126
+#: suite/mail/doctype/account_import/account_import.json:170
+msgid "Messages Read"
+msgstr "Messages lus"
+
+#. Description of the 'Messages Read' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:123
+msgid "Messages read from the account so far."
+msgstr "Messages lus dans le compte jusqu'ici."
+
+#. Description of the 'Messages Read' (Int) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:167
+msgid "Messages read from the source so far."
+msgstr "Messages lus dans la source jusqu'ici."
+
+#. Label of a Int field in DocType 'Account Import'
+#: frontend/src/neoffice/i18nRegistry.ts:854
+#: suite/mail/doctype/account_import/account_import.json:183
+msgid "Messages Written"
+msgstr "Messages écrits"
+
+#: frontend/src/composition/settings.ts:84
+msgid "migrate, move, imap, caldav, carddav, sieve, maildir, takeout, google, app password"
+msgstr "migrer, déplacer, imap, caldav, carddav, sieve, maildir, takeout, google, mot de passe d'application"
+
+#. Description of the 'Max Email Sync' (Int) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:369
+msgid "Most emails one sync fetches from a folder."
+msgstr "Nombre maximal de courriels récupérés d'un dossier à chaque synchronisation."
+
+#. Description of the 'Max Push Notifications' (Int) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:377
+msgid "Most new messages announced per sync; the rest arrive silently."
+msgstr "Nombre maximal de nouveaux messages annoncés à chaque synchronisation ; les autres arrivent sans bruit."
+
+#. Description of the 'Max Mailing List Participants' (Int) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:352
+msgid "Most participants an event may have once lists are expanded. Members past this are left out; people invited by name are always kept."
+msgstr "Nombre maximal de participants d'un événement une fois les listes développées. Les membres au-delà sont laissés de côté ; les personnes invitées par leur nom sont toujours gardées."
+
+#: frontend/src/apps/mail/components/ImportsExports/ExportHistory.vue:22
+msgid "No exports found."
+msgstr "Aucune exportation trouvée."
+
+#: frontend/src/apps/mail/components/ImportsExports/ImportHistory.vue:29
+msgid "No imports found."
+msgstr "Aucune importation trouvée."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:111
+msgid "No longer available to download"
+msgstr "Plus disponible au téléchargement"
+
+#. Option for the 'Failure' (Select) field in DocType 'Account Export'
+#. Option for the 'Failure' (Select) field in DocType 'Account Import'
+#: suite/mail/doctype/account_export/account_export.json:79
+#: suite/mail/doctype/account_import/account_import.json:79
+msgid "No Room"
+msgstr "Espace insuffisant"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:331
+msgid "Not your Apple Account password. Sign in at account.apple.com, open Sign-In and Security, then App-Specific Passwords."
+msgstr "Ce n'est pas votre mot de passe Apple. Connectez-vous sur account.apple.com, ouvrez Connexion et sécurité, puis Mots de passe pour apps."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:327
+msgid "Not your Google password. Turn on 2-Step Verification, then create an app password in your Google Account under Security."
+msgstr "Ce n'est pas votre mot de passe Google. Activez la validation en deux étapes, puis créez un mot de passe d'application dans votre compte Google, à la rubrique Sécurité."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:335
+msgid "Not your Yahoo password. Open Account Security in your Yahoo account, then Generate app password."
+msgstr "Ce n'est pas votre mot de passe Yahoo. Ouvrez Sécurité du compte dans votre compte Yahoo, puis Générer un mot de passe d'application."
+
+#. Description of the 'Account' (Link) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:319
+msgid "One of that person's own accounts."
+msgstr "Un des comptes de cette personne."
+
+#: suite/mail/account_import/uploads.py:45
+#: suite/mail/account_import/uploads.py:126
+msgid "Only .zip, .tgz and .tar.gz files can be imported."
+msgstr "Seuls les fichiers .zip, .tgz et .tar.gz peuvent être importés."
+
+#: suite/mail/account_export/retries.py:70
+msgid "Only an export that failed can be tried again."
+msgstr "Seule une exportation échouée peut être relancée."
+
+#: suite/mail/account_export/__init__.py:226
+msgid "Only an export that is under way can be cancelled."
+msgstr "Seule une exportation en cours peut être annulée."
+
+#: suite/mail/account_import/lifecycle.py:92
+msgid "Only an import that failed can be resumed."
+msgstr "Seule une importation échouée peut être reprise."
+
+#: suite/mail/account_import/lifecycle.py:127
+msgid "Only an import that is running can be cancelled."
+msgstr "Seule une importation en cours peut être annulée."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:325
+msgid "Only needed if it has changed."
+msgstr "À remplir seulement si elle a changé."
+
+#: suite/mail/api/mail.py:1743
+#, python-brace-format
+msgid "Only {0} attachments can be downloaded together."
+msgstr "Seules {0} pièces jointes peuvent être téléchargées ensemble."
+
+#: suite/mail/account_import/states.py:87
+msgid "Open it to see what went wrong."
+msgstr "Ouvrez-la pour voir ce qui s'est mal passé."
+
+#. Description of the 'Log' (Code) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:306
+msgid "Output of the step that failed."
+msgstr "Sortie de l'étape en échec."
+
+#. Description of the 'Default Gravatar' (Select) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:260
+msgid "Picture for addresses with no Gravatar. 404 uses a picture made on this site."
+msgstr "Image pour les adresses sans Gravatar. 404 utilise une image créée sur ce site."
+
+#. Label of a Section Break field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:244
+msgid "Profile Pictures"
+msgstr "Photos de profil"
+
+#. Option for the 'Failure' (Select) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:79
+msgid "Provider Refused"
+msgstr "Refusé par le fournisseur"
+
+#. Description of the 'JMAP Push Key (P256DH)' (Data) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json
+msgid "Public key given to the mail server. Set by Actions › Generate JMAP Push Keys."
+msgstr "Clé publique transmise au serveur de courrier. Définie par Actions › Générer les clés push JMAP."
+
+#. Label of a Section Break field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:154
+msgid "Push Encryption"
+msgstr "Chiffrement des notifications push"
+
+#. Description of the 'JMAP Push Auth Secret' (Password) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json
+msgid "Push encryption secret. Set by Actions › Generate JMAP Push Keys."
+msgstr "Secret de chiffrement des notifications push. Défini par Actions › Générer les clés push JMAP."
+
+#. Label of a Section Break field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:431
+msgid "Queue Processing"
+msgstr "Traitement de la file d'attente"
+
+#. Description of the 'Progress' (Percent) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:106
+msgid "Reading the account is the first half; packing the zip is the second."
+msgstr "La lecture du compte est la première moitié ; la mise en zip est la seconde."
+
+#: suite/mail/account_import/uploads.py:42
+msgid "Rename the file without special characters, then upload it again."
+msgstr "Renommez le fichier sans caractères spéciaux, puis envoyez-le de nouveau."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:130
+msgid "Resume import"
+msgstr "Reprendre l'importation"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:38
+msgid "Resume it later to carry on."
+msgstr "Reprenez-la plus tard pour continuer."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:24
+msgid "Resume to carry on where it stopped."
+msgstr "Reprenez pour continuer là où elle s'était arrêtée."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:30
+msgid "Resume to try again."
+msgstr "Reprenez pour réessayer."
+
+#: frontend/src/neoffice/i18nRegistry.ts:1151
+msgid "Retries Left"
+msgstr "Tentatives restantes"
+
+#. Description of the 'Log Files Kept' (Int) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:493
+msgid "Rotated files kept for each log."
+msgstr "Fichiers de journal pivotés conservés pour chaque journal."
+
+#. Description of the 'Hybrid Scanning Threshold' (Float) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:313
+msgid "Score at which Hybrid scans the whole message."
+msgstr "Score à partir duquel Hybrid analyse tout le message."
+
+#: frontend/src/apps/mail/components/SearchAccountMenu.vue:2
+msgid "Search in"
+msgstr "Rechercher dans"
+
+#: frontend/src/apps/mail/components/SearchAccountMenu.vue:9
+#, python-brace-format
+msgid "Searching {0}"
+msgstr "Recherche dans {0}"
+
+#. Description of the 'Process Pending Emails Timeout' (Int) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:455
+msgid "Seconds a processing run may take before it is stopped."
+msgstr "Secondes qu'un traitement peut prendre avant d'être arrêté."
+
+#: frontend/src/neoffice/i18nRegistry.ts:1201
+msgid "Seconds Left"
+msgstr "Secondes restantes"
+
+#. Description of the 'Scan Message Timeout' (Int) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:291
+msgid "Seconds to wait for spamd to answer."
+msgstr "Secondes d'attente de la réponse de spamd."
+
+#: suite/mail/account_import/states.py:85
+msgid "See what it brought into your account."
+msgstr "Voyez ce qu'elle a apporté dans votre compte."
+
+#. Description of the 'Send Custom Event Invitations' (Check) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:333
+msgid "Send invitations, updates and cancellations from Suite, with .ics files and RSVP links. When off, the mail server sends them."
+msgstr "Envoie les invitations, mises à jour et annulations depuis Neoffice, avec des fichiers .ics et des liens de réponse RSVP. Désactivé, c'est le serveur de courrier qui les envoie."
+
+#: suite/mail/http/account_imports.py:144
+msgid "Send the file in smaller parts."
+msgstr "Envoyez le fichier en plusieurs parties plus petites."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:70
+msgid "Server address"
+msgstr "Adresse du serveur"
+
+#. Description of the 'Mail Client Configuration' (Table) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:223
+msgid "Servers to show. Leave empty to use the domain's DNS records."
+msgstr "Serveurs à afficher. Laissez vide pour utiliser les enregistrements DNS du domaine."
+
+#. Description of the 'Show Connection Details in Calendar UI' (Check) field in
+#. DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:211
+msgid "Show CalDAV details in Calendar, for setting up other calendar apps."
+msgstr "Affiche les détails CalDAV dans l'agenda, pour configurer d'autres applications d'agenda."
+
+#. Description of the 'Enable Gravatar' (Check) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:248
+msgid "Show Gravatar pictures instead of initials. Shares hashed email addresses with Gravatar."
+msgstr "Affiche les photos Gravatar à la place des initiales. Partage des adresses e-mail hachées avec Gravatar."
+
+#. Description of the 'Show Connection Details in Mail UI' (Check) field in
+#. DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:200
+msgid "Show SMTP, IMAP and POP details in Mail, for setting up other mail apps."
+msgstr "Affiche les détails SMTP, IMAP et POP dans le courrier, pour configurer d'autres applications de courrier."
+
+#. Option for the 'Item' (Select) field in DocType 'Account Import Result'
+#: suite/mail/doctype/account_import_result/account_import_result.json:19
+msgid "Sieve scripts"
+msgstr "Scripts Sieve"
+
+#. Label of a Int field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:254
+msgid "Size (Bytes)"
+msgstr "Taille (octets)"
+
+#. Description of the 'Size (Bytes)' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:251
+msgid "Size of the zip."
+msgstr "Taille du fichier zip."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:82
+msgid "Some of it couldn’t be copied"
+msgstr "Une partie n'a pas pu être copiée"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:183
+#, python-brace-format
+msgid "Some of it couldn’t be copied. {0}"
+msgstr "Une partie n'a pas pu être copiée. {0}"
+
+#. Description of the 'Enable Email Classification' (Check) field in DocType
+#. 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:236
+msgid "Sort incoming mail into Primary, Promotions, Social, Updates and Forums, so people can split their Inbox into tabs."
+msgstr "Classe les courriels entrants dans Principaux, Promotions, Réseaux sociaux, Mises à jour et Forums, pour que les personnes puissent répartir leur boîte de réception en onglets."
+
+#. Description of the 'Host' (Data) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:276
+msgid "spamd server that scans mail. Leave empty to skip spam checks."
+msgstr "Serveur spamd qui analyse le courrier. Laissez vide pour ne pas contrôler le spam."
+
+#. Description of the 'Port' (Int) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:284
+msgid "spamd's port. Its default is 783."
+msgstr "Port de spamd. Sa valeur par défaut est 783."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:37
+msgid "Start a new export later to try again."
+msgstr "Lancez une nouvelle exportation plus tard pour réessayer."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:36
+msgid "Start a new export to try again, perhaps with less in it."
+msgstr "Lancez une nouvelle exportation pour réessayer, peut-être avec moins de contenu."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:38
+#: suite/mail/account_export/job.py:258
+msgid "Start a new export to try again."
+msgstr "Lancez une nouvelle exportation pour réessayer."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:128
+msgid "Start a new import"
+msgstr "Lancer une nouvelle importation"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:39
+msgid "Start a new import later: what is already here is skipped."
+msgstr "Lancez une nouvelle importation plus tard : ce qui est déjà là est ignoré."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:25
+msgid "Start a new import to carry on: what is already here is skipped."
+msgstr "Lancez une nouvelle importation pour continuer : ce qui est déjà là est ignoré."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:31
+msgid "Start a new import to try again: what is already here is skipped."
+msgstr "Lancez une nouvelle importation pour réessayer : ce qui est déjà là est ignoré."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:71
+msgid "Starts with https://, such as https://dav.example.com."
+msgstr "Commence par https://, comme https://dav.example.com."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:59
+msgid "Step 1 of 2: reading your archive."
+msgstr "Étape 1 sur 2 : lecture de votre archive."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:55
+#, python-brace-format
+msgid "Step 1 of 2: reading your calendars from {0}."
+msgstr "Étape 1 sur 2 : lecture de vos agendas depuis {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:56
+#, python-brace-format
+msgid "Step 1 of 2: reading your contacts from {0}."
+msgstr "Étape 1 sur 2 : lecture de vos contacts depuis {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:57
+#, python-brace-format
+msgid "Step 1 of 2: reading your filters from {0}."
+msgstr "Étape 1 sur 2 : lecture de vos filtres depuis {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:54
+#, python-brace-format
+msgid "Step 1 of 2: reading your mail from {0}."
+msgstr "Étape 1 sur 2 : lecture de votre courrier depuis {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:58
+msgid "Step 1 of 2: reading your Maildir archive."
+msgstr "Étape 1 sur 2 : lecture de votre archive Maildir."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:70
+#, python-brace-format
+msgid "Step 1 of 2: reading {0}."
+msgstr "Étape 1 sur 2 : lecture de {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:64
+#, python-brace-format
+msgid "Step 2 of 2: copying your calendars into {0}."
+msgstr "Étape 2 sur 2 : copie de vos agendas dans {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:65
+#, python-brace-format
+msgid "Step 2 of 2: copying your contacts into {0}."
+msgstr "Étape 2 sur 2 : copie de vos contacts dans {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:66
+#, python-brace-format
+msgid "Step 2 of 2: copying your filters into {0}."
+msgstr "Étape 2 sur 2 : copie de vos filtres dans {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:63
+#: frontend/src/apps/mail/utils/accountImports.ts:67
+#, python-brace-format
+msgid "Step 2 of 2: copying your mail into {0}."
+msgstr "Étape 2 sur 2 : copie de votre courrier dans {0}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:69
+#, python-brace-format
+msgid "Step 2 of 2: copying your mail, calendars, contacts and filters into {0}."
+msgstr "Étape 2 sur 2 : copie de votre courrier, de vos agendas, de vos contacts et de vos filtres dans {0}."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:79
+msgid "Step 2 of 2: packing the .zip file."
+msgstr "Étape 2 sur 2 : création de l'archive .zip."
+
+#. Label of a Datetime field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:100
+msgid "Step Should End At"
+msgstr "Fin prévue de l'étape"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:61
+msgid "Such as mail.example.com."
+msgstr "Par exemple mail.exemple.ch."
+
+#: suite/mail/account_import/lifecycle.py:95
+msgid "Suite can't reach that server address. Start a new import with a different server address."
+msgstr "Neoffice ne peut pas joindre cette adresse de serveur. Démarrez une nouvelle importation avec une autre adresse de serveur."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:74
+msgid "Suite can’t reach that server address"
+msgstr "Neoffice ne peut pas joindre cette adresse de serveur"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:138
+msgid "Suite can’t reach that server address. Start a new import with a different server address."
+msgstr "Neoffice ne peut pas joindre cette adresse de serveur. Démarrez une nouvelle importation avec une autre adresse de serveur."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:31
+msgid "Suite doesn’t have space to finish this export"
+msgstr "Neoffice n'a plus assez d'espace pour terminer cette exportation"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:81
+msgid "Suite doesn’t have space to finish this import"
+msgstr "Neoffice n'a plus assez d'espace pour terminer cette importation"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:80
+msgid "Suite doesn’t have space to unpack this archive"
+msgstr "Neoffice n'a plus assez d'espace pour décompresser cette archive"
+
+#: suite/mail/account_import/uploads.py:99
+msgid "Suite has no room for this file right now. Try again later."
+msgstr "Neoffice n'a pas de place pour ce fichier pour le moment. Réessayez plus tard."
+
+#: suite/mail/account_import/lifecycle.py:102
+msgid "Suite no longer has the file. Start a new import and upload it again."
+msgstr "Neoffice n'a plus le fichier. Démarrez une nouvelle importation et envoyez-le à nouveau."
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:37
+#, python-brace-format
+msgid "Suite packs a copy of {0} into a .zip file laid out like a Google Takeout, which you can import into another account."
+msgstr "Neoffice crée une copie de {0} dans une archive .zip organisée comme une archive Google Takeout, que vous pouvez importer dans un autre compte."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:42
+#: frontend/src/apps/mail/utils/accountImports.ts:23
+msgid "Suite will carry on in a few minutes."
+msgstr "Neoffice reprendra dans quelques minutes."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:44
+#: frontend/src/apps/mail/utils/accountImports.ts:29
+msgid "Suite will try again in a few minutes."
+msgstr "Neoffice réessaiera dans quelques minutes."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:43
+msgid "Suite will try again in about an hour."
+msgstr "Neoffice réessaiera dans environ une heure."
+
+#. Label of a Section Break field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:365
+msgid "Sync and Sending"
+msgstr "Synchronisation et envoi"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:76
+msgid "That file can’t be imported"
+msgstr "Ce fichier ne peut pas être importé"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:142
+msgid "That file can’t be imported. Upload a .zip, .tgz or .tar.gz archive with only files and folders inside."
+msgstr "Ce fichier ne peut pas être importé. Envoyez une archive .zip, .tgz ou .tar.gz ne contenant que des fichiers et des dossiers."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:293
+msgid "The .zip or .tgz file from Google Takeout, or a Suite export, with your mail, calendars, contacts and filters."
+msgstr "L'archive .zip ou .tgz de Google Takeout, ou une exportation de Neoffice, avec votre courrier, vos agendas, vos contacts et vos filtres."
+
+#. Description of the 'Title' (Data) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:264
+msgid "The account and what is exported, shown in lists."
+msgstr "Le compte et ce qui est exporté, affiché dans les listes."
+
+#. Description of the 'Account' (Link) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:287
+msgid "The account being exported."
+msgstr "Le compte exporté."
+
+#: suite/mail/framework.py:29
+msgid "The app password of an import cannot be read back."
+msgstr "Le mot de passe d'application d'une importation ne peut pas être relu."
+
+#. Description of the 'Password' (Password) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:282
+msgid "The app password of the account at the provider. Deleted once the import is over."
+msgstr "Le mot de passe d'application du compte chez le fournisseur. Il est supprimé une fois l'importation terminée."
+
+#. Description of the 'URL' (Data) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:272
+msgid "The calendar or contacts server, starting with https://. Named providers use their own."
+msgstr "Le serveur d'agendas ou de contacts, commençant par https://. Les fournisseurs connus utilisent le leur."
+
+#. Description of the 'Log' (Code) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:337
+msgid "The end of what Vandelay printed when the import did not complete."
+msgstr "La fin de ce qu'a imprimé Vandelay lorsque l'importation n'a pas abouti."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:30
+msgid "The export ran out of time"
+msgstr "L'exportation a dépassé le temps imparti"
+
+#: frontend/src/apps/mail/utils/accountExports.ts:32
+msgid "The export stopped"
+msgstr "L'exportation s'est arrêtée"
+
+#: suite/mail/account_import/uploads.py:87
+msgid "The file is larger than it said it was. Upload it again."
+msgstr "Le fichier est plus volumineux qu'annoncé. Envoyez-le à nouveau."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:77
+msgid "The import ran out of time"
+msgstr "L'importation a dépassé le temps imparti"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:83
+msgid "The import stopped"
+msgstr "L'importation s'est arrêtée"
+
+#: suite/mail/account_import/lifecycle.py:293
+msgid "The last import is still stopping. Try again in a moment."
+msgstr "La dernière importation est encore en cours d'arrêt. Réessayez dans un instant."
+
+#. Description of the 'Host' (Data) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:253
+msgid "The mail or filter server, reached over TLS. Named providers use their own."
+msgstr "Le serveur de courrier ou de filtres, joint en TLS. Les fournisseurs connus utilisent le leur."
+
+#. Description of the 'Messages Found' (Int) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:154
+msgid "The messages in the source. A mail server is counted before it is read; an archive once it is read."
+msgstr "Les messages de la source. Un serveur de courrier est compté avant d'être lu ; une archive, une fois lue."
+
+#. Description of the 'User' (Link) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:304
+msgid "The person whose Suite account receives the mail."
+msgstr "La personne dont le compte Neoffice reçoit le courrier."
+
+#: suite/mail/account_import/uploads.py:85
+#: suite/mail/http/account_imports.py:138
+msgid "The upload was interrupted. Upload the file again."
+msgstr "Le téléversement a été interrompu. Envoyez le fichier à nouveau."
+
+#. Description of the 'Expires At' (Datetime) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:152
+msgid "The zip is deleted after this."
+msgstr "L'archive zip est supprimée ensuite."
+
+#: suite/mail/api/mail.py:1760
+#, python-brace-format
+msgid "These attachments are over {0} MB together. Download them one at a time."
+msgstr "Ces pièces jointes font plus de {0} Mo au total. Téléchargez-les une à une."
+
+#: suite/mail/account_export/__init__.py:209
+#: suite/mail/account_export/retries.py:74
+msgid "This account already has an export under way. Wait for it to finish."
+msgstr "Ce compte a déjà une exportation en cours. Attendez qu'elle soit terminée."
+
+#: suite/mail/account_import/lifecycle.py:291
+msgid "This account already has an import under way. Wait for it to finish."
+msgstr "Ce compte a déjà une importation en cours. Attendez qu'elle soit terminée."
+
+#: suite/mail/account_export/retries.py:76
+msgid "This export is being tried again already."
+msgstr "Une nouvelle tentative de cette exportation est déjà en cours."
+
+#: suite/mail/account_export/__init__.py:250
+msgid "This export is no longer available. Start a new one."
+msgstr "Cette exportation n'est plus disponible. Démarrez-en une nouvelle."
+
+#: suite/mail/account_export/__init__.py:325
+msgid "This export no longer exists."
+msgstr "Cette exportation n'existe plus."
+
+#: suite/mail/account_import/lifecycle.py:107
+msgid "This import is being tried again already."
+msgstr "Une nouvelle tentative de cette importation est déjà en cours."
+
+#: suite/mail/account_import/__init__.py:394
+msgid "This import no longer exists."
+msgstr "Cette importation n'existe plus."
+
+#. Description of the 'Mail Tenant' (Data) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:125
+msgid "This site's tenant ID at Mailroom."
+msgstr "L'identifiant de locataire de ce site chez Mailroom."
+
+#: suite/mail/doctype/mail_account_request/mail_account_request.py:240
+msgid "This username is reserved. Please choose another one."
+msgstr "Ce nom d'utilisateur est réservé. Veuillez en choisir un autre."
+
+#. Description of the 'Retries' (Int) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:130
+msgid "Times a failure was tried again without anyone asking."
+msgstr "Nombre de fois où un échec a été réessayé sans que personne le demande."
+
+#. Description of the 'Retries' (Int) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:84
+msgid "Times the export was tried again after failing, without anyone asking."
+msgstr "Nombre de fois où l'exportation a été réessayée après un échec, sans que personne le demande."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:280
+msgid "To bring calendars and contacts from Google, import a Google Takeout archive."
+msgstr "Pour récupérer les agendas et les contacts depuis Google, importez une archive Google Takeout."
+
+#: suite/meet/guest_access.py:104 suite/meet/guest_access.py:118
+msgid "Too many guest join attempts. Please try again later."
+msgstr "Trop de tentatives d'accès par des invités. Veuillez réessayer plus tard."
+
+#: suite/mail/doctype/account_export/account_export.js:22
+msgid "Try this export again now, whatever its retries?"
+msgstr "Refaire cette exportation maintenant, sans tenir compte de ses tentatives ?"
+
+#: suite/mail/doctype/account_import/account_import.js:30
+msgid "Try this import again now, whatever its retries?"
+msgstr "Refaire cette importation maintenant, sans tenir compte de ses tentatives ?"
+
+#. Option for the 'Failure' (Select) field in DocType 'Account Export'
+#. Option for the 'Failure' (Select) field in DocType 'Account Import'
+#: suite/mail/doctype/account_export/account_export.json:79
+#: suite/mail/doctype/account_import/account_import.json:79
+msgid "Unexpected"
+msgstr "Erreur inattendue"
+
+#: suite/mail/account_import/uploads.py:79
+#: suite/mail/account_import/uploads.py:137
+msgid "Upload the file again: Suite does not have it."
+msgstr "Envoyez de nouveau le fichier : Neoffice ne l'a plus."
+
+#: suite/mail/account_import/uploads.py:124
+msgid "Upload the file to import."
+msgstr "Envoyez le fichier à importer."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:94
+msgid "Uploaded file"
+msgstr "Fichier envoyé"
+
+#. Description of the 'Process Pending Emails Max Batch Size' (Int) field in
+#. DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:443
+msgid "Upper limit on the batch size, even when more is asked for."
+msgstr "Limite supérieure de la taille des lots, même lorsqu'un lot plus grand est demandé."
+
+#: suite/mail/api/account.py:131
+msgid "Verification code cannot be resent for this request."
+msgstr "Le code de vérification ne peut pas être renvoyé pour cette demande."
+
+#: suite/mail/account_export/job.py:259
+msgid "View exports"
+msgstr "Voir les exportations"
+
+#: suite/mail/account_import/states.py:88
+msgid "View imports"
+msgstr "Voir les importations"
+
+#: suite/mail/account_import/uploads.py:135
+msgid "Wait for the file to finish uploading."
+msgstr "Attendez que le fichier soit entièrement envoyé."
+
+#: frontend/src/apps/mail/components/ImportsExports/ExportHistory.vue:90
+#: frontend/src/apps/mail/components/ImportsExports/ImportHistory.vue:88
+msgid "What"
+msgstr "Contenu"
+
+#. Description of the 'Stage' (Select) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:64
+msgid "What a running export is doing: reading the account, then packing the zip."
+msgstr "Ce que fait une exportation en cours : lecture du compte, puis création de l'archive zip."
+
+#: frontend/src/neoffice/i18nRegistry.ts:1529
+msgid "What became of the items of one kind: copied, already in the account, or left behind."
+msgstr "Ce qu'il est advenu des éléments d'un type : copiés, déjà présents dans le compte, ou laissés de côté."
+
+#. Description of the 'Scanning Mode' (Select) field in DocType 'Mail Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:303
+msgid "What spamd scans. Hybrid scans without attachments first, then the whole message if it scores at or above the threshold."
+msgstr "Ce que spamd analyse. Le mode hybride analyse d'abord les messages sans pièces jointes, puis le message entier s'il atteint le seuil ou le dépasse."
+
+#. Description of the 'Source' (Select) field in DocType 'Account Import'
+#: suite/mail/doctype/account_import/account_import.json:217
+msgid "What the import reads. One import reads one source."
+msgstr "Ce que lit l'importation. Une importation lit une seule source."
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:41
+msgid "What to import"
+msgstr "Quoi importer"
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:45
+msgid "What to include"
+msgstr "Quoi inclure"
+
+#: frontend/src/apps/mail/components/Settings/AccountImportSettings.vue:379
+msgid "What was already copied stays in this account. To bring the rest, you start a new import."
+msgstr "Ce qui avait déjà été copié reste dans ce compte. Pour importer le reste, démarrez une nouvelle importation."
+
+#: frontend/src/apps/mail/components/ImportsExports/ImportHistory.vue:12
+msgid "What was imported"
+msgstr "Ce qui a été importé"
+
+#: frontend/src/apps/mail/components/Settings/AccountExportSettings.vue:210
+msgid "What was read so far is thrown away. To get a copy, you start a new export."
+msgstr "Ce qui avait été lu jusqu'ici est jeté. Pour obtenir une copie, démarrez une nouvelle exportation."
+
+#. Description of the 'Started At' (Datetime) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:135
+msgid "When a worker began the export."
+msgstr "Moment où le traitement de l'exportation a commencé."
+
+#. Description of the 'Completed At' (Datetime) field in DocType 'Account
+#. Export'
+#: suite/mail/doctype/account_export/account_export.json:144
+msgid "When the zip was ready to download."
+msgstr "Moment où l'archive zip était prête à être téléchargée."
+
+#. Description of the 'Status' (Select) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:50
+msgid "Where the export stands."
+msgstr "Où en est l'exportation."
+
+#. Description of the 'Mail Connection Source' (Data) field in DocType 'Mail
+#. Settings'
+#: suite/mail/doctype/mail_settings/mail_settings.json:143
+msgid "Who set the Mailroom connection: entered here, or by Suite Cloud."
+msgstr "Qui a configuré la connexion à Mailroom : saisie ici, ou par Suite Cloud."
+
+#. Description of the 'User' (Link) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:272
+msgid "Who started the export."
+msgstr "Qui a démarré l'exportation."
+
+#. Description of the 'Failure' (Select) field in DocType 'Account Export'
+#: suite/mail/doctype/account_export/account_export.json:74
+msgid "Why the export failed. The log has the details."
+msgstr "Pourquoi l'exportation a échoué. Le journal contient les détails."
+
+#: suite/mail/account_export/__init__.py:202
+msgid "You can export only your own accounts."
+msgstr "Vous ne pouvez exporter que vos propres comptes."
+
+#: suite/mail/account_import/lifecycle.py:43
+msgid "You can import only into your own accounts."
+msgstr "Vous ne pouvez importer que dans vos propres comptes."
+
+#: suite/mail/account_export/job.py:245
+msgid "Your export failed"
+msgstr "Votre exportation a échoué"
+
+#: suite/mail/account_export/job.py:245
+msgid "Your export is ready"
+msgstr "Votre exportation est prête"
+
+#: frontend/src/apps/mail/utils/accountExports.ts:80
+msgid "Your export is waiting to start."
+msgstr "Votre exportation attend son démarrage."
+
+#: suite/mail/account_import/states.py:74
+msgid "Your import failed"
+msgstr "Votre importation a échoué"
+
+#: suite/mail/account_import/states.py:74
+msgid "Your import is complete"
+msgstr "Votre importation est terminée"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:107
+msgid "Your import is waiting to start."
+msgstr "Votre importation attend son démarrage."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:160
+#, python-brace-format
+msgid "{0} copied. {1}."
+msgstr "{0} copié(s). {1}."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:159
+#, python-brace-format
+msgid "{0} couldn’t be copied"
+msgstr "{0} n'a pas pu être copié"
+
+#: frontend/src/apps/mail/utils/accountImports.ts:184
+#, python-brace-format
+msgid "{0} couldn’t be copied. {1}"
+msgstr "{0} n'a pas pu être copié. {1}"
+
+#: suite/mail/account_import/uploads.py:47
+#, python-brace-format
+msgid "{0} is empty."
+msgstr "{0} est vide."
+
+#: suite/mail/account_import/uploads.py:50
+#, python-brace-format
+msgid "{0} is larger than {1} GB, the largest file Suite can import."
+msgstr "{0} dépasse {1} Go, la plus grande taille de fichier que Neoffice peut importer."
+
+#: suite/mail/account_import/sources.py:201
+#: suite/mail/account_import/sources.py:227
+#, python-brace-format
+msgid "{0} is not a server Suite can reach."
+msgstr "{0} n'est pas un serveur que Neoffice peut joindre."
+
+#: frontend/src/apps/mail/utils/accountExports.ts:99
+#, python-brace-format
+msgid "{0} items couldn’t be read"
+msgstr "{0} éléments n'ont pas pu être lus"
+
+#: suite/mail/doctype/mail_settings/mail_settings.py:112
+#, python-brace-format
+msgid "{0} must be at least 1."
+msgstr "{0} doit être au moins égal à 1."
+
+#: frontend/src/apps/mail/utils/accountImports.ts:117
+#, python-brace-format
+msgid "{0} of {1} messages copied"
+msgstr "{0} messages sur {1} copiés"
+
+#: frontend/src/apps/mail/utils/accountExports.ts:74
+#: frontend/src/apps/mail/utils/accountImports.ts:116
+#, python-brace-format
+msgid "{0} of {1} messages read"
+msgstr "{0} messages sur {1} lus"
+
+#: frontend/src/apps/mail/utils/accountExports.ts:114
+#, python-brace-format
+msgid "{0}. Available until {1}"
+msgstr "{0}. Disponible jusqu'au {1}"
+
+#: suite/mail/doctype/account_import/account_import.js:14
+#, python-brace-format
+msgid "{0}: {1} of {2} messages"
+msgstr "{0} : {1} messages sur {2}"

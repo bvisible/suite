@@ -38,11 +38,16 @@ from jmap.core.session import Session
 from jmap.defaults import default_registry
 from jmap.models.responses import SetResponse
 
-from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account, holds_account
+from suite.mail.doctype.user_account.user_account import (
+    get_user_for_jmap_account,
+    holds_account,
+    is_jmap_account_belongs_to_user,
+)
 from suite.mail.store import Entity, get_data_store
 from suite.mail.utils import get_config, log_mail_error
 from suite.mail.utils.logger import count_jmap_response
 from suite.mail.utils.reaction import GMAIL_REACTION_TYPE, reaction_payload
+from suite.utils import user_context
 from suite.utils.user import is_system_manager
 
 UNAVAILABLE_STATUS_CODES = (429, 502, 503, 504)
@@ -319,7 +324,6 @@ def format_jmap_error(error: dict | None) -> str:
 
 
 DEFAULT_TIMEOUT: tuple[float, float] = (30.0, 60.0)
-EXCHANGE_TIMEOUT: tuple[float, float] = (60.0, 180.0)
 
 RETRY_POLICY = RetryPolicy(max_attempts=2, max_retry_after=5.0)
 NO_RETRY = RetryPolicy(max_attempts=1)
@@ -685,6 +689,21 @@ def get_account_client(
     return account_view(client, account)
 
 
+@contextmanager
+def account_session(account: str, user: str) -> Iterator[SuiteJMAPClient]:
+    """Acts on the account as `user`, whoever runs the code, and yields their client for it.
+
+    An account can be linked to several users, and what is given only the account - `get_account_client`,
+    `get_identities`, `get_mailbox_id_by_role` - picks one of them by the session user: for a
+    background job, the account's owner. Inside this block all of it uses `user`'s own login.
+    Throws when the account is not linked to `user`, rather than fall back to another user of it.
+    """
+
+    with user_context(user):
+        is_jmap_account_belongs_to_user(account, user, raise_exception=True)
+        yield get_account_client(account)
+
+
 @request_cache
 def account_view(client: SuiteJMAPClient, account: str) -> SuiteJMAPClient:
     """Re-scopes a client to another account, sharing its session and HTTP pool."""
@@ -1012,33 +1031,6 @@ def chunk_dict(d: dict, size: int) -> Iterator[dict]:
     keys = list(d)
     for i in range(0, len(keys), size):
         yield {k: d[k] for k in keys[i : i + size]}
-
-
-def upload_blobs(
-    client: SuiteJMAPClient,
-    blobs: list[tuple[bytes, str | None]],
-    account_id: str | None = None,
-) -> list[UploadResult]:
-    """Uploads (content, content_type) pairs concurrently; results keep input order."""
-
-    if not blobs:
-        return []
-
-    if len(blobs) == 1:
-        content, content_type = blobs[0]
-        return [client.upload(content, content_type=content_type, account_id=account_id)]
-
-    results: list = [None] * len(blobs)
-    max_workers = client.capabilities.limits.max_concurrent_upload
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = {
-            executor.submit(client.upload, content, content_type=content_type, account_id=account_id): i
-            for i, (content, content_type) in enumerate(blobs)
-        }
-        for future in as_completed(futures):
-            results[futures[future]] = future.result()
-
-    return results
 
 
 def download_blobs(

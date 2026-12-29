@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal, NotRequired, TypedDict
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
 from suite import mail
 from suite.composition.http import BadRequest, Route, refusals_as_bad_request
@@ -124,7 +125,8 @@ _MANAGE_ERRORS = (
 )
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=180, seconds=60, ip_based=True, user_based=True)
 def security_login_config_get(redirect_to: str | None = None) -> security.LoginConfig:
     return security.login_config(redirect_to=redirect_to, hosts_mailboxes=mail.is_directory_configured())
 
@@ -141,9 +143,9 @@ def security_login_password(usr: str, pwd: str, redirect_to: str | None = None) 
 def security_login_email_link(email: str, redirect_to: str | None = None) -> OkOutput:
     """Frappe sends the link and limits how often. It never says whether the address has an account."""
     refuse_suites_own_sign_in()  # //// Neoffice — see security_login_password
-    from frappe.www.login import send_login_link
-
-    send_login_link(email, redirect_to)
+    security.send_email_login_link(
+        email, redirect_to=redirect_to, hosts_mailboxes=mail.is_directory_configured()
+    )
     return {"ok": True}
 
 

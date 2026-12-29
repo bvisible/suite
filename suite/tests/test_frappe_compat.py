@@ -2,10 +2,13 @@
 # //// through suite/frappe_compat.py, and the one that changes behaviour (transaction control) behaves.
 from __future__ import annotations
 
+import os
 import warnings
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from werkzeug.test import EnvironBuilder
 
 
 class TestFrappeCompat(IntegrationTestCase):
@@ -109,6 +112,75 @@ class TestFrappeCompat(IntegrationTestCase):
             self.assertEqual([first(), first(), second(), second()], ["first", "first", "second", "second"])
             for spent in (first, second):
                 self.assertRaises(frappe.RateLimitExceededError, spent)
+
+    def test_a_list_starts_where_it_is_asked_to(self):
+        every = frappe.get_all("DocType", order_by="name asc", limit=5, pluck="name")
+
+        self.assertEqual(
+            frappe.get_all("DocType", order_by="name asc", offset=2, limit=3, pluck="name"), every[2:]
+        )
+
+    def test_each_window_of_an_endpoint_counts_apart(self):
+        from frappe.rate_limiter import rate_limit
+
+        hour = {"limit": 2, "seconds": 3600, "endpoint": "suite.compat.windows"}
+        day = {"limit": 9, "seconds": 86400, "endpoint": "suite.compat.windows"}
+        called = rate_limit(**hour)(rate_limit(**day)(lambda: "answered"))
+        request = patch.object(
+            frappe.local, "request", EnvironBuilder(method="POST").get_request(), create=True
+        )
+        request.start()
+        self.addCleanup(request.stop)
+        address = patch.object(frappe.local, "request_ip", "203.0.113.9", create=True)
+        address.start()
+        self.addCleanup(address.stop)
+        for seconds in (3600, 86400):
+            key = frappe.cache.make_key("rl:suite.compat.windows:203.0.113.9") + f":{seconds}".encode()
+            frappe.cache.delete(key)
+            self.addCleanup(frappe.cache.delete, key)
+
+        self.assertEqual([called(), called()], ["answered", "answered"])
+        self.assertRaises(frappe.RateLimitExceededError, called)
+
+    def test_a_private_file_is_sent_under_the_name_it_is_given(self):
+        from frappe.utils.response import send_private_file
+
+        kept = frappe.get_site_path("private", "suite-compat.zip")
+        with open(kept, "wb") as file:
+            file.write(b"zip")
+        self.addCleanup(os.remove, kept)
+        request = patch.object(frappe.local, "request", EnvironBuilder().get_request(), create=True)
+        request.start()
+        self.addCleanup(request.stop)
+
+        sent = send_private_file("suite-compat.zip", "someone@example.test 2026-12-29.zip")
+
+        self.assertIn("someone@example.test 2026-12-29.zip", sent.headers["Content-Disposition"])
+
+    def test_a_counter_named_by_its_endpoint_is_shared_by_every_way_in(self):
+        # `dynamic_rate_limit` names the counter itself (`endpoint=`), so a method asked by its path and by its name
+        # spends one allowance. Frappe 15's own decorator has no such argument, and died on it.
+        from unittest.mock import patch
+
+        from frappe.rate_limiter import rate_limit
+        from frappe.utils import set_request
+
+        endpoint = f"compat.endpoint.{frappe.generate_hash(length=6)}"
+
+        def by_path():
+            return "path"
+
+        def by_name():
+            return "name"
+
+        limits = {"limit": 2, "seconds": 60, "ip_based": False, "user_based": True, "endpoint": endpoint}
+        by_path, by_name = rate_limit(**limits)(by_path), rate_limit(**limits)(by_name)
+        self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+        set_request(method="POST", path="/api/suite/files")
+        with patch.object(frappe.local, "form_dict", frappe._dict()):
+            self.assertEqual([by_path(), by_name()], ["path", "name"])
+            self.assertRaises(frappe.RateLimitExceededError, by_path)
+            self.assertRaises(frappe.RateLimitExceededError, by_name)
 
     def test_a_key_written_through_the_cache_wrapper_gets_a_time_to_live(self):
         key = "suite-compat-expire-key"
