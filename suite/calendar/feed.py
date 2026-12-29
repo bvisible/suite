@@ -111,6 +111,16 @@ def _require_desk_user() -> str:
     return user
 
 
+def _keep_a_calendar(user: str) -> None:
+    """The calendar the page makes on a first visit, made here for a person who shares from their phone and never opened
+    that page: the address would publish an empty agenda until they did (neoffice-maintenance#1461). Where a mailbox can
+    be made, the page tries that first: it is left to it."""
+    from suite.calendar.local import get_local_account, mailbox_possible
+
+    if not _account_of(user) and not mailbox_possible(user):
+        get_local_account(user)
+
+
 def _answer(user: str) -> dict:
     state = _state(user)
     return {"enabled": bool(state["enabled"]), "url": feed_url(user) if state["enabled"] else ""}
@@ -125,6 +135,7 @@ def get_calendar_feed() -> dict:
 @frappe.whitelist(methods=["POST"])  # //// Neoffice — a write: POST only, a GET is not CSRF-checked
 def enable_calendar_feed() -> dict:
     user = _require_desk_user()
+    _keep_a_calendar(user)
     _save(user, {**_state(user), "enabled": 1})
     return _answer(user)
 
@@ -133,6 +144,7 @@ def enable_calendar_feed() -> dict:
 def regenerate_calendar_feed() -> dict:
     """A new address: the one that was given stops working, wherever it was pasted."""
     user = _require_desk_user()
+    _keep_a_calendar(user)
     _save(user, {"enabled": 1, "version": _state(user)["version"] + 1})
     frappe.cache.delete_value(_cache_key(user))
     return _answer(user)
@@ -179,7 +191,7 @@ def _ics_of(user: str) -> bytes:
 
 
 def _account_of(user: str) -> str | None:
-    """The person's calendar account: their mailbox's, else the one kept in Neoffice (never made here)."""
+    """The person's calendar account: their mailbox's, else the one kept in Neoffice (never made while it is read)."""
     from suite.calendar.local import get_local_account
     from suite.mail.doctype.user_account.user_account import get_user_personal_jmap_account
 

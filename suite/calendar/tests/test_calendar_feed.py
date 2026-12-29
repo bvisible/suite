@@ -12,6 +12,7 @@ from frappe.tests import IntegrationTestCase
 from icalendar import Calendar
 
 from suite.calendar import feed
+from suite.calendar.api import get_calendars
 
 DESK = "calendar-feed-desk@example.com"
 OTHER = "calendar-feed-other@example.com"
@@ -107,6 +108,30 @@ class TestTheAddress(AddressCase):
 
         self.assertEqual(feed.get_calendar_feed(), first)
         self.assertEqual(feed.enable_calendar_feed(), first, "asking twice does not change it")
+
+    def test_sharing_from_a_phone_makes_the_calendar_the_page_makes_on_a_first_visit(self):
+        for share in (feed.enable_calendar_feed, feed.regenerate_calendar_feed):
+            with self.subTest(share.__name__):
+                frappe.db.delete("Local Calendar Account", {"user": DESK})
+                frappe.db.delete("User Account", {"user": DESK})
+                self.as_user(DESK)
+                with mock.patch("suite.mail.events._should_provision_mail", return_value=False):
+                    share()
+
+                account = feed._account_of(DESK)
+                self.assertTrue(account, "the address has a calendar to read")
+                self.assertEqual(frappe.db.get_value("Local Calendar Account", account, "user"), DESK)
+                self.assertTrue([c for c in get_calendars(account, erp_dates=1) if c.get("visible")])
+                self.as_user("Administrator")
+
+    def test_where_a_mailbox_can_be_made_sharing_leaves_it_to_the_calendar_page(self):
+        frappe.db.delete("Local Calendar Account", {"user": DESK})
+        frappe.db.delete("User Account", {"user": DESK})
+        self.as_user(DESK)
+        with mock.patch("suite.mail.events._should_provision_mail", return_value=True):
+            self.assertTrue(feed.enable_calendar_feed()["enabled"])
+
+        self.assertIsNone(feed._account_of(DESK))
 
     def test_a_token_that_is_not_the_person_s_is_nobody(self):
         self.as_user(DESK)
