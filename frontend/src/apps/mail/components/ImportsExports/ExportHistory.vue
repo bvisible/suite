@@ -115,7 +115,8 @@ onScopeDispose(() => socket.off('account_export_updated', refresh))
 const rows = computed(() =>
   exports.rows.map((row) => ({
     name: row.name,
-    started: formatSystemDateTime(row.creation, 'MMM D, YYYY h:mm A'),
+    //// Neoffice — dayjs' `lll`, in the reader's language (maintenance#1321); upstream: 'MMM D, YYYY h:mm A'.
+    started: formatSystemDateTime(row.creation),
     status: row.status,
     account: accountName(store.userResource.data?.accounts, row.account),
     what: describeContents(row),

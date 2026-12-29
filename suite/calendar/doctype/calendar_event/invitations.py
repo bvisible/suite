@@ -25,6 +25,9 @@ from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
+
+# //// Neoffice — these e-mails speak the language of their reader (see reader_language.py).
+from frappe.translate import get_user_lang
 from frappe.utils import add_to_date, escape_html, get_datetime, get_system_timezone
 from frappe.utils.html_utils import clean_email_html
 
@@ -37,6 +40,9 @@ from suite.calendar.doctype.calendar_event.invite_templates import (
     template_path,
 )
 from suite.calendar.jscalendar import is_conference_link, parse_duration, parse_local_datetime
+
+# //// Neoffice — see above.
+from suite.calendar.reader_language import clock_of, day_of, language_of, moment_of, speaking
 from suite.mail.doctype.mail_queue.mail_queue import MailQueue
 from suite.mail.doctype.user_account.user_account import get_user_for_jmap_account
 from suite.mail.jmap import get_account_client, get_participant_identities
@@ -157,7 +163,10 @@ def notify_organizer_of_response(account: str, event_id: str, participant_email:
         return
 
     original_user = frappe.session.user
+    # //// Neoffice — written in the organizer's language: a job has none of its own.
+    original_lang = frappe.local.lang
     frappe.set_user(owner)
+    frappe.local.lang = get_user_lang(owner)
     try:
         events = jmap_events.get_events(get_account_client(account), [event_id])
         if not events:
@@ -200,6 +209,8 @@ def notify_organizer_of_response(account: str, event_id: str, participant_email:
         log_error("Calendar", title=_("Failed to notify organizer of RSVP for event {0}").format(event_id))
     finally:
         frappe.set_user(original_user)
+        # //// Neoffice — see `original_lang` above.
+        frappe.local.lang = original_lang
 
 
 def notify_organizer_of_reply(
@@ -235,15 +246,17 @@ def notify_organizer_of_reply(
 
         user = get_user_for_jmap_account(account, raise_exception=True)
         responder_name = _organizer_name(account, event, responder_email)
-        subject, html = _render_response(
-            _occurrence_view(event, recurrence_id),
-            organizer,
-            _organizer_name(account, event, organizer),
-            responder_email,
-            responder_name or responder_email,
-            display,
-            logo_src_attr='src="cid:eventlogo"',
-        )
+        # //// Neoffice — in the language of the organizer, who reads it (see reader_language.py).
+        with speaking(language_of(organizer, user)):
+            subject, html = _render_response(
+                _occurrence_view(event, recurrence_id),
+                organizer,
+                _organizer_name(account, event, organizer),
+                responder_email,
+                responder_name or responder_email,
+                display,
+                logo_src_attr='src="cid:eventlogo"',
+            )
 
         ics = build_event_ics(
             event, method="REPLY", recurrence_id=recurrence_id, attendee_email=responder_email
@@ -307,7 +320,9 @@ def _send(
 
     from_name = _organizer_name(account, event, organizer)
     occurrence = _occurrence_view(event, recurrence_id)
-    subject, html = _render(kind, occurrence, organizer, from_name, participant, links)
+    # //// Neoffice — in the language of the person invited (see reader_language.py).
+    with speaking(language_of(email, user)):
+        subject, html = _render(kind, occurrence, organizer, from_name, participant, links)
     to_header = participant["to"] if participant else email
     message = _build_mime(from_name, organizer, to_header, subject, html, ics, method)
 
@@ -329,7 +344,8 @@ def _render(kind, event, organizer, organizer_name, participant, links) -> tuple
 
     context = _context(event, organizer, organizer_name, participant, links)
 
-    subject = frappe.render_template(DEFAULT_SUBJECTS[kind], context, is_path=False)
+    # //// Neoffice — see DEFAULT_SUBJECTS.
+    subject = DEFAULT_SUBJECTS[kind](context)
     html = frappe.render_template(
         template_path(DEFAULT_TEMPLATES[kind]), _html_context(context), is_path=True
     )
@@ -351,7 +367,8 @@ def _render_response(
         {
             "responder_name": responder_name,
             "responder_email": responder_email,
-            "response_label": label,
+            # //// Neoffice — « Oui », « Peut-être », « Non »: through the catalog, like the rest of the e-mail.
+            "response_label": _(label),
             "response_state": state,
             # //// Neoffice — upstream sends the same whole page both ways, its logo embedded by frappe.sendmail: inside
             # //// the site's e-mail design it was a page in a page (neoffice-maintenance#3879, see _event_base.html).
@@ -360,7 +377,8 @@ def _render_response(
         }
     )
 
-    subject = frappe.render_template(DEFAULT_SUBJECTS["response"], context, is_path=False)
+    # //// Neoffice — see DEFAULT_SUBJECTS.
+    subject = DEFAULT_SUBJECTS["response"](context)
     html = frappe.render_template(
         template_path(DEFAULT_TEMPLATES["response"]), _html_context(context), is_path=True
     )
@@ -395,7 +413,10 @@ def _context(event, organizer, organizer_name, participant, links) -> dict:
 
     return {
         "font": EMAIL_FONT,
-        "title": event.get("title") or "(No title)",
+        # //// Neoffice — what the page of the e-mail declares (_event_base.html).
+        "lang": frappe.local.lang,
+        # //// Neoffice — through the catalog; upstream: "(No title)" for every reader.
+        "title": event.get("title") or _("[No title]"),
         "when": _format_when(event),
         "timezone": "" if event.get("showWithoutTime") else (event.get("timeZone") or ""),
         "location": "; ".join(locations),
@@ -580,18 +601,19 @@ def _format_when(event: dict) -> str:
         return ""
 
     if event.get("showWithoutTime"):
-        return start.strftime("%A, %d %b %Y")
+        # //// Neoffice — as the reader writes a date (see reader_language.py); upstream: strftime, English names for everyone.
+        return day_of(start)
 
-    date_format = "%A, %d %b %Y"
-    time_format = "%I:%M %p"
-    formatted_start = start.strftime(f"{date_format}, {time_format}")
+    # //// Neoffice — same.
+    formatted_start = moment_of(start)
     duration = parse_duration(event.get("duration"), start)
     if not duration or duration.total_seconds() <= 0:
         return formatted_start
 
     end = start + duration
-    end_format = time_format if start.date() == end.date() else f"{date_format}, {time_format}"
-    return _("{0} to {1}").format(formatted_start, end.strftime(end_format))
+    # //// Neoffice — same.
+    formatted_end = clock_of(end) if start.date() == end.date() else moment_of(end)
+    return _("{0} to {1}").format(formatted_start, formatted_end)
 
 
 def _display_name(event: dict, email: str) -> str:

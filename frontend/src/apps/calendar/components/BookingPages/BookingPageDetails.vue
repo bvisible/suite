@@ -92,7 +92,12 @@ const { copyLink, openPage } = useBookingPages()
 const rules = computed(() =>
   page
     ? [
-        { label: __('Length'), icon: 'lucide-clock', value: minutesLabel(page.length) },
+        //// Neoffice — a context of its own: see BookingView.vue.
+        {
+          label: __('Length', null, 'How long a booking lasts'),
+          icon: 'lucide-clock',
+          value: minutesLabel(page.length),
+        },
         {
           label: __('Start times'),
           icon: 'lucide-list-ordered',

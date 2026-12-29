@@ -117,7 +117,9 @@ class TestBookings(IntegrationTestCase):
         super().setUpClass()
         ensure_user(HOST)
         frappe.get_doc("User", HOST).add_roles("Suite User")
-        frappe.db.set_value("User", HOST, {"time_zone": "UTC", "full_name": "Grace Host"})
+        # //// Neoffice — `language`: the e-mails of a booking speak their reader's (../reader_language.py), and this file
+        # //// reads them in English on a site of any language.
+        frappe.db.set_value("User", HOST, {"time_zone": "UTC", "full_name": "Grace Host", "language": "en"})
         if not frappe.db.exists("JMAP Account", ACCOUNT):
             frappe.get_doc(
                 {

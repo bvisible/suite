@@ -55859,17 +55859,17 @@ msgstr "Votre importation attend son démarrage."
 #: frontend/src/apps/mail/utils/accountImports.ts:160
 #, python-brace-format
 msgid "{0} copied. {1}."
-msgstr "{0} copié(s). {1}."
+msgstr "Copié : {0}. {1}."
 
 #: frontend/src/apps/mail/utils/accountImports.ts:159
 #, python-brace-format
 msgid "{0} couldn’t be copied"
-msgstr "{0} n'a pas pu être copié"
+msgstr "Non copié : {0}"
 
 #: frontend/src/apps/mail/utils/accountImports.ts:184
 #, python-brace-format
 msgid "{0} couldn’t be copied. {1}"
-msgstr "{0} n'a pas pu être copié. {1}"
+msgstr "Non copié : {0}. {1}"
 
 #: suite/mail/account_import/uploads.py:47
 #, python-brace-format
@@ -55917,3 +55917,116 @@ msgstr "{0}. Disponible jusqu'au {1}"
 #, python-brace-format
 msgid "{0}: {1} of {2} messages"
 msgstr "{0} : {1} messages sur {2}"
+
+#: suite/calendar/doctype/calendar_event/invite_templates.py
+#, python-brace-format
+msgid "Updated: {0}"
+msgstr "Mis à jour : {0}"
+
+#: suite/templates/emails/event_invite.html
+msgid "Will you attend?"
+msgstr "Participerez-vous ?"
+
+#: suite/templates/emails/event_update.html
+msgid "This event was updated"
+msgstr "Cet événement a été mis à jour"
+
+#: suite/templates/emails/booking_booker.html
+msgid "Need to change it?"
+msgstr "Besoin de la modifier ?"
+
+#: suite/www/event_rsvp.html
+msgid "You can close this tab now."
+msgstr "Vous pouvez maintenant fermer cet onglet."
+
+#: suite/templates/emails/event_response.html
+#, python-brace-format
+msgid "Responded “{0}”"
+msgstr "A répondu « {0} »"
+
+#: suite/templates/emails/booking_code.html
+msgid "Your code to book"
+msgstr "Votre code de réservation"
+
+#: suite/templates/emails/booking_code.html
+msgid "It works for 10 minutes. If you did not ask for it, you can ignore this email."
+msgstr "Il est valable 10 minutes. Si vous ne l'avez pas demandé, vous pouvez ignorer cet e-mail."
+
+#: suite/calendar/doctype/calendar_event/invite_templates.py
+#, python-brace-format
+msgid "{0} responded \"{1}\": {2}"
+msgstr "{0} a répondu « {1} » : {2}"
+
+#: suite/calendar/doctype/calendar_event/invite_templates.py
+#, python-brace-format
+msgid "Invitation: {0}"
+msgstr "Invitation : {0}"
+
+#: suite/www/event_rsvp.html
+msgid "This tab will close in 1 second…"
+msgstr "Cet onglet se fermera dans 1 seconde…"
+
+#: suite/www/event_rsvp.html
+#, python-brace-format
+msgid "This tab will close in {0} seconds…"
+msgstr "Cet onglet se fermera dans {0} secondes…"
+
+#: suite/templates/emails/booking_booker.html
+#, python-brace-format
+msgid "{0} cancelled this booking."
+msgstr "{0} a annulé cette réservation."
+
+#: suite/templates/emails/event_cancel.html
+msgid "This event has been cancelled and removed from your calendar. No further action is needed."
+msgstr "Cet événement a été annulé et retiré de votre agenda. Aucune autre action n'est nécessaire."
+
+#: suite/templates/emails/event_response.html
+msgid "New response to your invitation"
+msgstr "Nouvelle réponse à votre invitation"
+
+#: suite/frappe_compat.py
+msgid "Either key, IP flag, or User flag is required."
+msgstr "Il faut une clé, un indicateur IP ou un indicateur d'utilisateur."
+
+#: suite/templates/emails/event_update.html
+msgid "Does this still work for you?"
+msgstr "Ce changement vous convient-il toujours ?"
+
+#: suite/templates/emails/booking_booker.html
+msgid "This booking is cancelled. No further action is needed."
+msgstr "Cette réservation est annulée. Aucune autre action n'est nécessaire."
+
+#: suite/templates/emails/event_invite.html
+#, python-brace-format
+msgid "{0} invited you to"
+msgstr "{0} vous invite à"
+
+#: suite/calendar/booking/bookings.py
+#: suite/calendar/booking/mails.py
+#, python-brace-format
+msgctxt "A booking and a person"
+msgid "{0} with {1}"
+msgstr "{0} avec {1}"
+
+#: frontend/src/apps/calendar/components/BookingPages/BookingView.vue
+msgctxt "When a booking is"
+msgid "Time"
+msgstr "Horaire"
+
+#: frontend/src/apps/calendar/components/BookingPages/BookingPageDetails.vue
+#: frontend/src/apps/calendar/components/BookingPages/BookingPageForm.vue
+#: frontend/src/apps/calendar/components/BookingPages/BookingView.vue
+msgctxt "How long a booking lasts"
+msgid "Length"
+msgstr "Durée"
+
+#: frontend/src/apps/mail/utils/accountImports.ts
+#, python-brace-format
+msgctxt "What an import copied"
+msgid "{0} copied"
+msgstr "Copié : {0}"
+
+#: suite/templates/emails/booking_booker.html
+#: suite/templates/emails/event_cancel.html
+msgid "Was"
+msgstr ""

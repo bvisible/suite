@@ -387,11 +387,20 @@ def _fetch_event(client: SuiteJMAPClient, event_id: str) -> dict | None:
 def _format_event_when(event: dict) -> str:
     """Compact event start for the confirmation card, e.g. 'Tue, 14 Jul · 10:00 AM (Asia/Kolkata)'."""
 
+    # //// Neoffice — for the date below.
+    from suite.calendar.doctype.calendar_event.calendar_event import _alert_moment
     from suite.calendar.jscalendar import parse_local_datetime
 
     start = parse_local_datetime(event.get("start"), event.get("timeZone"))
     if not start:
         return ""
+
+    # //// Neoffice — the date as the page's reader writes it (« mar. 14 juil. · 10:00 »); below, upstream's English.
+    if not (frappe.local.lang or "en").startswith("en"):
+        day, time = _alert_moment(start, frappe.local.lang)
+        if event.get("showWithoutTime"):
+            return day
+        return f"{day} · {time}" + (f" ({event['timeZone']})" if event.get("timeZone") else "")
 
     day = f"{start.strftime('%a')}, {start.day} {start.strftime('%b')}"
     if event.get("showWithoutTime"):

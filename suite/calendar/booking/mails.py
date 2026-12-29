@@ -22,8 +22,13 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import frappe
 from frappe import _
+
+# //// Neoffice — these e-mails speak the language of their reader (see reader_language.py).
+from frappe.translate import get_user_lang
 from frappe.utils import escape_html, get_datetime
 
+# //// Neoffice — see above.
+from suite.calendar.reader_language import moment_of, speaking
 from suite.utils import log_error
 
 Kind = Literal["booked", "moved", "cancelled", "host_cancelled"]
@@ -39,6 +44,9 @@ def enqueue(booking: str, kind: Kind, previous_start: str | None = None) -> None
         booking=booking,
         kind=kind,
         previous_start=previous_start,
+        # //// Neoffice — the language of the page the booker used goes with the job, which has none of its own (see
+        # //// reader_language.py); a booking cancelled by its host is told in the host's.
+        lang=None if kind == "host_cancelled" else frappe.local.lang,
     )
 
 
@@ -50,10 +58,13 @@ def enqueue_code(page: str, email: str, code: str) -> None:
         page=page,
         email=email,
         code=code,
+        # //// Neoffice — see `enqueue`.
+        lang=frappe.local.lang,
     )
 
 
-def send(booking: str, kind: Kind, previous_start: str | None = None) -> None:
+# //// Neoffice — `lang`, the booker's language (see `enqueue`): each copy is written for the person who reads it.
+def send(booking: str, kind: Kind, previous_start: str | None = None, lang: str | None = None) -> None:
     from suite.calendar.booking.busy import acting_as
 
     # //// Neoffice — « Booking » is the record of our own bookings (neoffice_theme): see calendar_booking.py.
@@ -64,14 +75,17 @@ def send(booking: str, kind: Kind, previous_start: str | None = None) -> None:
             return
         for mail in (_to_booker,) if kind == "host_cancelled" else (_to_booker, _to_host):
             try:
-                mail(doc, sender, kind, previous_start)
+                # //// Neoffice — upstream: `mail(…)` alone, in the language of no one.
+                with speaking((mail is _to_booker and lang) or get_user_lang(doc.host)):
+                    mail(doc, sender, kind, previous_start)
             except Exception:
                 log_error(
                     "Calendar", title=_("Failed to send booking {0} email for {1}").format(kind, booking)
                 )
 
 
-def send_code(page: str, email: str, code: str) -> None:
+# //// Neoffice — `lang`: see `send`.
+def send_code(page: str, email: str, code: str, lang: str | None = None) -> None:
     from suite.calendar.booking.busy import acting_as
     from suite.calendar.booking.pages import load_named
 
@@ -83,8 +97,10 @@ def send_code(page: str, email: str, code: str) -> None:
         sender = _account_sender(host.user, host.calendar)
         if not sender:
             return
-        html = _render("booking_code", sender, title=escape_html(loaded.title), code=code)
-        subject = _("Your code for {0}").format(loaded.title)
+        # //// Neoffice — in the booker's language: see `send`.
+        with speaking(lang or get_user_lang(host.user)):
+            html = _render("booking_code", sender, title=escape_html(loaded.title), code=code)
+            subject = _("Your code for {0}").format(loaded.title)
         _queue(sender, email, _message(sender, email, subject, html))
 
 
@@ -168,7 +184,8 @@ def _to_host(doc, sender: _Sender, kind: Kind, previous_start: str | None) -> No
         answers.append((_("Reason"), escape_html(doc.cancel_reason)))
 
     page_title = frappe.db.get_value("Booking Page", doc.booking_page, "title") or _("Booking")
-    title = _("{0} with {1}").format(page_title, doc.booker_name)
+    # //// Neoffice — a context of its own: see bookings.py.
+    title = _("{0} with {1}", context="A booking and a person").format(page_title, doc.booker_name)
     html = _render(
         "booking_host",
         sender,
@@ -241,7 +258,10 @@ def _meet(event: dict) -> dict | None:
 
 def _title(doc, sender: _Sender) -> str:
     page_title = frappe.db.get_value("Booking Page", doc.booking_page, "title") or _("Booking")
-    return _("{0} with {1}").format(page_title, sender.name or sender.address)
+    # //// Neoffice — a context of its own: see bookings.py.
+    return _("{0} with {1}", context="A booking and a person").format(
+        page_title, sender.name or sender.address
+    )
 
 
 def _when(stored, zone_name: str | None) -> str:
@@ -251,7 +271,8 @@ def _when(stored, zone_name: str | None) -> str:
         zone = ZoneInfo(zone_name or "UTC")
     except (ZoneInfoNotFoundError, ValueError):
         zone = ZoneInfo("UTC")
-    return instant.astimezone(zone).strftime("%A, %d %b %Y, %I:%M %p")
+    # //// Neoffice — as the reader writes a date; upstream: strftime, English names for everyone.
+    return moment_of(instant.astimezone(zone))
 
 
 def _render(template: str, sender: _Sender, **context) -> str:
@@ -259,7 +280,8 @@ def _render(template: str, sender: _Sender, **context) -> str:
 
     return frappe.render_template(
         f"{TEMPLATES}/{template}.html",
-        {"font": EMAIL_FONT, "logo_src_attr": 'src="cid:eventlogo"', **context},
+        # //// Neoffice — : what the page of the e-mail declares (_event_base.html).
+        {"font": EMAIL_FONT, "logo_src_attr": 'src="cid:eventlogo"', "lang": frappe.local.lang, **context},
         is_path=True,
     )
 

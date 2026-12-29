@@ -261,7 +261,8 @@ interface SelectRow {
 const rows = computed((): SelectRow[] => [
   {
     key: 'length',
-    label: __('Length'),
+    //// Neoffice — a context of its own: see BookingView.vue.
+    label: __('Length', null, 'How long a booking lasts'),
     icon: 'lucide-clock',
     options: choicesWith(LENGTHS, draft.length),
     value: draft.length,

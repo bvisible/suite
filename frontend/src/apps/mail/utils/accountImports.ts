@@ -159,7 +159,9 @@ export function describeResult(row: AccountImport) {
     const reason = failed ? __('{0} couldn’t be copied', [failed]) : summarizeFailure(row)
     return copied ? __('{0} copied. {1}.', [copied, reason]) : reason
   }
-  if (copied) return __('{0} copied', [copied])
+  //// Neoffice — a context of its own: the site says « {0} copié » (one thing, to the clipboard) for the bare words, and an
+  //// import read « 2 messages copié ».
+  if (copied) return __('{0} copied', [copied], 'What an import copied')
   if (row.status === 'Completed') return __('Nothing new')
   return __('Cancelled before anything was copied')
 }

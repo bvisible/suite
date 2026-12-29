@@ -1,13 +1,11 @@
-//// Neoffice — the age of a row is read through the catalog (« Just now », « 5 min ago », « Yesterday » were English).
+//// Neoffice — the account's language, and the age of a row read through the catalog (« Just now », « 5 min ago »,
+//// « Yesterday » were English).
+import { pageLocale } from '@/platform/page-locale'
 import { translate as __ } from '@/platform/translation'
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
-//// Neoffice — the account's language (the `lang` the page is served with), not the browser's: a French account read
-//// « Oct 14, 2026 » in the Drive on an English browser (maintenance#1321). Where the page declares none, the browser's.
-function pageLocale(): string | undefined {
-  return typeof document === 'undefined' ? undefined : document.documentElement.lang || undefined
-}
+//// Neoffice — `pageLocale` was written here: the platform has it now, for the dates of a booking too.
 
 export function formatBytes(
   bytes: number,
@@ -26,7 +24,7 @@ export function formatBytes(
     rounded = 1
     unit += 1
   }
-  //// Neoffice — the account's language (see `pageLocale` above).
+  //// Neoffice — the account's language (see `pageLocale`).
   return `${new Intl.NumberFormat(locale ?? pageLocale(), { maximumFractionDigits: 1 }).format(rounded)} ${UNITS[unit]}`
 }
 
@@ -45,7 +43,7 @@ export function formatModified(value: string | null, now = new Date()): string {
   if (days === 1) return __('Yesterday')
   const sameYear = date.getFullYear() === now.getFullYear()
   return new Intl.DateTimeFormat(
-    //// Neoffice — the account's language (see `pageLocale` above).
+    //// Neoffice — the account's language (see `pageLocale`).
     pageLocale(),
     sameYear ? { month: 'short', day: 'numeric' } : { dateStyle: 'medium' },
   ).format(date)
@@ -54,7 +52,7 @@ export function formatModified(value: string | null, now = new Date()): string {
 export function formatDate(value: string | null): string {
   const date = parseDate(value)
   if (!date) return value ?? '—'
-  //// Neoffice — the account's language (see `pageLocale` above).
+  //// Neoffice — the account's language (see `pageLocale`).
   return new Intl.DateTimeFormat(pageLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
     date,
   )

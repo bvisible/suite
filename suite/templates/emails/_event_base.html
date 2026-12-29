@@ -5,7 +5,8 @@
 {{ self.card() }}
 {%- else -%}
 <!DOCTYPE html>
-<html lang="en">
+{#- //// Neoffice — the language the e-mail is written in; upstream: "en". -#}
+<html lang="{{ lang or 'en' }}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />

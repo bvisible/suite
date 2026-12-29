@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="en">
+{#- //// Neoffice — the language the page is written in; upstream: "en". #}
+<html lang="{{ lang or 'en' }}">
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -121,10 +122,12 @@
 			function tick() {
 				if (s <= 0) {
 					window.close();
-					if (el) { el.textContent = "You can close this tab now."; }
+					{#- //// Neoffice — through the catalog; upstream: English for everyone. #}
+					if (el) { el.textContent = {{ _("You can close this tab now.") | tojson }}; }
 					return;
 				}
-				if (el) { el.textContent = "This tab will close in " + s + " second" + (s === 1 ? "" : "s") + "…"; }
+				{#- //// Neoffice — through the catalog, like the rest of the page; upstream: English words glued around the number. #}
+				if (el) { el.textContent = (s === 1 ? {{ _("This tab will close in 1 second…") | tojson }} : {{ _("This tab will close in {0} seconds…") | tojson }}).replace("{0}", s); }
 				s -= 1;
 				setTimeout(tick, 1000);
 			}

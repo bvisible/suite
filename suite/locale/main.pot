@@ -46297,3 +46297,116 @@ msgstr ""
 #: frontend/src/neoffice/i18nRegistry.ts
 msgid "Wrap"
 msgstr ""
+
+#: suite/calendar/doctype/calendar_event/invite_templates.py
+#, python-brace-format
+msgid "Updated: {0}"
+msgstr ""
+
+#: suite/templates/emails/event_invite.html
+msgid "Will you attend?"
+msgstr ""
+
+#: suite/templates/emails/event_update.html
+msgid "This event was updated"
+msgstr ""
+
+#: suite/templates/emails/booking_booker.html
+msgid "Need to change it?"
+msgstr ""
+
+#: suite/www/event_rsvp.html
+msgid "You can close this tab now."
+msgstr ""
+
+#: suite/templates/emails/event_response.html
+#, python-brace-format
+msgid "Responded “{0}”"
+msgstr ""
+
+#: suite/templates/emails/booking_code.html
+msgid "Your code to book"
+msgstr ""
+
+#: suite/templates/emails/booking_code.html
+msgid "It works for 10 minutes. If you did not ask for it, you can ignore this email."
+msgstr ""
+
+#: suite/calendar/doctype/calendar_event/invite_templates.py
+#, python-brace-format
+msgid "{0} responded \"{1}\": {2}"
+msgstr ""
+
+#: suite/calendar/doctype/calendar_event/invite_templates.py
+#, python-brace-format
+msgid "Invitation: {0}"
+msgstr ""
+
+#: suite/www/event_rsvp.html
+msgid "This tab will close in 1 second…"
+msgstr ""
+
+#: suite/www/event_rsvp.html
+#, python-brace-format
+msgid "This tab will close in {0} seconds…"
+msgstr ""
+
+#: suite/templates/emails/booking_booker.html
+#, python-brace-format
+msgid "{0} cancelled this booking."
+msgstr ""
+
+#: suite/templates/emails/event_cancel.html
+msgid "This event has been cancelled and removed from your calendar. No further action is needed."
+msgstr ""
+
+#: suite/templates/emails/event_response.html
+msgid "New response to your invitation"
+msgstr ""
+
+#: suite/frappe_compat.py
+msgid "Either key, IP flag, or User flag is required."
+msgstr ""
+
+#: suite/templates/emails/event_update.html
+msgid "Does this still work for you?"
+msgstr ""
+
+#: suite/templates/emails/booking_booker.html
+msgid "This booking is cancelled. No further action is needed."
+msgstr ""
+
+#: suite/templates/emails/event_invite.html
+#, python-brace-format
+msgid "{0} invited you to"
+msgstr ""
+
+#: suite/calendar/booking/bookings.py
+#: suite/calendar/booking/mails.py
+#, python-brace-format
+msgctxt "A booking and a person"
+msgid "{0} with {1}"
+msgstr ""
+
+#: frontend/src/apps/calendar/components/BookingPages/BookingView.vue
+msgctxt "When a booking is"
+msgid "Time"
+msgstr ""
+
+#: frontend/src/apps/calendar/components/BookingPages/BookingPageDetails.vue
+#: frontend/src/apps/calendar/components/BookingPages/BookingPageForm.vue
+#: frontend/src/apps/calendar/components/BookingPages/BookingView.vue
+msgctxt "How long a booking lasts"
+msgid "Length"
+msgstr ""
+
+#: frontend/src/apps/mail/utils/accountImports.ts
+#, python-brace-format
+msgctxt "What an import copied"
+msgid "{0} copied"
+msgstr ""
+
+#: suite/templates/emails/booking_booker.html
+#: suite/templates/emails/event_cancel.html
+msgid "Was"
+msgstr ""

@@ -748,6 +748,11 @@ the row and say why; never delete a row to get a green run.
 | `suite/drive/framework.py` | present | `if is_outside_organization\(user\) else \("\$GENERAL",\)` | 27.12.2026: « everyone in your organization » is the staff. Upstream gives it to every account but its Suite Guests, so a customer of the portal read what was shared with the organization. |
 | `suite/drive/_core/access.py` | absent | `if principal in guests else \("\$GENERAL",\)` | 27.12.2026: same, in what the share window says of each person. |
 | `suite/frappe_compat.py` | present | `def graft\(` | every Frappe 15 shim installs itself only where the API is missing. |
+| `suite/calendar/booking/mails.py` | present | `with speaking\(` | 29.12.2026: the e-mails of a booking are written in the language of the person who reads them (`suite/calendar/reader_language.py`). Upstream writes them in English from a background job. |
+| `suite/calendar/doctype/calendar_event/invitations.py` | present | `with speaking\(` | 29.12.2026: same, for an invitation, its changes and the answers to it. |
+| `suite/calendar/booking/*.py` | absent | `strftime\(f?"[^"]*%[AB]` | 29.12.2026: `strftime` names a day and a month in English for every reader; `reader_language.py` alone does, for English. |
+| `suite/calendar/doctype/calendar_event/invitations.py` | absent | `strftime\(f?"[^"]*%[AB]` | 29.12.2026: same. |
+| `frontend/src/apps/calendar/booking/**/*` | absent | `DateTimeFormat\(undefined` | 29.12.2026: the browser's language; a booking page speaks the page's (`@/platform/page-locale`). |
 
 ## Auto-marked (fork-markers workflow)
 
