@@ -10,6 +10,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
 
+from suite.tests.local_attribute import local_attribute
+
 
 class TestFrappeCompat(IntegrationTestCase):
     def test_the_names_upstream_imports_resolve(self):
@@ -126,14 +128,8 @@ class TestFrappeCompat(IntegrationTestCase):
         hour = {"limit": 2, "seconds": 3600, "endpoint": "suite.compat.windows"}
         day = {"limit": 9, "seconds": 86400, "endpoint": "suite.compat.windows"}
         called = rate_limit(**hour)(rate_limit(**day)(lambda: "answered"))
-        request = patch.object(
-            frappe.local, "request", EnvironBuilder(method="POST").get_request(), create=True
-        )
-        request.start()
-        self.addCleanup(request.stop)
-        address = patch.object(frappe.local, "request_ip", "203.0.113.9", create=True)
-        address.start()
-        self.addCleanup(address.stop)
+        self.enterContext(local_attribute("request", EnvironBuilder(method="POST").get_request()))
+        self.enterContext(local_attribute("request_ip", "203.0.113.9"))
         for seconds in (3600, 86400):
             key = frappe.cache.make_key("rl:suite.compat.windows:203.0.113.9") + f":{seconds}".encode()
             frappe.cache.delete(key)
@@ -149,9 +145,7 @@ class TestFrappeCompat(IntegrationTestCase):
         with open(kept, "wb") as file:
             file.write(b"zip")
         self.addCleanup(os.remove, kept)
-        request = patch.object(frappe.local, "request", EnvironBuilder().get_request(), create=True)
-        request.start()
-        self.addCleanup(request.stop)
+        self.enterContext(local_attribute("request", EnvironBuilder().get_request()))
 
         sent = send_private_file("suite-compat.zip", "someone@example.test 2026-12-29.zip")
 
