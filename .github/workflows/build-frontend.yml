@@ -25,7 +25,7 @@ on:
     # SPA in a browser needs compiled assets.
     #   merge/upstream-*  upstream merges, which always need a real-instance pass
     #   build/**          anything else you want built without touching version-15
-    branches: [version-15, 'merge/upstream-*', 'build/**']
+    branches: [version-16, 'merge/upstream-*', 'build/**']
     # //// Neoffice — upstream v0.1.0 moved the frontend's tooling to the repository root (pnpm, vite and tailwind
     # //// configs, the lockfile): a change to any of them rebuilds the SPA too.
     paths:
