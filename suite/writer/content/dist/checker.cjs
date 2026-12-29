@@ -54328,7 +54328,7 @@ var require_vue = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 // node_modules/.pnpm/vue@3.5.39_typescript@6.0.3/node_modules/vue/index.mjs
 var vue_exports = /* @__PURE__ */ __exportAll({}, 2);
 __reExport(vue_exports, /* @__PURE__ */ __toESM(require_vue(), 1));
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/serialize-content.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/serialize-content.ts
 var MEDIA_NODES$1 = /* @__PURE__ */ new Set(["image", "video"]);
 /** Nodes that must hold at least one media node, such as an image gallery. */
 var MEDIA_GROUPS = /* @__PURE__ */ new Set(["imageGroup"]);
@@ -54380,7 +54380,7 @@ function serializeContent(editor, format) {
 	if (format === "markdown") return editor.markdown.serialize(doc.toJSON());
 	return getHTMLFromFragment(doc.content, editor.schema);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/useEditor.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/useEditor.ts
 var UploadStorage = Extension.create({
 	name: "upload",
 	addStorage() {
@@ -60561,7 +60561,7 @@ plugin.
 function isHistoryTransaction(tr) {
 	return tr.getMeta(historyKey) != null;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/collaboration.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/collaboration.ts
 /**
 * Whether these transactions carry a remote collaboration update.
 *
@@ -60586,7 +60586,7 @@ function isRemoteChange(transactions, state) {
 		return Boolean(root?.getMeta(syncKey));
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/list/list-join.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/list/list-join.ts
 var listTypeCache = /* @__PURE__ */ new WeakMap();
 /**
 * Every list node TipTap ships declares `group: 'block list'`, so reading the
@@ -61834,7 +61834,7 @@ var index_default$9 = Node3.create({
 		});
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/heading/heading-ids.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/heading/heading-ids.ts
 /**
 * Stable heading ids — the blocking PRODUCER for the table-of-contents.
 *
@@ -63659,7 +63659,7 @@ var index_default$8 = Mark$1.create({
 		return plugins;
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/node-view.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/node-view.ts
 /**
 * TipTap v3 node views expose `getPos` as `() => number | undefined`.
 * Normalize to `number | null`, rejecting `undefined` and `NaN`, so callers
@@ -63983,6 +63983,27 @@ function createGlobalState(stateFactory) {
 		return state;
 	});
 }
+var localProvidedStateMap = /* @__PURE__ */ new WeakMap();
+/**
+* On the basis of `inject`, it is allowed to directly call inject to obtain the value after call provide in the same component.
+*
+* @example
+* ```ts
+* injectLocal('MyInjectionKey', 1)
+* const injectedValue = injectLocal('MyInjectionKey') // injectedValue === 1
+* ```
+*
+* @__NO_SIDE_EFFECTS__
+*/
+var injectLocal = (...args) => {
+	var _getCurrentInstance;
+	const key = args[0];
+	const instance = (_getCurrentInstance = (0, vue_exports.getCurrentInstance)()) === null || _getCurrentInstance === void 0 ? void 0 : _getCurrentInstance.proxy;
+	const owner = instance !== null && instance !== void 0 ? instance : (0, vue_exports.getCurrentScope)();
+	if (owner == null && !(0, vue_exports.hasInjectionContext)()) throw new Error("injectLocal must be called in setup");
+	if (owner && localProvidedStateMap.has(owner) && key in localProvidedStateMap.get(owner)) return localProvidedStateMap.get(owner)[key];
+	return (0, vue_exports.inject)(...args);
+};
 var isClient = typeof window !== "undefined" && typeof document !== "undefined";
 typeof WorkerGlobalScope !== "undefined" && globalThis instanceof WorkerGlobalScope;
 var isDef = (val) => typeof val !== "undefined";
@@ -63992,6 +64013,21 @@ var isIOS = /* @__PURE__ */ getIsIOS();
 function getIsIOS() {
 	var _window, _window2, _window3;
 	return isClient && !!((_window = window) === null || _window === void 0 || (_window = _window.navigator) === null || _window === void 0 ? void 0 : _window.userAgent) && (/iP(?:ad|hone|od)/.test(window.navigator.userAgent) || ((_window2 = window) === null || _window2 === void 0 || (_window2 = _window2.navigator) === null || _window2 === void 0 ? void 0 : _window2.maxTouchPoints) > 2 && /iPad|Macintosh/.test((_window3 = window) === null || _window3 === void 0 ? void 0 : _window3.navigator.userAgent));
+}
+function increaseWithUnit(target, delta) {
+	var _target$match;
+	if (typeof target === "number") return target + delta;
+	const value = ((_target$match = target.match(/^-?\d+\.?\d*/)) === null || _target$match === void 0 ? void 0 : _target$match[0]) || "";
+	const unit = target.slice(value.length);
+	const result = Number.parseFloat(value) + delta;
+	if (Number.isNaN(result)) return target;
+	return result + unit;
+}
+/**
+* Get a px value for SSR use, do not rely on this method outside of SSR as REM unit is assumed at 16px, which might not be the case on the client
+*/
+function pxValue(px) {
+	return px.endsWith("rem") ? Number.parseFloat(px) * 16 : Number.parseFloat(px);
 }
 function toArray(value) {
 	return Array.isArray(value) ? value : [value];
@@ -64069,6 +64105,18 @@ function refAutoReset(defaultValue, afterMs = 1e4) {
 */
 function tryOnBeforeUnmount(fn, target) {
 	if (getLifeCycleTarget(target)) (0, vue_exports.onBeforeUnmount)(fn, target);
+}
+/**
+* Call onMounted() if it's inside a component lifecycle, if not, just call the function
+*
+* @param fn
+* @param sync if set to false, it will run in the nextTick() of Vue
+* @param target
+*/
+function tryOnMounted(fn, sync = true, target) {
+	if (getLifeCycleTarget(target)) (0, vue_exports.onMounted)(fn, target);
+	else if (sync) fn();
+	else (0, vue_exports.nextTick)(fn);
 }
 /**
 * Wrapper for `setTimeout` with controls.
@@ -64220,6 +64268,140 @@ function onKeyStroke(...args) {
 		if (predicate(e)) handler(e);
 	};
 	return useEventListener(target, eventName, listener, passive);
+}
+var ssrWidthSymbol = Symbol("vueuse-ssr-width");
+/* @__NO_SIDE_EFFECTS__ */
+function useSSRWidth() {
+	const ssrWidth = (0, vue_exports.hasInjectionContext)() ? injectLocal(ssrWidthSymbol, null) : null;
+	return typeof ssrWidth === "number" ? ssrWidth : void 0;
+}
+/**
+* Reactive Media Query.
+*
+* @see https://vueuse.org/useMediaQuery
+* @param query
+* @param options
+*/
+function useMediaQuery(query, options = {}) {
+	const { window = defaultWindow, ssrWidth = /* @__PURE__ */ useSSRWidth() } = options;
+	const isSupported = /* @__PURE__ */ useSupported(() => window && "matchMedia" in window && typeof window.matchMedia === "function");
+	const ssrSupport = (0, vue_exports.shallowRef)(typeof ssrWidth === "number");
+	const mediaQuery = (0, vue_exports.shallowRef)();
+	const matches = (0, vue_exports.shallowRef)(false);
+	const handler = (event) => {
+		matches.value = event.matches;
+	};
+	(0, vue_exports.watchEffect)(() => {
+		if (ssrSupport.value) {
+			ssrSupport.value = !isSupported.value;
+			matches.value = (0, vue_exports.toValue)(query).split(",").some((queryString) => {
+				const not = queryString.includes("not all");
+				const minWidth = queryString.match(/\(\s*min-width:\s*(-?\d+(?:\.\d*)?[a-z]+\s*)\)/);
+				const maxWidth = queryString.match(/\(\s*max-width:\s*(-?\d+(?:\.\d*)?[a-z]+\s*)\)/);
+				let res = Boolean(minWidth || maxWidth);
+				if (minWidth && res) res = ssrWidth >= pxValue(minWidth[1]);
+				if (maxWidth && res) res = ssrWidth <= pxValue(maxWidth[1]);
+				return not ? !res : res;
+			});
+			return;
+		}
+		if (!isSupported.value) return;
+		mediaQuery.value = window.matchMedia((0, vue_exports.toValue)(query));
+		matches.value = mediaQuery.value.matches;
+	});
+	useEventListener(mediaQuery, "change", handler, { passive: true });
+	return (0, vue_exports.computed)(() => matches.value);
+}
+/**
+* Breakpoints from Tailwind V2
+*
+* @see https://tailwindcss.com/docs/breakpoints
+*/
+var breakpointsTailwind = {
+	"sm": 640,
+	"md": 768,
+	"lg": 1024,
+	"xl": 1280,
+	"2xl": 1536
+};
+/**
+* Reactively viewport breakpoints
+*
+* @see https://vueuse.org/useBreakpoints
+*
+* @__NO_SIDE_EFFECTS__
+*/
+function useBreakpoints(breakpoints, options = {}) {
+	function getValue(k, delta) {
+		let v = (0, vue_exports.toValue)(breakpoints[(0, vue_exports.toValue)(k)]);
+		if (delta != null) v = increaseWithUnit(v, delta);
+		if (typeof v === "number") v = `${v}px`;
+		return v;
+	}
+	const { window = defaultWindow, strategy = "min-width", ssrWidth = /* @__PURE__ */ useSSRWidth() } = options;
+	const ssrSupport = typeof ssrWidth === "number";
+	const mounted = ssrSupport ? (0, vue_exports.shallowRef)(false) : { value: true };
+	if (ssrSupport) tryOnMounted(() => mounted.value = !!window);
+	function match(query, size) {
+		if (!mounted.value && ssrSupport) return query === "min" ? ssrWidth >= pxValue(size) : ssrWidth <= pxValue(size);
+		if (!window) return false;
+		return window.matchMedia(`(${query}-width: ${size})`).matches;
+	}
+	const greaterOrEqual = (k) => {
+		return useMediaQuery(() => `(min-width: ${getValue(k)})`, options);
+	};
+	const smallerOrEqual = (k) => {
+		return useMediaQuery(() => `(max-width: ${getValue(k)})`, options);
+	};
+	const shortcutMethods = Object.keys(breakpoints).reduce((shortcuts, k) => {
+		Object.defineProperty(shortcuts, k, {
+			get: () => strategy === "min-width" ? greaterOrEqual(k) : smallerOrEqual(k),
+			enumerable: true,
+			configurable: true
+		});
+		return shortcuts;
+	}, {});
+	function current() {
+		const points = Object.keys(breakpoints).map((k) => [
+			k,
+			shortcutMethods[k],
+			pxValue(getValue(k))
+		]).sort((a, b) => a[2] - b[2]);
+		return (0, vue_exports.computed)(() => points.filter(([, v]) => v.value).map(([k]) => k));
+	}
+	return Object.assign(shortcutMethods, {
+		greaterOrEqual,
+		smallerOrEqual,
+		greater(k) {
+			return useMediaQuery(() => `(min-width: ${getValue(k, .1)})`, options);
+		},
+		smaller(k) {
+			return useMediaQuery(() => `(max-width: ${getValue(k, -.1)})`, options);
+		},
+		between(a, b) {
+			return useMediaQuery(() => `(min-width: ${getValue(a)}) and (max-width: ${getValue(b, -.1)})`, options);
+		},
+		isGreater(k) {
+			return match("min", getValue(k, .1));
+		},
+		isGreaterOrEqual(k) {
+			return match("min", getValue(k));
+		},
+		isSmaller(k) {
+			return match("max", getValue(k, -.1));
+		},
+		isSmallerOrEqual(k) {
+			return match("max", getValue(k));
+		},
+		isInBetween(a, b) {
+			return match("min", getValue(a)) && match("max", getValue(b, -.1));
+		},
+		current,
+		active() {
+			const bps = current();
+			return (0, vue_exports.computed)(() => bps.value.length === 0 ? "" : bps.value.at(strategy === "min-width" ? -1 : 0));
+		}
+	});
 }
 function cloneFnJSON(source) {
 	return JSON.parse(JSON.stringify(source));
@@ -69389,7 +69571,7 @@ function unwrapElement(target) {
 	}
 	return target;
 }
-function toValue$7(source) {
+function toValue$8(source) {
 	return typeof source === "function" ? source() : (0, lib_exports.unref)(source);
 }
 /**
@@ -69402,7 +69584,7 @@ function arrow$2(options) {
 		name: "arrow",
 		options,
 		fn(args) {
-			const element = unwrapElement(toValue$7(options.element));
+			const element = unwrapElement(toValue$8(options.element));
 			if (element == null) return {};
 			return arrow$3({
 				element,
@@ -69431,20 +69613,20 @@ function useFloating(reference, floating, options) {
 	const whileElementsMountedOption = options.whileElementsMounted;
 	const openOption = (0, lib_exports.computed)(() => {
 		var _toValue;
-		return (_toValue = toValue$7(options.open)) != null ? _toValue : true;
+		return (_toValue = toValue$8(options.open)) != null ? _toValue : true;
 	});
-	const middlewareOption = (0, lib_exports.computed)(() => toValue$7(options.middleware));
+	const middlewareOption = (0, lib_exports.computed)(() => toValue$8(options.middleware));
 	const placementOption = (0, lib_exports.computed)(() => {
 		var _toValue2;
-		return (_toValue2 = toValue$7(options.placement)) != null ? _toValue2 : "bottom";
+		return (_toValue2 = toValue$8(options.placement)) != null ? _toValue2 : "bottom";
 	});
 	const strategyOption = (0, lib_exports.computed)(() => {
 		var _toValue3;
-		return (_toValue3 = toValue$7(options.strategy)) != null ? _toValue3 : "absolute";
+		return (_toValue3 = toValue$8(options.strategy)) != null ? _toValue3 : "absolute";
 	});
 	const transformOption = (0, lib_exports.computed)(() => {
 		var _toValue4;
-		return (_toValue4 = toValue$7(options.transform)) != null ? _toValue4 : true;
+		return (_toValue4 = toValue$8(options.transform)) != null ? _toValue4 : true;
 	});
 	const referenceElement = (0, lib_exports.computed)(() => unwrapElement(reference.value));
 	const floatingElement = (0, lib_exports.computed)(() => unwrapElement(floating.value));
@@ -75422,7 +75604,7 @@ var TooltipTrigger_default = /* @__PURE__ */ (0, vue_exports.defineComponent)({
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/document.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/document.ts
 var documentVersion = (0, vue_exports.ref)(0);
 var observer;
 /** Read inside a computed to follow changes to page direction, language or theme. */
@@ -75453,7 +75635,7 @@ function physicalSide(side) {
 	if (side === "inline-end") return documentDir() === "rtl" ? "left" : "right";
 	return side;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/FrappeUIProvider/PageDirection.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/FrappeUIProvider/PageDirection.ts
 /**
 * Hands the page's direction (`<html dir>`) to the Reka parts in its slot.
 * Reka defaults to `ltr`, which forces Tabs, menus, selects and scroll areas
@@ -75468,7 +75650,7 @@ var PageDirection = (0, vue_exports.defineComponent)({
 		return () => (0, vue_exports.h)(ConfigProvider_default, { dir: documentDir() }, slots);
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useFloatingPopup.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useFloatingPopup.ts
 function useFloatingPopup(options) {
 	const { anchor, component, props, virtualReference } = options;
 	const floatingOptions = options.floatingOptions ?? {};
@@ -75824,7 +76006,7 @@ var getLinkClass = (propClass, globalClass, defaultClass) => propClass != null ?
 function useRouter() {
 	return (0, vue_exports.inject)(routerKey);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Spinner/Spinner.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Spinner/Spinner.vue?vue&type=script&setup=true&lang.ts
 var Spinner_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "Spinner",
 	__ssrInlineRender: true,
@@ -75889,7 +76071,7 @@ var Spinner_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_
 				"aria-label": decorative.value ? void 0 : __props.label,
 				"aria-hidden": decorative.value || void 0,
 				style: rootStyle.value
-			}, _attrs))} data-v-1fb5ca04></svg>`);
+			}, _attrs))} data-v-46744664></svg>`);
 		};
 	}
 });
@@ -75899,15 +76081,15 @@ var _plugin_vue_export_helper_default = (sfc, props) => {
 	for (const [key, val] of props) target[key] = val;
 	return target;
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Spinner/Spinner.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Spinner/Spinner.vue
 var _sfc_setup$61 = Spinner_vue_vue_type_script_setup_true_lang_default.setup;
 Spinner_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Spinner/Spinner.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Spinner/Spinner.vue");
 	return _sfc_setup$61 ? _sfc_setup$61(props, ctx) : void 0;
 };
-var Spinner_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Spinner_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-1fb5ca04"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/composables/usePortalTarget.ts
+var Spinner_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Spinner_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-46744664"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/usePortalTarget.ts
 /**
 * Injection key a host uses to name where every frappe-ui overlay teleports.
 *
@@ -75928,7 +76110,7 @@ function usePortalTarget(override) {
 	const hostTarget = (0, vue_exports.inject)(portalTargetKey, void 0);
 	return (0, vue_exports.computed)(() => (0, vue_exports.toValue)(override) ?? (0, vue_exports.toValue)(hostTarget));
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/TooltipBubble.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/TooltipBubble.vue?vue&type=script&setup=true&lang.ts
 /**
 * Renders the styled tooltip popover (portal + content + arrow) so the
 * bubble styling lives in exactly one place. Consumers supply the
@@ -76019,15 +76201,15 @@ var TooltipBubble_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/TooltipBubble.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/TooltipBubble.vue
 var _sfc_setup$60 = TooltipBubble_vue_vue_type_script_setup_true_lang_default.setup;
 TooltipBubble_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/TooltipBubble.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/TooltipBubble.vue");
 	return _sfc_setup$60 ? _sfc_setup$60(props, ctx) : void 0;
 };
 var TooltipBubble_default = TooltipBubble_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/iconString.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/iconString.ts
 /**
 * Helpers for classifying icon-name strings across the library (P11).
 *
@@ -76062,7 +76244,7 @@ function warnUnsupportedIconString(component, prop, value) {
 	if (isLucideIconString(value)) return;
 	if (isEmojiIconString(value)) return;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/composables/useSlotTick.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useSlotTick.ts
 /**
 * Reactive invalidation for anything derived from `useSlots()`.
 *
@@ -76092,7 +76274,7 @@ function useSlotTick() {
 	ticks.set(instance, slotTick);
 	return slotTick;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/composables/useReactiveSlots.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useReactiveSlots.ts
 /**
 * `useSlots()`, but safe to read inside a `computed`.
 *
@@ -76127,7 +76309,7 @@ function useReactiveSlots() {
 		}
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Button/types.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Button/types.ts
 var iconProp = {
 	type: [
 		String,
@@ -76204,7 +76386,7 @@ var buttonProps = {
 		default: "button"
 	}
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Button/Button.vue?vue&type=script&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Button/Button.vue?vue&type=script&lang.ts
 var Button_vue_vue_type_script_lang_default = (0, vue_exports.defineComponent)({
 	name: "Button",
 	inheritAttrs: false,
@@ -76430,15 +76612,15 @@ var Button_vue_vue_type_script_lang_default = (0, vue_exports.defineComponent)({
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Button/Button.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Button/Button.vue
 var _sfc_setup$59 = Button_vue_vue_type_script_lang_default.setup;
 Button_vue_vue_type_script_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Button/Button.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Button/Button.vue");
 	return _sfc_setup$59 ? _sfc_setup$59(props, ctx) : void 0;
 };
 var Button_default = Button_vue_vue_type_script_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/debounce.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/debounce.ts
 function debounce(func, wait, immediate) {
 	let timeout;
 	const debounced = function(...args) {
@@ -76458,7 +76640,7 @@ function debounce(func, wait, immediate) {
 	};
 	return debounced;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/resolvePropValue.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/resolvePropValue.ts
 function resolvePropValue(table, value, fallback, context) {
 	if (value !== void 0 && Object.prototype.hasOwnProperty.call(table, value)) return table[value];
 	warnUnsupportedPropValue(table, value, fallback, context);
@@ -76467,11 +76649,11 @@ function resolvePropValue(table, value, fallback, context) {
 function warnUnsupportedPropValue(table, value, fallback, { component, prop }) {
 	if (value === void 0) return;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/useId.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/useId.ts
 function useId() {
 	return "frappe-ui-" + (0, vue_exports.useId)();
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/errorLines.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/errorLines.ts
 /**
 * Collapse an error value to the lines that render. One implementation, so
 * `ErrorMessage` and the input family can never disagree about what an empty
@@ -76492,7 +76674,7 @@ function errorLines(value) {
 	} else if (typeof messages === "string" && messages) return [messages];
 	return value.message ? [value.message] : [];
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/composables/useInputLabeling.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useInputLabeling.ts
 function useInputLabeling(props, options = {}) {
 	const fallbackId = useId();
 	const inputId = (0, vue_exports.computed)(() => props.id ?? fallbackId);
@@ -76543,7 +76725,7 @@ function useInputLabeling(props, options = {}) {
 		})
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/RequiredIndicator.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/RequiredIndicator.vue?vue&type=script&setup=true&lang.ts
 var RequiredIndicator_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "RequiredIndicator",
 	__ssrInlineRender: true,
@@ -76555,15 +76737,15 @@ var RequiredIndicator_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/RequiredIndicator.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/RequiredIndicator.vue
 var _sfc_setup$58 = RequiredIndicator_vue_vue_type_script_setup_true_lang_default.setup;
 RequiredIndicator_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/RequiredIndicator.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/RequiredIndicator.vue");
 	return _sfc_setup$58 ? _sfc_setup$58(props, ctx) : void 0;
 };
 var RequiredIndicator_default = RequiredIndicator_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputLabel.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputLabel.vue?vue&type=script&setup=true&lang.ts
 var InputLabel_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "InputLabel",
 	__ssrInlineRender: true,
@@ -76599,15 +76781,15 @@ var InputLabel_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, v
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputLabel.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputLabel.vue
 var _sfc_setup$57 = InputLabel_vue_vue_type_script_setup_true_lang_default.setup;
 InputLabel_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputLabel.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputLabel.vue");
 	return _sfc_setup$57 ? _sfc_setup$57(props, ctx) : void 0;
 };
 var InputLabel_default = InputLabel_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputDescription.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputDescription.vue?vue&type=script&setup=true&lang.ts
 var InputDescription_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "InputDescription",
 	__ssrInlineRender: true,
@@ -76632,15 +76814,15 @@ var InputDescription_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputDescription.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputDescription.vue
 var _sfc_setup$56 = InputDescription_vue_vue_type_script_setup_true_lang_default.setup;
 InputDescription_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputDescription.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputDescription.vue");
 	return _sfc_setup$56 ? _sfc_setup$56(props, ctx) : void 0;
 };
 var InputDescription_default = InputDescription_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputError.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputError.vue?vue&type=script&setup=true&lang.ts
 var InputError_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "InputError",
 	__ssrInlineRender: true,
@@ -76660,15 +76842,15 @@ var InputError_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, v
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputError.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputError.vue
 var _sfc_setup$55 = InputError_vue_vue_type_script_setup_true_lang_default.setup;
 InputError_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/InputError.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/InputError.vue");
 	return _sfc_setup$55 ? _sfc_setup$55(props, ctx) : void 0;
 };
 var InputError_default = InputError_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/LabelingWrapper.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/LabelingWrapper.vue?vue&type=script&setup=true&lang.ts
 var LabelingWrapper_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
 	__name: "LabelingWrapper",
@@ -76703,15 +76885,15 @@ var LabelingWrapper_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/LabelingWrapper.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/LabelingWrapper.vue
 var _sfc_setup$54 = LabelingWrapper_vue_vue_type_script_setup_true_lang_default.setup;
 LabelingWrapper_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/InputLabeling/LabelingWrapper.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/InputLabeling/LabelingWrapper.vue");
 	return _sfc_setup$54 ? _sfc_setup$54(props, ctx) : void 0;
 };
 var LabelingWrapper_default = LabelingWrapper_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/invalidBorder.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/invalidBorder.ts
 /**
 * An input with an `error` gets a red border. The gray border colors are
 * swapped out, not layered under the red: two border-color utilities on one
@@ -76735,7 +76917,7 @@ function withInvalidBorder(classes, invalid) {
 	if (tokens.includes("border-0") || tokens.includes("border-transparent") || !tokens.includes("border")) return classes;
 	return [...tokens.filter((token) => !BORDER_COLOR.test(token)), ...INVALID_BORDER_CLASSES].join(" ");
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/TextInput/TextInput.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/TextInput/TextInput.vue?vue&type=script&setup=true&lang.ts
 var SIZE_FALLBACK$2 = "sm";
 var TextInput_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
@@ -77038,15 +77220,15 @@ var TextInput_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vu
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/TextInput/TextInput.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/TextInput/TextInput.vue
 var _sfc_setup$53 = TextInput_vue_vue_type_script_setup_true_lang_default.setup;
 TextInput_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/TextInput/TextInput.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/TextInput/TextInput.vue");
 	return _sfc_setup$53 ? _sfc_setup$53(props, ctx) : void 0;
 };
 var TextInput_default = TextInput_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/EditorPopover.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/EditorPopover.vue?vue&type=script&setup=true&lang.ts
 /**
 * Shared chrome for editor popups mounted via `useFloatingPopup`
 * (link editor, font-color picker, …). It owns the cross-cutting concerns a
@@ -77112,15 +77294,15 @@ var EditorPopover_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/EditorPopover.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/EditorPopover.vue
 var _sfc_setup$52 = EditorPopover_vue_vue_type_script_setup_true_lang_default.setup;
 EditorPopover_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/EditorPopover.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/EditorPopover.vue");
 	return _sfc_setup$52 ? _sfc_setup$52(props, ctx) : void 0;
 };
-var EditorPopover_default = /*#__PURE__*/ _plugin_vue_export_helper_default(EditorPopover_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-fe95f367"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/url-safety.ts
+var EditorPopover_default = /*#__PURE__*/ _plugin_vue_export_helper_default(EditorPopover_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-f5e33653"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/url-safety.ts
 var DEFAULT_SCHEMES = ["http", "https"];
 /** Normalize a scheme to a bare lowercase token (strip any trailing `:`). */
 function normalizeScheme(scheme) {
@@ -77175,7 +77357,7 @@ function matchesHostname(host, allowlist) {
 		return normalizedHost === normalizedEntry || normalizedHost.endsWith("." + normalizedEntry);
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/LinkEditorPopup.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/LinkEditorPopup.vue?vue&type=script&setup=true&lang.ts
 var LinkEditorPopup_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "LinkEditorPopup",
 	__ssrInlineRender: true,
@@ -77312,7 +77494,7 @@ var LinkEditorPopup_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 				default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
 					if (_push) {
 						if (edit.value) {
-							_push(`<!--[--><div class="${(0, server_renderer_exports.ssrRenderClass)([{ "editor-link-shake": shake.value }, "flex-1"])}" data-v-5a49ea31${_scopeId}>`);
+							_push(`<!--[--><div class="${(0, server_renderer_exports.ssrRenderClass)([{ "editor-link-shake": shake.value }, "flex-1"])}" data-v-3dbeb900${_scopeId}>`);
 							_push((0, server_renderer_exports.ssrRenderComponent)(TextInput_default, {
 								ref_key: "input",
 								ref: input,
@@ -77341,7 +77523,7 @@ var LinkEditorPopup_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 							}, null, _parent, _scopeId));
 							_push(`<!--]-->`);
 						} else {
-							_push(`<!--[--><span class="lucide-globe ms-1.5 size-4 shrink-0 text-ink-gray-5" aria-hidden="true" data-v-5a49ea31${_scopeId}></span><div class="ps-1.5 flex-1 min-w-0 flex" data-v-5a49ea31${_scopeId}><a dir="ltr" class="truncate text-sm text-ink-gray-9 border-b border-outline-gray-2 hover:border-outline-gray-3"${(0, server_renderer_exports.ssrRenderAttr)("title", _href.value)}${(0, server_renderer_exports.ssrRenderAttr)("href", _href.value)} target="_blank" rel="noopener noreferrer" data-v-5a49ea31${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(_href.value)}</a></div>`);
+							_push(`<!--[--><span class="lucide-globe ms-1.5 size-4 shrink-0 text-ink-gray-5" aria-hidden="true" data-v-3dbeb900${_scopeId}></span><div class="ps-1.5 flex-1 min-w-0 flex" data-v-3dbeb900${_scopeId}><a dir="ltr" class="truncate text-sm text-ink-gray-9 border-b border-outline-gray-2 hover:border-outline-gray-3"${(0, server_renderer_exports.ssrRenderAttr)("title", _href.value)}${(0, server_renderer_exports.ssrRenderAttr)("href", _href.value)} target="_blank" rel="noopener noreferrer" data-v-3dbeb900${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(_href.value)}</a></div>`);
 							_push((0, server_renderer_exports.ssrRenderComponent)(Button_default, {
 								size: "xs",
 								variant: "ghost",
@@ -77426,15 +77608,15 @@ var LinkEditorPopup_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/LinkEditorPopup.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/LinkEditorPopup.vue
 var _sfc_setup$51 = LinkEditorPopup_vue_vue_type_script_setup_true_lang_default.setup;
 LinkEditorPopup_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/LinkEditorPopup.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/LinkEditorPopup.vue");
 	return _sfc_setup$51 ? _sfc_setup$51(props, ctx) : void 0;
 };
-var LinkEditorPopup_default = /*#__PURE__*/ _plugin_vue_export_helper_default(LinkEditorPopup_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-5a49ea31"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-popup-controller.ts
+var LinkEditorPopup_default = /*#__PURE__*/ _plugin_vue_export_helper_default(LinkEditorPopup_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-3dbeb900"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-popup-controller.ts
 /**
 * Open the link-editor bubble and resolve with the user's choice:
 *  - a non-empty string  → set/update the link to that href
@@ -77558,7 +77740,7 @@ function selectionRect$1(anchor) {
 		toJSON: () => ({})
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-commands.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-commands.ts
 /**
 * Build the `openLinkEditor` command for the given link mark type.
 *
@@ -77672,7 +77854,7 @@ function applyLink(editor, storedRange, href) {
 		return true;
 	}).run();
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-paste-plugin.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-paste-plugin.ts
 /**
 * Turn a pasted URL into a link over the current (non-empty) selection.
 *
@@ -77707,7 +77889,7 @@ function linkPastePlugin(options) {
 		} }
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/clear-link-on-boundary-plugin.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/clear-link-on-boundary-plugin.ts
 /**
 * Clear a stored link mark when the cursor sits at a link boundary but the
 * document at the cursor has no active link mark.
@@ -77731,7 +77913,7 @@ function clearLinkOnBoundaryPlugin(options) {
 		}
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/exit-link-on-space-plugin.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/exit-link-on-space-plugin.ts
 /**
 * End the link when whitespace is typed at the end of one.
 *
@@ -77790,7 +77972,7 @@ function linkedTrailingSpace($pos, type) {
 		to: $pos.pos
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-click-plugin.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-click-plugin.ts
 /**
 * Handle clicks on link marks.
 *
@@ -77823,7 +78005,7 @@ function linkClickPlugin(options) {
 		} }
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-shortcut-plugin.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-shortcut-plugin.ts
 /**
 * Bind `Mod-k` to the link editor popup.
 *
@@ -77849,7 +78031,7 @@ function linkShortcutPlugin(options) {
 		} }
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/link/link-extension.ts
 /**
 * The editor's Link mark.
 *
@@ -92640,7 +92822,7 @@ function VueNodeViewRenderer(component, options) {
 		return new VueNodeView(typeof component === "function" && "__vccOpts" in component ? component.__vccOpts : component, props, options);
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/toggle-code-shortcut.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/toggle-code-shortcut.ts
 /**
 * Shared backtick (`) keyboard handler for both `ExtendedCodeBlock` and
 * `ExtendedCode`.
@@ -92653,7 +92835,7 @@ function toggleCodeOnBacktick(editor) {
 	if (from === to) return false;
 	return editor.commands.toggleCode();
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/code-block-indent.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/code-block-indent.ts
 /** Indentation unit inserted/removed by Tab / Shift-Tab inside a code block. */
 var INDENT = " ".repeat(4);
 /**
@@ -92695,7 +92877,7 @@ function lineStartsBetween(text, fromOffset, toOffset) {
 	}
 	return starts;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/selection/OptionIcon.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/selection/OptionIcon.vue?vue&type=script&setup=true&lang.ts
 /**
 * Auto-renders an option's `icon` value across the Select / MultiSelect /
 * Combobox families:
@@ -92731,15 +92913,15 @@ var OptionIcon_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, v
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/selection/OptionIcon.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/selection/OptionIcon.vue
 var _sfc_setup$50 = OptionIcon_vue_vue_type_script_setup_true_lang_default.setup;
 OptionIcon_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/selection/OptionIcon.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/selection/OptionIcon.vue");
 	return _sfc_setup$50 ? _sfc_setup$50(props, ctx) : void 0;
 };
 var OptionIcon_default = OptionIcon_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/popover/PopoverPanel.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/popover/PopoverPanel.vue?vue&type=script&setup=true&lang.ts
 var shellClass = "overflow-hidden rounded-6 bg-surface-elevation-2 shadow-2xl ring-1 ring-black ring-opacity-5 will-change-[opacity]";
 var PopoverPanel_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "PopoverPanel",
@@ -92787,15 +92969,15 @@ var PopoverPanel_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0,
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/popover/PopoverPanel.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/popover/PopoverPanel.vue
 var _sfc_setup$49 = PopoverPanel_vue_vue_type_script_setup_true_lang_default.setup;
 PopoverPanel_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/popover/PopoverPanel.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/popover/PopoverPanel.vue");
 	return _sfc_setup$49 ? _sfc_setup$49(props, ctx) : void 0;
 };
 var PopoverPanel_default = PopoverPanel_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/vnode.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/vnode.ts
 function normalizeNodes(nodes) {
 	if (nodes == null || typeof nodes === "boolean") return [];
 	return Array.isArray(nodes) ? nodes : [nodes];
@@ -92835,7 +93017,7 @@ function getFirstRenderableElement(content) {
 	}
 	return null;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/ItemListRow/ItemListRow.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/ItemListRow/ItemListRow.vue?vue&type=script&setup=true&lang.ts
 var ItemListRow_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ItemListRow",
 	__ssrInlineRender: true,
@@ -92928,15 +93110,15 @@ var ItemListRow_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/ItemListRow/ItemListRow.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/ItemListRow/ItemListRow.vue
 var _sfc_setup$48 = ItemListRow_vue_vue_type_script_setup_true_lang_default.setup;
 ItemListRow_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/ItemListRow/ItemListRow.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/ItemListRow/ItemListRow.vue");
 	return _sfc_setup$48 ? _sfc_setup$48(props, ctx) : void 0;
 };
 var ItemListRow_default = ItemListRow_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/selection/createItemSlotRender.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/selection/createItemSlotRender.ts
 /**
 * Render-function wrapper for slot functions passed via props.
 *
@@ -92966,7 +93148,7 @@ function createItemSlotRender(name) {
 		}
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/selection/useEmptyValueMapping.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/selection/useEmptyValueMapping.ts
 /**
 * Maps options whose value is the empty string to a synthetic internal value.
 *
@@ -92994,7 +93176,7 @@ function useEmptyValueMapping(allOptions, prefix) {
 		toExternal
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/selection/utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/selection/utils.ts
 var SIZE_FALLBACK$1 = "sm";
 var sizeContext = {
 	component: "Select / Combobox / MultiSelect",
@@ -93093,7 +93275,7 @@ function readGroupOptions(group, componentName) {
 function resolveItemSlots(slots, componentName) {
 	return { ...slots ?? {} };
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Combobox/utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Combobox/utils.ts
 /** Sentinel value used internally — never exposed to consumers. */
 var EMPTY_SELECTABLE_VALUE_PREFIX = "__frappe_ui_combobox_empty__:";
 function isGroupedOption(option) {
@@ -93189,7 +93371,7 @@ function buildCustomOptionContext(query) {
 	return { query };
 }
 var inputClasses = "min-w-0 flex-1 border-0 bg-transparent p-0 text-ink-gray-8 disabled:text-ink-gray-4 outline-none ring-0 placeholder:text-ink-gray-4 focus:border-0 focus:outline-none focus:ring-0";
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Combobox/ComboboxResults.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Combobox/ComboboxResults.vue?vue&type=script&setup=true&lang.ts
 var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ComboboxResults",
 	__ssrInlineRender: true,
@@ -93248,13 +93430,13 @@ var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 				default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
 					if (_push) {
 						if (__props.loading) {
-							_push(`<div data-slot="loading" class="flex items-center gap-2 px-2 py-1.5 text-base text-ink-gray-5" data-v-ba559f5e${_scopeId}>`);
+							_push(`<div data-slot="loading" class="flex items-center gap-2 px-2 py-1.5 text-base text-ink-gray-5" data-v-4dc99300${_scopeId}>`);
 							_push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(Spinner_default), { class: "size-4" }, null, _parent, _scopeId));
-							_push(`<span data-v-ba559f5e${_scopeId}>Loading...</span></div>`);
+							_push(`<span data-v-4dc99300${_scopeId}>Loading...</span></div>`);
 						} else {
 							_push(`<!--[-->`);
 							if (__props.showEmpty) {
-								_push(`<div data-slot="empty" class="px-2 py-1.5 text-base text-ink-gray-5" data-v-ba559f5e${_scopeId}>`);
+								_push(`<div data-slot="empty" class="px-2 py-1.5 text-base text-ink-gray-5" data-v-4dc99300${_scopeId}>`);
 								if (__props.slotFns.empty) (0, server_renderer_exports.ssrRenderVNode)(_push, (0, vue_exports.createVNode)((0, vue_exports.resolveDynamicComponent)((0, vue_exports.unref)(ItemSlotRender)), {
 									render: __props.slotFns.empty,
 									"slot-props": { query: __props.query }
@@ -93362,8 +93544,8 @@ var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 																				"slot-props": getItemSlotProps(item)
 																			}, null), _parent, _scopeId);
 																			else {
-																				_push(`<div class="min-w-0" data-v-ba559f5e${_scopeId}><div class="truncate leading-tighter" data-v-ba559f5e${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(item.label)}</div>`);
-																				if (item.description) _push(`<div class="truncate text-p-sm text-ink-gray-5" data-v-ba559f5e${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(item.description)}</div>`);
+																				_push(`<div class="min-w-0" data-v-4dc99300${_scopeId}><div class="truncate leading-tighter"${(0, server_renderer_exports.ssrRenderAttr)("title", item.label)} data-v-4dc99300${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(item.label)}</div>`);
+																				if (item.description) _push(`<div class="truncate text-p-sm text-ink-gray-5"${(0, server_renderer_exports.ssrRenderAttr)("title", item.description)} data-v-4dc99300${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(item.description)}</div>`);
 																				else _push(`<!---->`);
 																				_push(`</div>`);
 																			}
@@ -93382,10 +93564,14 @@ var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 																		}, null, 8, ["render", "slot-props"])) : ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
 																			key: 3,
 																			class: "min-w-0"
-																		}, [(0, vue_exports.createVNode)("div", { class: "truncate leading-tighter" }, (0, vue_exports.toDisplayString)(item.label), 1), item.description ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
+																		}, [(0, vue_exports.createVNode)("div", {
+																			class: "truncate leading-tighter",
+																			title: item.label
+																		}, (0, vue_exports.toDisplayString)(item.label), 9, ["title"]), item.description ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
 																			key: 0,
-																			class: "truncate text-p-sm text-ink-gray-5"
-																		}, (0, vue_exports.toDisplayString)(item.description), 1)) : (0, vue_exports.createCommentVNode)("", true)]))];
+																			class: "truncate text-p-sm text-ink-gray-5",
+																			title: item.description
+																		}, (0, vue_exports.toDisplayString)(item.description), 9, ["title"])) : (0, vue_exports.createCommentVNode)("", true)]))];
 																	}),
 																	suffix: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
 																		if (_push) {
@@ -93400,7 +93586,7 @@ var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 																			else _push(`<!---->`);
 																			if ((0, vue_exports.unref)(isSelectableOption)(item)) _push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(ComboboxItemIndicator_default), { class: "ms-1 inline-flex items-center justify-center" }, {
 																				default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
-																					if (_push) _push(`<span class="lucide-check size-4 text-ink-gray-6" data-v-ba559f5e${_scopeId}></span>`);
+																					if (_push) _push(`<span class="lucide-check size-4 text-ink-gray-6" data-v-4dc99300${_scopeId}></span>`);
 																					else return [(0, vue_exports.createVNode)("span", { class: "lucide-check size-4 text-ink-gray-6" })];
 																				}),
 																				_: 2
@@ -93465,10 +93651,14 @@ var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 																}, null, 8, ["render", "slot-props"])) : ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
 																	key: 3,
 																	class: "min-w-0"
-																}, [(0, vue_exports.createVNode)("div", { class: "truncate leading-tighter" }, (0, vue_exports.toDisplayString)(item.label), 1), item.description ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
+																}, [(0, vue_exports.createVNode)("div", {
+																	class: "truncate leading-tighter",
+																	title: item.label
+																}, (0, vue_exports.toDisplayString)(item.label), 9, ["title"]), item.description ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
 																	key: 0,
-																	class: "truncate text-p-sm text-ink-gray-5"
-																}, (0, vue_exports.toDisplayString)(item.description), 1)) : (0, vue_exports.createCommentVNode)("", true)]))]),
+																	class: "truncate text-p-sm text-ink-gray-5",
+																	title: item.description
+																}, (0, vue_exports.toDisplayString)(item.description), 9, ["title"])) : (0, vue_exports.createCommentVNode)("", true)]))]),
 																suffix: (0, vue_exports.withCtx)(() => [__props.slotFns["item-suffix"] ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)((0, vue_exports.resolveDynamicComponent)((0, vue_exports.unref)(ItemSlotRender)), {
 																	key: 0,
 																	render: __props.slotFns["item-suffix"],
@@ -93563,10 +93753,14 @@ var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 														}, null, 8, ["render", "slot-props"])) : ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
 															key: 3,
 															class: "min-w-0"
-														}, [(0, vue_exports.createVNode)("div", { class: "truncate leading-tighter" }, (0, vue_exports.toDisplayString)(item.label), 1), item.description ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
+														}, [(0, vue_exports.createVNode)("div", {
+															class: "truncate leading-tighter",
+															title: item.label
+														}, (0, vue_exports.toDisplayString)(item.label), 9, ["title"]), item.description ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
 															key: 0,
-															class: "truncate text-p-sm text-ink-gray-5"
-														}, (0, vue_exports.toDisplayString)(item.description), 1)) : (0, vue_exports.createCommentVNode)("", true)]))]),
+															class: "truncate text-p-sm text-ink-gray-5",
+															title: item.description
+														}, (0, vue_exports.toDisplayString)(item.description), 9, ["title"])) : (0, vue_exports.createCommentVNode)("", true)]))]),
 														suffix: (0, vue_exports.withCtx)(() => [__props.slotFns["item-suffix"] ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)((0, vue_exports.resolveDynamicComponent)((0, vue_exports.unref)(ItemSlotRender)), {
 															key: 0,
 															render: __props.slotFns["item-suffix"],
@@ -93693,10 +93887,14 @@ var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 										}, null, 8, ["render", "slot-props"])) : ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
 											key: 3,
 											class: "min-w-0"
-										}, [(0, vue_exports.createVNode)("div", { class: "truncate leading-tighter" }, (0, vue_exports.toDisplayString)(item.label), 1), item.description ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
+										}, [(0, vue_exports.createVNode)("div", {
+											class: "truncate leading-tighter",
+											title: item.label
+										}, (0, vue_exports.toDisplayString)(item.label), 9, ["title"]), item.description ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("div", {
 											key: 0,
-											class: "truncate text-p-sm text-ink-gray-5"
-										}, (0, vue_exports.toDisplayString)(item.description), 1)) : (0, vue_exports.createCommentVNode)("", true)]))]),
+											class: "truncate text-p-sm text-ink-gray-5",
+											title: item.description
+										}, (0, vue_exports.toDisplayString)(item.description), 9, ["title"])) : (0, vue_exports.createCommentVNode)("", true)]))]),
 										suffix: (0, vue_exports.withCtx)(() => [__props.slotFns["item-suffix"] ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)((0, vue_exports.resolveDynamicComponent)((0, vue_exports.unref)(ItemSlotRender)), {
 											key: 0,
 											render: __props.slotFns["item-suffix"],
@@ -93738,15 +93936,124 @@ var ComboboxResults_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Combobox/ComboboxResults.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Combobox/ComboboxResults.vue
 var _sfc_setup$47 = ComboboxResults_vue_vue_type_script_setup_true_lang_default.setup;
 ComboboxResults_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Combobox/ComboboxResults.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Combobox/ComboboxResults.vue");
 	return _sfc_setup$47 ? _sfc_setup$47(props, ctx) : void 0;
 };
-var ComboboxResults_default = /*#__PURE__*/ _plugin_vue_export_helper_default(ComboboxResults_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-ba559f5e"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/selection/useFilteredGroups.ts
+var ComboboxResults_default = /*#__PURE__*/ _plugin_vue_export_helper_default(ComboboxResults_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-4dc99300"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/utils.ts
+var menuClasses = {
+	content: "menu-content z-[100] min-w-40 max-w-[var(--menu-max-width,none)] max-h-[--reka-popper-available-height] overflow-y-auto divide-y divide-outline-elevation-2 rounded-6 bg-surface-elevation-2 shadow-2xl ring-1 ring-black ring-opacity-5 focus:outline-none",
+	group: "flex flex-col gap-px p-1.5",
+	groupLabel: "flex h-7 items-center px-2 text-sm font-medium leading-tighter text-ink-gray-4",
+	itemIcon: "size-4 shrink-0",
+	itemIconPlaceholder: "size-4 shrink-0",
+	chevronIcon: "size-4 shrink-0",
+	menuItem: "cursor-pointer rounded-4 outline-none data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed"
+};
+function isMenuGroupOption(item) {
+	return "group" in item && ("options" in item || "items" in item);
+}
+/**
+* The `--menu-max-width` styling hook as resolved on the trigger. Menu content
+* is portaled out of the trigger's subtree, so a value set on the trigger or an
+* ancestor does not inherit into it: the menu copies it onto its content.
+* A trigger component's `$el` can be a text or comment node before its element,
+* as in reka's `useForwardExpose`.
+*/
+function readMenuMaxWidth(node) {
+	const el = node instanceof Element ? node : node?.nextElementSibling;
+	if (!el) return void 0;
+	return getComputedStyle(el).getPropertyValue("--menu-max-width").trim() || void 0;
+}
+function resolveGroupChildren(group) {
+	if (!group.options && group.items);
+	return group.options ?? [];
+}
+function isMenuSwitchOption(item) {
+	return item.switch === true;
+}
+function isMenuSubmenuOption(item) {
+	return Array.isArray(item.submenu);
+}
+function shouldRenderOption(option) {
+	if ("component" in option && option.component);
+	return option.condition ? option.condition() : true;
+}
+function normalizeTheme(theme) {
+	return theme ?? "gray";
+}
+function normalizeMenuOption(option) {
+	return {
+		...option,
+		theme: normalizeTheme(option.theme),
+		selected: Boolean(option.selected)
+	};
+}
+function normalizeGroupItems(items) {
+	return (items || []).filter(Boolean).filter(shouldRenderOption).map(normalizeMenuOption);
+}
+function normalizeMenuOptions(options = []) {
+	const groups = [];
+	let currentGroup = null;
+	let implicitGroupIndex = 0;
+	function flushCurrentGroup() {
+		if (!currentGroup || !currentGroup.options.length) {
+			currentGroup = null;
+			return;
+		}
+		groups.push(currentGroup);
+		currentGroup = null;
+	}
+	for (const [index, item] of options.entries()) {
+		if (!item) continue;
+		if (isMenuGroupOption(item)) {
+			flushCurrentGroup();
+			const visibleItems = normalizeGroupItems(resolveGroupChildren(item));
+			if (!visibleItems.length) continue;
+			const { items: _legacyItems, ...rest } = item;
+			groups.push({
+				...rest,
+				key: item.key ?? index,
+				options: visibleItems
+			});
+			continue;
+		}
+		if (!shouldRenderOption(item)) continue;
+		if (!currentGroup) currentGroup = {
+			key: `implicit-${implicitGroupIndex++}`,
+			group: "",
+			hideLabel: true,
+			options: []
+		};
+		currentGroup.options.push(normalizeMenuOption(item));
+	}
+	flushCurrentGroup();
+	return groups;
+}
+function groupHasIcons(group) {
+	return group.options.some((item) => Boolean(item.icon));
+}
+function getMenuIconColor(item) {
+	if (item.disabled) return "text-ink-gray-4";
+	return item.theme === "red" ? "text-ink-red-7" : "text-ink-gray-6";
+}
+function getMenuTextColor(item) {
+	if (item.disabled) return "text-ink-gray-4";
+	return item.theme === "red" ? "text-ink-red-7" : "text-ink-gray-7";
+}
+function getMenuBackgroundColor(item) {
+	if (item.theme === "red") return "focus:bg-surface-red-3 data-[highlighted]:bg-surface-red-3 data-[state=open]:bg-surface-red-3";
+	return [
+		"focus:bg-surface-alpha-gray-2 data-[highlighted]:bg-surface-alpha-gray-2 data-[state=open]:bg-surface-alpha-gray-2",
+		"data-[state=checked]:bg-surface-gray-3",
+		"data-[highlighted]:data-[state=checked]:bg-surface-gray-4"
+	].join(" ");
+}
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/selection/useFilteredGroups.ts
 /**
 * Drives the `filteredGroups` computed shared by MultiSelect and Combobox:
 *
@@ -93800,7 +94107,7 @@ function rankOptions(options, rank, query) {
 	let next = 0;
 	return entries.map((entry) => entry.rank === null ? entry.item : ranked[next++].item);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/rankMatch.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/rankMatch.ts
 /**
 * How well `text` matches `query`, lower is better. Case-insensitive.
 *
@@ -93818,7 +94125,7 @@ function rankMatch(text, query) {
 	if (normalizedText.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(normalizedQuery))) return 2;
 	return 3;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/selection/useIsModelBound.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/selection/useIsModelBound.ts
 /**
 * Reports whether the consumer bound a given `defineModel` prop — i.e. whether
 * `v-model:<name>` (or a one-way `:<name>`) was passed from the outside.
@@ -93845,7 +94152,7 @@ function useIsModelBound(name) {
 		return name in rawProps || updateKey in rawProps;
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Combobox/Combobox.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Combobox/Combobox.vue?vue&type=script&setup=true&lang.ts
 var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
 	__name: "Combobox",
@@ -93929,6 +94236,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 		const searchInputRef = (0, vue_exports.useTemplateRef)("searchInputRef");
 		const triggerButtonRef = (0, vue_exports.useTemplateRef)("triggerButtonRef");
 		const anchorRef = (0, vue_exports.useTemplateRef)("anchorRef");
+		const maxWidth = (0, vue_exports.computed)(() => open.value ? readMenuMaxWidth(anchorRef.value?.$el) : void 0);
 		const hasTypedSinceOpen = (0, vue_exports.ref)(false);
 		const { inputId, labelId, descriptionId, errorMessageId, describedBy, hasError, errorLines, showDescription } = useInputLabeling(props, {
 			size: () => props.size,
@@ -94154,7 +94462,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 							key: "0"
 						} : void 0]), _parent, _scopeId));
 						else _push(`<!---->`);
-						_push(`<div class="${(0, server_renderer_exports.ssrRenderClass)(hasLabeling.value ? null : "contents")}" data-v-68bfb046${_scopeId}>`);
+						_push(`<div class="${(0, server_renderer_exports.ssrRenderClass)(hasLabeling.value ? null : "contents")}" data-v-80d90cbd${_scopeId}>`);
 						_push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(ComboboxRoot_default), {
 							ref_key: "rootRef",
 							ref: rootRef,
@@ -94202,7 +94510,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 														id: (0, vue_exports.unref)(inputId),
 														"aria-haspopup": "listbox",
 														"aria-expanded": open.value
-													}, inputAriaAttrs.value))} data-v-68bfb046${_scopeId}>`);
+													}, inputAriaAttrs.value))} data-v-80d90cbd${_scopeId}>`);
 													if (selectedOption.value && _ctx.$slots["item-prefix"]) (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "item-prefix", {
 														item: selectedOption.value,
 														query: "",
@@ -94211,9 +94519,9 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 													else if (selectedOption.value?.icon) _push((0, server_renderer_exports.ssrRenderComponent)(OptionIcon_default, { icon: selectedOption.value.icon }, null, _parent, _scopeId));
 													else if (!selectedOption.value && _ctx.$slots.prefix) (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "prefix", controlSlotProps.value, null, _push, _parent, _scopeId);
 													else _push(`<!---->`);
-													_push(`<span class="${(0, server_renderer_exports.ssrRenderClass)(["min-w-0 flex-1 truncate text-start font-normal leading-tighter", showsPlaceholder.value && "text-ink-gray-4"])}" data-v-68bfb046${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(showsPlaceholder.value ? __props.placeholder : displayValue.value)}</span>`);
+													_push(`<span class="${(0, server_renderer_exports.ssrRenderClass)(["min-w-0 flex-1 truncate text-start font-normal leading-tighter", showsPlaceholder.value && "text-ink-gray-4"])}" data-v-80d90cbd${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(showsPlaceholder.value ? __props.placeholder : displayValue.value)}</span>`);
 													(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "suffix", controlSlotProps.value, () => {
-														_push(`<span data-slot="chevron" class="${(0, server_renderer_exports.ssrRenderClass)(["lucide-chevron-down size-4 shrink-0 text-ink-gray-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]", open.value && "rotate-180"])}" data-v-68bfb046${_scopeId}></span>`);
+														_push(`<span data-slot="chevron" class="${(0, server_renderer_exports.ssrRenderClass)(["lucide-chevron-down size-4 shrink-0 text-ink-gray-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]", open.value && "rotate-180"])}" data-v-80d90cbd${_scopeId}></span>`);
 													}, _push, _parent, _scopeId);
 													_push(`</button>`);
 												}
@@ -94268,6 +94576,8 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 										_: 3
 									}, _parent, _scopeId));
 									else _push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(ComboboxAnchor_default), {
+										ref_key: "anchorRef",
+										ref: anchorRef,
 										"data-slot": "trigger",
 										"data-state": open.value ? "open" : "closed",
 										"data-disabled": __props.disabled ? "" : void 0,
@@ -94317,7 +94627,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 														class: "inline-flex shrink-0 items-center justify-center text-ink-gray-4 outline-none transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-[state=open]:rotate-180"
 													}, {
 														default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
-															if (_push) _push(`<span class="lucide-chevron-down size-4 text-ink-gray-6" data-v-68bfb046${_scopeId}></span>`);
+															if (_push) _push(`<span class="lucide-chevron-down size-4 text-ink-gray-6" data-v-80d90cbd${_scopeId}></span>`);
 															else return [(0, vue_exports.createVNode)("span", { class: "lucide-chevron-down size-4 text-ink-gray-6" })];
 														}),
 														_: 1
@@ -94381,7 +94691,8 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 												"data-variant": __props.variant,
 												"data-size": __props.size,
 												"data-loading": __props.loading ? "" : void 0,
-												class: ["z-[100]", !isButtonMode.value && "min-w-[--reka-combobox-trigger-width]"],
+												class: ["z-[100] max-w-[var(--menu-max-width,none)]", !isButtonMode.value && "min-w-[--reka-combobox-trigger-width]"],
+												style: { "--menu-max-width": maxWidth.value },
 												position: "popper",
 												side: (0, vue_exports.unref)(physicalSide)(__props.side),
 												align: __props.align,
@@ -94398,7 +94709,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 																default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
 																	if (_push) {
 																		if (isButtonMode.value && !__props.hideSearch) {
-																			_push(`<div data-slot="search" class="flex items-center gap-2 border-b border-outline-gray-1 px-3" data-v-68bfb046${_scopeId}>`);
+																			_push(`<div data-slot="search" class="flex items-center gap-2 border-b border-outline-gray-1 px-3" data-v-80d90cbd${_scopeId}>`);
 																			if (_ctx.$slots["search-prefix"]) (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "search-prefix", searchSlotProps.value, null, _push, _parent, _scopeId);
 																			else _push(`<!---->`);
 																			_push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(ComboboxInput_default), (0, vue_exports.mergeProps)({
@@ -94433,7 +94744,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 																			onSelectOption: handleOptionSelect
 																		}, null, _parent, _scopeId));
 																		if (_ctx.$slots.footer) {
-																			_push(`<div data-slot="footer" data-v-68bfb046${_scopeId}>`);
+																			_push(`<div data-slot="footer" data-v-80d90cbd${_scopeId}>`);
 																			(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "footer", controlSlotProps.value, null, _push, _parent, _scopeId);
 																			_push(`</div>`);
 																		} else _push(`<!---->`);
@@ -94639,7 +94950,8 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 												"data-variant": __props.variant,
 												"data-size": __props.size,
 												"data-loading": __props.loading ? "" : void 0,
-												class: ["z-[100]", !isButtonMode.value && "min-w-[--reka-combobox-trigger-width]"],
+												class: ["z-[100] max-w-[var(--menu-max-width,none)]", !isButtonMode.value && "min-w-[--reka-combobox-trigger-width]"],
+												style: { "--menu-max-width": maxWidth.value },
 												position: "popper",
 												side: (0, vue_exports.unref)(physicalSide)(__props.side),
 												align: __props.align,
@@ -94719,6 +95031,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 												"data-size",
 												"data-loading",
 												"class",
+												"style",
 												"side",
 												"align",
 												"side-offset"
@@ -94783,6 +95096,8 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 									_: 3
 								}, 512)) : ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)((0, vue_exports.unref)(ComboboxAnchor_default), {
 									key: 1,
+									ref_key: "anchorRef",
+									ref: anchorRef,
 									"data-slot": "trigger",
 									"data-state": open.value ? "open" : "closed",
 									"data-disabled": __props.disabled ? "" : void 0,
@@ -94861,7 +95176,8 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 										"data-variant": __props.variant,
 										"data-size": __props.size,
 										"data-loading": __props.loading ? "" : void 0,
-										class: ["z-[100]", !isButtonMode.value && "min-w-[--reka-combobox-trigger-width]"],
+										class: ["z-[100] max-w-[var(--menu-max-width,none)]", !isButtonMode.value && "min-w-[--reka-combobox-trigger-width]"],
+										style: { "--menu-max-width": maxWidth.value },
 										position: "popper",
 										side: (0, vue_exports.unref)(physicalSide)(__props.side),
 										align: __props.align,
@@ -94941,6 +95257,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 										"data-size",
 										"data-loading",
 										"class",
+										"style",
 										"side",
 										"align",
 										"side-offset"
@@ -95056,6 +95373,8 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 								_: 3
 							}, 512)) : ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)((0, vue_exports.unref)(ComboboxAnchor_default), {
 								key: 1,
+								ref_key: "anchorRef",
+								ref: anchorRef,
 								"data-slot": "trigger",
 								"data-state": open.value ? "open" : "closed",
 								"data-disabled": __props.disabled ? "" : void 0,
@@ -95134,7 +95453,8 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 									"data-variant": __props.variant,
 									"data-size": __props.size,
 									"data-loading": __props.loading ? "" : void 0,
-									class: ["z-[100]", !isButtonMode.value && "min-w-[--reka-combobox-trigger-width]"],
+									class: ["z-[100] max-w-[var(--menu-max-width,none)]", !isButtonMode.value && "min-w-[--reka-combobox-trigger-width]"],
+									style: { "--menu-max-width": maxWidth.value },
 									position: "popper",
 									side: (0, vue_exports.unref)(physicalSide)(__props.side),
 									align: __props.align,
@@ -95214,6 +95534,7 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 									"data-size",
 									"data-loading",
 									"class",
+									"style",
 									"side",
 									"align",
 									"side-offset"
@@ -95248,15 +95569,15 @@ var Combobox_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Combobox/Combobox.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Combobox/Combobox.vue
 var _sfc_setup$46 = Combobox_vue_vue_type_script_setup_true_lang_default.setup;
 Combobox_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Combobox/Combobox.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Combobox/Combobox.vue");
 	return _sfc_setup$46 ? _sfc_setup$46(props, ctx) : void 0;
 };
-var Combobox_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Combobox_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-68bfb046"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useNodeViewEditable.ts
+var Combobox_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Combobox_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-80d90cbd"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useNodeViewEditable.ts
 /**
 * Reactive mirror of `editor.isEditable` for use inside node views.
 *
@@ -95284,7 +95605,7 @@ function useNodeViewEditable(editor) {
 	});
 	return isEditable;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/lowlight-languages.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/lowlight-languages.ts
 /**
 * Build the deduped, alphabetically sorted list of selectable code-block
 * languages from a lowlight instance.
@@ -95311,7 +95632,7 @@ function listEditorLanguages(lowlight) {
 	});
 	return languages.sort((a, b) => a.label.localeCompare(b.label));
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/CodeBlockComponent.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/CodeBlockComponent.vue?vue&type=script&setup=true&lang.ts
 var CodeBlockComponent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "CodeBlockComponent",
 	__ssrInlineRender: true,
@@ -95510,15 +95831,15 @@ var CodeBlockComponent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/CodeBlockComponent.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/CodeBlockComponent.vue
 var _sfc_setup$45 = CodeBlockComponent_vue_vue_type_script_setup_true_lang_default.setup;
 CodeBlockComponent_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/CodeBlockComponent.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/CodeBlockComponent.vue");
 	return _sfc_setup$45 ? _sfc_setup$45(props, ctx) : void 0;
 };
 var CodeBlockComponent_default = CodeBlockComponent_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/code-block.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/code-block/code-block.ts
 var inputRegex$2 = /(?<=^|[^`])`([^`]+)`(?!`)$/;
 var lowlight = createLowlight(grammars);
 var ExtendedCodeBlock = index_default$7.extend({
@@ -98066,7 +98387,7 @@ Extension.create({
 		return extensions;
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/color-palette.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/color-palette.ts
 /**
 * The ordered, canonical palette.
 *
@@ -98201,7 +98522,7 @@ var legacyHighlightColorMap = {
 	"#f3e8ff": "purple",
 	"#fce7f3": "pink"
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/color-parse.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/color-parse.ts
 /**
 * Pure color-parsing helpers. No Vue, no DOM mutation, fully unit-testable.
 *
@@ -98330,7 +98651,7 @@ function matchLegacyHex(hex, variant) {
 		name
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/color-style.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/color-style.ts
 /**
 * CSS-style extraction + CSS-var style builders for named colors.
 *
@@ -98401,7 +98722,7 @@ function textColorStyle(name) {
 function highlightColorStyle(name) {
 	return `background-color: var(--prose-highlight-${name})`;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/table/table-cell-color.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/table/table-cell-color.ts
 /**
 * First-class named colors for table cells, mirroring the inline named-color /
 * highlight extensions:
@@ -98523,7 +98844,7 @@ var TableCellColor$1 = Extension.create({
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/table/table-selection-overlay.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/table/table-selection-overlay.ts
 /**
 * Draws ONE rounded box around a multi-cell selection instead of ringing each
 * cell on its own.
@@ -98853,7 +99174,7 @@ var index_default$2 = Extension.create({
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/color/color-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/color/color-extension.ts
 /**
 * Color extension using named colors instead of hex/rgb values. Colors render
 * as `color: var(--prose-color-NAME)` so light/dark mode is driven by CSS.
@@ -98899,7 +99220,7 @@ var NamedColorExtension = Extension.create({
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/highlight/highlight-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/highlight/highlight-extension.ts
 /** Emit the multicolor-disabled warning at most once per extension instance. */
 var warnedMonochrome = false;
 function warnMonochromeOnce() {
@@ -101125,7 +101446,7 @@ function createDOMPurify() {
 	return DOMPurify;
 }
 var purify = createDOMPurify();
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/ErrorMessage/ErrorMessage.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/ErrorMessage/ErrorMessage.vue?vue&type=script&setup=true&lang.ts
 var ErrorMessage_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ErrorMessage",
 	__ssrInlineRender: true,
@@ -101154,15 +101475,15 @@ var ErrorMessage_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0,
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/ErrorMessage/ErrorMessage.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/ErrorMessage/ErrorMessage.vue
 var _sfc_setup$44 = ErrorMessage_vue_vue_type_script_setup_true_lang_default.setup;
 ErrorMessage_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/ErrorMessage/ErrorMessage.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/ErrorMessage/ErrorMessage.vue");
 	return _sfc_setup$44 ? _sfc_setup$44(props, ctx) : void 0;
 };
 var ErrorMessage_default = ErrorMessage_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-upload-state.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-upload-state.ts
 /**
 * Cross-extension preview state for in-flight media uploads.
 *
@@ -101217,7 +101538,7 @@ function abortUpload(uploadId) {
 function deleteUploadProgress(uploadId) {
 	uploadProgressMap.delete(uploadId);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/file-picker.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/file-picker.ts
 function pickFiles(options = {}) {
 	return new Promise((resolve) => {
 		const input = document.createElement("input");
@@ -101229,7 +101550,7 @@ function pickFiles(options = {}) {
 		input.click();
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useNodeViewResize.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useNodeViewResize.ts
 /**
 * Aspect-ratio-locked resize-drag for media / embed node views.
 *
@@ -101442,7 +101763,7 @@ function useNodeViewResize(editor, args) {
 		startResize
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Switch/Switch.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Switch/Switch.vue?vue&type=script&setup=true&lang.ts
 var iconClasses = "me-2 size-4 flex-shrink-0 text-ink-gray-6";
 var Switch_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
@@ -101622,15 +101943,15 @@ focus: (options) => switchRef.value?.$el?.focus(options) });
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Switch/Switch.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Switch/Switch.vue
 var _sfc_setup$43 = Switch_vue_vue_type_script_setup_true_lang_default.setup;
 Switch_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Switch/Switch.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Switch/Switch.vue");
 	return _sfc_setup$43 ? _sfc_setup$43(props, ctx) : void 0;
 };
 var Switch_default = Switch_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuRenderContent.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuRenderContent.vue?vue&type=script&setup=true&lang.ts
 var MenuRenderContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "MenuRenderContent",
 	__ssrInlineRender: true,
@@ -101663,124 +101984,15 @@ var MenuRenderContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuRenderContent.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuRenderContent.vue
 var _sfc_setup$42 = MenuRenderContent_vue_vue_type_script_setup_true_lang_default.setup;
 MenuRenderContent_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuRenderContent.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuRenderContent.vue");
 	return _sfc_setup$42 ? _sfc_setup$42(props, ctx) : void 0;
 };
 var MenuRenderContent_default = MenuRenderContent_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/utils.ts
-var menuClasses = {
-	content: "menu-content z-[100] min-w-40 max-w-[var(--menu-max-width,none)] max-h-[--reka-popper-available-height] overflow-y-auto divide-y divide-outline-elevation-2 rounded-6 bg-surface-elevation-2 shadow-2xl ring-1 ring-black ring-opacity-5 focus:outline-none",
-	group: "flex flex-col gap-px p-1.5",
-	groupLabel: "flex h-7 items-center px-2 text-sm font-medium leading-tighter text-ink-gray-4",
-	itemIcon: "size-4 shrink-0",
-	itemIconPlaceholder: "size-4 shrink-0",
-	chevronIcon: "size-4 shrink-0",
-	menuItem: "cursor-pointer rounded-4 outline-none data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed"
-};
-function isMenuGroupOption(item) {
-	return "group" in item && ("options" in item || "items" in item);
-}
-/**
-* The `--menu-max-width` styling hook as resolved on the trigger. Menu content
-* is portaled out of the trigger's subtree, so a value set on the trigger or an
-* ancestor does not inherit into it: the menu copies it onto its content.
-* A trigger component's `$el` can be a text or comment node before its element,
-* as in reka's `useForwardExpose`.
-*/
-function readMenuMaxWidth(node) {
-	const el = node instanceof Element ? node : node?.nextElementSibling;
-	if (!el) return void 0;
-	return getComputedStyle(el).getPropertyValue("--menu-max-width").trim() || void 0;
-}
-function resolveGroupChildren(group) {
-	if (!group.options && group.items);
-	return group.options ?? [];
-}
-function isMenuSwitchOption(item) {
-	return item.switch === true;
-}
-function isMenuSubmenuOption(item) {
-	return Array.isArray(item.submenu);
-}
-function shouldRenderOption(option) {
-	if ("component" in option && option.component);
-	return option.condition ? option.condition() : true;
-}
-function normalizeTheme(theme) {
-	return theme ?? "gray";
-}
-function normalizeMenuOption(option) {
-	return {
-		...option,
-		theme: normalizeTheme(option.theme),
-		selected: Boolean(option.selected)
-	};
-}
-function normalizeGroupItems(items) {
-	return (items || []).filter(Boolean).filter(shouldRenderOption).map(normalizeMenuOption);
-}
-function normalizeMenuOptions(options = []) {
-	const groups = [];
-	let currentGroup = null;
-	let implicitGroupIndex = 0;
-	function flushCurrentGroup() {
-		if (!currentGroup || !currentGroup.options.length) {
-			currentGroup = null;
-			return;
-		}
-		groups.push(currentGroup);
-		currentGroup = null;
-	}
-	for (const [index, item] of options.entries()) {
-		if (!item) continue;
-		if (isMenuGroupOption(item)) {
-			flushCurrentGroup();
-			const visibleItems = normalizeGroupItems(resolveGroupChildren(item));
-			if (!visibleItems.length) continue;
-			const { items: _legacyItems, ...rest } = item;
-			groups.push({
-				...rest,
-				key: item.key ?? index,
-				options: visibleItems
-			});
-			continue;
-		}
-		if (!shouldRenderOption(item)) continue;
-		if (!currentGroup) currentGroup = {
-			key: `implicit-${implicitGroupIndex++}`,
-			group: "",
-			hideLabel: true,
-			options: []
-		};
-		currentGroup.options.push(normalizeMenuOption(item));
-	}
-	flushCurrentGroup();
-	return groups;
-}
-function groupHasIcons(group) {
-	return group.options.some((item) => Boolean(item.icon));
-}
-function getMenuIconColor(item) {
-	if (item.disabled) return "text-ink-gray-4";
-	return item.theme === "red" ? "text-ink-red-7" : "text-ink-gray-6";
-}
-function getMenuTextColor(item) {
-	if (item.disabled) return "text-ink-gray-4";
-	return item.theme === "red" ? "text-ink-red-7" : "text-ink-gray-7";
-}
-function getMenuBackgroundColor(item) {
-	if (item.theme === "red") return "focus:bg-surface-red-3 data-[highlighted]:bg-surface-red-3 data-[state=open]:bg-surface-red-3";
-	return [
-		"focus:bg-surface-alpha-gray-2 data-[highlighted]:bg-surface-alpha-gray-2 data-[state=open]:bg-surface-alpha-gray-2",
-		"data-[state=checked]:bg-surface-gray-3",
-		"data-[highlighted]:data-[state=checked]:bg-surface-gray-4"
-	].join(" ");
-}
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuItemContent.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuItemContent.vue?vue&type=script&setup=true&lang.ts
 var MenuItemContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "MenuItemContent",
 	__ssrInlineRender: true,
@@ -101885,10 +102097,10 @@ var MenuItemContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 							__props.item.icon,
 							(0, vue_exports.unref)(menuClasses).itemIcon,
 							(0, vue_exports.unref)(getMenuIconColor)(__props.item)
-						])}" aria-hidden="true" data-v-c22cb0cd${_scopeId}></span>`);
-						else if ((0, vue_exports.unref)(isEmojiIconString)(__props.item.icon)) _push(`<span class="${(0, server_renderer_exports.ssrRenderClass)([(0, vue_exports.unref)(menuClasses).itemIcon, "inline-flex items-center justify-center text-base leading-none"])}" aria-hidden="true" data-v-c22cb0cd${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(__props.item.icon)}</span>`);
+						])}" aria-hidden="true" data-v-f15fafe5${_scopeId}></span>`);
+						else if ((0, vue_exports.unref)(isEmojiIconString)(__props.item.icon)) _push(`<span class="${(0, server_renderer_exports.ssrRenderClass)([(0, vue_exports.unref)(menuClasses).itemIcon, "inline-flex items-center justify-center text-base leading-none"])}" aria-hidden="true" data-v-f15fafe5${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(__props.item.icon)}</span>`);
 						else if (__props.item.icon && typeof __props.item.icon !== "string") (0, server_renderer_exports.ssrRenderVNode)(_push, (0, vue_exports.createVNode)((0, vue_exports.resolveDynamicComponent)(__props.item.icon), { class: [(0, vue_exports.unref)(menuClasses).itemIcon, (0, vue_exports.unref)(getMenuIconColor)(__props.item)] }, null), _parent, _scopeId);
-						else if (__props.reserveIconSpace) _push(`<div class="${(0, server_renderer_exports.ssrRenderClass)((0, vue_exports.unref)(menuClasses).itemIconPlaceholder)}" data-v-c22cb0cd${_scopeId}></div>`);
+						else if (__props.reserveIconSpace) _push(`<div class="${(0, server_renderer_exports.ssrRenderClass)((0, vue_exports.unref)(menuClasses).itemIconPlaceholder)}" data-v-f15fafe5${_scopeId}></div>`);
 						else _push(`<!---->`);
 					} else return [hasUserPrefix.value ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)(MenuRenderContent_default, {
 						key: 0,
@@ -101922,8 +102134,8 @@ var MenuItemContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 						else if (hasUserLabel.value) _push((0, server_renderer_exports.ssrRenderComponent)(MenuRenderContent_default, { content: userLabelContent.value }, null, _parent, _scopeId));
 						else if (hasItemSlotsLabel.value) _push((0, server_renderer_exports.ssrRenderComponent)(MenuRenderContent_default, { content: itemSlotsLabelContent.value }, null, _parent, _scopeId));
 						else {
-							_push(`<div class="min-w-0" data-v-c22cb0cd${_scopeId}><div class="${(0, server_renderer_exports.ssrRenderClass)(["truncate leading-tighter", (0, vue_exports.unref)(getMenuTextColor)(__props.item)])}"${(0, server_renderer_exports.ssrRenderAttr)("title", __props.item.label)} data-v-c22cb0cd${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(__props.item.label)}</div>`);
-							if (__props.item.description) _push(`<div class="truncate text-p-sm text-ink-gray-5"${(0, server_renderer_exports.ssrRenderAttr)("title", __props.item.description)} data-v-c22cb0cd${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(__props.item.description)}</div>`);
+							_push(`<div class="min-w-0" data-v-f15fafe5${_scopeId}><div class="${(0, server_renderer_exports.ssrRenderClass)(["truncate leading-tighter", (0, vue_exports.unref)(getMenuTextColor)(__props.item)])}"${(0, server_renderer_exports.ssrRenderAttr)("title", __props.item.label)} data-v-f15fafe5${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(__props.item.label)}</div>`);
+							if (__props.item.description) _push(`<div class="truncate text-p-sm text-ink-gray-5"${(0, server_renderer_exports.ssrRenderAttr)("title", __props.item.description)} data-v-f15fafe5${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(__props.item.description)}</div>`);
 							else _push(`<!---->`);
 							_push(`</div>`);
 						}
@@ -101962,7 +102174,7 @@ var MenuItemContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 							"lucide-chevron-right rtl:rotate-180",
 							(0, vue_exports.unref)(menuClasses).chevronIcon,
 							(0, vue_exports.unref)(getMenuIconColor)(__props.item)
-						])}" aria-hidden="true" data-v-c22cb0cd${_scopeId}></span>`);
+						])}" aria-hidden="true" data-v-f15fafe5${_scopeId}></span>`);
 						else _push(`<!---->`);
 					} else return [hasUserSuffix.value ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)(MenuRenderContent_default, {
 						key: 0,
@@ -101991,15 +102203,15 @@ var MenuItemContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuItemContent.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuItemContent.vue
 var _sfc_setup$41 = MenuItemContent_vue_vue_type_script_setup_true_lang_default.setup;
 MenuItemContent_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuItemContent.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuItemContent.vue");
 	return _sfc_setup$41 ? _sfc_setup$41(props, ctx) : void 0;
 };
-var MenuItemContent_default = /*#__PURE__*/ _plugin_vue_export_helper_default(MenuItemContent_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-c22cb0cd"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuRenderContentAsChild.vue?vue&type=script&setup=true&lang.ts
+var MenuItemContent_default = /*#__PURE__*/ _plugin_vue_export_helper_default(MenuItemContent_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-f15fafe5"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuRenderContentAsChild.vue?vue&type=script&setup=true&lang.ts
 var MenuRenderContentAsChild_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "MenuRenderContentAsChild",
 	__ssrInlineRender: true,
@@ -102023,15 +102235,15 @@ var MenuRenderContentAsChild_vue_vue_type_script_setup_true_lang_default = /*@__
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuRenderContentAsChild.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuRenderContentAsChild.vue
 var _sfc_setup$40 = MenuRenderContentAsChild_vue_vue_type_script_setup_true_lang_default.setup;
 MenuRenderContentAsChild_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/MenuRenderContentAsChild.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/MenuRenderContentAsChild.vue");
 	return _sfc_setup$40 ? _sfc_setup$40(props, ctx) : void 0;
 };
 var MenuRenderContentAsChild_default = MenuRenderContentAsChild_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/Menu.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/Menu.vue?vue&type=script&setup=true&lang.ts
 var Menu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	name: "Menu",
 	__name: "Menu",
@@ -102063,7 +102275,7 @@ var Menu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exp
 			if (hasVisibleItems.value) {
 				_push(`<!--[-->`);
 				(0, server_renderer_exports.ssrRenderList)(__props.groups, (group, groupIndex) => {
-					_push(`<div data-slot="group" class="${(0, server_renderer_exports.ssrRenderClass)((0, vue_exports.unref)(menuClasses).group)}" data-v-011a01ee>`);
+					_push(`<div data-slot="group" class="${(0, server_renderer_exports.ssrRenderClass)((0, vue_exports.unref)(menuClasses).group)}" data-v-c34da75b>`);
 					if (group.group && !group.hideLabel) (0, server_renderer_exports.ssrRenderVNode)(_push, (0, vue_exports.createVNode)((0, vue_exports.resolveDynamicComponent)(__props.primitives.Label), {
 						"data-slot": "group-label",
 						class: (0, vue_exports.unref)(menuClasses).groupLabel
@@ -102237,7 +102449,7 @@ var Menu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exp
 							_: 2
 						}), _parent);
 						else if ((0, vue_exports.unref)(isMenuSwitchOption)(item)) {
-							_push(`<div data-slot="item"${(0, server_renderer_exports.ssrRenderAttr)("data-disabled", item.disabled ? "" : void 0)} class="rounded-4" data-v-011a01ee>`);
+							_push(`<div data-slot="item"${(0, server_renderer_exports.ssrRenderAttr)("data-disabled", item.disabled ? "" : void 0)} class="rounded-4" data-v-c34da75b>`);
 							_push((0, server_renderer_exports.ssrRenderComponent)(MenuItemContent_default, {
 								item,
 								close: __props.close,
@@ -102328,7 +102540,7 @@ var Menu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exp
 				_push(`<div${(0, server_renderer_exports.ssrRenderAttrs)((0, vue_exports.mergeProps)({
 					"data-slot": "empty",
 					class: "p-1.5 text-base text-ink-gray-5"
-				}, _attrs))} data-v-011a01ee>`);
+				}, _attrs))} data-v-c34da75b>`);
 				if (__props.slotFns?.empty) _push((0, server_renderer_exports.ssrRenderComponent)(MenuRenderContent_default, { content: __props.slotFns.empty?.() }, null, _parent));
 				else _push(`<!--[-->No options<!--]-->`);
 				_push(`</div>`);
@@ -102336,15 +102548,15 @@ var Menu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exp
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/Menu.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/Menu.vue
 var _sfc_setup$39 = Menu_vue_vue_type_script_setup_true_lang_default.setup;
 Menu_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Menu/Menu.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Menu/Menu.vue");
 	return _sfc_setup$39 ? _sfc_setup$39(props, ctx) : void 0;
 };
-var Menu_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Menu_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-011a01ee"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Dropdown/Dropdown.vue?vue&type=script&setup=true&lang.ts
+var Menu_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Menu_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-c34da75b"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Dropdown/Dropdown.vue?vue&type=script&setup=true&lang.ts
 var Dropdown_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
 	__name: "Dropdown",
@@ -102653,15 +102865,15 @@ var Dropdown_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Dropdown/Dropdown.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Dropdown/Dropdown.vue
 var _sfc_setup$38 = Dropdown_vue_vue_type_script_setup_true_lang_default.setup;
 Dropdown_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Dropdown/Dropdown.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Dropdown/Dropdown.vue");
 	return _sfc_setup$38 ? _sfc_setup$38(props, ctx) : void 0;
 };
 var Dropdown_default = Dropdown_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/media-node-view-utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/media-node-view-utils.ts
 /**
 * The one control style for chrome painted over media, per the design
 * (espresso-2.0, node 31403-45433): a 28px `rounded-4` button on
@@ -102721,7 +102933,7 @@ function heightOverWidth(width, height) {
 	if (!width || !height) return 1;
 	return height / width;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaToolbar.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaToolbar.vue?vue&type=script&setup=true&lang.ts
 var MediaToolbar_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "MediaToolbar",
 	__ssrInlineRender: true,
@@ -102856,15 +103068,15 @@ var MediaToolbar_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0,
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaToolbar.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaToolbar.vue
 var _sfc_setup$37 = MediaToolbar_vue_vue_type_script_setup_true_lang_default.setup;
 MediaToolbar_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaToolbar.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaToolbar.vue");
 	return _sfc_setup$37 ? _sfc_setup$37(props, ctx) : void 0;
 };
 var MediaToolbar_default = MediaToolbar_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeHandle.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeHandle.vue?vue&type=script&setup=true&lang.ts
 var MediaResizeHandle_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "MediaResizeHandle",
 	__ssrInlineRender: true,
@@ -102890,15 +103102,15 @@ var MediaResizeHandle_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeHandle.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeHandle.vue
 var _sfc_setup$36 = MediaResizeHandle_vue_vue_type_script_setup_true_lang_default.setup;
 MediaResizeHandle_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeHandle.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeHandle.vue");
 	return _sfc_setup$36 ? _sfc_setup$36(props, ctx) : void 0;
 };
 var MediaResizeHandle_default = MediaResizeHandle_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeGuide.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeGuide.vue?vue&type=script&setup=true&lang.ts
 var MediaResizeGuide_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "MediaResizeGuide",
 	__ssrInlineRender: true,
@@ -102940,15 +103152,15 @@ var MediaResizeGuide_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeGuide.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeGuide.vue
 var _sfc_setup$35 = MediaResizeGuide_vue_vue_type_script_setup_true_lang_default.setup;
 MediaResizeGuide_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeGuide.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaResizeGuide.vue");
 	return _sfc_setup$35 ? _sfc_setup$35(props, ctx) : void 0;
 };
 var MediaResizeGuide_default = MediaResizeGuide_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/shared/deferredTrigger.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/shared/deferredTrigger.ts
 /**
 * Defers an overlay's popup machinery (reka root, trigger, portal) until its
 * trigger is first hovered or focused.
@@ -103153,7 +103365,7 @@ function hasHiddenSelection(shell) {
 function isTextField(element) {
 	return element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/Tooltip.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/Tooltip.vue?vue&type=script&setup=true&lang.ts
 var Tooltip_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
 	__name: "Tooltip",
@@ -103277,15 +103489,15 @@ var Tooltip_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/Tooltip.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/Tooltip.vue
 var _sfc_setup$34 = Tooltip_vue_vue_type_script_setup_true_lang_default.setup;
 Tooltip_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/Tooltip.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/Tooltip.vue");
 	return _sfc_setup$34 ? _sfc_setup$34(props, ctx) : void 0;
 };
 var Tooltip_default = Tooltip_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/VideoControls.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/VideoControls.vue?vue&type=script&setup=true&lang.ts
 var KNOB = 14;
 var SCRIM = "linear-gradient(to top, rgb(0 0 0 / 0.55) 0%, rgb(0 0 0 / 0.40) 20%, rgb(0 0 0 / 0.22) 45%, rgb(0 0 0 / 0.09) 70%, rgb(0 0 0 / 0) 100%)";
 var VideoControls_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
@@ -103566,15 +103778,15 @@ var VideoControls_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/VideoControls.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/VideoControls.vue
 var _sfc_setup$33 = VideoControls_vue_vue_type_script_setup_true_lang_default.setup;
 VideoControls_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/VideoControls.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/VideoControls.vue");
 	return _sfc_setup$33 ? _sfc_setup$33(props, ctx) : void 0;
 };
 var VideoControls_default = VideoControls_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/UploadProgressIndicator.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/UploadProgressIndicator.vue?vue&type=script&setup=true&lang.ts
 var UploadProgressIndicator_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "UploadProgressIndicator",
 	__ssrInlineRender: true,
@@ -103589,15 +103801,15 @@ var UploadProgressIndicator_vue_vue_type_script_setup_true_lang_default = /*@__P
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/UploadProgressIndicator.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/UploadProgressIndicator.vue
 var _sfc_setup$32 = UploadProgressIndicator_vue_vue_type_script_setup_true_lang_default.setup;
 UploadProgressIndicator_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/UploadProgressIndicator.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/UploadProgressIndicator.vue");
 	return _sfc_setup$32 ? _sfc_setup$32(props, ctx) : void 0;
 };
 var UploadProgressIndicator_default = UploadProgressIndicator_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/media-node-view-controller.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/media-node-view-controller.ts
 /** Focus and move the selection to an absolute document position. */
 function setCursorAt(editor, pos) {
 	editor.commands.focus();
@@ -103658,7 +103870,7 @@ function handleCaptionKeydown(event, actions) {
 		actions.onToggleCaption();
 	}
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaNodeView.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaNodeView.vue?vue&type=script&setup=true&lang.ts
 var MediaNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "MediaNodeView",
 	__ssrInlineRender: true,
@@ -104212,15 +104424,15 @@ var MediaNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaNodeView.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaNodeView.vue
 var _sfc_setup$31 = MediaNodeView_vue_vue_type_script_setup_true_lang_default.setup;
 MediaNodeView_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/MediaNodeView.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/MediaNodeView.vue");
 	return _sfc_setup$31 ? _sfc_setup$31(props, ctx) : void 0;
 };
 var MediaNodeView_default = MediaNodeView_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/file-to-base64.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/file-to-base64.ts
 var file_to_base64_default = (file) => {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
@@ -104231,7 +104443,7 @@ var file_to_base64_default = (file) => {
 		reader.readAsDataURL(file);
 	});
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/moduleSingleton.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/moduleSingleton.ts
 /**
 * Module-level state that survives a duplicated copy of this package.
 *
@@ -104261,12 +104473,12 @@ function moduleSingleton(key, create) {
 	if (!(symbol in store)) store[symbol] = create();
 	return store[symbol];
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/config.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/config.ts
 var config = moduleSingleton("config", () => ({}));
 function getConfig(key) {
 	return config[key] ?? null;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/fileSize.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/fileSize.ts
 /**
 * File-size helpers shared by every upload path (useFileUpload,
 * FileUploadHandler, and the editor's media upload engine / image-group
@@ -104299,7 +104511,7 @@ function fileSizeLimitMessage(file) {
 	if (!maxFileSize || file.size <= maxFileSize) return null;
 	return `This file is ${formatBytes(file.size)}; the limit is ${formatBytes(maxFileSize)}.`;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/upload-id.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/upload-id.ts
 /**
 * Upload-id generation for media nodes (image/video).
 *
@@ -104311,7 +104523,7 @@ function fileSizeLimitMessage(file) {
 function createUploadId() {
 	return `upload-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-node-ops.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-node-ops.ts
 /**
 * Find a node of `nodeName` by `src` (or by `uploadId` when provided). Returns
 * the position of the first match, else `null`.
@@ -104397,7 +104609,7 @@ function applyUploadError(view, nodeName, uploadId, message) {
 		error: message
 	}));
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-upload-engine.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-upload-engine.ts
 /**
 * Resolve the effective upload options. A directly-configured `uploadFunction`
 * wins; otherwise fall back to the shared `upload` storage set via
@@ -104585,7 +104797,7 @@ function createMediaUploadEngine(config) {
 		findNodeBySource: (editor, src, uploadId) => findNodeBySource(editor.view, nodeName, src, uploadId)
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-plugin.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-plugin.ts
 /**
 * The shared ProseMirror plugin for media (image/video) drop + paste handling
 * and intrinsic-dimension back-fill.
@@ -104676,7 +104888,7 @@ function createMediaPlugin(engine, config, host) {
 		}
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-attributes.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-attributes.ts
 /**
 * The visible caption shown under the media, serialized as `data-caption`.
 *
@@ -104700,7 +104912,7 @@ var captionAttribute = {
 		return { "data-caption": attributes.caption };
 	}
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/composables/useAutofocusOnOpen.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useAutofocusOnOpen.ts
 /**
 * Focus the first `[autofocus]` descendant inside a container each time
 * `isOpen` flips to `true`.
@@ -104767,9 +104979,187 @@ var FOCUSABLE_SELECTOR = [
 	"[contenteditable=\"true\"]",
 	"[contenteditable=\"\"]"
 ].join(",");
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Dialog/types.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useDismissOnBack.ts
+/**
+* Lets the browser's Back (the phone's Back button or gesture) dismiss an
+* overlay instead of leaving the page.
+*
+* While `open` is true the overlay owns one history entry on the same URL.
+* Back pops it and calls `dismiss`. An overlay closed another way removes its
+* own entry. If `dismiss` leaves the overlay open (a non-dismissible overlay,
+* a "Discard changes?" confirm), it gets its entry back.
+*
+* `BottomSheet`, and `Dialog` below the `sm` breakpoint, already call it. Use
+* it for an overlay that is neither, such as a full-screen editor.
+*
+* Call it in `setup`. It works with or without Vue Router and never changes
+* the URL.
+*/
+function useDismissOnBack(open, dismiss) {
+	if (typeof window === "undefined") return;
+	const stack = historyStack();
+	stack.followRouter((0, vue_exports.inject)(routerKey, null));
+	const layer = stack.createLayer(dismiss);
+	(0, vue_exports.watch)(() => (0, vue_exports.toValue)(open), (isOpen, wasOpen) => {
+		if (isOpen) stack.open(layer);
+		else if (wasOpen) stack.close(layer);
+	}, { immediate: true });
+	(0, vue_exports.onBeforeUnmount)(() => stack.close(layer));
+}
+/**
+* Every open overlay, bottom first, and the history entries they own. One per
+* window: `popstate` and the history stack are window-wide.
+*/
+var HistoryStack = class {
+	layers = [];
+	loadId = Date.now().toString(36);
+	nextLayerId = 0;
+	ownBacks = 0;
+	isUnwindScheduled = false;
+	pendingNavigations = 0;
+	unwindAfterNavigation = false;
+	routers = /* @__PURE__ */ new WeakSet();
+	constructor() {
+		window.addEventListener("popstate", () => this.onPopState());
+	}
+	createLayer(dismiss) {
+		const layer = {
+			id: `${this.loadId}-${++this.nextLayerId}`,
+			closedByBack: false,
+			dismiss: () => {
+				layer.closedByBack = true;
+				dismiss();
+			}
+		};
+		return layer;
+	}
+	/**
+	* A router navigation pushes its entry only once its guards and lazy page
+	* have resolved. The unwind waits for it, so an overlay closed by the tap
+	* that navigated pops nothing of the new page's. Tracked from `push` and
+	* `replace` themselves, not from a guard: an app's slow global guard runs
+	* before any guard added here, and the unwind would not wait for it.
+	*/
+	followRouter(router) {
+		if (!router || this.routers.has(router)) return;
+		this.routers.add(router);
+		const { push, replace } = router;
+		router.push = (to) => this.whileNavigating(push(to));
+		router.replace = (to) => this.whileNavigating(replace(to));
+	}
+	whileNavigating(navigation) {
+		this.pendingNavigations++;
+		return navigation.finally(() => {
+			this.pendingNavigations--;
+			if (this.pendingNavigations || !this.unwindAfterNavigation) return;
+			this.unwindAfterNavigation = false;
+			this.scheduleUnwind();
+		});
+	}
+	open(layer) {
+		if (this.isLive(layer.id)) return;
+		this.layers.push(layer);
+		if (!this.ownBacks) this.addEntry(layer);
+	}
+	/**
+	* An overlay that opens as another closes (a menu item that opens a dialog)
+	* takes over the closed one's entry instead of stacking on top of it.
+	*/
+	addEntry(layer) {
+		const ids = this.openIds;
+		const top = ids[ids.length - 1];
+		if (top && !this.isLive(top)) this.replaceIds([...ids.slice(0, -1), layer.id]);
+		else history.pushState(this.entryState([...ids, layer.id]), "");
+	}
+	close(layer) {
+		const index = this.layers.indexOf(layer);
+		if (index < 0) return;
+		this.layers.splice(index, 1);
+		if (layer.closedByBack) layer.closedByBack = false;
+		else this.scheduleUnwind();
+	}
+	onPopState() {
+		if (this.ownBacks) {
+			if (!--this.ownBacks) this.addMissingEntries();
+			return;
+		}
+		const stillOpen = this.openIds;
+		const closing = this.layers.filter((layer) => !stillOpen.includes(layer.id));
+		[...closing].reverse().forEach((layer) => layer.dismiss());
+		setTimeout(() => {
+			const refused = closing.filter((layer) => this.isLive(layer.id));
+			if (refused.length) this.restoreEntries(refused, stillOpen);
+			this.scheduleUnwind();
+		}, 0);
+	}
+	/**
+	* Overlays that stayed open after Back (Discard changes?) get their entry
+	* back. An overlay one of them opened to ask stays on top of it.
+	*/
+	restoreEntries(refused, stillOpen) {
+		refused.forEach((layer) => layer.closedByBack = false);
+		const ids = this.openIds;
+		const below = [...ids.filter((id) => stillOpen.includes(id)), ...refused.map((layer) => layer.id)];
+		const asking = ids.filter((id) => !stillOpen.includes(id));
+		if (!asking.length) return history.pushState(this.entryState(below), "");
+		this.replaceIds(below);
+		history.pushState(this.entryState([...below, ...asking]), "");
+	}
+	/** Overlays that opened while our own Back was on its way. */
+	addMissingEntries() {
+		this.layers.filter((layer) => !this.openIds.includes(layer.id)).forEach((layer) => this.addEntry(layer));
+	}
+	/** Runs after the tap that closed the overlays, so a navigation it started stays on top. */
+	scheduleUnwind() {
+		if (this.isUnwindScheduled) return;
+		this.isUnwindScheduled = true;
+		setTimeout(() => this.unwind(), 0);
+	}
+	/** Pops the entries of overlays that closed without Back. */
+	unwind() {
+		this.isUnwindScheduled = false;
+		if (this.pendingNavigations) return void (this.unwindAfterNavigation = true);
+		const ids = this.openIds;
+		let count = 0;
+		while (count < ids.length && !this.isLive(ids[ids.length - 1 - count])) count++;
+		if (!count) return;
+		if (this.state.frappeUIOverlaysHref !== location.href) return this.replaceIds(ids.slice(0, ids.length - count));
+		this.ownBacks++;
+		history.go(-count);
+	}
+	get state() {
+		return history.state || {};
+	}
+	get openIds() {
+		return this.state.frappeUIOverlays || [];
+	}
+	isLive(id) {
+		return this.layers.some((layer) => layer.id === id);
+	}
+	replaceIds(ids) {
+		history.replaceState({
+			...history.state,
+			frappeUIOverlays: ids
+		}, "");
+	}
+	/** Keeps the router's own state on the entry. */
+	entryState(ids) {
+		return {
+			...history.state,
+			frappeUIOverlays: ids,
+			frappeUIOverlaysHref: location.href
+		};
+	}
+};
+function historyStack() {
+	return moduleSingleton("dismissOnBack", () => new HistoryStack());
+}
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useIsPhone.ts
+/** Below the `sm` breakpoint. One media query for every caller, not one each. */
+var useIsPhone = createSharedComposable(() => useBreakpoints(breakpointsTailwind).smaller("sm"));
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Dialog/types.ts
 var dialogDescriptionKey = Symbol("dialog-description");
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Dialog/Dialog.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Dialog/Dialog.vue?vue&type=script&setup=true&lang.ts
 var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "Dialog",
 	__ssrInlineRender: true,
@@ -104847,6 +105237,10 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 		function close() {
 			isOpen.value = false;
 		}
+		const isPhone = useIsPhone();
+		useDismissOnBack(() => isOpen.value && isPhone.value, () => {
+			if (isDismissible.value) close();
+		});
 		const lucideIcon = (0, vue_exports.computed)(() => typeof props.icon === "string" && isLucideIconString(props.icon) ? props.icon : null);
 		const componentIcon = (0, vue_exports.computed)(() => props.icon && typeof props.icon !== "string" ? props.icon : null);
 		const hasIcon = (0, vue_exports.computed)(() => Boolean(lucideIcon.value || componentIcon.value));
@@ -104941,7 +105335,7 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 									"data-dialog": props.title,
 									onAfterLeave: ($event) => _ctx.$emit("after-leave")
 								}, null, _parent, _scopeId));
-								_push(`<div class="${(0, server_renderer_exports.ssrRenderClass)([{ "pointer-events-none": !isOpen.value }, "fixed inset-0 z-50 overflow-y-auto dialog-scroll-container"])}" data-v-bb1378ef${_scopeId}><div class="${(0, server_renderer_exports.ssrRenderClass)([dialogPositionClasses.value, "flex min-h-screen flex-col items-center px-4 py-4 text-center"])}" style="${(0, server_renderer_exports.ssrRenderStyle)(dialogPositionStyles.value)}"${(0, server_renderer_exports.ssrRenderAttr)("data-position", props.position)} data-v-bb1378ef${_scopeId}>`);
+								_push(`<div class="${(0, server_renderer_exports.ssrRenderClass)([{ "pointer-events-none": !isOpen.value }, "fixed inset-0 z-50 overflow-y-auto dialog-scroll-container"])}" data-v-48b33c7f${_scopeId}><div class="${(0, server_renderer_exports.ssrRenderClass)([dialogPositionClasses.value, "flex min-h-screen flex-col items-center px-4 py-4 text-center"])}" style="${(0, server_renderer_exports.ssrRenderStyle)(dialogPositionStyles.value)}"${(0, server_renderer_exports.ssrRenderAttr)("data-position", props.position)} data-v-48b33c7f${_scopeId}>`);
 								_push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(DialogContent_default), (0, vue_exports.mergeProps)({
 									ref_key: "contentRef",
 									ref: contentRef,
@@ -104960,16 +105354,16 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 										if (_push) {
 											if (props.bare) (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "default", { close }, null, _push, _parent, _scopeId);
 											else {
-												_push(`<!--[--><div class="bg-surface-elevation-1 px-4 pb-6 pt-5 sm:px-6" data-v-bb1378ef${_scopeId}><div class="flex" data-v-bb1378ef${_scopeId}><div class="w-full flex-1" data-v-bb1378ef${_scopeId}>`);
+												_push(`<!--[--><div class="bg-surface-elevation-1 px-4 pb-6 pt-5 sm:px-6" data-v-48b33c7f${_scopeId}><div class="flex" data-v-48b33c7f${_scopeId}><div class="w-full flex-1" data-v-48b33c7f${_scopeId}>`);
 												if (showHeader.value) {
-													_push(`<div class="mb-6 flex items-center justify-between" data-v-bb1378ef${_scopeId}><div class="flex items-center gap-2 flex-1" data-v-bb1378ef${_scopeId}>`);
+													_push(`<div class="mb-6 flex items-center justify-between" data-v-48b33c7f${_scopeId}><div class="flex items-center gap-2 flex-1" data-v-48b33c7f${_scopeId}>`);
 													if (hasIcon.value) {
-														_push(`<div data-slot="icon" class="${(0, server_renderer_exports.ssrRenderClass)([dialogIconBgClasses.value, "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full"])}" data-v-bb1378ef${_scopeId}>`);
+														_push(`<div data-slot="icon" class="${(0, server_renderer_exports.ssrRenderClass)([dialogIconBgClasses.value, "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full"])}" data-v-48b33c7f${_scopeId}>`);
 														if (lucideIcon.value) _push(`<span class="${(0, server_renderer_exports.ssrRenderClass)([
 															lucideIcon.value,
 															"size-4",
 															dialogIconClasses.value
-														])}" aria-hidden="true" data-v-bb1378ef${_scopeId}></span>`);
+														])}" aria-hidden="true" data-v-48b33c7f${_scopeId}></span>`);
 														else (0, server_renderer_exports.ssrRenderVNode)(_push, (0, vue_exports.createVNode)((0, vue_exports.resolveDynamicComponent)(componentIcon.value), {
 															class: ["size-4", dialogIconClasses.value],
 															"aria-hidden": "true"
@@ -104982,7 +105376,7 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 													}, {
 														default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
 															if (_push) (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "title", { close }, () => {
-																if (props.title) _push(`<h3 class="text-2xl-semibold leading-6 text-ink-gray-8" data-v-bb1378ef${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(props.title)}</h3>`);
+																if (props.title) _push(`<h3 class="text-2xl-semibold leading-6 text-ink-gray-8" data-v-48b33c7f${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(props.title)}</h3>`);
 																else _push(`<!---->`);
 															}, _push, _parent, _scopeId);
 															else return [(0, vue_exports.renderSlot)(_ctx.$slots, "title", { close }, () => [props.title ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("h3", {
@@ -105000,7 +105394,7 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 																label: "Close"
 															}, {
 																icon: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
-																	if (_push) _push(`<span class="lucide-x size-4 text-ink-gray-9" data-v-bb1378ef${_scopeId}></span>`);
+																	if (_push) _push(`<span class="lucide-x size-4 text-ink-gray-9" data-v-48b33c7f${_scopeId}></span>`);
 																	else return [(0, vue_exports.createVNode)("span", { class: "lucide-x size-4 text-ink-gray-9" })];
 																}),
 																_: 1
@@ -105027,7 +105421,7 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 												(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "default", { close }, () => {
 													if (props.message) _push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(DialogDescription_default), { "as-child": "" }, {
 														default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
-															if (_push) _push(`<p class="text-p-base text-ink-gray-7" data-v-bb1378ef${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(props.message)}</p>`);
+															if (_push) _push(`<p class="text-p-base text-ink-gray-7" data-v-48b33c7f${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(props.message)}</p>`);
 															else return [(0, vue_exports.createVNode)("p", { class: "text-p-base text-ink-gray-7" }, (0, vue_exports.toDisplayString)(props.message), 1)];
 														}),
 														_: 1
@@ -105036,12 +105430,12 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 												}, _push, _parent, _scopeId);
 												_push(`</div></div></div>`);
 												if (reactiveActions.value.length || _ctx.$slots.actions) {
-													_push(`<div data-slot="actions" class="px-4 pb-7 pt-4 sm:px-6" data-v-bb1378ef${_scopeId}>`);
+													_push(`<div data-slot="actions" class="px-4 pb-7 pt-4 sm:px-6" data-v-48b33c7f${_scopeId}>`);
 													(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "actions", {
 														close,
 														actions: reactiveActions.value
 													}, () => {
-														_push(`<div class="${(0, server_renderer_exports.ssrRenderClass)(isSingleActionFullWidth.value ? "" : "flex justify-end gap-2")}" data-v-bb1378ef${_scopeId}><!--[-->`);
+														_push(`<div class="${(0, server_renderer_exports.ssrRenderClass)(isSingleActionFullWidth.value ? "" : "flex justify-end gap-2")}" data-v-48b33c7f${_scopeId}><!--[-->`);
 														(0, server_renderer_exports.ssrRenderList)(reactiveActions.value, (action) => {
 															_push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(Button_default), (0, vue_exports.mergeProps)({
 																key: action.label,
@@ -105069,7 +105463,7 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 														label: "Close"
 													}, {
 														icon: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
-															if (_push) _push(`<span class="lucide-x size-4 text-ink-gray-9" data-v-bb1378ef${_scopeId}></span>`);
+															if (_push) _push(`<span class="lucide-x size-4 text-ink-gray-9" data-v-48b33c7f${_scopeId}></span>`);
 															else return [(0, vue_exports.createVNode)("span", { class: "lucide-x size-4 text-ink-gray-9" })];
 														}),
 														_: 1
@@ -105413,15 +105807,15 @@ var Dialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Dialog/Dialog.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Dialog/Dialog.vue
 var _sfc_setup$30 = Dialog_vue_vue_type_script_setup_true_lang_default.setup;
 Dialog_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Dialog/Dialog.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Dialog/Dialog.vue");
 	return _sfc_setup$30 ? _sfc_setup$30(props, ctx) : void 0;
 };
-var Dialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Dialog_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-bb1378ef"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Select/utils.ts
+var Dialog_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Dialog_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-48b33c7f"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Select/utils.ts
 /** Sentinel used to disambiguate options whose value is an empty string. */
 var EMPTY_VALUE_PREFIX = "__frappe_ui_select_empty__";
 /**
@@ -105469,7 +105863,7 @@ function triggerVariantClasses(variant, disabled) {
 * which is why Select doesn't reuse the shared base string.
 */
 var triggerBaseClasses = "relative inline-flex items-center gap-2 text-start transition-[background-color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-[state=open]:outline-none text-ink-gray-7 data-[placeholder]:text-ink-gray-4 data-[disabled]:text-ink-gray-4";
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Select/Select.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Select/Select.vue?vue&type=script&setup=true&lang.ts
 var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
 	__name: "Select",
@@ -105703,7 +106097,7 @@ var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 												if (_ctx.$slots.trigger) {
 													_push(`<!--[-->`);
 													(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "trigger", controlSlotProps.value, null, _push, _parent, _scopeId);
-													_push(`<div class="${(0, server_renderer_exports.ssrRenderClass)(["pointer-events-none absolute inset-0 flex items-center overflow-hidden", triggerContentPadding.value])}" aria-hidden="true" data-v-43d3b590${_scopeId}>`);
+													_push(`<div class="${(0, server_renderer_exports.ssrRenderClass)(["pointer-events-none absolute inset-0 flex items-center overflow-hidden", triggerContentPadding.value])}" aria-hidden="true" data-v-b58d8cd5${_scopeId}>`);
 													_push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(SelectValue_default), {
 														placeholder: __props.placeholder,
 														class: ["max-w-full truncate leading-tighter opacity-0", { "text-ink-gray-4": showPlaceholderForSelected.value }]
@@ -105722,7 +106116,7 @@ var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 													if (selectedOption.value && (0, vue_exports.unref)(slots)["item-prefix"]) (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "item-prefix", getItemSlotProps(selectedOption.value), null, _push, _parent, _scopeId);
 													else if (selectedOption.value?.icon) _push((0, server_renderer_exports.ssrRenderComponent)(OptionIcon_default, { icon: selectedOption.value.icon }, null, _parent, _scopeId));
 													else (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "prefix", controlSlotProps.value, null, _push, _parent, _scopeId);
-													_push(`<div class="grid min-w-0 text-start truncate" data-v-43d3b590${_scopeId}>`);
+													_push(`<div class="grid min-w-0 text-start truncate" data-v-b58d8cd5${_scopeId}>`);
 													_push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(SelectValue_default), {
 														placeholder: __props.placeholder,
 														class: ["col-start-1 row-start-1 max-w-full truncate leading-tighter", { "text-ink-gray-4": showPlaceholderForSelected.value }]
@@ -105735,9 +106129,9 @@ var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 														}),
 														_: 1
 													}, _parent, _scopeId));
-													_push(`<span aria-hidden="true" class="select-trigger-sizer col-start-1 row-start-1"${(0, server_renderer_exports.ssrRenderAttr)("data-width-text", selectSizingText.value)} data-v-43d3b590${_scopeId}></span></div>`);
+													_push(`<span aria-hidden="true" class="select-trigger-sizer col-start-1 row-start-1"${(0, server_renderer_exports.ssrRenderAttr)("data-width-text", selectSizingText.value)} data-v-b58d8cd5${_scopeId}></span></div>`);
 													(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "suffix", controlSlotProps.value, () => {
-														_push(`<span data-slot="chevron" class="lucide-chevron-down ms-auto size-4 shrink-0 text-ink-gray-4" data-v-43d3b590${_scopeId}></span>`);
+														_push(`<span data-slot="chevron" class="lucide-chevron-down ms-auto size-4 shrink-0 text-ink-gray-4" data-v-b58d8cd5${_scopeId}></span>`);
 													}, _push, _parent, _scopeId);
 													_push(`<!--]-->`);
 												}
@@ -105792,7 +106186,7 @@ var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 																	default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
 																		if (_push) {
 																			if (!selectOptions.value.length) {
-																				_push(`<div data-slot="empty" class="px-2 py-1.5 text-base text-ink-gray-5" data-v-43d3b590${_scopeId}>`);
+																				_push(`<div data-slot="empty" class="px-2 py-1.5 text-base text-ink-gray-5" data-v-b58d8cd5${_scopeId}>`);
 																				(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "empty", {}, () => {
 																					_push(`${(0, server_renderer_exports.ssrInterpolate)(__props.emptyText)}`);
 																				}, _push, _parent, _scopeId);
@@ -105850,8 +106244,8 @@ var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 																												if (_push) {
 																													if (usesDynamicItemSlot(internalOption.option)) (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, getOptionSlotName(internalOption.option), (0, vue_exports.mergeProps)({ ref_for: true }, getItemSlotProps(internalOption.option)), null, _push, _parent, _scopeId);
 																													else (0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "item-label", (0, vue_exports.mergeProps)({ ref_for: true }, getItemSlotProps(internalOption.option)), () => {
-																														_push(`<div class="truncate leading-tighter" data-v-43d3b590${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(internalOption.option.label)}</div>`);
-																														if (internalOption.option.description) _push(`<div class="truncate text-p-sm text-ink-gray-5" data-v-43d3b590${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(internalOption.option.description)}</div>`);
+																														_push(`<div class="truncate leading-tighter" data-v-b58d8cd5${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(internalOption.option.label)}</div>`);
+																														if (internalOption.option.description) _push(`<div class="truncate text-p-sm text-ink-gray-5" data-v-b58d8cd5${_scopeId}>${(0, server_renderer_exports.ssrInterpolate)(internalOption.option.description)}</div>`);
 																														else _push(`<!---->`);
 																													}, _push, _parent, _scopeId);
 																												} else return [usesDynamicItemSlot(internalOption.option) ? (0, vue_exports.renderSlot)(_ctx.$slots, getOptionSlotName(internalOption.option), (0, vue_exports.mergeProps)({
@@ -105889,7 +106283,7 @@ var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 																											(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "item-suffix", (0, vue_exports.mergeProps)({ ref_for: true }, getItemSlotProps(internalOption.option)), null, _push, _parent, _scopeId);
 																											_push((0, server_renderer_exports.ssrRenderComponent)((0, vue_exports.unref)(SelectItemIndicator_default), { class: "ms-1 inline-flex items-center justify-center" }, {
 																												default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
-																													if (_push) _push(`<span class="lucide-check size-4 text-ink-gray-6" data-v-43d3b590${_scopeId}></span>`);
+																													if (_push) _push(`<span class="lucide-check size-4 text-ink-gray-6" data-v-b58d8cd5${_scopeId}></span>`);
 																													else return [(0, vue_exports.createVNode)("span", { class: "lucide-check size-4 text-ink-gray-6" })];
 																												}),
 																												_: 2
@@ -106026,7 +106420,7 @@ var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 																	_: 3
 																}, _parent, _scopeId));
 																if (_ctx.$slots.footer) {
-																	_push(`<div data-slot="footer" data-v-43d3b590${_scopeId}>`);
+																	_push(`<div data-slot="footer" data-v-b58d8cd5${_scopeId}>`);
 																	(0, server_renderer_exports.ssrRenderSlot)(_ctx.$slots, "footer", controlSlotProps.value, null, _push, _parent, _scopeId);
 																	_push(`</div>`);
 																} else _push(`<!---->`);
@@ -106673,15 +107067,15 @@ var Select_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Select/Select.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Select/Select.vue
 var _sfc_setup$29 = Select_vue_vue_type_script_setup_true_lang_default.setup;
 Select_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Select/Select.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Select/Select.vue");
 	return _sfc_setup$29 ? _sfc_setup$29(props, ctx) : void 0;
 };
-var Select_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Select_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-43d3b590"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useScopedFileDrop.ts
+var Select_default = /*#__PURE__*/ _plugin_vue_export_helper_default(Select_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-b58d8cd5"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useScopedFileDrop.ts
 /**
 * Scoped file-drag/drop tracking for a single root element.
 *
@@ -106747,7 +107141,7 @@ function useScopedFileDrop(root, onFiles) {
 	});
 	return { isFileDragging };
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/image-group-utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/image-group-utils.ts
 /** Columns a user may pick in the grid. The single source for the Select + clamps. */
 var ALLOWED_COLUMNS = [
 	2,
@@ -106819,7 +107213,7 @@ function columnSelectOptions() {
 		value: String(n)
 	}));
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/useImageGroupDialog.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/useImageGroupDialog.ts
 /** Build an `ImageItem` for a staged file (deterministic id). */
 function makeFileItem(file) {
 	return {
@@ -107060,7 +107454,7 @@ function useImageGroupDialog(args) {
 		abortAll
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/useStrayDropGuard.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/useStrayDropGuard.ts
 /**
 * While `active` is true, swallow file drops that land anywhere outside a scoped
 * drop target by calling `preventDefault()` on window `dragover`/`drop`.
@@ -107090,7 +107484,7 @@ function useStrayDropGuard(active) {
 	(0, vue_exports.watch)(active, (isActive) => isActive ? add() : remove(), { immediate: true });
 	(0, vue_exports.onBeforeUnmount)(remove);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useObjectUrl.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useObjectUrl.ts
 /**
 * Create an object URL for a `File` that is automatically revoked on unmount.
 *
@@ -107122,7 +107516,7 @@ function useObjectUrl(file) {
 	(0, vue_exports.onBeforeUnmount)(revoke);
 	return url;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGridCell.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGridCell.vue?vue&type=script&setup=true&lang.ts
 var ImageGroupGridCell_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ImageGroupGridCell",
 	__ssrInlineRender: true,
@@ -107192,15 +107586,15 @@ var ImageGroupGridCell_vue_vue_type_script_setup_true_lang_default = /*@__PURE__
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGridCell.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGridCell.vue
 var _sfc_setup$28 = ImageGroupGridCell_vue_vue_type_script_setup_true_lang_default.setup;
 ImageGroupGridCell_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGridCell.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGridCell.vue");
 	return _sfc_setup$28 ? _sfc_setup$28(props, ctx) : void 0;
 };
 var ImageGroupGridCell_default = ImageGroupGridCell_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGrid.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGrid.vue?vue&type=script&setup=true&lang.ts
 var ImageGroupGrid_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ImageGroupGrid",
 	__ssrInlineRender: true,
@@ -107247,15 +107641,15 @@ var ImageGroupGrid_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGrid.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGrid.vue
 var _sfc_setup$27 = ImageGroupGrid_vue_vue_type_script_setup_true_lang_default.setup;
 ImageGroupGrid_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGrid.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupGrid.vue");
 	return _sfc_setup$27 ? _sfc_setup$27(props, ctx) : void 0;
 };
 var ImageGroupGrid_default = ImageGroupGrid_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupUploadDialog.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupUploadDialog.vue?vue&type=script&setup=true&lang.ts
 var ImageGroupUploadDialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ImageGroupUploadDialog",
 	__ssrInlineRender: true,
@@ -107608,15 +108002,15 @@ var ImageGroupUploadDialog_vue_vue_type_script_setup_true_lang_default = /*@__PU
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupUploadDialog.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupUploadDialog.vue
 var _sfc_setup$26 = ImageGroupUploadDialog_vue_vue_type_script_setup_true_lang_default.setup;
 ImageGroupUploadDialog_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupUploadDialog.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupUploadDialog.vue");
 	return _sfc_setup$26 ? _sfc_setup$26(props, ctx) : void 0;
 };
 var ImageGroupUploadDialog_default = ImageGroupUploadDialog_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/imageGroupDialogController.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/imageGroupDialogController.ts
 var app$2 = null;
 var container$2 = null;
 function teardown$2() {
@@ -107649,7 +108043,7 @@ function openImageGroupUploadDialog(args) {
 	} });
 	app$2.mount(container$2);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-dimensions.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/media-dimensions.ts
 /** Probe an image source via `<img>.naturalWidth`/`naturalHeight`. */
 function probeImageDimensions(src) {
 	return new Promise((resolve, reject) => {
@@ -107732,7 +108126,7 @@ function probeVideoDimensions(src) {
 		video.src = src;
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image/image-engine.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image/image-engine.ts
 /**
 * The image-specific media upload engine.
 *
@@ -107750,7 +108144,7 @@ var imageUploadConfig = {
 };
 /** The singleton image upload engine, consumed by `image-extension.ts`. */
 var imageEngine = createMediaUploadEngine(imageUploadConfig);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image/image-figure.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image/image-figure.ts
 /**
 * The saved form of a captioned image, so that readers outside the editor see
 * the caption as text:
@@ -107833,7 +108227,7 @@ function repeatsImageCaption(caption) {
 	const normalize = (text) => text?.replace(/\s+/g, " ").trim();
 	return normalize(image?.getAttribute("data-caption")) === normalize(caption.textContent);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image/image-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image/image-extension.ts
 /**
 * The image node: schema, attributes, parse/render, node view, input rule, and a
 * thin command map that delegates all upload/queue/find/dimension work to the
@@ -108012,7 +108406,7 @@ function backfillFromSrc(editor, pos, src) {
 		imageEngine.updateNodeWithDimensions(editor, pos, dims);
 	}).catch(() => {});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/composables/useTouchHandler.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useTouchHandler.ts
 function useTouchHandler(options) {
 	const { targetRef, zoomLevel = (0, vue_exports.ref)(100), onSwipeLeft, onSwipeRight, onDoubleTap, onTap, onPanStart, onPanMove, onPanAnimate, onPanEnd, onPinchStart, onPinchMove, onPinchEnd, doubleTapDelay = 300, minSwipeDistance = 50, maxVerticalSwipeDistance = 75, maxTapDuration = 200, maxTapMovement = 10, panThreshold = 5, inertiaDamping = .94, inertiaVelocityThreshold = .5 } = options;
 	const isPanning = (0, vue_exports.ref)(false);
@@ -108235,7 +108629,7 @@ function useTouchHandler(options) {
 		isAnimatingPan: (0, vue_exports.readonly)(isAnimatingPan)
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/composables/useImageNavigation.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useImageNavigation.ts
 function useImageNavigation({ initialIndex, imageCount, onNavigate }) {
 	const currentIndex = (0, vue_exports.ref)(initialIndex.value);
 	(0, vue_exports.watch)(initialIndex, (newVal) => {
@@ -108260,7 +108654,7 @@ function useImageNavigation({ initialIndex, imageCount, onNavigate }) {
 		previousImage
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/composables/useZoomPan.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/composables/useZoomPan.ts
 function useZoomPan({ containerRef, isEnabled }) {
 	const zoomLevel = (0, vue_exports.ref)(100);
 	const panPosition = (0, vue_exports.ref)({
@@ -108373,7 +108767,7 @@ function useZoomPan({ containerRef, isEnabled }) {
 		snapThresholdUpper
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useControlsAutoHide.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useControlsAutoHide.ts
 /**
 * Auto-hiding overlay controls.
 *
@@ -108414,7 +108808,7 @@ function useControlsAutoHide(opts = {}) {
 		showAndReset
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useFullscreen.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useFullscreen.ts
 /**
 * Fullscreen state derived solely from the `fullscreenchange` event.
 *
@@ -108446,7 +108840,7 @@ function useFullscreen() {
 		toggleFullscreen
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useElementSize.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useElementSize.ts
 /**
 * Track the `offsetWidth` / `offsetHeight` of a reactive element ref via a
 * single `ResizeObserver`.
@@ -108485,7 +108879,7 @@ function useElementSize(target) {
 		height
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/ImageViewerControlsBar.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/ImageViewerControlsBar.vue?vue&type=script&setup=true&lang.ts
 var ImageViewerControlsBar_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ImageViewerControlsBar",
 	__ssrInlineRender: true,
@@ -108608,15 +109002,15 @@ var ImageViewerControlsBar_vue_vue_type_script_setup_true_lang_default = /*@__PU
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/ImageViewerControlsBar.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/ImageViewerControlsBar.vue
 var _sfc_setup$25 = ImageViewerControlsBar_vue_vue_type_script_setup_true_lang_default.setup;
 ImageViewerControlsBar_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/ImageViewerControlsBar.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/ImageViewerControlsBar.vue");
 	return _sfc_setup$25 ? _sfc_setup$25(props, ctx) : void 0;
 };
 var ImageViewerControlsBar_default = ImageViewerControlsBar_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/imageViewerDownload.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/imageViewerDownload.ts
 /**
 * Trigger a browser download of the given image.
 *
@@ -108647,7 +109041,7 @@ function extensionOf(value) {
 function withExtension(base, ext) {
 	return base.endsWith(`.${ext}`) ? base : `${base}.${ext}`;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/imageViewerKeymap.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/image-viewer/imageViewerKeymap.ts
 /**
 * Build a `keydown` handler for the image viewer.
 *
@@ -108691,7 +109085,7 @@ function createImageViewerKeydown(actions) {
 		}
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/ImageViewerModal.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/ImageViewerModal.vue?vue&type=script&setup=true&lang.ts
 var ImageViewerModal_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ImageViewerModal",
 	__ssrInlineRender: true,
@@ -108851,15 +109245,15 @@ var ImageViewerModal_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/ImageViewerModal.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/ImageViewerModal.vue
 var _sfc_setup$24 = ImageViewerModal_vue_vue_type_script_setup_true_lang_default.setup;
 ImageViewerModal_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/ImageViewerModal.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/ImageViewerModal.vue");
 	return _sfc_setup$24 ? _sfc_setup$24(props, ctx) : void 0;
 };
 var ImageViewerModal_default = ImageViewerModal_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/image-group-commands.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/image-group-commands.ts
 var IMAGE_GROUP = "imageGroup";
 /** Build the node-spec content for a list of images. */
 function imageContent(images) {
@@ -109000,7 +109394,7 @@ function buildImageGroupCommands(nodeName) {
 		groupSelectedImages: buildGroupSelectedImages(nodeName)
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupNodeView.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupNodeView.vue?vue&type=script&setup=true&lang.ts
 var ImageGroupNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ImageGroupNodeView",
 	__ssrInlineRender: true,
@@ -109279,15 +109673,15 @@ var ImageGroupNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupNodeView.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupNodeView.vue
 var _sfc_setup$23 = ImageGroupNodeView_vue_vue_type_script_setup_true_lang_default.setup;
 ImageGroupNodeView_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupNodeView.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/ImageGroupNodeView.vue");
 	return _sfc_setup$23 ? _sfc_setup$23(props, ctx) : void 0;
 };
 var ImageGroupNodeView_default = ImageGroupNodeView_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/image-group-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-group/image-group-extension.ts
 var ImageGroup$1 = Node3.create({
 	name: "imageGroup",
 	group: "block",
@@ -109337,7 +109731,7 @@ var ImageGroup$1 = Node3.create({
 		return { "Mod-Shift-g": () => this.editor.commands.groupSelectedImages() };
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-viewer/collectImages.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-viewer/collectImages.ts
 /**
 * Collect every viewable image in the document, in document order.
 *
@@ -109370,7 +109764,7 @@ function indexOfSrc(images, src) {
 	const index = images.findIndex((image) => image.src === src);
 	return index === -1 ? 0 : index;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-viewer/imageViewerController.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-viewer/imageViewerController.ts
 /**
 * Imperative mount/unmount of the image viewer modal.
 *
@@ -109417,7 +109811,7 @@ function openImageViewerModal(images, initialIndex) {
 	} });
 	app$1.mount(container$1);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-viewer/imageViewerStyle.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-viewer/imageViewerStyle.ts
 /**
 * Ref-counted lifecycle for the shared `cursor: pointer` style element that
 * marks images as clickable while the editor is not focused.
@@ -109459,7 +109853,7 @@ function releaseImageViewerStyle() {
 	if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
 	styleEl = null;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/image-viewer/image-viewer-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/image-viewer/image-viewer-extension.ts
 var ImageViewerExtension = Extension.create({
 	name: "imageViewer",
 	onBeforeCreate() {
@@ -109476,7 +109870,7 @@ var ImageViewerExtension = Extension.create({
 		} };
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/video/video-config.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/video/video-config.ts
 /**
 * Video upload engine + config.
 *
@@ -109498,7 +109892,7 @@ var videoConfig = {
 };
 /** The single video upload engine instance. */
 var videoEngine = createMediaUploadEngine(videoConfig);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/video/video-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/video/video-extension.ts
 /**
 * Video node — a thin TipTap shell over the shared media upload engine.
 *
@@ -109677,7 +110071,7 @@ var VideoExtension = Node3.create({
 		})];
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/AttachmentNodeView.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/AttachmentNodeView.vue?vue&type=script&setup=true&lang.ts
 var AttachmentNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "AttachmentNodeView",
 	__ssrInlineRender: true,
@@ -109828,15 +110222,15 @@ var AttachmentNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/AttachmentNodeView.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/AttachmentNodeView.vue
 var _sfc_setup$22 = AttachmentNodeView_vue_vue_type_script_setup_true_lang_default.setup;
 AttachmentNodeView_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/AttachmentNodeView.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/AttachmentNodeView.vue");
 	return _sfc_setup$22 ? _sfc_setup$22(props, ctx) : void 0;
 };
 var AttachmentNodeView_default = AttachmentNodeView_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/attachment/attachment-engine.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/attachment/attachment-engine.ts
 /** Schema node name this engine inserts/updates. */
 var ATTACHMENT_NODE_NAME = "attachment";
 /** Attachments have no intrinsic dimensions; the shared ops want a value. */
@@ -109960,7 +110354,7 @@ async function reuploadAttachment(editor, pos, options) {
 	}
 	if (await run(entry.file, editor, pos, "replace", options, node?.attrs ?? attachmentAttrsFromFile(entry.file))) deleteLocalFile(uploadId);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/attachment/attachment-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/attachment/attachment-extension.ts
 /**
 * The attachment node: an inline chip/link for non-image, non-video files
 * (pdf, docx, zip, csv, …).
@@ -110091,7 +110485,7 @@ var AttachmentExtension = Node3.create({
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/media-drop/media-drop-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/media-drop/media-drop-extension.ts
 /**
 * The single drop pipeline.
 *
@@ -110197,7 +110591,7 @@ var MediaDrop$1 = Extension.create({
 		} })];
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-embed-utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-embed-utils.ts
 /**
 * Pure embed-URL transformation + sizing helpers for the iframe extension.
 *
@@ -110411,7 +110805,7 @@ function convertFigma(url) {
 	}
 	return url;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-allowlist.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-allowlist.ts
 /**
 * Hostnames (and their embed sub-hosts) we permit as iframe sources.
 *
@@ -110490,7 +110884,7 @@ function sanitizeIframeSrc(raw, allowlist) {
 function isOwnOrigin(url) {
 	return typeof window !== "undefined" && url.origin === window.location.origin;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Textarea/Textarea.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Textarea/Textarea.vue?vue&type=script&setup=true&lang.ts
 var SIZE_FALLBACK = "sm";
 var Textarea_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
@@ -110716,15 +111110,15 @@ var Textarea_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Textarea/Textarea.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Textarea/Textarea.vue
 var _sfc_setup$21 = Textarea_vue_vue_type_script_setup_true_lang_default.setup;
 Textarea_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Textarea/Textarea.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Textarea/Textarea.vue");
 	return _sfc_setup$21 ? _sfc_setup$21(props, ctx) : void 0;
 };
 var Textarea_default = Textarea_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/useIframeDialog.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/useIframeDialog.ts
 /**
 * State machine for the "Insert Embed" dialog.
 *
@@ -110801,7 +111195,7 @@ function useIframeDialog(editor, args = {}) {
 		insert
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeInsertDialog.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeInsertDialog.vue?vue&type=script&setup=true&lang.ts
 var IframeInsertDialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "IframeInsertDialog",
 	__ssrInlineRender: true,
@@ -110931,15 +111325,15 @@ var IframeInsertDialog_vue_vue_type_script_setup_true_lang_default = /*@__PURE__
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeInsertDialog.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeInsertDialog.vue
 var _sfc_setup$20 = IframeInsertDialog_vue_vue_type_script_setup_true_lang_default.setup;
 IframeInsertDialog_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeInsertDialog.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeInsertDialog.vue");
 	return _sfc_setup$20 ? _sfc_setup$20(props, ctx) : void 0;
 };
 var IframeInsertDialog_default = IframeInsertDialog_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframeInsertDialogController.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframeInsertDialogController.ts
 /**
 * Imperatively mount the "Insert Embed" dialog (mirrors
 * `imageGroupDialogController`). The `openIframeDialog` command calls this, so
@@ -110975,7 +111369,7 @@ function openIframeInsertDialog(args) {
 	} });
 	app.mount(container);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeNodeView.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeNodeView.vue?vue&type=script&setup=true&lang.ts
 var MIN_WIDTH = 200;
 var EDITOR_PADDING = 40;
 var IframeNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
@@ -111221,15 +111615,15 @@ var IframeNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeNodeView.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeNodeView.vue
 var _sfc_setup$19 = IframeNodeView_vue_vue_type_script_setup_true_lang_default.setup;
 IframeNodeView_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeNodeView.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/IframeNodeView.vue");
 	return _sfc_setup$19 ? _sfc_setup$19(props, ctx) : void 0;
 };
 var IframeNodeView_default = IframeNodeView_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-commands.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-commands.ts
 /** Build the iframe command map for the extension's `addCommands`. */
 function buildIframeCommands(nodeName, allowlist) {
 	const setIframeAlign = (align) => ({ commands }) => commands.updateAttributes(nodeName, { align });
@@ -111287,7 +111681,7 @@ function buildIframeCommands(nodeName, allowlist) {
 		updateIframeAt
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/EmbedPrompt.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/EmbedPrompt.vue?vue&type=script&setup=true&lang.ts
 var EmbedPrompt_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "EmbedPrompt",
 	__ssrInlineRender: true,
@@ -111328,15 +111722,15 @@ var EmbedPrompt_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/EmbedPrompt.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/EmbedPrompt.vue
 var _sfc_setup$18 = EmbedPrompt_vue_vue_type_script_setup_true_lang_default.setup;
 EmbedPrompt_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/EmbedPrompt.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/EmbedPrompt.vue");
 	return _sfc_setup$18 ? _sfc_setup$18(props, ctx) : void 0;
 };
 var EmbedPrompt_default = EmbedPrompt_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/embed-prompt.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/embed-prompt.ts
 /**
 * Offer to embed the link at the cursor, right after it was pasted. Embed
 * selects the link and calls `embed`, which replaces the selection. Escape, a
@@ -111375,7 +111769,7 @@ function openEmbedPrompt(view, embed) {
 		destroy();
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/parseIframeEmbed.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/parseIframeEmbed.ts
 function parseDimension$1(value) {
 	if (!value) return void 0;
 	const n = parseInt(value, 10);
@@ -111405,7 +111799,7 @@ function parseIframeFromHTML(html) {
 		title: html.match(/\stitle=["']([^"']+)["']/i)?.[1] || void 0
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-paste-handler.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-paste-handler.ts
 /**
 * ProseMirror paste plugin for the iframe extension.
 *
@@ -111457,7 +111851,7 @@ function createIframePastePlugin(nodeName, allowlist) {
 		} }
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/iframe/iframe-extension.ts
 /**
 * Iframe embed node.
 *
@@ -112119,7 +112513,7 @@ function Suggestion({ pluginKey = SuggestionPluginKey, editor, char = "@", allow
 	});
 }
 var index_default$1 = Suggestion;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/suggestion-renderer.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/suggestion-renderer.ts
 /**
 * The imperative Floating UI + VueRenderer lifecycle for suggestion popups,
 * extracted from `createSuggestionExtension().render()`.
@@ -112229,7 +112623,7 @@ function normalizeOffset(value) {
 	};
 	return value ?? 4;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/suggestion-helpers.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/suggestion-helpers.ts
 /**
 * Shared helpers for slash/emoji/mention/tag suggesters: DRY node-insertion,
 * the single case-insensitive filter, and a typed options lookup.
@@ -112303,7 +112697,7 @@ function isInCode(doc, pos) {
 function getSuggestionOptions(editor, extensionName) {
 	return editor.extensionManager.extensions.find((ext) => ext.name === extensionName)?.options;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/suggestion-open.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/suggestion-open.ts
 /**
 * Programmatically opening a suggestion menu (a toolbar "+"/"@" button) without
 * leaving the trigger character behind.
@@ -112432,7 +112826,7 @@ function autoOpenCleanupPlugin(options) {
 		}
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/createSuggestionExtension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/createSuggestionExtension.ts
 /**
 * Factory that wraps `@tiptap/suggestion` in a TipTap `Extension`. The
 * imperative Floating UI/VueRenderer lifecycle lives in `createSuggestionRenderer`
@@ -112484,7 +112878,7 @@ function createSuggestionExtension(options) {
 		}
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useSuggestionList.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useSuggestionList.ts
 /**
 * Selection + keyboard state machine shared by `SuggestionList.vue`.
 *
@@ -112534,7 +112928,7 @@ function useSuggestionList(items, onSelect) {
 function forwardKeyDown(listRef) {
 	return (props) => listRef.value?.onKeyDown(props) ?? false;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionListItem.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionListItem.vue?vue&type=script&setup=true&lang.ts
 var SuggestionListItem_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "SuggestionListItem",
 	__ssrInlineRender: true,
@@ -112575,15 +112969,15 @@ var SuggestionListItem_vue_vue_type_script_setup_true_lang_default = /*@__PURE__
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionListItem.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionListItem.vue
 var _sfc_setup$17 = SuggestionListItem_vue_vue_type_script_setup_true_lang_default.setup;
 SuggestionListItem_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionListItem.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionListItem.vue");
 	return _sfc_setup$17 ? _sfc_setup$17(props, ctx) : void 0;
 };
 var SuggestionListItem_default = SuggestionListItem_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionList.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionList.vue?vue&type=script&setup=true&lang.ts
 var SuggestionList_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "SuggestionList",
 	__ssrInlineRender: true,
@@ -112749,11 +113143,11 @@ var SuggestionList_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionList.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionList.vue
 var _sfc_setup$16 = SuggestionList_vue_vue_type_script_setup_true_lang_default.setup;
 SuggestionList_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionList.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/suggestion/SuggestionList.vue");
 	return _sfc_setup$16 ? _sfc_setup$16(props, ctx) : void 0;
 };
 var SuggestionList_default = SuggestionList_vue_vue_type_script_setup_true_lang_default;
@@ -112761,7 +113155,7 @@ function warnRemoved(name, replacement, docHref) {
 	const suffix = docHref ? ` See ${docHref}` : "";
 	`${name}`, `${name}${replacement}${suffix}`;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/mention/mention-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/mention/mention-extension.ts
 function createMentionNode(nodeView) {
 	const nodeViewExtension = nodeView ? { addNodeView: () => VueNodeViewRenderer(nodeView) } : {};
 	return Node3.create({
@@ -112893,7 +113287,7 @@ var MentionExtension = Extension.create({
 		} };
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/tag/tag-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/tag/tag-extension.ts
 var TagNode = Node3.create({
 	name: "tagItem",
 	group: "inline",
@@ -113009,7 +113403,7 @@ var TagComposite = Extension.create({
 		return buildTagExtensions(this.options.items);
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/emoji/EmojiList.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/emoji/EmojiList.vue?vue&type=script&setup=true&lang.ts
 var EmojiList_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "EmojiList",
 	__ssrInlineRender: true,
@@ -113056,15 +113450,15 @@ var EmojiList_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vu
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/emoji/EmojiList.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/emoji/EmojiList.vue
 var _sfc_setup$15 = EmojiList_vue_vue_type_script_setup_true_lang_default.setup;
 EmojiList_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/emoji/EmojiList.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/emoji/EmojiList.vue");
 	return _sfc_setup$15 ? _sfc_setup$15(props, ctx) : void 0;
 };
 var EmojiList_default = EmojiList_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/emoji/emoji-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/emoji/emoji-extension.ts
 var EMOJIS = /* @__PURE__ */ JSON.parse("[{\"name\":\"grinning\",\"emoji\":\"😀\"},{\"name\":\"grimacing\",\"emoji\":\"😬\"},{\"name\":\"grin\",\"emoji\":\"😁\"},{\"name\":\"joy\",\"emoji\":\"😂\"},{\"name\":\"rofl\",\"emoji\":\"🤣\"},{\"name\":\"smiley\",\"emoji\":\"😃\"},{\"name\":\"smile\",\"emoji\":\"😄\"},{\"name\":\"sweat_smile\",\"emoji\":\"😅\"},{\"name\":\"laughing\",\"emoji\":\"😆\"},{\"name\":\"innocent\",\"emoji\":\"😇\"},{\"name\":\"wink\",\"emoji\":\"😉\"},{\"name\":\"blush\",\"emoji\":\"😊\"},{\"name\":\"slightly_smiling_face\",\"emoji\":\"🙂\"},{\"name\":\"upside_down_face\",\"emoji\":\"🙃\"},{\"name\":\"relaxed\",\"emoji\":\"☺\"},{\"name\":\"yum\",\"emoji\":\"😋\"},{\"name\":\"relieved\",\"emoji\":\"😌\"},{\"name\":\"heart_eyes\",\"emoji\":\"😍\"},{\"name\":\"kissing_heart\",\"emoji\":\"😘\"},{\"name\":\"kissing\",\"emoji\":\"😗\"},{\"name\":\"kissing_smiling_eyes\",\"emoji\":\"😙\"},{\"name\":\"kissing_closed_eyes\",\"emoji\":\"😚\"},{\"name\":\"stuck_out_tongue_winking_eye\",\"emoji\":\"😜\"},{\"name\":\"stuck_out_tongue_closed_eyes\",\"emoji\":\"😝\"},{\"name\":\"stuck_out_tongue\",\"emoji\":\"😛\"},{\"name\":\"money_mouth_face\",\"emoji\":\"🤑\"},{\"name\":\"nerd_face\",\"emoji\":\"🤓\"},{\"name\":\"sunglasses\",\"emoji\":\"😎\"},{\"name\":\"clown_face\",\"emoji\":\"🤡\"},{\"name\":\"cowboy_hat_face\",\"emoji\":\"🤠\"},{\"name\":\"hugs\",\"emoji\":\"🤗\"},{\"name\":\"smirk\",\"emoji\":\"😏\"},{\"name\":\"no_mouth\",\"emoji\":\"😶\"},{\"name\":\"neutral_face\",\"emoji\":\"😐\"},{\"name\":\"expressionless\",\"emoji\":\"😑\"},{\"name\":\"unamused\",\"emoji\":\"😒\"},{\"name\":\"roll_eyes\",\"emoji\":\"🙄\"},{\"name\":\"thinking\",\"emoji\":\"🤔\"},{\"name\":\"lying_face\",\"emoji\":\"🤥\"},{\"name\":\"flushed\",\"emoji\":\"😳\"},{\"name\":\"disappointed\",\"emoji\":\"😞\"},{\"name\":\"worried\",\"emoji\":\"😟\"},{\"name\":\"angry\",\"emoji\":\"😠\"},{\"name\":\"rage\",\"emoji\":\"😡\"},{\"name\":\"pensive\",\"emoji\":\"😔\"},{\"name\":\"confused\",\"emoji\":\"😕\"},{\"name\":\"slightly_frowning_face\",\"emoji\":\"🙁\"},{\"name\":\"frowning_face\",\"emoji\":\"☹\"},{\"name\":\"persevere\",\"emoji\":\"😣\"},{\"name\":\"confounded\",\"emoji\":\"😖\"},{\"name\":\"tired_face\",\"emoji\":\"😫\"},{\"name\":\"weary\",\"emoji\":\"😩\"},{\"name\":\"triumph\",\"emoji\":\"😤\"},{\"name\":\"open_mouth\",\"emoji\":\"😮\"},{\"name\":\"scream\",\"emoji\":\"😱\"},{\"name\":\"fearful\",\"emoji\":\"😨\"},{\"name\":\"cold_sweat\",\"emoji\":\"😰\"},{\"name\":\"hushed\",\"emoji\":\"😯\"},{\"name\":\"frowning_with_open_mouth\",\"emoji\":\"😦\"},{\"name\":\"anguished\",\"emoji\":\"😧\"},{\"name\":\"cry\",\"emoji\":\"😢\"},{\"name\":\"disappointed_relieved\",\"emoji\":\"😥\"},{\"name\":\"drooling_face\",\"emoji\":\"🤤\"},{\"name\":\"sleepy\",\"emoji\":\"😪\"},{\"name\":\"sweat\",\"emoji\":\"😓\"},{\"name\":\"sob\",\"emoji\":\"😭\"},{\"name\":\"dizzy_face\",\"emoji\":\"😵\"},{\"name\":\"astonished\",\"emoji\":\"😲\"},{\"name\":\"zipper_mouth_face\",\"emoji\":\"🤐\"},{\"name\":\"nauseated_face\",\"emoji\":\"🤢\"},{\"name\":\"sneezing_face\",\"emoji\":\"🤧\"},{\"name\":\"mask\",\"emoji\":\"😷\"},{\"name\":\"face_with_thermometer\",\"emoji\":\"🤒\"},{\"name\":\"face_with_head_bandage\",\"emoji\":\"🤕\"},{\"name\":\"sleeping\",\"emoji\":\"😴\"},{\"name\":\"zzz\",\"emoji\":\"💤\"},{\"name\":\"poop\",\"emoji\":\"💩\"},{\"name\":\"smiling_imp\",\"emoji\":\"😈\"},{\"name\":\"imp\",\"emoji\":\"👿\"},{\"name\":\"japanese_ogre\",\"emoji\":\"👹\"},{\"name\":\"japanese_goblin\",\"emoji\":\"👺\"},{\"name\":\"skull\",\"emoji\":\"💀\"},{\"name\":\"ghost\",\"emoji\":\"👻\"},{\"name\":\"alien\",\"emoji\":\"👽\"},{\"name\":\"robot\",\"emoji\":\"🤖\"},{\"name\":\"smiley_cat\",\"emoji\":\"😺\"},{\"name\":\"smile_cat\",\"emoji\":\"😸\"},{\"name\":\"joy_cat\",\"emoji\":\"😹\"},{\"name\":\"heart_eyes_cat\",\"emoji\":\"😻\"},{\"name\":\"smirk_cat\",\"emoji\":\"😼\"},{\"name\":\"kissing_cat\",\"emoji\":\"😽\"},{\"name\":\"scream_cat\",\"emoji\":\"🙀\"},{\"name\":\"crying_cat_face\",\"emoji\":\"😿\"},{\"name\":\"pouting_cat\",\"emoji\":\"😾\"},{\"name\":\"raised_hands\",\"emoji\":\"🙌\"},{\"name\":\"clap\",\"emoji\":\"👏\"},{\"name\":\"wave\",\"emoji\":\"👋\"},{\"name\":\"call_me_hand\",\"emoji\":\"🤙\"},{\"name\":\"+1\",\"emoji\":\"👍\"},{\"name\":\"-1\",\"emoji\":\"👎\"},{\"name\":\"facepunch\",\"emoji\":\"👊\"},{\"name\":\"fist\",\"emoji\":\"✊\"},{\"name\":\"fist_left\",\"emoji\":\"🤛\"},{\"name\":\"fist_right\",\"emoji\":\"🤜\"},{\"name\":\"v\",\"emoji\":\"✌\"},{\"name\":\"ok_hand\",\"emoji\":\"👌\"},{\"name\":\"raised_hand\",\"emoji\":\"✋\"},{\"name\":\"raised_back_of_hand\",\"emoji\":\"🤚\"},{\"name\":\"open_hands\",\"emoji\":\"👐\"},{\"name\":\"muscle\",\"emoji\":\"💪\"},{\"name\":\"pray\",\"emoji\":\"🙏\"},{\"name\":\"handshake\",\"emoji\":\"🤝\"},{\"name\":\"point_up\",\"emoji\":\"☝\"},{\"name\":\"point_up_2\",\"emoji\":\"👆\"},{\"name\":\"point_down\",\"emoji\":\"👇\"},{\"name\":\"point_left\",\"emoji\":\"👈\"},{\"name\":\"point_right\",\"emoji\":\"👉\"},{\"name\":\"fu\",\"emoji\":\"🖕\"},{\"name\":\"raised_hand_with_fingers_splayed\",\"emoji\":\"🖐\"},{\"name\":\"metal\",\"emoji\":\"🤘\"},{\"name\":\"crossed_fingers\",\"emoji\":\"🤞\"},{\"name\":\"vulcan_salute\",\"emoji\":\"🖖\"},{\"name\":\"writing_hand\",\"emoji\":\"✍\"},{\"name\":\"selfie\",\"emoji\":\"🤳\"},{\"name\":\"nail_care\",\"emoji\":\"💅\"},{\"name\":\"lips\",\"emoji\":\"👄\"},{\"name\":\"tongue\",\"emoji\":\"👅\"},{\"name\":\"ear\",\"emoji\":\"👂\"},{\"name\":\"nose\",\"emoji\":\"👃\"},{\"name\":\"eye\",\"emoji\":\"👁\"},{\"name\":\"eyes\",\"emoji\":\"👀\"},{\"name\":\"bust_in_silhouette\",\"emoji\":\"👤\"},{\"name\":\"busts_in_silhouette\",\"emoji\":\"👥\"},{\"name\":\"speaking_head\",\"emoji\":\"🗣\"},{\"name\":\"baby\",\"emoji\":\"👶\"},{\"name\":\"boy\",\"emoji\":\"👦\"},{\"name\":\"girl\",\"emoji\":\"👧\"},{\"name\":\"man\",\"emoji\":\"👨\"},{\"name\":\"woman\",\"emoji\":\"👩\"},{\"name\":\"blonde_woman\",\"emoji\":\"👱‍♀️\"},{\"name\":\"blonde_man\",\"emoji\":\"👱\"},{\"name\":\"older_man\",\"emoji\":\"👴\"},{\"name\":\"older_woman\",\"emoji\":\"👵\"},{\"name\":\"man_with_gua_pi_mao\",\"emoji\":\"👲\"},{\"name\":\"woman_with_turban\",\"emoji\":\"👳‍♀️\"},{\"name\":\"man_with_turban\",\"emoji\":\"👳\"},{\"name\":\"policewoman\",\"emoji\":\"👮‍♀️\"},{\"name\":\"policeman\",\"emoji\":\"👮\"},{\"name\":\"construction_worker_woman\",\"emoji\":\"👷‍♀️\"},{\"name\":\"construction_worker_man\",\"emoji\":\"👷\"},{\"name\":\"guardswoman\",\"emoji\":\"💂‍♀️\"},{\"name\":\"guardsman\",\"emoji\":\"💂\"},{\"name\":\"female_detective\",\"emoji\":\"🕵️‍♀\"},{\"name\":\"male_detective\",\"emoji\":\"🕵\"},{\"name\":\"woman_health_worker\",\"emoji\":\"👩‍⚕️\"},{\"name\":\"man_health_worker\",\"emoji\":\"👨‍⚕️\"},{\"name\":\"woman_farmer\",\"emoji\":\"👩‍🌾\"},{\"name\":\"man_farmer\",\"emoji\":\"👨‍🌾\"},{\"name\":\"woman_cook\",\"emoji\":\"👩‍🍳\"},{\"name\":\"man_cook\",\"emoji\":\"👨‍🍳\"},{\"name\":\"woman_student\",\"emoji\":\"👩‍🎓\"},{\"name\":\"man_student\",\"emoji\":\"👨‍🎓\"},{\"name\":\"woman_singer\",\"emoji\":\"👩‍🎤\"},{\"name\":\"man_singer\",\"emoji\":\"👨‍🎤\"},{\"name\":\"woman_teacher\",\"emoji\":\"👩‍🏫\"},{\"name\":\"man_teacher\",\"emoji\":\"👨‍🏫\"},{\"name\":\"woman_factory_worker\",\"emoji\":\"👩‍🏭\"},{\"name\":\"man_factory_worker\",\"emoji\":\"👨‍🏭\"},{\"name\":\"woman_technologist\",\"emoji\":\"👩‍💻\"},{\"name\":\"man_technologist\",\"emoji\":\"👨‍💻\"},{\"name\":\"woman_office_worker\",\"emoji\":\"👩‍💼\"},{\"name\":\"man_office_worker\",\"emoji\":\"👨‍💼\"},{\"name\":\"woman_mechanic\",\"emoji\":\"👩‍🔧\"},{\"name\":\"man_mechanic\",\"emoji\":\"👨‍🔧\"},{\"name\":\"woman_scientist\",\"emoji\":\"👩‍🔬\"},{\"name\":\"man_scientist\",\"emoji\":\"👨‍🔬\"},{\"name\":\"woman_artist\",\"emoji\":\"👩‍🎨\"},{\"name\":\"man_artist\",\"emoji\":\"👨‍🎨\"},{\"name\":\"woman_firefighter\",\"emoji\":\"👩‍🚒\"},{\"name\":\"man_firefighter\",\"emoji\":\"👨‍🚒\"},{\"name\":\"woman_pilot\",\"emoji\":\"👩‍✈️\"},{\"name\":\"man_pilot\",\"emoji\":\"👨‍✈️\"},{\"name\":\"woman_astronaut\",\"emoji\":\"👩‍🚀\"},{\"name\":\"man_astronaut\",\"emoji\":\"👨‍🚀\"},{\"name\":\"woman_judge\",\"emoji\":\"👩‍⚖️\"},{\"name\":\"man_judge\",\"emoji\":\"👨‍⚖️\"},{\"name\":\"mrs_claus\",\"emoji\":\"🤶\"},{\"name\":\"santa\",\"emoji\":\"🎅\"},{\"name\":\"angel\",\"emoji\":\"👼\"},{\"name\":\"pregnant_woman\",\"emoji\":\"🤰\"},{\"name\":\"princess\",\"emoji\":\"👸\"},{\"name\":\"prince\",\"emoji\":\"🤴\"},{\"name\":\"bride_with_veil\",\"emoji\":\"👰\"},{\"name\":\"person_in_tuxedo\",\"emoji\":\"🤵\"},{\"name\":\"running_woman\",\"emoji\":\"🏃‍♀️\"},{\"name\":\"running_man\",\"emoji\":\"🏃\"},{\"name\":\"walking_woman\",\"emoji\":\"🚶‍♀️\"},{\"name\":\"walking_man\",\"emoji\":\"🚶\"},{\"name\":\"dancer\",\"emoji\":\"💃\"},{\"name\":\"man_dancing\",\"emoji\":\"🕺\"},{\"name\":\"dancing_women\",\"emoji\":\"👯\"},{\"name\":\"dancing_men\",\"emoji\":\"👯‍♂\"},{\"name\":\"couple\",\"emoji\":\"👫\"},{\"name\":\"two_men_holding_hands\",\"emoji\":\"👬\"},{\"name\":\"two_women_holding_hands\",\"emoji\":\"👭\"},{\"name\":\"bowing_woman\",\"emoji\":\"🙇‍♀️\"},{\"name\":\"bowing_man\",\"emoji\":\"🙇\"},{\"name\":\"man_facepalming\",\"emoji\":\"🤦‍♂️\"},{\"name\":\"woman_facepalming\",\"emoji\":\"🤦‍♀️\"},{\"name\":\"woman_shrugging\",\"emoji\":\"🤷‍♀️\"},{\"name\":\"man_shrugging\",\"emoji\":\"🤷‍♂️\"},{\"name\":\"tipping_hand_woman\",\"emoji\":\"💁‍♀️\"},{\"name\":\"tipping_hand_man\",\"emoji\":\"💁‍♂️\"},{\"name\":\"no_good_woman\",\"emoji\":\"🙅‍♀️\"},{\"name\":\"no_good_man\",\"emoji\":\"🙅‍♂️\"},{\"name\":\"ok_woman\",\"emoji\":\"🙆‍♀️\"},{\"name\":\"ok_man\",\"emoji\":\"🙆‍♂️\"},{\"name\":\"raising_hand_woman\",\"emoji\":\"🙋‍♀️\"},{\"name\":\"raising_hand_man\",\"emoji\":\"🙋‍♂️\"},{\"name\":\"pouting_woman\",\"emoji\":\"🙎‍♀️\"},{\"name\":\"pouting_man\",\"emoji\":\"🙎‍♂️\"},{\"name\":\"frowning_woman\",\"emoji\":\"🙍‍♀️\"},{\"name\":\"frowning_man\",\"emoji\":\"🙍‍♂️\"},{\"name\":\"haircut_woman\",\"emoji\":\"💇‍♀️\"},{\"name\":\"haircut_man\",\"emoji\":\"💇‍♂️\"},{\"name\":\"massage_woman\",\"emoji\":\"💆‍♀️\"},{\"name\":\"massage_man\",\"emoji\":\"💆‍♂️\"},{\"name\":\"couple_with_heart\",\"emoji\":\"💑\"},{\"name\":\"couple_with_heart_woman_woman\",\"emoji\":\"👩‍❤️‍👩\"},{\"name\":\"couple_with_heart_man_man\",\"emoji\":\"👨‍❤️‍👨\"},{\"name\":\"couplekiss_man_woman\",\"emoji\":\"💏\"},{\"name\":\"couplekiss_woman_woman\",\"emoji\":\"👩‍❤️‍💋‍👩\"},{\"name\":\"couplekiss_man_man\",\"emoji\":\"👨‍❤️‍💋‍👨\"},{\"name\":\"family\",\"emoji\":\"👪\"},{\"name\":\"family_man_woman_girl\",\"emoji\":\"👨‍👩‍👧\"},{\"name\":\"family_man_woman_girl_boy\",\"emoji\":\"👨‍👩‍👧‍👦\"},{\"name\":\"family_man_woman_boy_boy\",\"emoji\":\"👨‍👩‍👦‍👦\"},{\"name\":\"family_man_woman_girl_girl\",\"emoji\":\"👨‍👩‍👧‍👧\"},{\"name\":\"family_woman_woman_boy\",\"emoji\":\"👩‍👩‍👦\"},{\"name\":\"family_woman_woman_girl\",\"emoji\":\"👩‍👩‍👧\"},{\"name\":\"family_woman_woman_girl_boy\",\"emoji\":\"👩‍👩‍👧‍👦\"},{\"name\":\"family_woman_woman_boy_boy\",\"emoji\":\"👩‍👩‍👦‍👦\"},{\"name\":\"family_woman_woman_girl_girl\",\"emoji\":\"👩‍👩‍👧‍👧\"},{\"name\":\"family_man_man_boy\",\"emoji\":\"👨‍👨‍👦\"},{\"name\":\"family_man_man_girl\",\"emoji\":\"👨‍👨‍👧\"},{\"name\":\"family_man_man_girl_boy\",\"emoji\":\"👨‍👨‍👧‍👦\"},{\"name\":\"family_man_man_boy_boy\",\"emoji\":\"👨‍👨‍👦‍👦\"},{\"name\":\"family_man_man_girl_girl\",\"emoji\":\"👨‍👨‍👧‍👧\"},{\"name\":\"family_woman_boy\",\"emoji\":\"👩‍👦\"},{\"name\":\"family_woman_girl\",\"emoji\":\"👩‍👧\"},{\"name\":\"family_woman_girl_boy\",\"emoji\":\"👩‍👧‍👦\"},{\"name\":\"family_woman_boy_boy\",\"emoji\":\"👩‍👦‍👦\"},{\"name\":\"family_woman_girl_girl\",\"emoji\":\"👩‍👧‍👧\"},{\"name\":\"family_man_boy\",\"emoji\":\"👨‍👦\"},{\"name\":\"family_man_girl\",\"emoji\":\"👨‍👧\"},{\"name\":\"family_man_girl_boy\",\"emoji\":\"👨‍👧‍👦\"},{\"name\":\"family_man_boy_boy\",\"emoji\":\"👨‍👦‍👦\"},{\"name\":\"family_man_girl_girl\",\"emoji\":\"👨‍👧‍👧\"},{\"name\":\"womans_clothes\",\"emoji\":\"👚\"},{\"name\":\"tshirt\",\"emoji\":\"👕\"},{\"name\":\"jeans\",\"emoji\":\"👖\"},{\"name\":\"necktie\",\"emoji\":\"👔\"},{\"name\":\"dress\",\"emoji\":\"👗\"},{\"name\":\"bikini\",\"emoji\":\"👙\"},{\"name\":\"kimono\",\"emoji\":\"👘\"},{\"name\":\"lipstick\",\"emoji\":\"💄\"},{\"name\":\"kiss\",\"emoji\":\"💋\"},{\"name\":\"footprints\",\"emoji\":\"👣\"},{\"name\":\"high_heel\",\"emoji\":\"👠\"},{\"name\":\"sandal\",\"emoji\":\"👡\"},{\"name\":\"boot\",\"emoji\":\"👢\"},{\"name\":\"mans_shoe\",\"emoji\":\"👞\"},{\"name\":\"athletic_shoe\",\"emoji\":\"👟\"},{\"name\":\"womans_hat\",\"emoji\":\"👒\"},{\"name\":\"tophat\",\"emoji\":\"🎩\"},{\"name\":\"rescue_worker_helmet\",\"emoji\":\"⛑\"},{\"name\":\"mortar_board\",\"emoji\":\"🎓\"},{\"name\":\"crown\",\"emoji\":\"👑\"},{\"name\":\"school_satchel\",\"emoji\":\"🎒\"},{\"name\":\"pouch\",\"emoji\":\"👝\"},{\"name\":\"purse\",\"emoji\":\"👛\"},{\"name\":\"handbag\",\"emoji\":\"👜\"},{\"name\":\"briefcase\",\"emoji\":\"💼\"},{\"name\":\"eyeglasses\",\"emoji\":\"👓\"},{\"name\":\"dark_sunglasses\",\"emoji\":\"🕶\"},{\"name\":\"ring\",\"emoji\":\"💍\"},{\"name\":\"closed_umbrella\",\"emoji\":\"🌂\"},{\"name\":\"dog\",\"emoji\":\"🐶\"},{\"name\":\"cat\",\"emoji\":\"🐱\"},{\"name\":\"mouse\",\"emoji\":\"🐭\"},{\"name\":\"hamster\",\"emoji\":\"🐹\"},{\"name\":\"rabbit\",\"emoji\":\"🐰\"},{\"name\":\"fox_face\",\"emoji\":\"🦊\"},{\"name\":\"bear\",\"emoji\":\"🐻\"},{\"name\":\"panda_face\",\"emoji\":\"🐼\"},{\"name\":\"koala\",\"emoji\":\"🐨\"},{\"name\":\"tiger\",\"emoji\":\"🐯\"},{\"name\":\"lion\",\"emoji\":\"🦁\"},{\"name\":\"cow\",\"emoji\":\"🐮\"},{\"name\":\"pig\",\"emoji\":\"🐷\"},{\"name\":\"pig_nose\",\"emoji\":\"🐽\"},{\"name\":\"frog\",\"emoji\":\"🐸\"},{\"name\":\"squid\",\"emoji\":\"🦑\"},{\"name\":\"octopus\",\"emoji\":\"🐙\"},{\"name\":\"shrimp\",\"emoji\":\"🦐\"},{\"name\":\"monkey_face\",\"emoji\":\"🐵\"},{\"name\":\"gorilla\",\"emoji\":\"🦍\"},{\"name\":\"see_no_evil\",\"emoji\":\"🙈\"},{\"name\":\"hear_no_evil\",\"emoji\":\"🙉\"},{\"name\":\"speak_no_evil\",\"emoji\":\"🙊\"},{\"name\":\"monkey\",\"emoji\":\"🐒\"},{\"name\":\"chicken\",\"emoji\":\"🐔\"},{\"name\":\"penguin\",\"emoji\":\"🐧\"},{\"name\":\"bird\",\"emoji\":\"🐦\"},{\"name\":\"baby_chick\",\"emoji\":\"🐤\"},{\"name\":\"hatching_chick\",\"emoji\":\"🐣\"},{\"name\":\"hatched_chick\",\"emoji\":\"🐥\"},{\"name\":\"duck\",\"emoji\":\"🦆\"},{\"name\":\"eagle\",\"emoji\":\"🦅\"},{\"name\":\"owl\",\"emoji\":\"🦉\"},{\"name\":\"bat\",\"emoji\":\"🦇\"},{\"name\":\"wolf\",\"emoji\":\"🐺\"},{\"name\":\"boar\",\"emoji\":\"🐗\"},{\"name\":\"horse\",\"emoji\":\"🐴\"},{\"name\":\"unicorn\",\"emoji\":\"🦄\"},{\"name\":\"honeybee\",\"emoji\":\"🐝\"},{\"name\":\"bug\",\"emoji\":\"🐛\"},{\"name\":\"butterfly\",\"emoji\":\"🦋\"},{\"name\":\"snail\",\"emoji\":\"🐌\"},{\"name\":\"lady_beetle\",\"emoji\":\"🐞\"},{\"name\":\"ant\",\"emoji\":\"🐜\"},{\"name\":\"spider\",\"emoji\":\"🕷\"},{\"name\":\"scorpion\",\"emoji\":\"🦂\"},{\"name\":\"crab\",\"emoji\":\"🦀\"},{\"name\":\"snake\",\"emoji\":\"🐍\"},{\"name\":\"lizard\",\"emoji\":\"🦎\"},{\"name\":\"turtle\",\"emoji\":\"🐢\"},{\"name\":\"tropical_fish\",\"emoji\":\"🐠\"},{\"name\":\"fish\",\"emoji\":\"🐟\"},{\"name\":\"blowfish\",\"emoji\":\"🐡\"},{\"name\":\"dolphin\",\"emoji\":\"🐬\"},{\"name\":\"shark\",\"emoji\":\"🦈\"},{\"name\":\"whale\",\"emoji\":\"🐳\"},{\"name\":\"whale2\",\"emoji\":\"🐋\"},{\"name\":\"crocodile\",\"emoji\":\"🐊\"},{\"name\":\"leopard\",\"emoji\":\"🐆\"},{\"name\":\"tiger2\",\"emoji\":\"🐅\"},{\"name\":\"water_buffalo\",\"emoji\":\"🐃\"},{\"name\":\"ox\",\"emoji\":\"🐂\"},{\"name\":\"cow2\",\"emoji\":\"🐄\"},{\"name\":\"deer\",\"emoji\":\"🦌\"},{\"name\":\"dromedary_camel\",\"emoji\":\"🐪\"},{\"name\":\"camel\",\"emoji\":\"🐫\"},{\"name\":\"elephant\",\"emoji\":\"🐘\"},{\"name\":\"rhinoceros\",\"emoji\":\"🦏\"},{\"name\":\"goat\",\"emoji\":\"🐐\"},{\"name\":\"ram\",\"emoji\":\"🐏\"},{\"name\":\"sheep\",\"emoji\":\"🐑\"},{\"name\":\"racehorse\",\"emoji\":\"🐎\"},{\"name\":\"pig2\",\"emoji\":\"🐖\"},{\"name\":\"rat\",\"emoji\":\"🐀\"},{\"name\":\"mouse2\",\"emoji\":\"🐁\"},{\"name\":\"rooster\",\"emoji\":\"🐓\"},{\"name\":\"turkey\",\"emoji\":\"🦃\"},{\"name\":\"dove\",\"emoji\":\"🕊\"},{\"name\":\"dog2\",\"emoji\":\"🐕\"},{\"name\":\"poodle\",\"emoji\":\"🐩\"},{\"name\":\"cat2\",\"emoji\":\"🐈\"},{\"name\":\"rabbit2\",\"emoji\":\"🐇\"},{\"name\":\"chipmunk\",\"emoji\":\"🐿\"},{\"name\":\"paw_prints\",\"emoji\":\"🐾\"},{\"name\":\"dragon\",\"emoji\":\"🐉\"},{\"name\":\"dragon_face\",\"emoji\":\"🐲\"},{\"name\":\"cactus\",\"emoji\":\"🌵\"},{\"name\":\"christmas_tree\",\"emoji\":\"🎄\"},{\"name\":\"evergreen_tree\",\"emoji\":\"🌲\"},{\"name\":\"deciduous_tree\",\"emoji\":\"🌳\"},{\"name\":\"palm_tree\",\"emoji\":\"🌴\"},{\"name\":\"seedling\",\"emoji\":\"🌱\"},{\"name\":\"herb\",\"emoji\":\"🌿\"},{\"name\":\"shamrock\",\"emoji\":\"☘\"},{\"name\":\"four_leaf_clover\",\"emoji\":\"🍀\"},{\"name\":\"bamboo\",\"emoji\":\"🎍\"},{\"name\":\"tanabata_tree\",\"emoji\":\"🎋\"},{\"name\":\"leaves\",\"emoji\":\"🍃\"},{\"name\":\"fallen_leaf\",\"emoji\":\"🍂\"},{\"name\":\"maple_leaf\",\"emoji\":\"🍁\"},{\"name\":\"ear_of_rice\",\"emoji\":\"🌾\"},{\"name\":\"hibiscus\",\"emoji\":\"🌺\"},{\"name\":\"sunflower\",\"emoji\":\"🌻\"},{\"name\":\"rose\",\"emoji\":\"🌹\"},{\"name\":\"wilted_flower\",\"emoji\":\"🥀\"},{\"name\":\"tulip\",\"emoji\":\"🌷\"},{\"name\":\"blossom\",\"emoji\":\"🌼\"},{\"name\":\"cherry_blossom\",\"emoji\":\"🌸\"},{\"name\":\"bouquet\",\"emoji\":\"💐\"},{\"name\":\"mushroom\",\"emoji\":\"🍄\"},{\"name\":\"chestnut\",\"emoji\":\"🌰\"},{\"name\":\"jack_o_lantern\",\"emoji\":\"🎃\"},{\"name\":\"shell\",\"emoji\":\"🐚\"},{\"name\":\"spider_web\",\"emoji\":\"🕸\"},{\"name\":\"earth_americas\",\"emoji\":\"🌎\"},{\"name\":\"earth_africa\",\"emoji\":\"🌍\"},{\"name\":\"earth_asia\",\"emoji\":\"🌏\"},{\"name\":\"full_moon\",\"emoji\":\"🌕\"},{\"name\":\"waning_gibbous_moon\",\"emoji\":\"🌖\"},{\"name\":\"last_quarter_moon\",\"emoji\":\"🌗\"},{\"name\":\"waning_crescent_moon\",\"emoji\":\"🌘\"},{\"name\":\"new_moon\",\"emoji\":\"🌑\"},{\"name\":\"waxing_crescent_moon\",\"emoji\":\"🌒\"},{\"name\":\"first_quarter_moon\",\"emoji\":\"🌓\"},{\"name\":\"waxing_gibbous_moon\",\"emoji\":\"🌔\"},{\"name\":\"new_moon_with_face\",\"emoji\":\"🌚\"},{\"name\":\"full_moon_with_face\",\"emoji\":\"🌝\"},{\"name\":\"first_quarter_moon_with_face\",\"emoji\":\"🌛\"},{\"name\":\"last_quarter_moon_with_face\",\"emoji\":\"🌜\"},{\"name\":\"sun_with_face\",\"emoji\":\"🌞\"},{\"name\":\"crescent_moon\",\"emoji\":\"🌙\"},{\"name\":\"star\",\"emoji\":\"⭐\"},{\"name\":\"star2\",\"emoji\":\"🌟\"},{\"name\":\"dizzy\",\"emoji\":\"💫\"},{\"name\":\"sparkles\",\"emoji\":\"✨\"},{\"name\":\"comet\",\"emoji\":\"☄\"},{\"name\":\"sunny\",\"emoji\":\"☀\"},{\"name\":\"sun_behind_small_cloud\",\"emoji\":\"🌤\"},{\"name\":\"partly_sunny\",\"emoji\":\"⛅\"},{\"name\":\"sun_behind_large_cloud\",\"emoji\":\"🌥\"},{\"name\":\"sun_behind_rain_cloud\",\"emoji\":\"🌦\"},{\"name\":\"cloud\",\"emoji\":\"☁\"},{\"name\":\"cloud_with_rain\",\"emoji\":\"🌧\"},{\"name\":\"cloud_with_lightning_and_rain\",\"emoji\":\"⛈\"},{\"name\":\"cloud_with_lightning\",\"emoji\":\"🌩\"},{\"name\":\"zap\",\"emoji\":\"⚡\"},{\"name\":\"fire\",\"emoji\":\"🔥\"},{\"name\":\"boom\",\"emoji\":\"💥\"},{\"name\":\"snowflake\",\"emoji\":\"❄\"},{\"name\":\"cloud_with_snow\",\"emoji\":\"🌨\"},{\"name\":\"snowman\",\"emoji\":\"⛄\"},{\"name\":\"snowman_with_snow\",\"emoji\":\"☃\"},{\"name\":\"wind_face\",\"emoji\":\"🌬\"},{\"name\":\"dash\",\"emoji\":\"💨\"},{\"name\":\"tornado\",\"emoji\":\"🌪\"},{\"name\":\"fog\",\"emoji\":\"🌫\"},{\"name\":\"open_umbrella\",\"emoji\":\"☂\"},{\"name\":\"umbrella\",\"emoji\":\"☔\"},{\"name\":\"droplet\",\"emoji\":\"💧\"},{\"name\":\"sweat_drops\",\"emoji\":\"💦\"},{\"name\":\"ocean\",\"emoji\":\"🌊\"},{\"name\":\"green_apple\",\"emoji\":\"🍏\"},{\"name\":\"apple\",\"emoji\":\"🍎\"},{\"name\":\"pear\",\"emoji\":\"🍐\"},{\"name\":\"tangerine\",\"emoji\":\"🍊\"},{\"name\":\"lemon\",\"emoji\":\"🍋\"},{\"name\":\"banana\",\"emoji\":\"🍌\"},{\"name\":\"watermelon\",\"emoji\":\"🍉\"},{\"name\":\"grapes\",\"emoji\":\"🍇\"},{\"name\":\"strawberry\",\"emoji\":\"🍓\"},{\"name\":\"melon\",\"emoji\":\"🍈\"},{\"name\":\"cherries\",\"emoji\":\"🍒\"},{\"name\":\"peach\",\"emoji\":\"🍑\"},{\"name\":\"pineapple\",\"emoji\":\"🍍\"},{\"name\":\"kiwi_fruit\",\"emoji\":\"🥝\"},{\"name\":\"avocado\",\"emoji\":\"🥑\"},{\"name\":\"tomato\",\"emoji\":\"🍅\"},{\"name\":\"eggplant\",\"emoji\":\"🍆\"},{\"name\":\"cucumber\",\"emoji\":\"🥒\"},{\"name\":\"carrot\",\"emoji\":\"🥕\"},{\"name\":\"hot_pepper\",\"emoji\":\"🌶\"},{\"name\":\"potato\",\"emoji\":\"🥔\"},{\"name\":\"corn\",\"emoji\":\"🌽\"},{\"name\":\"sweet_potato\",\"emoji\":\"🍠\"},{\"name\":\"peanuts\",\"emoji\":\"🥜\"},{\"name\":\"honey_pot\",\"emoji\":\"🍯\"},{\"name\":\"croissant\",\"emoji\":\"🥐\"},{\"name\":\"bread\",\"emoji\":\"🍞\"},{\"name\":\"baguette_bread\",\"emoji\":\"🥖\"},{\"name\":\"cheese\",\"emoji\":\"🧀\"},{\"name\":\"egg\",\"emoji\":\"🥚\"},{\"name\":\"bacon\",\"emoji\":\"🥓\"},{\"name\":\"pancakes\",\"emoji\":\"🥞\"},{\"name\":\"poultry_leg\",\"emoji\":\"🍗\"},{\"name\":\"meat_on_bone\",\"emoji\":\"🍖\"},{\"name\":\"fried_shrimp\",\"emoji\":\"🍤\"},{\"name\":\"fried_egg\",\"emoji\":\"🍳\"},{\"name\":\"hamburger\",\"emoji\":\"🍔\"},{\"name\":\"fries\",\"emoji\":\"🍟\"},{\"name\":\"stuffed_flatbread\",\"emoji\":\"🥙\"},{\"name\":\"hotdog\",\"emoji\":\"🌭\"},{\"name\":\"pizza\",\"emoji\":\"🍕\"},{\"name\":\"spaghetti\",\"emoji\":\"🍝\"},{\"name\":\"taco\",\"emoji\":\"🌮\"},{\"name\":\"burrito\",\"emoji\":\"🌯\"},{\"name\":\"green_salad\",\"emoji\":\"🥗\"},{\"name\":\"shallow_pan_of_food\",\"emoji\":\"🥘\"},{\"name\":\"ramen\",\"emoji\":\"🍜\"},{\"name\":\"stew\",\"emoji\":\"🍲\"},{\"name\":\"fish_cake\",\"emoji\":\"🍥\"},{\"name\":\"sushi\",\"emoji\":\"🍣\"},{\"name\":\"bento\",\"emoji\":\"🍱\"},{\"name\":\"curry\",\"emoji\":\"🍛\"},{\"name\":\"rice_ball\",\"emoji\":\"🍙\"},{\"name\":\"rice\",\"emoji\":\"🍚\"},{\"name\":\"rice_cracker\",\"emoji\":\"🍘\"},{\"name\":\"oden\",\"emoji\":\"🍢\"},{\"name\":\"dango\",\"emoji\":\"🍡\"},{\"name\":\"shaved_ice\",\"emoji\":\"🍧\"},{\"name\":\"ice_cream\",\"emoji\":\"🍨\"},{\"name\":\"icecream\",\"emoji\":\"🍦\"},{\"name\":\"cake\",\"emoji\":\"🍰\"},{\"name\":\"birthday\",\"emoji\":\"🎂\"},{\"name\":\"custard\",\"emoji\":\"🍮\"},{\"name\":\"candy\",\"emoji\":\"🍬\"},{\"name\":\"lollipop\",\"emoji\":\"🍭\"},{\"name\":\"chocolate_bar\",\"emoji\":\"🍫\"},{\"name\":\"popcorn\",\"emoji\":\"🍿\"},{\"name\":\"doughnut\",\"emoji\":\"🍩\"},{\"name\":\"cookie\",\"emoji\":\"🍪\"},{\"name\":\"milk_glass\",\"emoji\":\"🥛\"},{\"name\":\"beer\",\"emoji\":\"🍺\"},{\"name\":\"beers\",\"emoji\":\"🍻\"},{\"name\":\"clinking_glasses\",\"emoji\":\"🥂\"},{\"name\":\"wine_glass\",\"emoji\":\"🍷\"},{\"name\":\"tumbler_glass\",\"emoji\":\"🥃\"},{\"name\":\"cocktail\",\"emoji\":\"🍸\"},{\"name\":\"tropical_drink\",\"emoji\":\"🍹\"},{\"name\":\"champagne\",\"emoji\":\"🍾\"},{\"name\":\"sake\",\"emoji\":\"🍶\"},{\"name\":\"tea\",\"emoji\":\"🍵\"},{\"name\":\"coffee\",\"emoji\":\"☕\"},{\"name\":\"baby_bottle\",\"emoji\":\"🍼\"},{\"name\":\"spoon\",\"emoji\":\"🥄\"},{\"name\":\"fork_and_knife\",\"emoji\":\"🍴\"},{\"name\":\"plate_with_cutlery\",\"emoji\":\"🍽\"},{\"name\":\"soccer\",\"emoji\":\"⚽\"},{\"name\":\"basketball\",\"emoji\":\"🏀\"},{\"name\":\"football\",\"emoji\":\"🏈\"},{\"name\":\"baseball\",\"emoji\":\"⚾\"},{\"name\":\"tennis\",\"emoji\":\"🎾\"},{\"name\":\"volleyball\",\"emoji\":\"🏐\"},{\"name\":\"rugby_football\",\"emoji\":\"🏉\"},{\"name\":\"8ball\",\"emoji\":\"🎱\"},{\"name\":\"golf\",\"emoji\":\"⛳\"},{\"name\":\"golfing_woman\",\"emoji\":\"🏌️‍♀\"},{\"name\":\"golfing_man\",\"emoji\":\"🏌\"},{\"name\":\"ping_pong\",\"emoji\":\"🏓\"},{\"name\":\"badminton\",\"emoji\":\"🏸\"},{\"name\":\"goal_net\",\"emoji\":\"🥅\"},{\"name\":\"ice_hockey\",\"emoji\":\"🏒\"},{\"name\":\"field_hockey\",\"emoji\":\"🏑\"},{\"name\":\"cricket_bat_and_ball\",\"emoji\":\"🏏\"},{\"name\":\"ski\",\"emoji\":\"🎿\"},{\"name\":\"skier\",\"emoji\":\"⛷\"},{\"name\":\"snowboarder\",\"emoji\":\"🏂\"},{\"name\":\"person_fencing\",\"emoji\":\"🤺\"},{\"name\":\"women_wrestling\",\"emoji\":\"🤼‍♀\"},{\"name\":\"men_wrestling\",\"emoji\":\"🤼‍♂\"},{\"name\":\"woman_cartwheeling\",\"emoji\":\"🤸‍♀️\"},{\"name\":\"man_cartwheeling\",\"emoji\":\"🤸‍♂️\"},{\"name\":\"woman_playing_handball\",\"emoji\":\"🤾‍♀️\"},{\"name\":\"man_playing_handball\",\"emoji\":\"🤾‍♂️\"},{\"name\":\"ice_skate\",\"emoji\":\"⛸\"},{\"name\":\"bow_and_arrow\",\"emoji\":\"🏹\"},{\"name\":\"fishing_pole_and_fish\",\"emoji\":\"🎣\"},{\"name\":\"boxing_glove\",\"emoji\":\"🥊\"},{\"name\":\"martial_arts_uniform\",\"emoji\":\"🥋\"},{\"name\":\"rowing_woman\",\"emoji\":\"🚣‍♀️\"},{\"name\":\"rowing_man\",\"emoji\":\"🚣\"},{\"name\":\"swimming_woman\",\"emoji\":\"🏊‍♀️\"},{\"name\":\"swimming_man\",\"emoji\":\"🏊\"},{\"name\":\"woman_playing_water_polo\",\"emoji\":\"🤽‍♀️\"},{\"name\":\"man_playing_water_polo\",\"emoji\":\"🤽‍♂️\"},{\"name\":\"surfing_woman\",\"emoji\":\"🏄‍♀️\"},{\"name\":\"surfing_man\",\"emoji\":\"🏄\"},{\"name\":\"bath\",\"emoji\":\"🛀\"},{\"name\":\"basketball_woman\",\"emoji\":\"⛹️‍♀\"},{\"name\":\"basketball_man\",\"emoji\":\"⛹\"},{\"name\":\"weight_lifting_woman\",\"emoji\":\"🏋️‍♀\"},{\"name\":\"weight_lifting_man\",\"emoji\":\"🏋\"},{\"name\":\"biking_woman\",\"emoji\":\"🚴‍♀️\"},{\"name\":\"biking_man\",\"emoji\":\"🚴\"},{\"name\":\"mountain_biking_woman\",\"emoji\":\"🚵‍♀️\"},{\"name\":\"mountain_biking_man\",\"emoji\":\"🚵\"},{\"name\":\"horse_racing\",\"emoji\":\"🏇\"},{\"name\":\"business_suit_levitating\",\"emoji\":\"🕴\"},{\"name\":\"trophy\",\"emoji\":\"🏆\"},{\"name\":\"running_shirt_with_sash\",\"emoji\":\"🎽\"},{\"name\":\"medal_sports\",\"emoji\":\"🏅\"},{\"name\":\"medal_military\",\"emoji\":\"🎖\"},{\"name\":\"1st_place_medal\",\"emoji\":\"🥇\"},{\"name\":\"2nd_place_medal\",\"emoji\":\"🥈\"},{\"name\":\"3rd_place_medal\",\"emoji\":\"🥉\"},{\"name\":\"reminder_ribbon\",\"emoji\":\"🎗\"},{\"name\":\"rosette\",\"emoji\":\"🏵\"},{\"name\":\"ticket\",\"emoji\":\"🎫\"},{\"name\":\"tickets\",\"emoji\":\"🎟\"},{\"name\":\"performing_arts\",\"emoji\":\"🎭\"},{\"name\":\"art\",\"emoji\":\"🎨\"},{\"name\":\"circus_tent\",\"emoji\":\"🎪\"},{\"name\":\"woman_juggling\",\"emoji\":\"🤹‍♀️\"},{\"name\":\"man_juggling\",\"emoji\":\"🤹‍♂️\"},{\"name\":\"microphone\",\"emoji\":\"🎤\"},{\"name\":\"headphones\",\"emoji\":\"🎧\"},{\"name\":\"musical_score\",\"emoji\":\"🎼\"},{\"name\":\"musical_keyboard\",\"emoji\":\"🎹\"},{\"name\":\"drum\",\"emoji\":\"🥁\"},{\"name\":\"saxophone\",\"emoji\":\"🎷\"},{\"name\":\"trumpet\",\"emoji\":\"🎺\"},{\"name\":\"guitar\",\"emoji\":\"🎸\"},{\"name\":\"violin\",\"emoji\":\"🎻\"},{\"name\":\"clapper\",\"emoji\":\"🎬\"},{\"name\":\"video_game\",\"emoji\":\"🎮\"},{\"name\":\"space_invader\",\"emoji\":\"👾\"},{\"name\":\"dart\",\"emoji\":\"🎯\"},{\"name\":\"game_die\",\"emoji\":\"🎲\"},{\"name\":\"slot_machine\",\"emoji\":\"🎰\"},{\"name\":\"bowling\",\"emoji\":\"🎳\"},{\"name\":\"red_car\",\"emoji\":\"🚗\"},{\"name\":\"taxi\",\"emoji\":\"🚕\"},{\"name\":\"blue_car\",\"emoji\":\"🚙\"},{\"name\":\"bus\",\"emoji\":\"🚌\"},{\"name\":\"trolleybus\",\"emoji\":\"🚎\"},{\"name\":\"racing_car\",\"emoji\":\"🏎\"},{\"name\":\"police_car\",\"emoji\":\"🚓\"},{\"name\":\"ambulance\",\"emoji\":\"🚑\"},{\"name\":\"fire_engine\",\"emoji\":\"🚒\"},{\"name\":\"minibus\",\"emoji\":\"🚐\"},{\"name\":\"truck\",\"emoji\":\"🚚\"},{\"name\":\"articulated_lorry\",\"emoji\":\"🚛\"},{\"name\":\"tractor\",\"emoji\":\"🚜\"},{\"name\":\"kick_scooter\",\"emoji\":\"🛴\"},{\"name\":\"motorcycle\",\"emoji\":\"🏍\"},{\"name\":\"bike\",\"emoji\":\"🚲\"},{\"name\":\"motor_scooter\",\"emoji\":\"🛵\"},{\"name\":\"rotating_light\",\"emoji\":\"🚨\"},{\"name\":\"oncoming_police_car\",\"emoji\":\"🚔\"},{\"name\":\"oncoming_bus\",\"emoji\":\"🚍\"},{\"name\":\"oncoming_automobile\",\"emoji\":\"🚘\"},{\"name\":\"oncoming_taxi\",\"emoji\":\"🚖\"},{\"name\":\"aerial_tramway\",\"emoji\":\"🚡\"},{\"name\":\"mountain_cableway\",\"emoji\":\"🚠\"},{\"name\":\"suspension_railway\",\"emoji\":\"🚟\"},{\"name\":\"railway_car\",\"emoji\":\"🚃\"},{\"name\":\"train\",\"emoji\":\"🚋\"},{\"name\":\"monorail\",\"emoji\":\"🚝\"},{\"name\":\"bullettrain_side\",\"emoji\":\"🚄\"},{\"name\":\"bullettrain_front\",\"emoji\":\"🚅\"},{\"name\":\"light_rail\",\"emoji\":\"🚈\"},{\"name\":\"mountain_railway\",\"emoji\":\"🚞\"},{\"name\":\"steam_locomotive\",\"emoji\":\"🚂\"},{\"name\":\"train2\",\"emoji\":\"🚆\"},{\"name\":\"metro\",\"emoji\":\"🚇\"},{\"name\":\"tram\",\"emoji\":\"🚊\"},{\"name\":\"station\",\"emoji\":\"🚉\"},{\"name\":\"helicopter\",\"emoji\":\"🚁\"},{\"name\":\"small_airplane\",\"emoji\":\"🛩\"},{\"name\":\"airplane\",\"emoji\":\"✈\"},{\"name\":\"flight_departure\",\"emoji\":\"🛫\"},{\"name\":\"flight_arrival\",\"emoji\":\"🛬\"},{\"name\":\"sailboat\",\"emoji\":\"⛵\"},{\"name\":\"motor_boat\",\"emoji\":\"🛥\"},{\"name\":\"speedboat\",\"emoji\":\"🚤\"},{\"name\":\"ferry\",\"emoji\":\"⛴\"},{\"name\":\"passenger_ship\",\"emoji\":\"🛳\"},{\"name\":\"rocket\",\"emoji\":\"🚀\"},{\"name\":\"artificial_satellite\",\"emoji\":\"🛰\"},{\"name\":\"seat\",\"emoji\":\"💺\"},{\"name\":\"canoe\",\"emoji\":\"🛶\"},{\"name\":\"anchor\",\"emoji\":\"⚓\"},{\"name\":\"construction\",\"emoji\":\"🚧\"},{\"name\":\"fuelpump\",\"emoji\":\"⛽\"},{\"name\":\"busstop\",\"emoji\":\"🚏\"},{\"name\":\"vertical_traffic_light\",\"emoji\":\"🚦\"},{\"name\":\"traffic_light\",\"emoji\":\"🚥\"},{\"name\":\"checkered_flag\",\"emoji\":\"🏁\"},{\"name\":\"ship\",\"emoji\":\"🚢\"},{\"name\":\"ferris_wheel\",\"emoji\":\"🎡\"},{\"name\":\"roller_coaster\",\"emoji\":\"🎢\"},{\"name\":\"carousel_horse\",\"emoji\":\"🎠\"},{\"name\":\"building_construction\",\"emoji\":\"🏗\"},{\"name\":\"foggy\",\"emoji\":\"🌁\"},{\"name\":\"tokyo_tower\",\"emoji\":\"🗼\"},{\"name\":\"factory\",\"emoji\":\"🏭\"},{\"name\":\"fountain\",\"emoji\":\"⛲\"},{\"name\":\"rice_scene\",\"emoji\":\"🎑\"},{\"name\":\"mountain\",\"emoji\":\"⛰\"},{\"name\":\"mountain_snow\",\"emoji\":\"🏔\"},{\"name\":\"mount_fuji\",\"emoji\":\"🗻\"},{\"name\":\"volcano\",\"emoji\":\"🌋\"},{\"name\":\"japan\",\"emoji\":\"🗾\"},{\"name\":\"camping\",\"emoji\":\"🏕\"},{\"name\":\"tent\",\"emoji\":\"⛺\"},{\"name\":\"national_park\",\"emoji\":\"🏞\"},{\"name\":\"motorway\",\"emoji\":\"🛣\"},{\"name\":\"railway_track\",\"emoji\":\"🛤\"},{\"name\":\"sunrise\",\"emoji\":\"🌅\"},{\"name\":\"sunrise_over_mountains\",\"emoji\":\"🌄\"},{\"name\":\"desert\",\"emoji\":\"🏜\"},{\"name\":\"beach_umbrella\",\"emoji\":\"🏖\"},{\"name\":\"desert_island\",\"emoji\":\"🏝\"},{\"name\":\"city_sunrise\",\"emoji\":\"🌇\"},{\"name\":\"city_sunset\",\"emoji\":\"🌆\"},{\"name\":\"cityscape\",\"emoji\":\"🏙\"},{\"name\":\"night_with_stars\",\"emoji\":\"🌃\"},{\"name\":\"bridge_at_night\",\"emoji\":\"🌉\"},{\"name\":\"milky_way\",\"emoji\":\"🌌\"},{\"name\":\"stars\",\"emoji\":\"🌠\"},{\"name\":\"sparkler\",\"emoji\":\"🎇\"},{\"name\":\"fireworks\",\"emoji\":\"🎆\"},{\"name\":\"rainbow\",\"emoji\":\"🌈\"},{\"name\":\"houses\",\"emoji\":\"🏘\"},{\"name\":\"european_castle\",\"emoji\":\"🏰\"},{\"name\":\"japanese_castle\",\"emoji\":\"🏯\"},{\"name\":\"stadium\",\"emoji\":\"🏟\"},{\"name\":\"statue_of_liberty\",\"emoji\":\"🗽\"},{\"name\":\"house\",\"emoji\":\"🏠\"},{\"name\":\"house_with_garden\",\"emoji\":\"🏡\"},{\"name\":\"derelict_house\",\"emoji\":\"🏚\"},{\"name\":\"office\",\"emoji\":\"🏢\"},{\"name\":\"department_store\",\"emoji\":\"🏬\"},{\"name\":\"post_office\",\"emoji\":\"🏣\"},{\"name\":\"european_post_office\",\"emoji\":\"🏤\"},{\"name\":\"hospital\",\"emoji\":\"🏥\"},{\"name\":\"bank\",\"emoji\":\"🏦\"},{\"name\":\"hotel\",\"emoji\":\"🏨\"},{\"name\":\"convenience_store\",\"emoji\":\"🏪\"},{\"name\":\"school\",\"emoji\":\"🏫\"},{\"name\":\"love_hotel\",\"emoji\":\"🏩\"},{\"name\":\"wedding\",\"emoji\":\"💒\"},{\"name\":\"classical_building\",\"emoji\":\"🏛\"},{\"name\":\"church\",\"emoji\":\"⛪\"},{\"name\":\"mosque\",\"emoji\":\"🕌\"},{\"name\":\"synagogue\",\"emoji\":\"🕍\"},{\"name\":\"kaaba\",\"emoji\":\"🕋\"},{\"name\":\"shinto_shrine\",\"emoji\":\"⛩\"},{\"name\":\"watch\",\"emoji\":\"⌚\"},{\"name\":\"iphone\",\"emoji\":\"📱\"},{\"name\":\"calling\",\"emoji\":\"📲\"},{\"name\":\"computer\",\"emoji\":\"💻\"},{\"name\":\"keyboard\",\"emoji\":\"⌨\"},{\"name\":\"desktop_computer\",\"emoji\":\"🖥\"},{\"name\":\"printer\",\"emoji\":\"🖨\"},{\"name\":\"computer_mouse\",\"emoji\":\"🖱\"},{\"name\":\"trackball\",\"emoji\":\"🖲\"},{\"name\":\"joystick\",\"emoji\":\"🕹\"},{\"name\":\"clamp\",\"emoji\":\"🗜\"},{\"name\":\"minidisc\",\"emoji\":\"💽\"},{\"name\":\"floppy_disk\",\"emoji\":\"💾\"},{\"name\":\"cd\",\"emoji\":\"💿\"},{\"name\":\"dvd\",\"emoji\":\"📀\"},{\"name\":\"vhs\",\"emoji\":\"📼\"},{\"name\":\"camera\",\"emoji\":\"📷\"},{\"name\":\"camera_flash\",\"emoji\":\"📸\"},{\"name\":\"video_camera\",\"emoji\":\"📹\"},{\"name\":\"movie_camera\",\"emoji\":\"🎥\"},{\"name\":\"film_projector\",\"emoji\":\"📽\"},{\"name\":\"film_strip\",\"emoji\":\"🎞\"},{\"name\":\"telephone_receiver\",\"emoji\":\"📞\"},{\"name\":\"phone\",\"emoji\":\"☎\"},{\"name\":\"pager\",\"emoji\":\"📟\"},{\"name\":\"fax\",\"emoji\":\"📠\"},{\"name\":\"tv\",\"emoji\":\"📺\"},{\"name\":\"radio\",\"emoji\":\"📻\"},{\"name\":\"studio_microphone\",\"emoji\":\"🎙\"},{\"name\":\"level_slider\",\"emoji\":\"🎚\"},{\"name\":\"control_knobs\",\"emoji\":\"🎛\"},{\"name\":\"stopwatch\",\"emoji\":\"⏱\"},{\"name\":\"timer_clock\",\"emoji\":\"⏲\"},{\"name\":\"alarm_clock\",\"emoji\":\"⏰\"},{\"name\":\"mantelpiece_clock\",\"emoji\":\"🕰\"},{\"name\":\"hourglass_flowing_sand\",\"emoji\":\"⏳\"},{\"name\":\"hourglass\",\"emoji\":\"⌛\"},{\"name\":\"satellite\",\"emoji\":\"📡\"},{\"name\":\"battery\",\"emoji\":\"🔋\"},{\"name\":\"electric_plug\",\"emoji\":\"🔌\"},{\"name\":\"bulb\",\"emoji\":\"💡\"},{\"name\":\"flashlight\",\"emoji\":\"🔦\"},{\"name\":\"candle\",\"emoji\":\"🕯\"},{\"name\":\"wastebasket\",\"emoji\":\"🗑\"},{\"name\":\"oil_drum\",\"emoji\":\"🛢\"},{\"name\":\"money_with_wings\",\"emoji\":\"💸\"},{\"name\":\"dollar\",\"emoji\":\"💵\"},{\"name\":\"yen\",\"emoji\":\"💴\"},{\"name\":\"euro\",\"emoji\":\"💶\"},{\"name\":\"pound\",\"emoji\":\"💷\"},{\"name\":\"moneybag\",\"emoji\":\"💰\"},{\"name\":\"credit_card\",\"emoji\":\"💳\"},{\"name\":\"gem\",\"emoji\":\"💎\"},{\"name\":\"balance_scale\",\"emoji\":\"⚖\"},{\"name\":\"wrench\",\"emoji\":\"🔧\"},{\"name\":\"hammer\",\"emoji\":\"🔨\"},{\"name\":\"hammer_and_pick\",\"emoji\":\"⚒\"},{\"name\":\"hammer_and_wrench\",\"emoji\":\"🛠\"},{\"name\":\"pick\",\"emoji\":\"⛏\"},{\"name\":\"nut_and_bolt\",\"emoji\":\"🔩\"},{\"name\":\"gear\",\"emoji\":\"⚙\"},{\"name\":\"chains\",\"emoji\":\"⛓\"},{\"name\":\"gun\",\"emoji\":\"🔫\"},{\"name\":\"bomb\",\"emoji\":\"💣\"},{\"name\":\"hocho\",\"emoji\":\"🔪\"},{\"name\":\"dagger\",\"emoji\":\"🗡\"},{\"name\":\"crossed_swords\",\"emoji\":\"⚔\"},{\"name\":\"shield\",\"emoji\":\"🛡\"},{\"name\":\"smoking\",\"emoji\":\"🚬\"},{\"name\":\"skull_and_crossbones\",\"emoji\":\"☠\"},{\"name\":\"coffin\",\"emoji\":\"⚰\"},{\"name\":\"funeral_urn\",\"emoji\":\"⚱\"},{\"name\":\"amphora\",\"emoji\":\"🏺\"},{\"name\":\"crystal_ball\",\"emoji\":\"🔮\"},{\"name\":\"prayer_beads\",\"emoji\":\"📿\"},{\"name\":\"barber\",\"emoji\":\"💈\"},{\"name\":\"alembic\",\"emoji\":\"⚗\"},{\"name\":\"telescope\",\"emoji\":\"🔭\"},{\"name\":\"microscope\",\"emoji\":\"🔬\"},{\"name\":\"hole\",\"emoji\":\"🕳\"},{\"name\":\"pill\",\"emoji\":\"💊\"},{\"name\":\"syringe\",\"emoji\":\"💉\"},{\"name\":\"thermometer\",\"emoji\":\"🌡\"},{\"name\":\"label\",\"emoji\":\"🏷\"},{\"name\":\"bookmark\",\"emoji\":\"🔖\"},{\"name\":\"toilet\",\"emoji\":\"🚽\"},{\"name\":\"shower\",\"emoji\":\"🚿\"},{\"name\":\"bathtub\",\"emoji\":\"🛁\"},{\"name\":\"key\",\"emoji\":\"🔑\"},{\"name\":\"old_key\",\"emoji\":\"🗝\"},{\"name\":\"couch_and_lamp\",\"emoji\":\"🛋\"},{\"name\":\"sleeping_bed\",\"emoji\":\"🛌\"},{\"name\":\"bed\",\"emoji\":\"🛏\"},{\"name\":\"door\",\"emoji\":\"🚪\"},{\"name\":\"bellhop_bell\",\"emoji\":\"🛎\"},{\"name\":\"framed_picture\",\"emoji\":\"🖼\"},{\"name\":\"world_map\",\"emoji\":\"🗺\"},{\"name\":\"parasol_on_ground\",\"emoji\":\"⛱\"},{\"name\":\"moyai\",\"emoji\":\"🗿\"},{\"name\":\"shopping\",\"emoji\":\"🛍\"},{\"name\":\"shopping_cart\",\"emoji\":\"🛒\"},{\"name\":\"balloon\",\"emoji\":\"🎈\"},{\"name\":\"flags\",\"emoji\":\"🎏\"},{\"name\":\"ribbon\",\"emoji\":\"🎀\"},{\"name\":\"gift\",\"emoji\":\"🎁\"},{\"name\":\"confetti_ball\",\"emoji\":\"🎊\"},{\"name\":\"tada\",\"emoji\":\"🎉\"},{\"name\":\"dolls\",\"emoji\":\"🎎\"},{\"name\":\"wind_chime\",\"emoji\":\"🎐\"},{\"name\":\"crossed_flags\",\"emoji\":\"🎌\"},{\"name\":\"izakaya_lantern\",\"emoji\":\"🏮\"},{\"name\":\"email\",\"emoji\":\"✉\"},{\"name\":\"envelope_with_arrow\",\"emoji\":\"📩\"},{\"name\":\"incoming_envelope\",\"emoji\":\"📨\"},{\"name\":\"e-mail\",\"emoji\":\"📧\"},{\"name\":\"love_letter\",\"emoji\":\"💌\"},{\"name\":\"postbox\",\"emoji\":\"📮\"},{\"name\":\"mailbox_closed\",\"emoji\":\"📪\"},{\"name\":\"mailbox\",\"emoji\":\"📫\"},{\"name\":\"mailbox_with_mail\",\"emoji\":\"📬\"},{\"name\":\"mailbox_with_no_mail\",\"emoji\":\"📭\"},{\"name\":\"package\",\"emoji\":\"📦\"},{\"name\":\"postal_horn\",\"emoji\":\"📯\"},{\"name\":\"inbox_tray\",\"emoji\":\"📥\"},{\"name\":\"outbox_tray\",\"emoji\":\"📤\"},{\"name\":\"scroll\",\"emoji\":\"📜\"},{\"name\":\"page_with_curl\",\"emoji\":\"📃\"},{\"name\":\"bookmark_tabs\",\"emoji\":\"📑\"},{\"name\":\"bar_chart\",\"emoji\":\"📊\"},{\"name\":\"chart_with_upwards_trend\",\"emoji\":\"📈\"},{\"name\":\"chart_with_downwards_trend\",\"emoji\":\"📉\"},{\"name\":\"page_facing_up\",\"emoji\":\"📄\"},{\"name\":\"date\",\"emoji\":\"📅\"},{\"name\":\"calendar\",\"emoji\":\"📆\"},{\"name\":\"spiral_calendar\",\"emoji\":\"🗓\"},{\"name\":\"card_index\",\"emoji\":\"📇\"},{\"name\":\"card_file_box\",\"emoji\":\"🗃\"},{\"name\":\"ballot_box\",\"emoji\":\"🗳\"},{\"name\":\"file_cabinet\",\"emoji\":\"🗄\"},{\"name\":\"clipboard\",\"emoji\":\"📋\"},{\"name\":\"spiral_notepad\",\"emoji\":\"🗒\"},{\"name\":\"file_folder\",\"emoji\":\"📁\"},{\"name\":\"open_file_folder\",\"emoji\":\"📂\"},{\"name\":\"card_index_dividers\",\"emoji\":\"🗂\"},{\"name\":\"newspaper_roll\",\"emoji\":\"🗞\"},{\"name\":\"newspaper\",\"emoji\":\"📰\"},{\"name\":\"notebook\",\"emoji\":\"📓\"},{\"name\":\"closed_book\",\"emoji\":\"📕\"},{\"name\":\"green_book\",\"emoji\":\"📗\"},{\"name\":\"blue_book\",\"emoji\":\"📘\"},{\"name\":\"orange_book\",\"emoji\":\"📙\"},{\"name\":\"notebook_with_decorative_cover\",\"emoji\":\"📔\"},{\"name\":\"ledger\",\"emoji\":\"📒\"},{\"name\":\"books\",\"emoji\":\"📚\"},{\"name\":\"open_book\",\"emoji\":\"📖\"},{\"name\":\"link\",\"emoji\":\"🔗\"},{\"name\":\"paperclip\",\"emoji\":\"📎\"},{\"name\":\"paperclips\",\"emoji\":\"🖇\"},{\"name\":\"scissors\",\"emoji\":\"✂\"},{\"name\":\"triangular_ruler\",\"emoji\":\"📐\"},{\"name\":\"straight_ruler\",\"emoji\":\"📏\"},{\"name\":\"pushpin\",\"emoji\":\"📌\"},{\"name\":\"round_pushpin\",\"emoji\":\"📍\"},{\"name\":\"triangular_flag_on_post\",\"emoji\":\"🚩\"},{\"name\":\"white_flag\",\"emoji\":\"🏳\"},{\"name\":\"black_flag\",\"emoji\":\"🏴\"},{\"name\":\"rainbow_flag\",\"emoji\":\"🏳️‍🌈\"},{\"name\":\"closed_lock_with_key\",\"emoji\":\"🔐\"},{\"name\":\"lock\",\"emoji\":\"🔒\"},{\"name\":\"unlock\",\"emoji\":\"🔓\"},{\"name\":\"lock_with_ink_pen\",\"emoji\":\"🔏\"},{\"name\":\"pen\",\"emoji\":\"🖊\"},{\"name\":\"fountain_pen\",\"emoji\":\"🖋\"},{\"name\":\"black_nib\",\"emoji\":\"✒\"},{\"name\":\"memo\",\"emoji\":\"📝\"},{\"name\":\"pencil2\",\"emoji\":\"✏\"},{\"name\":\"crayon\",\"emoji\":\"🖍\"},{\"name\":\"paintbrush\",\"emoji\":\"🖌\"},{\"name\":\"mag\",\"emoji\":\"🔍\"},{\"name\":\"mag_right\",\"emoji\":\"🔎\"},{\"name\":\"heart\",\"emoji\":\"❤\"},{\"name\":\"yellow_heart\",\"emoji\":\"💛\"},{\"name\":\"green_heart\",\"emoji\":\"💚\"},{\"name\":\"blue_heart\",\"emoji\":\"💙\"},{\"name\":\"purple_heart\",\"emoji\":\"💜\"},{\"name\":\"black_heart\",\"emoji\":\"🖤\"},{\"name\":\"broken_heart\",\"emoji\":\"💔\"},{\"name\":\"heavy_heart_exclamation\",\"emoji\":\"❣\"},{\"name\":\"two_hearts\",\"emoji\":\"💕\"},{\"name\":\"revolving_hearts\",\"emoji\":\"💞\"},{\"name\":\"heartbeat\",\"emoji\":\"💓\"},{\"name\":\"heartpulse\",\"emoji\":\"💗\"},{\"name\":\"sparkling_heart\",\"emoji\":\"💖\"},{\"name\":\"cupid\",\"emoji\":\"💘\"},{\"name\":\"gift_heart\",\"emoji\":\"💝\"},{\"name\":\"heart_decoration\",\"emoji\":\"💟\"},{\"name\":\"peace_symbol\",\"emoji\":\"☮\"},{\"name\":\"latin_cross\",\"emoji\":\"✝\"},{\"name\":\"star_and_crescent\",\"emoji\":\"☪\"},{\"name\":\"om\",\"emoji\":\"🕉\"},{\"name\":\"wheel_of_dharma\",\"emoji\":\"☸\"},{\"name\":\"star_of_david\",\"emoji\":\"✡\"},{\"name\":\"six_pointed_star\",\"emoji\":\"🔯\"},{\"name\":\"menorah\",\"emoji\":\"🕎\"},{\"name\":\"yin_yang\",\"emoji\":\"☯\"},{\"name\":\"orthodox_cross\",\"emoji\":\"☦\"},{\"name\":\"place_of_worship\",\"emoji\":\"🛐\"},{\"name\":\"ophiuchus\",\"emoji\":\"⛎\"},{\"name\":\"aries\",\"emoji\":\"♈\"},{\"name\":\"taurus\",\"emoji\":\"♉\"},{\"name\":\"gemini\",\"emoji\":\"♊\"},{\"name\":\"cancer\",\"emoji\":\"♋\"},{\"name\":\"leo\",\"emoji\":\"♌\"},{\"name\":\"virgo\",\"emoji\":\"♍\"},{\"name\":\"libra\",\"emoji\":\"♎\"},{\"name\":\"scorpius\",\"emoji\":\"♏\"},{\"name\":\"sagittarius\",\"emoji\":\"♐\"},{\"name\":\"capricorn\",\"emoji\":\"♑\"},{\"name\":\"aquarius\",\"emoji\":\"♒\"},{\"name\":\"pisces\",\"emoji\":\"♓\"},{\"name\":\"id\",\"emoji\":\"🆔\"},{\"name\":\"atom_symbol\",\"emoji\":\"⚛\"},{\"name\":\"u7a7a\",\"emoji\":\"🈳\"},{\"name\":\"u5272\",\"emoji\":\"🈹\"},{\"name\":\"radioactive\",\"emoji\":\"☢\"},{\"name\":\"biohazard\",\"emoji\":\"☣\"},{\"name\":\"mobile_phone_off\",\"emoji\":\"📴\"},{\"name\":\"vibration_mode\",\"emoji\":\"📳\"},{\"name\":\"u6709\",\"emoji\":\"🈶\"},{\"name\":\"u7121\",\"emoji\":\"🈚\"},{\"name\":\"u7533\",\"emoji\":\"🈸\"},{\"name\":\"u55b6\",\"emoji\":\"🈺\"},{\"name\":\"u6708\",\"emoji\":\"🈷\"},{\"name\":\"eight_pointed_black_star\",\"emoji\":\"✴\"},{\"name\":\"vs\",\"emoji\":\"🆚\"},{\"name\":\"accept\",\"emoji\":\"🉑\"},{\"name\":\"white_flower\",\"emoji\":\"💮\"},{\"name\":\"ideograph_advantage\",\"emoji\":\"🉐\"},{\"name\":\"secret\",\"emoji\":\"㊙\"},{\"name\":\"congratulations\",\"emoji\":\"㊗\"},{\"name\":\"u5408\",\"emoji\":\"🈴\"},{\"name\":\"u6e80\",\"emoji\":\"🈵\"},{\"name\":\"u7981\",\"emoji\":\"🈲\"},{\"name\":\"a\",\"emoji\":\"🅰\"},{\"name\":\"b\",\"emoji\":\"🅱\"},{\"name\":\"ab\",\"emoji\":\"🆎\"},{\"name\":\"cl\",\"emoji\":\"🆑\"},{\"name\":\"o2\",\"emoji\":\"🅾\"},{\"name\":\"sos\",\"emoji\":\"🆘\"},{\"name\":\"no_entry\",\"emoji\":\"⛔\"},{\"name\":\"name_badge\",\"emoji\":\"📛\"},{\"name\":\"no_entry_sign\",\"emoji\":\"🚫\"},{\"name\":\"x\",\"emoji\":\"❌\"},{\"name\":\"o\",\"emoji\":\"⭕\"},{\"name\":\"stop_sign\",\"emoji\":\"🛑\"},{\"name\":\"anger\",\"emoji\":\"💢\"},{\"name\":\"hotsprings\",\"emoji\":\"♨\"},{\"name\":\"no_pedestrians\",\"emoji\":\"🚷\"},{\"name\":\"do_not_litter\",\"emoji\":\"🚯\"},{\"name\":\"no_bicycles\",\"emoji\":\"🚳\"},{\"name\":\"non-potable_water\",\"emoji\":\"🚱\"},{\"name\":\"underage\",\"emoji\":\"🔞\"},{\"name\":\"no_mobile_phones\",\"emoji\":\"📵\"},{\"name\":\"exclamation\",\"emoji\":\"❗\"},{\"name\":\"grey_exclamation\",\"emoji\":\"❕\"},{\"name\":\"question\",\"emoji\":\"❓\"},{\"name\":\"grey_question\",\"emoji\":\"❔\"},{\"name\":\"bangbang\",\"emoji\":\"‼\"},{\"name\":\"interrobang\",\"emoji\":\"⁉\"},{\"name\":\"100\",\"emoji\":\"💯\"},{\"name\":\"low_brightness\",\"emoji\":\"🔅\"},{\"name\":\"high_brightness\",\"emoji\":\"🔆\"},{\"name\":\"trident\",\"emoji\":\"🔱\"},{\"name\":\"fleur_de_lis\",\"emoji\":\"⚜\"},{\"name\":\"part_alternation_mark\",\"emoji\":\"〽\"},{\"name\":\"warning\",\"emoji\":\"⚠\"},{\"name\":\"children_crossing\",\"emoji\":\"🚸\"},{\"name\":\"beginner\",\"emoji\":\"🔰\"},{\"name\":\"recycle\",\"emoji\":\"♻\"},{\"name\":\"u6307\",\"emoji\":\"🈯\"},{\"name\":\"chart\",\"emoji\":\"💹\"},{\"name\":\"sparkle\",\"emoji\":\"❇\"},{\"name\":\"eight_spoked_asterisk\",\"emoji\":\"✳\"},{\"name\":\"negative_squared_cross_mark\",\"emoji\":\"❎\"},{\"name\":\"white_check_mark\",\"emoji\":\"✅\"},{\"name\":\"diamond_shape_with_a_dot_inside\",\"emoji\":\"💠\"},{\"name\":\"cyclone\",\"emoji\":\"🌀\"},{\"name\":\"loop\",\"emoji\":\"➿\"},{\"name\":\"globe_with_meridians\",\"emoji\":\"🌐\"},{\"name\":\"m\",\"emoji\":\"Ⓜ\"},{\"name\":\"atm\",\"emoji\":\"🏧\"},{\"name\":\"sa\",\"emoji\":\"🈂\"},{\"name\":\"passport_control\",\"emoji\":\"🛂\"},{\"name\":\"customs\",\"emoji\":\"🛃\"},{\"name\":\"baggage_claim\",\"emoji\":\"🛄\"},{\"name\":\"left_luggage\",\"emoji\":\"🛅\"},{\"name\":\"wheelchair\",\"emoji\":\"♿\"},{\"name\":\"no_smoking\",\"emoji\":\"🚭\"},{\"name\":\"wc\",\"emoji\":\"🚾\"},{\"name\":\"parking\",\"emoji\":\"🅿\"},{\"name\":\"potable_water\",\"emoji\":\"🚰\"},{\"name\":\"mens\",\"emoji\":\"🚹\"},{\"name\":\"womens\",\"emoji\":\"🚺\"},{\"name\":\"baby_symbol\",\"emoji\":\"🚼\"},{\"name\":\"restroom\",\"emoji\":\"🚻\"},{\"name\":\"put_litter_in_its_place\",\"emoji\":\"🚮\"},{\"name\":\"cinema\",\"emoji\":\"🎦\"},{\"name\":\"signal_strength\",\"emoji\":\"📶\"},{\"name\":\"koko\",\"emoji\":\"🈁\"},{\"name\":\"ng\",\"emoji\":\"🆖\"},{\"name\":\"ok\",\"emoji\":\"🆗\"},{\"name\":\"up\",\"emoji\":\"🆙\"},{\"name\":\"cool\",\"emoji\":\"🆒\"},{\"name\":\"new\",\"emoji\":\"🆕\"},{\"name\":\"free\",\"emoji\":\"🆓\"},{\"name\":\"zero\",\"emoji\":\"0️⃣\"},{\"name\":\"one\",\"emoji\":\"1️⃣\"},{\"name\":\"two\",\"emoji\":\"2️⃣\"},{\"name\":\"three\",\"emoji\":\"3️⃣\"},{\"name\":\"four\",\"emoji\":\"4️⃣\"},{\"name\":\"five\",\"emoji\":\"5️⃣\"},{\"name\":\"six\",\"emoji\":\"6️⃣\"},{\"name\":\"seven\",\"emoji\":\"7️⃣\"},{\"name\":\"eight\",\"emoji\":\"8️⃣\"},{\"name\":\"nine\",\"emoji\":\"9️⃣\"},{\"name\":\"keycap_ten\",\"emoji\":\"🔟\"},{\"name\":\"asterisk\",\"emoji\":\"*️⃣\"},{\"name\":\"1234\",\"emoji\":\"🔢\"},{\"name\":\"arrow_forward\",\"emoji\":\"▶\"},{\"name\":\"pause_button\",\"emoji\":\"⏸\"},{\"name\":\"next_track_button\",\"emoji\":\"⏭\"},{\"name\":\"stop_button\",\"emoji\":\"⏹\"},{\"name\":\"record_button\",\"emoji\":\"⏺\"},{\"name\":\"play_or_pause_button\",\"emoji\":\"⏯\"},{\"name\":\"previous_track_button\",\"emoji\":\"⏮\"},{\"name\":\"fast_forward\",\"emoji\":\"⏩\"},{\"name\":\"rewind\",\"emoji\":\"⏪\"},{\"name\":\"twisted_rightwards_arrows\",\"emoji\":\"🔀\"},{\"name\":\"repeat\",\"emoji\":\"🔁\"},{\"name\":\"repeat_one\",\"emoji\":\"🔂\"},{\"name\":\"arrow_backward\",\"emoji\":\"◀\"},{\"name\":\"arrow_up_small\",\"emoji\":\"🔼\"},{\"name\":\"arrow_down_small\",\"emoji\":\"🔽\"},{\"name\":\"arrow_double_up\",\"emoji\":\"⏫\"},{\"name\":\"arrow_double_down\",\"emoji\":\"⏬\"},{\"name\":\"arrow_right\",\"emoji\":\"➡\"},{\"name\":\"arrow_left\",\"emoji\":\"⬅\"},{\"name\":\"arrow_up\",\"emoji\":\"⬆\"},{\"name\":\"arrow_down\",\"emoji\":\"⬇\"},{\"name\":\"arrow_upper_right\",\"emoji\":\"↗\"},{\"name\":\"arrow_lower_right\",\"emoji\":\"↘\"},{\"name\":\"arrow_lower_left\",\"emoji\":\"↙\"},{\"name\":\"arrow_upper_left\",\"emoji\":\"↖\"},{\"name\":\"arrow_up_down\",\"emoji\":\"↕\"},{\"name\":\"left_right_arrow\",\"emoji\":\"↔\"},{\"name\":\"arrows_counterclockwise\",\"emoji\":\"🔄\"},{\"name\":\"arrow_right_hook\",\"emoji\":\"↪\"},{\"name\":\"leftwards_arrow_with_hook\",\"emoji\":\"↩\"},{\"name\":\"arrow_heading_up\",\"emoji\":\"⤴\"},{\"name\":\"arrow_heading_down\",\"emoji\":\"⤵\"},{\"name\":\"hash\",\"emoji\":\"#️⃣\"},{\"name\":\"information_source\",\"emoji\":\"ℹ\"},{\"name\":\"abc\",\"emoji\":\"🔤\"},{\"name\":\"abcd\",\"emoji\":\"🔡\"},{\"name\":\"capital_abcd\",\"emoji\":\"🔠\"},{\"name\":\"symbols\",\"emoji\":\"🔣\"},{\"name\":\"musical_note\",\"emoji\":\"🎵\"},{\"name\":\"notes\",\"emoji\":\"🎶\"},{\"name\":\"wavy_dash\",\"emoji\":\"〰\"},{\"name\":\"curly_loop\",\"emoji\":\"➰\"},{\"name\":\"heavy_check_mark\",\"emoji\":\"✔\"},{\"name\":\"arrows_clockwise\",\"emoji\":\"🔃\"},{\"name\":\"heavy_plus_sign\",\"emoji\":\"➕\"},{\"name\":\"heavy_minus_sign\",\"emoji\":\"➖\"},{\"name\":\"heavy_division_sign\",\"emoji\":\"➗\"},{\"name\":\"heavy_multiplication_x\",\"emoji\":\"✖\"},{\"name\":\"heavy_dollar_sign\",\"emoji\":\"💲\"},{\"name\":\"currency_exchange\",\"emoji\":\"💱\"},{\"name\":\"copyright\",\"emoji\":\"©\"},{\"name\":\"registered\",\"emoji\":\"®\"},{\"name\":\"tm\",\"emoji\":\"™\"},{\"name\":\"end\",\"emoji\":\"🔚\"},{\"name\":\"back\",\"emoji\":\"🔙\"},{\"name\":\"on\",\"emoji\":\"🔛\"},{\"name\":\"top\",\"emoji\":\"🔝\"},{\"name\":\"soon\",\"emoji\":\"🔜\"},{\"name\":\"ballot_box_with_check\",\"emoji\":\"☑\"},{\"name\":\"radio_button\",\"emoji\":\"🔘\"},{\"name\":\"white_circle\",\"emoji\":\"⚪\"},{\"name\":\"black_circle\",\"emoji\":\"⚫\"},{\"name\":\"red_circle\",\"emoji\":\"🔴\"},{\"name\":\"large_blue_circle\",\"emoji\":\"🔵\"},{\"name\":\"small_orange_diamond\",\"emoji\":\"🔸\"},{\"name\":\"small_blue_diamond\",\"emoji\":\"🔹\"},{\"name\":\"large_orange_diamond\",\"emoji\":\"🔶\"},{\"name\":\"large_blue_diamond\",\"emoji\":\"🔷\"},{\"name\":\"small_red_triangle\",\"emoji\":\"🔺\"},{\"name\":\"black_small_square\",\"emoji\":\"▪\"},{\"name\":\"white_small_square\",\"emoji\":\"▫\"},{\"name\":\"black_large_square\",\"emoji\":\"⬛\"},{\"name\":\"white_large_square\",\"emoji\":\"⬜\"},{\"name\":\"small_red_triangle_down\",\"emoji\":\"🔻\"},{\"name\":\"black_medium_square\",\"emoji\":\"◼\"},{\"name\":\"white_medium_square\",\"emoji\":\"◻\"},{\"name\":\"black_medium_small_square\",\"emoji\":\"◾\"},{\"name\":\"white_medium_small_square\",\"emoji\":\"◽\"},{\"name\":\"black_square_button\",\"emoji\":\"🔲\"},{\"name\":\"white_square_button\",\"emoji\":\"🔳\"},{\"name\":\"speaker\",\"emoji\":\"🔈\"},{\"name\":\"sound\",\"emoji\":\"🔉\"},{\"name\":\"loud_sound\",\"emoji\":\"🔊\"},{\"name\":\"mute\",\"emoji\":\"🔇\"},{\"name\":\"mega\",\"emoji\":\"📣\"},{\"name\":\"loudspeaker\",\"emoji\":\"📢\"},{\"name\":\"bell\",\"emoji\":\"🔔\"},{\"name\":\"no_bell\",\"emoji\":\"🔕\"},{\"name\":\"black_joker\",\"emoji\":\"🃏\"},{\"name\":\"mahjong\",\"emoji\":\"🀄\"},{\"name\":\"spades\",\"emoji\":\"♠\"},{\"name\":\"clubs\",\"emoji\":\"♣\"},{\"name\":\"hearts\",\"emoji\":\"♥\"},{\"name\":\"diamonds\",\"emoji\":\"♦\"},{\"name\":\"flower_playing_cards\",\"emoji\":\"🎴\"},{\"name\":\"thought_balloon\",\"emoji\":\"💭\"},{\"name\":\"right_anger_bubble\",\"emoji\":\"🗯\"},{\"name\":\"speech_balloon\",\"emoji\":\"💬\"},{\"name\":\"left_speech_bubble\",\"emoji\":\"🗨\"},{\"name\":\"clock1\",\"emoji\":\"🕐\"},{\"name\":\"clock2\",\"emoji\":\"🕑\"},{\"name\":\"clock3\",\"emoji\":\"🕒\"},{\"name\":\"clock4\",\"emoji\":\"🕓\"},{\"name\":\"clock5\",\"emoji\":\"🕔\"},{\"name\":\"clock6\",\"emoji\":\"🕕\"},{\"name\":\"clock7\",\"emoji\":\"🕖\"},{\"name\":\"clock8\",\"emoji\":\"🕗\"},{\"name\":\"clock9\",\"emoji\":\"🕘\"},{\"name\":\"clock10\",\"emoji\":\"🕙\"},{\"name\":\"clock11\",\"emoji\":\"🕚\"},{\"name\":\"clock12\",\"emoji\":\"🕛\"},{\"name\":\"clock130\",\"emoji\":\"🕜\"},{\"name\":\"clock230\",\"emoji\":\"🕝\"},{\"name\":\"clock330\",\"emoji\":\"🕞\"},{\"name\":\"clock430\",\"emoji\":\"🕟\"},{\"name\":\"clock530\",\"emoji\":\"🕠\"},{\"name\":\"clock630\",\"emoji\":\"🕡\"},{\"name\":\"clock730\",\"emoji\":\"🕢\"},{\"name\":\"clock830\",\"emoji\":\"🕣\"},{\"name\":\"clock930\",\"emoji\":\"🕤\"},{\"name\":\"clock1030\",\"emoji\":\"🕥\"},{\"name\":\"clock1130\",\"emoji\":\"🕦\"},{\"name\":\"clock1230\",\"emoji\":\"🕧\"},{\"name\":\"afghanistan\",\"emoji\":\"🇦🇫\"},{\"name\":\"aland_islands\",\"emoji\":\"🇦🇽\"},{\"name\":\"albania\",\"emoji\":\"🇦🇱\"},{\"name\":\"algeria\",\"emoji\":\"🇩🇿\"},{\"name\":\"american_samoa\",\"emoji\":\"🇦🇸\"},{\"name\":\"andorra\",\"emoji\":\"🇦🇩\"},{\"name\":\"angola\",\"emoji\":\"🇦🇴\"},{\"name\":\"anguilla\",\"emoji\":\"🇦🇮\"},{\"name\":\"antarctica\",\"emoji\":\"🇦🇶\"},{\"name\":\"antigua_barbuda\",\"emoji\":\"🇦🇬\"},{\"name\":\"argentina\",\"emoji\":\"🇦🇷\"},{\"name\":\"armenia\",\"emoji\":\"🇦🇲\"},{\"name\":\"aruba\",\"emoji\":\"🇦🇼\"},{\"name\":\"australia\",\"emoji\":\"🇦🇺\"},{\"name\":\"austria\",\"emoji\":\"🇦🇹\"},{\"name\":\"azerbaijan\",\"emoji\":\"🇦🇿\"},{\"name\":\"bahamas\",\"emoji\":\"🇧🇸\"},{\"name\":\"bahrain\",\"emoji\":\"🇧🇭\"},{\"name\":\"bangladesh\",\"emoji\":\"🇧🇩\"},{\"name\":\"barbados\",\"emoji\":\"🇧🇧\"},{\"name\":\"belarus\",\"emoji\":\"🇧🇾\"},{\"name\":\"belgium\",\"emoji\":\"🇧🇪\"},{\"name\":\"belize\",\"emoji\":\"🇧🇿\"},{\"name\":\"benin\",\"emoji\":\"🇧🇯\"},{\"name\":\"bermuda\",\"emoji\":\"🇧🇲\"},{\"name\":\"bhutan\",\"emoji\":\"🇧🇹\"},{\"name\":\"bolivia\",\"emoji\":\"🇧🇴\"},{\"name\":\"caribbean_netherlands\",\"emoji\":\"🇧🇶\"},{\"name\":\"bosnia_herzegovina\",\"emoji\":\"🇧🇦\"},{\"name\":\"botswana\",\"emoji\":\"🇧🇼\"},{\"name\":\"brazil\",\"emoji\":\"🇧🇷\"},{\"name\":\"british_indian_ocean_territory\",\"emoji\":\"🇮🇴\"},{\"name\":\"british_virgin_islands\",\"emoji\":\"🇻🇬\"},{\"name\":\"brunei\",\"emoji\":\"🇧🇳\"},{\"name\":\"bulgaria\",\"emoji\":\"🇧🇬\"},{\"name\":\"burkina_faso\",\"emoji\":\"🇧🇫\"},{\"name\":\"burundi\",\"emoji\":\"🇧🇮\"},{\"name\":\"cape_verde\",\"emoji\":\"🇨🇻\"},{\"name\":\"cambodia\",\"emoji\":\"🇰🇭\"},{\"name\":\"cameroon\",\"emoji\":\"🇨🇲\"},{\"name\":\"canada\",\"emoji\":\"🇨🇦\"},{\"name\":\"canary_islands\",\"emoji\":\"🇮🇨\"},{\"name\":\"cayman_islands\",\"emoji\":\"🇰🇾\"},{\"name\":\"central_african_republic\",\"emoji\":\"🇨🇫\"},{\"name\":\"chad\",\"emoji\":\"🇹🇩\"},{\"name\":\"chile\",\"emoji\":\"🇨🇱\"},{\"name\":\"cn\",\"emoji\":\"🇨🇳\"},{\"name\":\"christmas_island\",\"emoji\":\"🇨🇽\"},{\"name\":\"cocos_islands\",\"emoji\":\"🇨🇨\"},{\"name\":\"colombia\",\"emoji\":\"🇨🇴\"},{\"name\":\"comoros\",\"emoji\":\"🇰🇲\"},{\"name\":\"congo_brazzaville\",\"emoji\":\"🇨🇬\"},{\"name\":\"congo_kinshasa\",\"emoji\":\"🇨🇩\"},{\"name\":\"cook_islands\",\"emoji\":\"🇨🇰\"},{\"name\":\"costa_rica\",\"emoji\":\"🇨🇷\"},{\"name\":\"croatia\",\"emoji\":\"🇭🇷\"},{\"name\":\"cuba\",\"emoji\":\"🇨🇺\"},{\"name\":\"curacao\",\"emoji\":\"🇨🇼\"},{\"name\":\"cyprus\",\"emoji\":\"🇨🇾\"},{\"name\":\"czech_republic\",\"emoji\":\"🇨🇿\"},{\"name\":\"denmark\",\"emoji\":\"🇩🇰\"},{\"name\":\"djibouti\",\"emoji\":\"🇩🇯\"},{\"name\":\"dominica\",\"emoji\":\"🇩🇲\"},{\"name\":\"dominican_republic\",\"emoji\":\"🇩🇴\"},{\"name\":\"ecuador\",\"emoji\":\"🇪🇨\"},{\"name\":\"egypt\",\"emoji\":\"🇪🇬\"},{\"name\":\"el_salvador\",\"emoji\":\"🇸🇻\"},{\"name\":\"equatorial_guinea\",\"emoji\":\"🇬🇶\"},{\"name\":\"eritrea\",\"emoji\":\"🇪🇷\"},{\"name\":\"estonia\",\"emoji\":\"🇪🇪\"},{\"name\":\"ethiopia\",\"emoji\":\"🇪🇹\"},{\"name\":\"eu\",\"emoji\":\"🇪🇺\"},{\"name\":\"falkland_islands\",\"emoji\":\"🇫🇰\"},{\"name\":\"faroe_islands\",\"emoji\":\"🇫🇴\"},{\"name\":\"fiji\",\"emoji\":\"🇫🇯\"},{\"name\":\"finland\",\"emoji\":\"🇫🇮\"},{\"name\":\"fr\",\"emoji\":\"🇫🇷\"},{\"name\":\"french_guiana\",\"emoji\":\"🇬🇫\"},{\"name\":\"french_polynesia\",\"emoji\":\"🇵🇫\"},{\"name\":\"french_southern_territories\",\"emoji\":\"🇹🇫\"},{\"name\":\"gabon\",\"emoji\":\"🇬🇦\"},{\"name\":\"gambia\",\"emoji\":\"🇬🇲\"},{\"name\":\"georgia\",\"emoji\":\"🇬🇪\"},{\"name\":\"de\",\"emoji\":\"🇩🇪\"},{\"name\":\"ghana\",\"emoji\":\"🇬🇭\"},{\"name\":\"gibraltar\",\"emoji\":\"🇬🇮\"},{\"name\":\"greece\",\"emoji\":\"🇬🇷\"},{\"name\":\"greenland\",\"emoji\":\"🇬🇱\"},{\"name\":\"grenada\",\"emoji\":\"🇬🇩\"},{\"name\":\"guadeloupe\",\"emoji\":\"🇬🇵\"},{\"name\":\"guam\",\"emoji\":\"🇬🇺\"},{\"name\":\"guatemala\",\"emoji\":\"🇬🇹\"},{\"name\":\"guernsey\",\"emoji\":\"🇬🇬\"},{\"name\":\"guinea\",\"emoji\":\"🇬🇳\"},{\"name\":\"guinea_bissau\",\"emoji\":\"🇬🇼\"},{\"name\":\"guyana\",\"emoji\":\"🇬🇾\"},{\"name\":\"haiti\",\"emoji\":\"🇭🇹\"},{\"name\":\"honduras\",\"emoji\":\"🇭🇳\"},{\"name\":\"hong_kong\",\"emoji\":\"🇭🇰\"},{\"name\":\"hungary\",\"emoji\":\"🇭🇺\"},{\"name\":\"iceland\",\"emoji\":\"🇮🇸\"},{\"name\":\"india\",\"emoji\":\"🇮🇳\"},{\"name\":\"indonesia\",\"emoji\":\"🇮🇩\"},{\"name\":\"iran\",\"emoji\":\"🇮🇷\"},{\"name\":\"iraq\",\"emoji\":\"🇮🇶\"},{\"name\":\"ireland\",\"emoji\":\"🇮🇪\"},{\"name\":\"isle_of_man\",\"emoji\":\"🇮🇲\"},{\"name\":\"israel\",\"emoji\":\"🇮🇱\"},{\"name\":\"it\",\"emoji\":\"🇮🇹\"},{\"name\":\"cote_divoire\",\"emoji\":\"🇨🇮\"},{\"name\":\"jamaica\",\"emoji\":\"🇯🇲\"},{\"name\":\"jp\",\"emoji\":\"🇯🇵\"},{\"name\":\"jersey\",\"emoji\":\"🇯🇪\"},{\"name\":\"jordan\",\"emoji\":\"🇯🇴\"},{\"name\":\"kazakhstan\",\"emoji\":\"🇰🇿\"},{\"name\":\"kenya\",\"emoji\":\"🇰🇪\"},{\"name\":\"kiribati\",\"emoji\":\"🇰🇮\"},{\"name\":\"kosovo\",\"emoji\":\"🇽🇰\"},{\"name\":\"kuwait\",\"emoji\":\"🇰🇼\"},{\"name\":\"kyrgyzstan\",\"emoji\":\"🇰🇬\"},{\"name\":\"laos\",\"emoji\":\"🇱🇦\"},{\"name\":\"latvia\",\"emoji\":\"🇱🇻\"},{\"name\":\"lebanon\",\"emoji\":\"🇱🇧\"},{\"name\":\"lesotho\",\"emoji\":\"🇱🇸\"},{\"name\":\"liberia\",\"emoji\":\"🇱🇷\"},{\"name\":\"libya\",\"emoji\":\"🇱🇾\"},{\"name\":\"liechtenstein\",\"emoji\":\"🇱🇮\"},{\"name\":\"lithuania\",\"emoji\":\"🇱🇹\"},{\"name\":\"luxembourg\",\"emoji\":\"🇱🇺\"},{\"name\":\"macau\",\"emoji\":\"🇲🇴\"},{\"name\":\"macedonia\",\"emoji\":\"🇲🇰\"},{\"name\":\"madagascar\",\"emoji\":\"🇲🇬\"},{\"name\":\"malawi\",\"emoji\":\"🇲🇼\"},{\"name\":\"malaysia\",\"emoji\":\"🇲🇾\"},{\"name\":\"maldives\",\"emoji\":\"🇲🇻\"},{\"name\":\"mali\",\"emoji\":\"🇲🇱\"},{\"name\":\"malta\",\"emoji\":\"🇲🇹\"},{\"name\":\"marshall_islands\",\"emoji\":\"🇲🇭\"},{\"name\":\"martinique\",\"emoji\":\"🇲🇶\"},{\"name\":\"mauritania\",\"emoji\":\"🇲🇷\"},{\"name\":\"mauritius\",\"emoji\":\"🇲🇺\"},{\"name\":\"mayotte\",\"emoji\":\"🇾🇹\"},{\"name\":\"mexico\",\"emoji\":\"🇲🇽\"},{\"name\":\"micronesia\",\"emoji\":\"🇫🇲\"},{\"name\":\"moldova\",\"emoji\":\"🇲🇩\"},{\"name\":\"monaco\",\"emoji\":\"🇲🇨\"},{\"name\":\"mongolia\",\"emoji\":\"🇲🇳\"},{\"name\":\"montenegro\",\"emoji\":\"🇲🇪\"},{\"name\":\"montserrat\",\"emoji\":\"🇲🇸\"},{\"name\":\"morocco\",\"emoji\":\"🇲🇦\"},{\"name\":\"mozambique\",\"emoji\":\"🇲🇿\"},{\"name\":\"myanmar\",\"emoji\":\"🇲🇲\"},{\"name\":\"namibia\",\"emoji\":\"🇳🇦\"},{\"name\":\"nauru\",\"emoji\":\"🇳🇷\"},{\"name\":\"nepal\",\"emoji\":\"🇳🇵\"},{\"name\":\"netherlands\",\"emoji\":\"🇳🇱\"},{\"name\":\"new_caledonia\",\"emoji\":\"🇳🇨\"},{\"name\":\"new_zealand\",\"emoji\":\"🇳🇿\"},{\"name\":\"nicaragua\",\"emoji\":\"🇳🇮\"},{\"name\":\"niger\",\"emoji\":\"🇳🇪\"},{\"name\":\"nigeria\",\"emoji\":\"🇳🇬\"},{\"name\":\"niue\",\"emoji\":\"🇳🇺\"},{\"name\":\"norfolk_island\",\"emoji\":\"🇳🇫\"},{\"name\":\"northern_mariana_islands\",\"emoji\":\"🇲🇵\"},{\"name\":\"north_korea\",\"emoji\":\"🇰🇵\"},{\"name\":\"norway\",\"emoji\":\"🇳🇴\"},{\"name\":\"oman\",\"emoji\":\"🇴🇲\"},{\"name\":\"pakistan\",\"emoji\":\"🇵🇰\"},{\"name\":\"palau\",\"emoji\":\"🇵🇼\"},{\"name\":\"palestinian_territories\",\"emoji\":\"🇵🇸\"},{\"name\":\"panama\",\"emoji\":\"🇵🇦\"},{\"name\":\"papua_new_guinea\",\"emoji\":\"🇵🇬\"},{\"name\":\"paraguay\",\"emoji\":\"🇵🇾\"},{\"name\":\"peru\",\"emoji\":\"🇵🇪\"},{\"name\":\"philippines\",\"emoji\":\"🇵🇭\"},{\"name\":\"pitcairn_islands\",\"emoji\":\"🇵🇳\"},{\"name\":\"poland\",\"emoji\":\"🇵🇱\"},{\"name\":\"portugal\",\"emoji\":\"🇵🇹\"},{\"name\":\"puerto_rico\",\"emoji\":\"🇵🇷\"},{\"name\":\"qatar\",\"emoji\":\"🇶🇦\"},{\"name\":\"reunion\",\"emoji\":\"🇷🇪\"},{\"name\":\"romania\",\"emoji\":\"🇷🇴\"},{\"name\":\"ru\",\"emoji\":\"🇷🇺\"},{\"name\":\"rwanda\",\"emoji\":\"🇷🇼\"},{\"name\":\"st_barthelemy\",\"emoji\":\"🇧🇱\"},{\"name\":\"st_helena\",\"emoji\":\"🇸🇭\"},{\"name\":\"st_kitts_nevis\",\"emoji\":\"🇰🇳\"},{\"name\":\"st_lucia\",\"emoji\":\"🇱🇨\"},{\"name\":\"st_pierre_miquelon\",\"emoji\":\"🇵🇲\"},{\"name\":\"st_vincent_grenadines\",\"emoji\":\"🇻🇨\"},{\"name\":\"samoa\",\"emoji\":\"🇼🇸\"},{\"name\":\"san_marino\",\"emoji\":\"🇸🇲\"},{\"name\":\"sao_tome_principe\",\"emoji\":\"🇸🇹\"},{\"name\":\"saudi_arabia\",\"emoji\":\"🇸🇦\"},{\"name\":\"senegal\",\"emoji\":\"🇸🇳\"},{\"name\":\"serbia\",\"emoji\":\"🇷🇸\"},{\"name\":\"seychelles\",\"emoji\":\"🇸🇨\"},{\"name\":\"sierra_leone\",\"emoji\":\"🇸🇱\"},{\"name\":\"singapore\",\"emoji\":\"🇸🇬\"},{\"name\":\"sint_maarten\",\"emoji\":\"🇸🇽\"},{\"name\":\"slovakia\",\"emoji\":\"🇸🇰\"},{\"name\":\"slovenia\",\"emoji\":\"🇸🇮\"},{\"name\":\"solomon_islands\",\"emoji\":\"🇸🇧\"},{\"name\":\"somalia\",\"emoji\":\"🇸🇴\"},{\"name\":\"south_africa\",\"emoji\":\"🇿🇦\"},{\"name\":\"south_georgia_south_sandwich_islands\",\"emoji\":\"🇬🇸\"},{\"name\":\"kr\",\"emoji\":\"🇰🇷\"},{\"name\":\"south_sudan\",\"emoji\":\"🇸🇸\"},{\"name\":\"es\",\"emoji\":\"🇪🇸\"},{\"name\":\"sri_lanka\",\"emoji\":\"🇱🇰\"},{\"name\":\"sudan\",\"emoji\":\"🇸🇩\"},{\"name\":\"suriname\",\"emoji\":\"🇸🇷\"},{\"name\":\"swaziland\",\"emoji\":\"🇸🇿\"},{\"name\":\"sweden\",\"emoji\":\"🇸🇪\"},{\"name\":\"switzerland\",\"emoji\":\"🇨🇭\"},{\"name\":\"syria\",\"emoji\":\"🇸🇾\"},{\"name\":\"taiwan\",\"emoji\":\"🇹🇼\"},{\"name\":\"tajikistan\",\"emoji\":\"🇹🇯\"},{\"name\":\"tanzania\",\"emoji\":\"🇹🇿\"},{\"name\":\"thailand\",\"emoji\":\"🇹🇭\"},{\"name\":\"timor_leste\",\"emoji\":\"🇹🇱\"},{\"name\":\"togo\",\"emoji\":\"🇹🇬\"},{\"name\":\"tokelau\",\"emoji\":\"🇹🇰\"},{\"name\":\"tonga\",\"emoji\":\"🇹🇴\"},{\"name\":\"trinidad_tobago\",\"emoji\":\"🇹🇹\"},{\"name\":\"tunisia\",\"emoji\":\"🇹🇳\"},{\"name\":\"tr\",\"emoji\":\"🇹🇷\"},{\"name\":\"turkmenistan\",\"emoji\":\"🇹🇲\"},{\"name\":\"turks_caicos_islands\",\"emoji\":\"🇹🇨\"},{\"name\":\"tuvalu\",\"emoji\":\"🇹🇻\"},{\"name\":\"uganda\",\"emoji\":\"🇺🇬\"},{\"name\":\"ukraine\",\"emoji\":\"🇺🇦\"},{\"name\":\"united_arab_emirates\",\"emoji\":\"🇦🇪\"},{\"name\":\"uk\",\"emoji\":\"🇬🇧\"},{\"name\":\"us\",\"emoji\":\"🇺🇸\"},{\"name\":\"us_virgin_islands\",\"emoji\":\"🇻🇮\"},{\"name\":\"uruguay\",\"emoji\":\"🇺🇾\"},{\"name\":\"uzbekistan\",\"emoji\":\"🇺🇿\"},{\"name\":\"vanuatu\",\"emoji\":\"🇻🇺\"},{\"name\":\"vatican_city\",\"emoji\":\"🇻🇦\"},{\"name\":\"venezuela\",\"emoji\":\"🇻🇪\"},{\"name\":\"vietnam\",\"emoji\":\"🇻🇳\"},{\"name\":\"wallis_futuna\",\"emoji\":\"🇼🇫\"},{\"name\":\"western_sahara\",\"emoji\":\"🇪🇭\"},{\"name\":\"yemen\",\"emoji\":\"🇾🇪\"},{\"name\":\"zambia\",\"emoji\":\"🇿🇲\"},{\"name\":\"zimbabwe\",\"emoji\":\"🇿🇼\"},{\"name\":\"star_struck\",\"emoji\":\"🤩\"},{\"name\":\"face_with_raised_eyebrow\",\"emoji\":\"🤨\"},{\"name\":\"exploding_head\",\"emoji\":\"🤯\"},{\"name\":\"crazy_face\",\"emoji\":\"🤪\"},{\"name\":\"face_with_symbols_over_mouth\",\"emoji\":\"🤬\"},{\"name\":\"face_vomiting\",\"emoji\":\"🤮\"},{\"name\":\"shushing_face\",\"emoji\":\"🤫\"},{\"name\":\"face_with_hand_over_mouth\",\"emoji\":\"🤭\"},{\"name\":\"face_with_monocle\",\"emoji\":\"🧐\"},{\"name\":\"child\",\"emoji\":\"🧒\"},{\"name\":\"adult\",\"emoji\":\"🧑\"},{\"name\":\"older_adult\",\"emoji\":\"🧓\"},{\"name\":\"woman_with_headscarf\",\"emoji\":\"🧕\"},{\"name\":\"bearded_person\",\"emoji\":\"🧔\"},{\"name\":\"breast_feeding\",\"emoji\":\"🤱\"},{\"name\":\"mage\",\"emoji\":\"🧙\"},{\"name\":\"woman_mage\",\"emoji\":\"🧙‍♀️\"},{\"name\":\"fairy\",\"emoji\":\"🧚\"},{\"name\":\"vampire\",\"emoji\":\"🧛\"},{\"name\":\"merperson\",\"emoji\":\"🧜\"},{\"name\":\"merman\",\"emoji\":\"🧜‍♂️\"},{\"name\":\"elf\",\"emoji\":\"🧝\"},{\"name\":\"genie\",\"emoji\":\"🧞\"},{\"name\":\"woman_genie\",\"emoji\":\"🧞‍♀\"},{\"name\":\"zombie\",\"emoji\":\"🧟\"},{\"name\":\"woman_zombie\",\"emoji\":\"🧟‍♀\"},{\"name\":\"person_in_steamy_room\",\"emoji\":\"🧖\"},{\"name\":\"woman_in_steamy_room\",\"emoji\":\"🧖‍♀️\"},{\"name\":\"person_climbing\",\"emoji\":\"🧗\"},{\"name\":\"woman_climbing\",\"emoji\":\"🧗‍♀️\"},{\"name\":\"person_in_lotus_position\",\"emoji\":\"🧘\"},{\"name\":\"woman_in_lotus_position\",\"emoji\":\"🧘‍♀️\"},{\"name\":\"love_you_gesture\",\"emoji\":\"🤟\"},{\"name\":\"palms_up_together\",\"emoji\":\"🤲\"},{\"name\":\"brain\",\"emoji\":\"🧠\"},{\"name\":\"orange_heart\",\"emoji\":\"🧡\"},{\"name\":\"scarf\",\"emoji\":\"🧣\"},{\"name\":\"gloves\",\"emoji\":\"🧤\"},{\"name\":\"coat\",\"emoji\":\"🧥\"},{\"name\":\"socks\",\"emoji\":\"🧦\"},{\"name\":\"billed_cap\",\"emoji\":\"🧢\"},{\"name\":\"zebra\",\"emoji\":\"🦓\"},{\"name\":\"giraffe\",\"emoji\":\"🦒\"},{\"name\":\"hedgehog\",\"emoji\":\"🦔\"},{\"name\":\"sauropod\",\"emoji\":\"🦕\"},{\"name\":\"t_rex\",\"emoji\":\"🦖\"},{\"name\":\"cricket\",\"emoji\":\"🦗\"},{\"name\":\"coconut\",\"emoji\":\"🥥\"},{\"name\":\"broccoli\",\"emoji\":\"🥦\"},{\"name\":\"pretzel\",\"emoji\":\"🥨\"},{\"name\":\"cut_of_meat\",\"emoji\":\"🥩\"},{\"name\":\"sandwich\",\"emoji\":\"🥪\"},{\"name\":\"bowl_with_spoon\",\"emoji\":\"🥣\"},{\"name\":\"canned_food\",\"emoji\":\"🥫\"},{\"name\":\"dumpling\",\"emoji\":\"🥟\"},{\"name\":\"fortune_cookie\",\"emoji\":\"🥠\"},{\"name\":\"takeout_box\",\"emoji\":\"🥡\"},{\"name\":\"pie\",\"emoji\":\"🥧\"},{\"name\":\"cup_with_straw\",\"emoji\":\"🥤\"},{\"name\":\"chopsticks\",\"emoji\":\"🥢\"},{\"name\":\"flying_saucer\",\"emoji\":\"🛸\"},{\"name\":\"sled\",\"emoji\":\"🛷\"},{\"name\":\"curling_stone\",\"emoji\":\"🥌\"},{\"name\":\"svalbard_and_jan_mayen\",\"emoji\":\"🇸🇯\"},{\"name\":\"st_martin\",\"emoji\":\"🇲🇫\"},{\"name\":\"us_outlying_islands\",\"emoji\":\"🇺🇲\"},{\"name\":\"tristan_da_cunha\",\"emoji\":\"🇹🇦\"},{\"name\":\"heard_and_mc_donald_islands\",\"emoji\":\"🇭🇲\"},{\"name\":\"ceuta_and_melilla\",\"emoji\":\"🇪🇦\"},{\"name\":\"diego_garcia\",\"emoji\":\"🇩🇬\"},{\"name\":\"ascension_island\",\"emoji\":\"🇦🇨\"},{\"name\":\"bouvet_island\",\"emoji\":\"🇧🇻\"},{\"name\":\"clipperton_island\",\"emoji\":\"🇨🇵\"},{\"name\":\"united_nations\",\"emoji\":\"🇺🇳\"},{\"name\":\"smiling_face_with_three_hearts\",\"emoji\":\"🥰\"},{\"name\":\"hot_face\",\"emoji\":\"🥵\"},{\"name\":\"cold_face\",\"emoji\":\"🥶\"},{\"name\":\"partying_face\",\"emoji\":\"🥳\"},{\"name\":\"woozy_face\",\"emoji\":\"🥴\"},{\"name\":\"pleading_face\",\"emoji\":\"🥺\"},{\"name\":\"man_red_haired\",\"emoji\":\"👨‍🦰\"},{\"name\":\"man_curly_haired\",\"emoji\":\"👨‍🦱\"},{\"name\":\"man_white_haired\",\"emoji\":\"👨‍🦳\"},{\"name\":\"man_bald\",\"emoji\":\"👨‍🦲\"},{\"name\":\"woman_red_haired\",\"emoji\":\"👩‍🦰\"},{\"name\":\"woman_curly_haired\",\"emoji\":\"👩‍🦱\"},{\"name\":\"woman_white_haired\",\"emoji\":\"👩‍🦳\"},{\"name\":\"woman_bald\",\"emoji\":\"👩‍🦲\"},{\"name\":\"superhero\",\"emoji\":\"🦸\"},{\"name\":\"man_superhero\",\"emoji\":\"🦸‍♂️\"},{\"name\":\"woman_superhero\",\"emoji\":\"🦸‍♀️\"},{\"name\":\"supervillain\",\"emoji\":\"🦹\"},{\"name\":\"woman_supervillain\",\"emoji\":\"🦹‍♀️\"},{\"name\":\"man_supervillain\",\"emoji\":\"🦹‍♂️\"},{\"name\":\"leg\",\"emoji\":\"🦵\"},{\"name\":\"foot\",\"emoji\":\"🦶\"},{\"name\":\"bone\",\"emoji\":\"🦴\"},{\"name\":\"tooth\",\"emoji\":\"🦷\"},{\"name\":\"goggles\",\"emoji\":\"🥽\"},{\"name\":\"lab_coat\",\"emoji\":\"🥼\"},{\"name\":\"hiking_boot\",\"emoji\":\"🥾\"},{\"name\":\"flat_shoe\",\"emoji\":\"🥿\"},{\"name\":\"raccoon\",\"emoji\":\"🦝\"},{\"name\":\"llama\",\"emoji\":\"🦙\"},{\"name\":\"hippopotamus\",\"emoji\":\"🦛\"},{\"name\":\"kangaroo\",\"emoji\":\"🦘\"},{\"name\":\"badger\",\"emoji\":\"🦡\"},{\"name\":\"swan\",\"emoji\":\"🦢\"},{\"name\":\"peacock\",\"emoji\":\"🦚\"},{\"name\":\"parrot\",\"emoji\":\"🦜\"},{\"name\":\"lobster\",\"emoji\":\"🦞\"},{\"name\":\"mosquito\",\"emoji\":\"🦟\"},{\"name\":\"microbe\",\"emoji\":\"🦠\"},{\"name\":\"mango\",\"emoji\":\"🥭\"},{\"name\":\"leafy_green\",\"emoji\":\"🥬\"},{\"name\":\"bagel\",\"emoji\":\"🥯\"},{\"name\":\"salt\",\"emoji\":\"🧂\"},{\"name\":\"moon_cake\",\"emoji\":\"🥮\"},{\"name\":\"cupcake\",\"emoji\":\"🧁\"},{\"name\":\"compass\",\"emoji\":\"🧭\"},{\"name\":\"brick\",\"emoji\":\"🧱\"},{\"name\":\"skateboard\",\"emoji\":\"🛹\"},{\"name\":\"luggage\",\"emoji\":\"🧳\"},{\"name\":\"firecracker\",\"emoji\":\"🧨\"},{\"name\":\"red_gift_envelope\",\"emoji\":\"🧧\"},{\"name\":\"softball\",\"emoji\":\"🥎\"},{\"name\":\"flying_disc\",\"emoji\":\"🥏\"},{\"name\":\"lacrosse\",\"emoji\":\"🥍\"},{\"name\":\"nazar_amulet\",\"emoji\":\"🧿\"},{\"name\":\"jigsaw\",\"emoji\":\"🧩\"},{\"name\":\"teddy_bear\",\"emoji\":\"🧸\"},{\"name\":\"chess_pawn\",\"emoji\":\"♟\"},{\"name\":\"thread\",\"emoji\":\"🧵\"},{\"name\":\"yarn\",\"emoji\":\"🧶\"},{\"name\":\"abacus\",\"emoji\":\"🧮\"},{\"name\":\"receipt\",\"emoji\":\"🧾\"},{\"name\":\"toolbox\",\"emoji\":\"🧰\"},{\"name\":\"magnet\",\"emoji\":\"🧲\"},{\"name\":\"test_tube\",\"emoji\":\"🧪\"},{\"name\":\"petri_dish\",\"emoji\":\"🧫\"},{\"name\":\"dna\",\"emoji\":\"🧬\"},{\"name\":\"lotion_bottle\",\"emoji\":\"🧴\"},{\"name\":\"safety_pin\",\"emoji\":\"🧷\"},{\"name\":\"broom\",\"emoji\":\"🧹\"},{\"name\":\"basket\",\"emoji\":\"🧺\"},{\"name\":\"roll_of_toilet_paper\",\"emoji\":\"🧻\"},{\"name\":\"soap\",\"emoji\":\"🧼\"},{\"name\":\"sponge\",\"emoji\":\"🧽\"},{\"name\":\"fire_extinguisher\",\"emoji\":\"🧯\"},{\"name\":\"infinity\",\"emoji\":\"♾\"},{\"name\":\"pirate_flag\",\"emoji\":\"🏴‍☠\"},{\"name\":\"waffle\",\"emoji\":\"🧇\"},{\"name\":\"otter\",\"emoji\":\"🦦\"},{\"name\":\"sloth\",\"emoji\":\"🦥\"},{\"name\":\"ice_cube\",\"emoji\":\"🧊\"},{\"name\":\"ringer_planet\",\"emoji\":\"🪐\"},{\"name\":\"flamingo\",\"emoji\":\"🦩\"},{\"name\":\"yawning_face\",\"emoji\":\"🥱\"},{\"name\":\"pinching_hand\",\"emoji\":\"🤏\"},{\"name\":\"service_dog\",\"emoji\":\"🐕‍🦺\"},{\"name\":\"orangutan\",\"emoji\":\"🦧\"},{\"name\":\"auto_rickshaw\",\"emoji\":\"🛺\"},{\"name\":\"parachute\",\"emoji\":\"🪂\"},{\"name\":\"yo-yo\",\"emoji\":\"🪀\"},{\"name\":\"kite\",\"emoji\":\"🪁\"},{\"name\":\"brown_square\",\"emoji\":\"🟫\"},{\"name\":\"purple_square\",\"emoji\":\"🟪\"},{\"name\":\"blue_square\",\"emoji\":\"🟦\"},{\"name\":\"green_square\",\"emoji\":\"🟩\"},{\"name\":\"yellow_square\",\"emoji\":\"🟨\"},{\"name\":\"orange_square\",\"emoji\":\"🟧\"},{\"name\":\"red_square\",\"emoji\":\"🟥\"},{\"name\":\"brown_circle\",\"emoji\":\"🟤\"},{\"name\":\"purple_circle\",\"emoji\":\"🟣\"},{\"name\":\"green_circle\",\"emoji\":\"🟢\"},{\"name\":\"yellow_circle\",\"emoji\":\"🟡\"},{\"name\":\"orange_circle\",\"emoji\":\"🟠\"},{\"name\":\"razor\",\"emoji\":\"🪒\"},{\"name\":\"chair\",\"emoji\":\"🪑\"},{\"name\":\"stethoscope\",\"emoji\":\"🩺\"},{\"name\":\"adhesive_bandage\",\"emoji\":\"🩹\"},{\"name\":\"drop_of_blood\",\"emoji\":\"🩸\"},{\"name\":\"probing_cane\",\"emoji\":\"🦯\"},{\"name\":\"axe\",\"emoji\":\"🪓\"},{\"name\":\"diya_lamp\",\"emoji\":\"🪔\"},{\"name\":\"banjo\",\"emoji\":\"🪕\"},{\"name\":\"ballet_shoes\",\"emoji\":\"🩰\"},{\"name\":\"shorts\",\"emoji\":\"🩳\"},{\"name\":\"briefs\",\"emoji\":\"🩲\"},{\"name\":\"one_piece_swimsuit\",\"emoji\":\"🩱\"},{\"name\":\"sari\",\"emoji\":\"🥻\"},{\"name\":\"safety_vest\",\"emoji\":\"🦺\"},{\"name\":\"diving_mask\",\"emoji\":\"🤿\"},{\"name\":\"motorized_wheelchair\",\"emoji\":\"🦼\"},{\"name\":\"manual_wheelchair\",\"emoji\":\"🦽\"},{\"name\":\"hindu_temple\",\"emoji\":\"🛕\"},{\"name\":\"maté\",\"emoji\":\"🧉\"},{\"name\":\"beverage_box\",\"emoji\":\"🧃\"},{\"name\":\"oyster\",\"emoji\":\"🦪\"},{\"name\":\"butter\",\"emoji\":\"🧈\"},{\"name\":\"falafel\",\"emoji\":\"🧆\"},{\"name\":\"onion\",\"emoji\":\"🧅\"},{\"name\":\"garlic\",\"emoji\":\"🧄\"},{\"name\":\"skunk\",\"emoji\":\"🦨\"},{\"name\":\"guide_dog\",\"emoji\":\"🦮\"},{\"name\":\"people_holding_hands\",\"emoji\":\"🧑‍🤝‍🧑\"},{\"name\":\"woman_in_manual_wheelchair\",\"emoji\":\"👩‍🦽\"},{\"name\":\"man_in_manual_wheelchair\",\"emoji\":\"👨‍🦽\"},{\"name\":\"woman_in_motorized_wheelchair\",\"emoji\":\"👩‍🦼\"},{\"name\":\"man_in_motorized_wheelchair\",\"emoji\":\"👨‍🦼\"},{\"name\":\"woman_with_probing_cane\",\"emoji\":\"👩‍🦯\"},{\"name\":\"man_with_probing_cane\",\"emoji\":\"👨‍🦯\"},{\"name\":\"woman_kneeling\",\"emoji\":\"🧎‍♀️\"},{\"name\":\"man_kneeling\",\"emoji\":\"🧎‍♂️\"},{\"name\":\"man_standing\",\"emoji\":\"🧍‍♂️\"},{\"name\":\"woman_standing\",\"emoji\":\"🧍‍♀️\"},{\"name\":\"deaf_woman\",\"emoji\":\"🧏‍♀️\"},{\"name\":\"deaf_man\",\"emoji\":\"🧏‍♂️\"},{\"name\":\"hear_with_hearing_aid\",\"emoji\":\"🦻\"},{\"name\":\"mechanical_leg\",\"emoji\":\"🦿\"},{\"name\":\"mechanical_arm\",\"emoji\":\"🦾\"},{\"name\":\"white_heart\",\"emoji\":\"🤍\"},{\"name\":\"brown_heart\",\"emoji\":\"🤎\"},{\"name\":\"transgender_flag\",\"emoji\":\"🏳️‍⚧\"},{\"name\":\"smiling_face_with_tear\",\"emoji\":\"🥲\"},{\"name\":\"disguised_face\",\"emoji\":\"🥸\"},{\"name\":\"pinched_fingers\",\"emoji\":\"🤌\"},{\"name\":\"anatomical_heart\",\"emoji\":\"🫀\"},{\"name\":\"lungs\",\"emoji\":\"🫁\"},{\"name\":\"ninja\",\"emoji\":\"🥷\"},{\"name\":\"mx_claus\",\"emoji\":\"🧑‍🎄\"},{\"name\":\"people_hugging\",\"emoji\":\"🫂\"},{\"name\":\"black_cat\",\"emoji\":\"🐈‍⬛\"},{\"name\":\"bison\",\"emoji\":\"🦬\"},{\"name\":\"mammoth\",\"emoji\":\"🦣\"},{\"name\":\"beaver\",\"emoji\":\"🦫\"},{\"name\":\"dodo\",\"emoji\":\"🦤\"},{\"name\":\"feather\",\"emoji\":\"🪶\"},{\"name\":\"seal\",\"emoji\":\"🦭\"},{\"name\":\"beetle\",\"emoji\":\"🪲\"},{\"name\":\"cockroach\",\"emoji\":\"🪳\"},{\"name\":\"fly\",\"emoji\":\"🪰\"},{\"name\":\"worm\",\"emoji\":\"🪱\"},{\"name\":\"potted_plant\",\"emoji\":\"🪴\"},{\"name\":\"blueberries\",\"emoji\":\"🫐\"},{\"name\":\"olive\",\"emoji\":\"🫒\"},{\"name\":\"bell_pepper\",\"emoji\":\"🫑\"},{\"name\":\"flatbread\",\"emoji\":\"🫓\"},{\"name\":\"tamale\",\"emoji\":\"🫔\"},{\"name\":\"fondue\",\"emoji\":\"🫕\"},{\"name\":\"teapot\",\"emoji\":\"🫖\"},{\"name\":\"bubble_tea\",\"emoji\":\"🧋\"},{\"name\":\"rock\",\"emoji\":\"🪨\"},{\"name\":\"wood\",\"emoji\":\"🪵\"},{\"name\":\"hut\",\"emoji\":\"🛖\"},{\"name\":\"pickup_truck\",\"emoji\":\"🛻\"},{\"name\":\"roller_skate\",\"emoji\":\"🛼\"},{\"name\":\"magic_wand\",\"emoji\":\"🪄\"},{\"name\":\"piñata\",\"emoji\":\"🪅\"},{\"name\":\"nesting_dolls\",\"emoji\":\"🪆\"},{\"name\":\"sewing_needle\",\"emoji\":\"🪡\"},{\"name\":\"knot\",\"emoji\":\"🪢\"},{\"name\":\"thong_sandal\",\"emoji\":\"🩴\"},{\"name\":\"military_helmet\",\"emoji\":\"🪖\"},{\"name\":\"accordion\",\"emoji\":\"🪗\"},{\"name\":\"long_drum\",\"emoji\":\"🪘\"},{\"name\":\"coin\",\"emoji\":\"🪙\"},{\"name\":\"boomerang\",\"emoji\":\"🪃\"},{\"name\":\"carpentry_saw\",\"emoji\":\"🪚\"},{\"name\":\"screwdriver\",\"emoji\":\"🪛\"},{\"name\":\"hook\",\"emoji\":\"🪝\"},{\"name\":\"ladder\",\"emoji\":\"🪜\"},{\"name\":\"mirror\",\"emoji\":\"🪞\"},{\"name\":\"window\",\"emoji\":\"🪟\"},{\"name\":\"plunger\",\"emoji\":\"🪠\"},{\"name\":\"mouse_trap\",\"emoji\":\"🪤\"},{\"name\":\"bucket\",\"emoji\":\"🪣\"},{\"name\":\"toothbrush\",\"emoji\":\"🪥\"},{\"name\":\"headstone\",\"emoji\":\"🪦\"},{\"name\":\"placard\",\"emoji\":\"🪧\"},{\"name\":\"transgender_symbol\",\"emoji\":\"⚧\"},{\"name\":\"man_feeding_baby\",\"emoji\":\"👨‍🍼\"},{\"name\":\"person_feeding_baby\",\"emoji\":\"🧑‍🍼\"},{\"name\":\"polar_bear\",\"emoji\":\"🐻‍❄\"},{\"name\":\"melting_face\",\"emoji\":\"🫠\"},{\"name\":\"smiling_face\",\"emoji\":\"☺\"},{\"name\":\"face_with_open_eyes_and_hand_over_mouth\",\"emoji\":\"🫢\"},{\"name\":\"face_with_peeking_eye\",\"emoji\":\"🫣\"},{\"name\":\"saluting_face\",\"emoji\":\"🫡\"},{\"name\":\"dotted_line_face\",\"emoji\":\"🫥\"},{\"name\":\"face_in_clouds\",\"emoji\":\"😶‍🌫\"},{\"name\":\"face_exhaling\",\"emoji\":\"😮‍💨\"},{\"name\":\"face_with_spiral_eyes\",\"emoji\":\"😵‍💫\"},{\"name\":\"face_with_diagonal_mouth\",\"emoji\":\"🫤\"},{\"name\":\"frowning_face\",\"emoji\":\"☹\"},{\"name\":\"face_holding_back_tears\",\"emoji\":\"🥹\"},{\"name\":\"heart_on_fire\",\"emoji\":\"❤️‍🔥\"},{\"name\":\"mending_heart\",\"emoji\":\"❤️‍🩹\"},{\"name\":\"eye_in_speech_bubble\",\"emoji\":\"👁️‍🗨\"},{\"name\":\"rightwards_hand\",\"emoji\":\"🫱\"},{\"name\":\"leftwards_hand\",\"emoji\":\"🫲\"},{\"name\":\"palm_down_hand\",\"emoji\":\"🫳\"},{\"name\":\"palm_up_hand\",\"emoji\":\"🫴\"},{\"name\":\"hand_with_index_finger_and_thumb_crossed\",\"emoji\":\"🫰\"},{\"name\":\"index_pointing_at_the_viewer\",\"emoji\":\"🫵\"},{\"name\":\"heart_hands\",\"emoji\":\"🫶\"},{\"name\":\"biting_lip\",\"emoji\":\"🫦\"},{\"name\":\"man_beard\",\"emoji\":\"🧔‍♂\"},{\"name\":\"woman_beard\",\"emoji\":\"🧔‍♀\"},{\"name\":\"person_red_hair\",\"emoji\":\"🧑‍🦰\"},{\"name\":\"person_curly_hair\",\"emoji\":\"🧑‍🦱\"},{\"name\":\"person_white_hair\",\"emoji\":\"🧑‍🦳\"},{\"name\":\"person_bald\",\"emoji\":\"🧑‍🦲\"},{\"name\":\"man_blond_hair\",\"emoji\":\"👱‍♂️\"},{\"name\":\"person_frowning\",\"emoji\":\"🙍\"},{\"name\":\"person_pouting\",\"emoji\":\"🙎\"},{\"name\":\"person_gesturing_no\",\"emoji\":\"🙅\"},{\"name\":\"person_gesturing_ok\",\"emoji\":\"🙆\"},{\"name\":\"person_tipping_hand\",\"emoji\":\"💁\"},{\"name\":\"person_raising_hand\",\"emoji\":\"🙋\"},{\"name\":\"deaf_person\",\"emoji\":\"🧏\"},{\"name\":\"man_bowing\",\"emoji\":\"🙇‍♂️\"},{\"name\":\"person_facepalming\",\"emoji\":\"🤦\"},{\"name\":\"person_shrugging\",\"emoji\":\"🤷\"},{\"name\":\"health_worker\",\"emoji\":\"🧑‍⚕️\"},{\"name\":\"student\",\"emoji\":\"🧑‍🎓\"},{\"name\":\"teacher\",\"emoji\":\"🧑‍🏫\"},{\"name\":\"judge\",\"emoji\":\"🧑‍⚖️\"},{\"name\":\"farmer\",\"emoji\":\"🧑‍🌾\"},{\"name\":\"cook\",\"emoji\":\"🧑‍🍳\"},{\"name\":\"mechanic\",\"emoji\":\"🧑‍🔧\"},{\"name\":\"factory_worker\",\"emoji\":\"🧑‍🏭\"},{\"name\":\"office_worker\",\"emoji\":\"🧑‍💼\"},{\"name\":\"scientist\",\"emoji\":\"🧑‍🔬\"},{\"name\":\"technologist\",\"emoji\":\"🧑‍💻\"},{\"name\":\"singer\",\"emoji\":\"🧑‍🎤\"},{\"name\":\"artist\",\"emoji\":\"🧑‍🎨\"},{\"name\":\"pilot\",\"emoji\":\"🧑‍✈️\"},{\"name\":\"astronaut\",\"emoji\":\"🧑‍🚀\"},{\"name\":\"firefighter\",\"emoji\":\"🧑‍🚒\"},{\"name\":\"man_police_officer\",\"emoji\":\"👮‍♂️\"},{\"name\":\"man_detective\",\"emoji\":\"🕵️‍♂️\"},{\"name\":\"man_guard\",\"emoji\":\"💂‍♂️\"},{\"name\":\"man_construction_worker\",\"emoji\":\"👷‍♂️\"},{\"name\":\"person_with_crown\",\"emoji\":\"🫅\"},{\"name\":\"man_wearing_turban\",\"emoji\":\"👳‍♂️\"},{\"name\":\"man_in_tuxedo\",\"emoji\":\"🤵‍♂️\"},{\"name\":\"woman_in_tuxedo\",\"emoji\":\"🤵‍♀️\"},{\"name\":\"man_with_veil\",\"emoji\":\"👰‍♂️\"},{\"name\":\"woman_with_veil\",\"emoji\":\"👰‍♀️\"},{\"name\":\"pregnant_man\",\"emoji\":\"🫃\"},{\"name\":\"pregnant_person\",\"emoji\":\"🫄\"},{\"name\":\"woman_feeding_baby\",\"emoji\":\"👩‍🍼\"},{\"name\":\"man_mage\",\"emoji\":\"🧙‍♂️\"},{\"name\":\"man_fairy\",\"emoji\":\"🧚‍♂️\"},{\"name\":\"woman_fairy\",\"emoji\":\"🧚‍♀️\"},{\"name\":\"man_vampire\",\"emoji\":\"🧛‍♂️\"},{\"name\":\"woman_vampire\",\"emoji\":\"🧛‍♀️\"},{\"name\":\"mermaid\",\"emoji\":\"🧜‍♀️\"},{\"name\":\"man_elf\",\"emoji\":\"🧝‍♂️\"},{\"name\":\"woman_elf\",\"emoji\":\"🧝‍♀️\"},{\"name\":\"man_genie\",\"emoji\":\"🧞‍♂\"},{\"name\":\"man_zombie\",\"emoji\":\"🧟‍♂\"},{\"name\":\"troll\",\"emoji\":\"🧌\"},{\"name\":\"person_getting_massage\",\"emoji\":\"💆\"},{\"name\":\"person_getting_haircut\",\"emoji\":\"💇\"},{\"name\":\"man_walking\",\"emoji\":\"🚶‍♂️\"},{\"name\":\"person_standing\",\"emoji\":\"🧍\"},{\"name\":\"person_kneeling\",\"emoji\":\"🧎\"},{\"name\":\"person_with_white_cane\",\"emoji\":\"🧑‍🦯\"},{\"name\":\"person_in_motorized_wheelchair\",\"emoji\":\"🧑‍🦼\"},{\"name\":\"person_in_manual_wheelchair\",\"emoji\":\"🧑‍🦽\"},{\"name\":\"man_running\",\"emoji\":\"🏃‍♂️\"},{\"name\":\"women_with_bunny_ears\",\"emoji\":\"👯‍♀\"},{\"name\":\"man_in_steamy_room\",\"emoji\":\"🧖‍♂️\"},{\"name\":\"man_climbing\",\"emoji\":\"🧗‍♂️\"},{\"name\":\"man_golfing\",\"emoji\":\"🏌️‍♂️\"},{\"name\":\"man_surfing\",\"emoji\":\"🏄‍♂️\"},{\"name\":\"man_rowing_boat\",\"emoji\":\"🚣‍♂️\"},{\"name\":\"man_swimming\",\"emoji\":\"🏊‍♂️\"},{\"name\":\"man_bouncing_ball\",\"emoji\":\"⛹️‍♂️\"},{\"name\":\"man_lifting_weights\",\"emoji\":\"🏋️‍♂️\"},{\"name\":\"man_biking\",\"emoji\":\"🚴‍♂️\"},{\"name\":\"man_mountain_biking\",\"emoji\":\"🚵‍♂️\"},{\"name\":\"person_cartwheeling\",\"emoji\":\"🤸\"},{\"name\":\"people_wrestling\",\"emoji\":\"🤼\"},{\"name\":\"person_playing_water_polo\",\"emoji\":\"🤽\"},{\"name\":\"person_playing_handball\",\"emoji\":\"🤾\"},{\"name\":\"person_juggling\",\"emoji\":\"🤹\"},{\"name\":\"man_in_lotus_position\",\"emoji\":\"🧘‍♂️\"},{\"name\":\"kiss_woman_man\",\"emoji\":\"👩‍❤️‍💋‍👨\"},{\"name\":\"couple_with_heart_woman_man\",\"emoji\":\"👩‍❤️‍👨\"},{\"name\":\"family_man_woman_boy\",\"emoji\":\"👨‍👩‍👦\"},{\"name\":\"red_hair\",\"emoji\":\"🦰\"},{\"name\":\"curly_hair\",\"emoji\":\"🦱\"},{\"name\":\"white_hair\",\"emoji\":\"🦳\"},{\"name\":\"bald\",\"emoji\":\"🦲\"},{\"name\":\"coral\",\"emoji\":\"🪸\"},{\"name\":\"lotus\",\"emoji\":\"🪷\"},{\"name\":\"empty_nest\",\"emoji\":\"🪹\"},{\"name\":\"nest_with_eggs\",\"emoji\":\"🪺\"},{\"name\":\"beans\",\"emoji\":\"🫘\"},{\"name\":\"pouring_liquid\",\"emoji\":\"🫗\"},{\"name\":\"jar\",\"emoji\":\"🫙\"},{\"name\":\"playground_slide\",\"emoji\":\"🛝\"},{\"name\":\"wheel\",\"emoji\":\"🛞\"},{\"name\":\"ring_buoy\",\"emoji\":\"🛟\"},{\"name\":\"hamsa\",\"emoji\":\"🪬\"},{\"name\":\"mirror_ball\",\"emoji\":\"🪩\"},{\"name\":\"low_battery\",\"emoji\":\"🪫\"},{\"name\":\"crutch\",\"emoji\":\"🩼\"},{\"name\":\"xray\",\"emoji\":\"🩻\"},{\"name\":\"elevator\",\"emoji\":\"🛗\"},{\"name\":\"bubbles\",\"emoji\":\"🫧\"},{\"name\":\"identification_card\",\"emoji\":\"🪪\"},{\"name\":\"eject_button\",\"emoji\":\"⏏\"},{\"name\":\"female_sign\",\"emoji\":\"♀\"},{\"name\":\"male_sign\",\"emoji\":\"♂\"},{\"name\":\"heavy_equals_sign\",\"emoji\":\"🟰\"},{\"name\":\"medical_symbol\",\"emoji\":\"⚕\"},{\"name\":\"england\",\"emoji\":\"🏴󠁧󠁢󠁥󠁮󠁧󠁿\"},{\"name\":\"scotland\",\"emoji\":\"🏴󠁧󠁢󠁳󠁣󠁴󠁿\"},{\"name\":\"wales\",\"emoji\":\"🏴󠁧󠁢󠁷󠁬󠁳󠁿\"}]");
 var emoji_extension_default = createSuggestionExtension({
 	name: "emoji",
@@ -113088,7 +113482,7 @@ var emoji_extension_default = createSuggestionExtension({
 	},
 	listComponent: EmojiList_default
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/commands.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/commands.ts
 /** Self-pruning predicates shared by menu items and slash commands. */
 var hasMark = (name) => (editor) => name in editor.schema.marks;
 var hasNode = (name) => (editor) => name in editor.schema.nodes;
@@ -113241,7 +113635,7 @@ var commandMeta = {
 		isAvailable: hasNode("tocNode")
 	}
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/table-size-picker/TableSizePicker.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/table-size-picker/TableSizePicker.vue?vue&type=script&setup=true&lang.ts
 /**
 * "Pick N×M" hover grid for inserting a table. Pointer users sweep the grid;
 * keyboard users grow/shrink the size with arrows and confirm with Enter.
@@ -113336,15 +113730,15 @@ var TableSizePicker_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/table-size-picker/TableSizePicker.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/table-size-picker/TableSizePicker.vue
 var _sfc_setup$14 = TableSizePicker_vue_vue_type_script_setup_true_lang_default.setup;
 TableSizePicker_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/table-size-picker/TableSizePicker.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/table-size-picker/TableSizePicker.vue");
 	return _sfc_setup$14 ? _sfc_setup$14(props, ctx) : void 0;
 };
 var TableSizePicker_default = TableSizePicker_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/table-size-picker/tableSizePickerController.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/table-size-picker/tableSizePickerController.ts
 var activePopup$2 = null;
 /**
 * Open the insert-table size picker, anchored to a trigger button (toolbar) or
@@ -113374,7 +113768,7 @@ function openTableSizePicker(args) {
 		floatingOptions: { placement: "bottom-start" }
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/slash-commands/SlashCommandsList.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/slash-commands/SlashCommandsList.vue?vue&type=script&setup=true&lang.ts
 var SlashCommandsList_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "SlashCommandsList",
 	__ssrInlineRender: true,
@@ -113432,15 +113826,15 @@ var SlashCommandsList_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/slash-commands/SlashCommandsList.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/slash-commands/SlashCommandsList.vue
 var _sfc_setup$13 = SlashCommandsList_vue_vue_type_script_setup_true_lang_default.setup;
 SlashCommandsList_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/slash-commands/SlashCommandsList.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/slash-commands/SlashCommandsList.vue");
 	return _sfc_setup$13 ? _sfc_setup$13(props, ctx) : void 0;
 };
 var SlashCommandsList_default = SlashCommandsList_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/slash-commands/slash-commands-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/slash-commands/slash-commands-extension.ts
 var SlashCommandSuggestionKey = new PluginKey("slashCommandSuggestion");
 function slashCommand(meta, command) {
 	return {
@@ -113548,7 +113942,7 @@ var SlashCommands = createSuggestionExtension({
 	},
 	listComponent: SlashCommandsList_default
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/heading-tree-utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/heading-tree-utils.ts
 /**
 * Fold a flat, document-ordered list of `{ level }` items into a tree using a
 * level stack: an item nests under the nearest preceding item with a strictly
@@ -113582,7 +113976,7 @@ function headingsToRenderSpec(tree) {
 		children: headingsToRenderSpec(node.children)
 	}));
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useScrollContainer.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useScrollContainer.ts
 var DEFAULT_SELECTOR = "#editor-scroll-container";
 /**
 * Lazily resolve the editor scroll container.
@@ -113606,7 +114000,7 @@ function useScrollContainer(selector = DEFAULT_SELECTOR) {
 	});
 	return container;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/heading-scope.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/shared/heading-scope.ts
 var HEADING = "heading";
 var TAB = "tab";
 var TOC = "tocNode";
@@ -113673,7 +114067,7 @@ function collectHeadings(editor, range) {
 	});
 	return headings;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useTocAnchors.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useTocAnchors.ts
 /**
 * Live heading anchors for the table-of-contents node view.
 *
@@ -113714,7 +114108,7 @@ function useTocAnchors(editor) {
 		refresh
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useTocActiveHeading.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useTocActiveHeading.ts
 var ACTIVE_TOP_THRESHOLD = -50;
 var ACTIVE_BOTTOM_THRESHOLD = 100;
 /**
@@ -113773,7 +114167,7 @@ function useTocActiveHeading(editor, anchors, container) {
 function cssAttrValue(value) {
 	return value.replace(/["\\]/g, "\\$&");
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/toc-scroll-controller.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/toc-scroll-controller.ts
 var HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
 var SCROLL_OFFSET = 20;
 function escapeId(id) {
@@ -113828,7 +114222,7 @@ function scrollToHeading(editor, anchor, container) {
 	const element = resolveHeadingElement(editor, anchor);
 	if (element) scrollElementIntoView(element, container);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocItem.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocItem.vue?vue&type=script&setup=true&lang.ts
 var TocItem_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "TocItem",
 	__ssrInlineRender: true,
@@ -113862,15 +114256,15 @@ var TocItem_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocItem.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocItem.vue
 var _sfc_setup$12 = TocItem_vue_vue_type_script_setup_true_lang_default.setup;
 TocItem_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocItem.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocItem.vue");
 	return _sfc_setup$12 ? _sfc_setup$12(props, ctx) : void 0;
 };
 var TocItem_default = TocItem_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocNodeView.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocNodeView.vue?vue&type=script&setup=true&lang.ts
 var TocNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "TocNodeView",
 	__ssrInlineRender: true,
@@ -113902,9 +114296,9 @@ var TocNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, 
 			}, _attrs), {
 				default: (0, vue_exports.withCtx)((_, _push, _parent, _scopeId) => {
 					if (_push) {
-						if (anchorTree.value.length === 0) _push(`<p class="text-sm text-ink-gray-5 py-3" data-v-df89c66c${_scopeId}> There are no headings in this document. </p>`);
+						if (anchorTree.value.length === 0) _push(`<p class="text-sm text-ink-gray-5 py-3" data-v-ee7bf380${_scopeId}> There are no headings in this document. </p>`);
 						else {
-							_push(`<ol${(0, server_renderer_exports.ssrRenderAttrs)(orderedListHTMLAttrs.value)} data-v-df89c66c${_scopeId}><!--[-->`);
+							_push(`<ol${(0, server_renderer_exports.ssrRenderAttrs)(orderedListHTMLAttrs.value)} data-v-ee7bf380${_scopeId}><!--[-->`);
 							(0, server_renderer_exports.ssrRenderList)(anchorTree.value, (node) => {
 								_push((0, server_renderer_exports.ssrRenderComponent)(TocItem_default, {
 									key: node.value.id || node.value.pos,
@@ -113916,7 +114310,7 @@ var TocNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, 
 							});
 							_push(`<!--]--></ol>`);
 						}
-						if ((0, vue_exports.unref)(isEditable)) _push(`<button class="absolute top-2 end-2 bg-black/65 hover:bg-black/80 text-ink-gray-4 hover:text-ink-base p-1 rounded-4 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity" title="Remove table of contents" data-v-df89c66c${_scopeId}><span class="lucide-x size-4" data-v-df89c66c${_scopeId}></span></button>`);
+						if ((0, vue_exports.unref)(isEditable)) _push(`<button class="absolute top-2 end-2 bg-black/65 hover:bg-black/80 text-ink-gray-4 hover:text-ink-base p-1 rounded-4 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity" title="Remove table of contents" data-v-ee7bf380${_scopeId}><span class="lucide-x size-4" data-v-ee7bf380${_scopeId}></span></button>`);
 						else _push(`<!---->`);
 					} else return [anchorTree.value.length === 0 ? ((0, vue_exports.openBlock)(), (0, vue_exports.createBlock)("p", {
 						key: 0,
@@ -113945,15 +114339,15 @@ var TocNodeView_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocNodeView.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocNodeView.vue
 var _sfc_setup$11 = TocNodeView_vue_vue_type_script_setup_true_lang_default.setup;
 TocNodeView_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocNodeView.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/TocNodeView.vue");
 	return _sfc_setup$11 ? _sfc_setup$11(props, ctx) : void 0;
 };
-var TocNodeView_default = /*#__PURE__*/ _plugin_vue_export_helper_default(TocNodeView_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-df89c66c"]]);
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/toc-render.ts
+var TocNodeView_default = /*#__PURE__*/ _plugin_vue_export_helper_default(TocNodeView_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-ee7bf380"]]);
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/toc-render.ts
 var OL_STYLE = "list-style-type: decimal; margin: 0.5em 0; padding-inline-start: 1.5em";
 var NESTED_OL_STYLE = "list-style-type: decimal; padding-inline-start: 1.5em";
 function renderNode(node) {
@@ -114010,7 +114404,7 @@ function renderTocHTML(editor, htmlAttributes) {
 		]
 	];
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/toc-node-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/toc-node/toc-node-extension.ts
 var TocNodeExtension = Node3.create({
 	name: "tocNode",
 	group: "block",
@@ -114038,7 +114432,7 @@ var TocNodeExtension = Node3.create({
 		} };
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/media-src-utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/media-src-utils.ts
 /**
 * Absolutize root-relative media `src`s inside a pasted/copied fragment.
 *
@@ -114079,7 +114473,7 @@ function absolutizeMediaSrcs(fragment, origin) {
 	});
 	return changed ? Fragment$9.fromArray(children) : fragment;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/paste-html-utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/paste-html-utils.ts
 /**
 * Pure helpers for the HTML-paste path.
 *
@@ -115991,7 +116385,7 @@ marked.walkTokens;
 marked.parseInline;
 _Parser.parse;
 _Lexer.lex;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/utils/markdown.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/utils/markdown.ts
 function markdownToHTML(text) {
 	return marked.parse(text, {
 		gfm: true,
@@ -116002,7 +116396,7 @@ function markdownToHTML(text) {
 function detectMarkdown(text) {
 	return text.split("\n").filter((line) => /!\[.*\]\(.*\)/.test(line) || /\[.*\]\(.*\)/.test(line) || /(^|\s)\*.*\*(\s|$)/.test(line) || /(^|\s)_.*_(\s|$)/.test(line) || /(^|\s)\*\*.*\*\*(\s|$)/.test(line) || /(^|\s)__.*__(\s|$)/.test(line) || /(^|\s)~~.*~~(\s|$)/.test(line) || line.startsWith("![") || line.startsWith("#") || line.startsWith("> ") || line.startsWith("*") || line.startsWith("- ") || line.startsWith("1. ") || line.startsWith("```") || line.startsWith("`") || line.startsWith("[") || line.startsWith("---")).length > 0;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/paste-markdown-utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/paste-markdown-utils.ts
 /**
 * If `text` looks like markdown, render it to HTML and parse into a slice
 * against `schema`. Returns `null` when the text is plain (not markdown).
@@ -116011,7 +116405,7 @@ function tryMarkdownSlice(text, schema) {
 	if (!text || !detectMarkdown(text)) return null;
 	return parseHtmlToSlice(markdownToHTML(text), schema);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/paste-image-controller.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/paste-image-controller.ts
 /**
 * Insert pasted HTML containing images and re-upload its embedded
 * `data:`/`blob:` images. Returns after every embedded image has been processed
@@ -116046,7 +116440,7 @@ async function processHTMLImages(html, editor, engine, options) {
 		await engine.processMultiple([entry.file], editor, pos, options);
 	}
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/content-paste-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/content-paste/content-paste-extension.ts
 /**
 * Content-paste extension — clipboard ingestion for images, HTML, and markdown.
 *
@@ -116115,7 +116509,7 @@ var ContentPasteExtension = Extension.create({
 		})];
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/copy-styles/style-clipboard-utils.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/copy-styles/style-clipboard-utils.ts
 /** Marks the painter copies across a selection. */
 var COPIED_MARKS = [
 	"textStyle",
@@ -116197,7 +116591,7 @@ function clearMarksAndAttrs(state, tr, from, to) {
 		});
 	}
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/copy-styles/copy-styles-extension.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/copy-styles/copy-styles-extension.ts
 /**
 * Style-clipboard ("format painter") extension. Name PRESERVED: `styleClipboard`.
 *
@@ -116283,7 +116677,7 @@ var StyleClipboardExtension = Extension.create({
 		} })];
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/table/drag-scroll.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/table/drag-scroll.ts
 /**
 * Shared scaffolding for pointer drags over tables (cell drag-select, grip
 * drags): pointer capture so a release outside the window still ends the drag,
@@ -116393,7 +116787,7 @@ function trackPointerDrag(options) {
 	document.addEventListener("pointerup", stop, true);
 	document.addEventListener("pointercancel", stop, true);
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions/table/table-navigation.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions/table/table-navigation.ts
 /**
 * Spreadsheet-style cell navigation for tables.
 *
@@ -119582,7 +119976,7 @@ Extension.create({
 		if ((_a = json.content) == null ? void 0 : _a.length) this.editor.options.content = json;
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/extensions.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/extensions.ts
 function pushConfigured(list, extension, option) {
 	if (option !== false) list.push(extension.configure(option ?? {}));
 }
@@ -119716,7 +120110,7 @@ var Emoji = emoji_extension_default;
 var Toc = TocNodeExtension;
 var ContentPaste = ContentPasteExtension;
 var StyleClipboard = StyleClipboardExtension;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/editor-context.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/editor-context.ts
 /**
 * Editor context.
 *
@@ -119745,7 +120139,7 @@ function useResolvedEditor(getProp) {
 		return injected?.value ?? null;
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/Editor.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/Editor.vue?vue&type=script&setup=true&lang.ts
 var Editor_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "Editor",
 	__ssrInlineRender: true,
@@ -119817,14 +120211,14 @@ var Editor_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_e
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/Editor.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/Editor.vue
 var _sfc_setup$10 = Editor_vue_vue_type_script_setup_true_lang_default.setup;
 Editor_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/Editor.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/Editor.vue");
 	return _sfc_setup$10 ? _sfc_setup$10(props, ctx) : void 0;
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorContent.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorContent.vue?vue&type=script&setup=true&lang.ts
 var EditorContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	inheritAttrs: false,
 	__name: "EditorContent",
@@ -119931,14 +120325,14 @@ var EditorContent_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorContent.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorContent.vue
 var _sfc_setup$9 = EditorContent_vue_vue_type_script_setup_true_lang_default.setup;
 EditorContent_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorContent.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorContent.vue");
 	return _sfc_setup$9 ? _sfc_setup$9(props, ctx) : void 0;
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useWindowFileDragging.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useWindowFileDragging.ts
 /**
 * Shared, reference-counted signal that is `true` while the user is dragging
 * file(s) anywhere over the window.
@@ -119994,7 +120388,7 @@ function useWindowFileDragging() {
 	});
 	return isWindowFileDragging;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useEditorFileDrop.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useEditorFileDrop.ts
 /**
 * File drop tracking for a single editor drop zone.
 *
@@ -120078,7 +120472,7 @@ function useEditorFileDrop(root, onFiles) {
 		draggedTypes
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/EditorDropZone.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/EditorDropZone.vue?vue&type=script&setup=true&lang.ts
 /**
 * Generous, editor-scoped file drop target.
 *
@@ -120151,14 +120545,14 @@ var EditorDropZone_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/EditorDropZone.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/EditorDropZone.vue
 var _sfc_setup$8 = EditorDropZone_vue_vue_type_script_setup_true_lang_default.setup;
 EditorDropZone_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/EditorDropZone.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/EditorDropZone.vue");
 	return _sfc_setup$8 ? _sfc_setup$8(props, ctx) : void 0;
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/TooltipProvider.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/TooltipProvider.vue?vue&type=script&setup=true&lang.ts
 /**
 * Groups multiple `<Tooltip>`s (and tooltip-bearing `<Button>`s) under a
 * single tooltip context. Once any tooltip in the group has opened, moving
@@ -120206,15 +120600,15 @@ var TooltipProvider_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/TooltipProvider.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/TooltipProvider.vue
 var _sfc_setup$7 = TooltipProvider_vue_vue_type_script_setup_true_lang_default.setup;
 TooltipProvider_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/components/Tooltip/TooltipProvider.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/components/Tooltip/TooltipProvider.vue");
 	return _sfc_setup$7 ? _sfc_setup$7(props, ctx) : void 0;
 };
 var TooltipProvider_default = TooltipProvider_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/MenuItems.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/MenuItems.vue?vue&type=script&setup=true&lang.ts
 var MenuItems_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "MenuItems",
 	__ssrInlineRender: true,
@@ -120500,15 +120894,15 @@ var MenuItems_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vu
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/MenuItems.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/MenuItems.vue
 var _sfc_setup$6 = MenuItems_vue_vue_type_script_setup_true_lang_default.setup;
 MenuItems_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/MenuItems.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/MenuItems.vue");
 	return _sfc_setup$6 ? _sfc_setup$6(props, ctx) : void 0;
 };
 var MenuItems_default = MenuItems_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorFixedMenu.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorFixedMenu.vue?vue&type=script&setup=true&lang.ts
 var EditorFixedMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "EditorFixedMenu",
 	__ssrInlineRender: true,
@@ -120534,11 +120928,11 @@ var EditorFixedMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorFixedMenu.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorFixedMenu.vue
 var _sfc_setup$5 = EditorFixedMenu_vue_vue_type_script_setup_true_lang_default.setup;
 EditorFixedMenu_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorFixedMenu.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorFixedMenu.vue");
 	return _sfc_setup$5 ? _sfc_setup$5(props, ctx) : void 0;
 };
 // node_modules/.pnpm/@tiptap+vue-3@3.26.0_@floating-ui+dom@1.7.6_@tiptap+core@3.26.0_@tiptap+pm@3.26.0__@tip_9709c9e840bc97e044bd0b2ed14704f7/node_modules/@tiptap/vue-3/dist/menus/index.js
@@ -121205,7 +121599,7 @@ var FloatingMenu = (0, vue_exports.defineComponent)({
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/menu-placement.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/menu-placement.ts
 /**
 * Turn the `side` + `align` pair into the single `placement` string Floating
 * UI takes. `align: 'center'` is the bare side, which is what Floating UI
@@ -121220,7 +121614,7 @@ function editorMenuPlacement(options, defaultSide) {
 	const align = options.align ?? "center";
 	return align === "center" ? side : `${side}-${align}`;
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorBubbleMenu.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorBubbleMenu.vue?vue&type=script&setup=true&lang.ts
 var EditorBubbleMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "EditorBubbleMenu",
 	__ssrInlineRender: true,
@@ -121269,14 +121663,14 @@ var EditorBubbleMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorBubbleMenu.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorBubbleMenu.vue
 var _sfc_setup$4 = EditorBubbleMenu_vue_vue_type_script_setup_true_lang_default.setup;
 EditorBubbleMenu_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorBubbleMenu.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorBubbleMenu.vue");
 	return _sfc_setup$4 ? _sfc_setup$4(props, ctx) : void 0;
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/TableContextMenu.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/TableContextMenu.vue?vue&type=script&setup=true&lang.ts
 /**
 * Vertical, labelled table actions for the right-click context menu. Renders the
 * same `tableToolbar` items the floating toolbar uses (icon + label here, plus a
@@ -121356,15 +121750,15 @@ var TableContextMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/TableContextMenu.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/TableContextMenu.vue
 var _sfc_setup$3 = TableContextMenu_vue_vue_type_script_setup_true_lang_default.setup;
 TableContextMenu_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/TableContextMenu.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/TableContextMenu.vue");
 	return _sfc_setup$3 ? _sfc_setup$3(props, ctx) : void 0;
 };
 var TableContextMenu_default = TableContextMenu_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useNamedColorState.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useNamedColorState.ts
 /**
 * Reactive active-color state + setters for the font-color picker.
 *
@@ -121414,7 +121808,7 @@ function useNamedColorState(editor) {
 		setHighlight
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/font-color/ColorSwatchGrid.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/font-color/ColorSwatchGrid.vue?vue&type=script&setup=true&lang.ts
 var ColorSwatchGrid_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "ColorSwatchGrid",
 	__ssrInlineRender: true,
@@ -121463,15 +121857,15 @@ var ColorSwatchGrid_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/font-color/ColorSwatchGrid.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/font-color/ColorSwatchGrid.vue
 var _sfc_setup$2 = ColorSwatchGrid_vue_vue_type_script_setup_true_lang_default.setup;
 ColorSwatchGrid_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/font-color/ColorSwatchGrid.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/font-color/ColorSwatchGrid.vue");
 	return _sfc_setup$2 ? _sfc_setup$2(props, ctx) : void 0;
 };
 var ColorSwatchGrid_default = ColorSwatchGrid_vue_vue_type_script_setup_true_lang_default;
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/font-color/swatches.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/font-color/swatches.ts
 /**
 * Derives the presentational swatch lists for the font-color picker from the
 * canonical palette. Each swatch carries the explicit lowercase color VALUE
@@ -121532,7 +121926,7 @@ var DEFAULT_HIGHLIGHT_SWATCH = {
 var textSwatches = [DEFAULT_TEXT_SWATCH, ...PALETTE_COLORS.map((c) => toSwatch(c, TEXT_CLASS))];
 /** Highlight-color swatches, "Default" first, then the palette. */
 var highlightSwatches = [DEFAULT_HIGHLIGHT_SWATCH, ...PALETTE_COLORS.map((c) => toSwatch(c, HIGHLIGHT_CLASS))];
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/font-color/fontColorController.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/font-color/fontColorController.ts
 var activePopup$1 = null;
 var FontColorPanel = (0, vue_exports.defineComponent)({
 	props: {
@@ -121588,7 +121982,7 @@ function openFontColorPicker(args) {
 		floatingOptions: { placement: "bottom-start" }
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/composables/useTableCellColorState.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/composables/useTableCellColorState.ts
 /**
 * Reactive active-color state + setters for the table cell-color picker. Mirrors
 * `useNamedColorState`'s leak-free subscription pattern (attach in `onMounted`,
@@ -121640,7 +122034,7 @@ function useTableCellColorState(editor) {
 		setTextColor
 	};
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/components/table-color/tableCellColorController.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/components/table-color/tableCellColorController.ts
 var activePopup = null;
 var TableCellColorPanel = (0, vue_exports.defineComponent)({
 	props: {
@@ -121705,7 +122099,7 @@ function openTableCellColorPicker(args) {
 		floatingOptions: { placement: "bottom-start" }
 	});
 }
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/menu.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/menu.ts
 /** True when a multi-cell table range is selected (drag across cells). */
 function isCellRangeSelection(editor) {
 	return editor.state?.selection instanceof CellSelection;
@@ -121854,7 +122248,7 @@ var tableToolbar = [
 	Separator,
 	TableDelete
 ];
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorTableMenu.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorTableMenu.vue?vue&type=script&setup=true&lang.ts
 /**
 * Contextual table toolbar with row/column insert + delete, header-row toggle,
 * merge/split, and delete-table controls (see `tableToolbar`).
@@ -122050,7 +122444,7 @@ var EditorTableMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		(0, vue_exports.onBeforeUnmount)(closeContextMenu);
 		return (_ctx, _push, _parent, _attrs) => {
 			(0, server_renderer_exports.ssrRenderTeleport)(_push, (_push) => {
-				_push(`<div data-slot="table-menu" class="fixed left-0 top-0 z-[100] flex items-center gap-1 rounded-6 border border-outline-gray-2 bg-surface-elevation-2 p-1 shadow-sm" style="${(0, server_renderer_exports.ssrRenderStyle)(visible.value && (0, vue_exports.unref)(editor) ? null : { display: "none" })}" data-v-daf81014>`);
+				_push(`<div data-slot="table-menu" class="fixed left-0 top-0 z-[100] flex items-center gap-1 rounded-6 border border-outline-gray-2 bg-surface-elevation-2 p-1 shadow-sm" style="${(0, server_renderer_exports.ssrRenderStyle)(visible.value && (0, vue_exports.unref)(editor) ? null : { display: "none" })}" data-v-79f855e9>`);
 				if ((0, vue_exports.unref)(editor)) _push((0, server_renderer_exports.ssrRenderComponent)(MenuItems_default, {
 					editor: (0, vue_exports.unref)(editor),
 					items: (0, vue_exports.unref)(tableToolbar)
@@ -122061,14 +122455,14 @@ var EditorTableMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorTableMenu.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorTableMenu.vue
 var _sfc_setup$1 = EditorTableMenu_vue_vue_type_script_setup_true_lang_default.setup;
 EditorTableMenu_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorTableMenu.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorTableMenu.vue");
 	return _sfc_setup$1 ? _sfc_setup$1(props, ctx) : void 0;
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorFloatingMenu.vue?vue&type=script&setup=true&lang.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorFloatingMenu.vue?vue&type=script&setup=true&lang.ts
 var EditorFloatingMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ (0, vue_exports.defineComponent)({
 	__name: "EditorFloatingMenu",
 	__ssrInlineRender: true,
@@ -122117,14 +122511,14 @@ var EditorFloatingMenu_vue_vue_type_script_setup_true_lang_default = /*@__PURE__
 		};
 	}
 });
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorFloatingMenu.vue
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorFloatingMenu.vue
 var _sfc_setup = EditorFloatingMenu_vue_vue_type_script_setup_true_lang_default.setup;
 EditorFloatingMenu_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	const ssrContext = (0, vue_exports.useSSRContext)();
-	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/EditorFloatingMenu.vue");
+	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("../node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/EditorFloatingMenu.vue");
 	return _sfc_setup ? _sfc_setup(props, ctx) : void 0;
 };
-// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+597c5398a647285f6ab83220e_03b81efe2ebcd32f4885c3446375886a/node_modules/frappe-ui/src/molecules/editor/kits.ts
+// node_modules/.pnpm/frappe-ui@https+++codeload.github.com+frappe+frappe-ui+tar.gz+89ff53d9564a4e5fbc0a4d47c_fd5c9162e1c00cc0509104a212a7fa9a/node_modules/frappe-ui/src/molecules/editor/kits.ts
 /**
 * Configure the frappe StarterKit as a kit's base bundle. The kit never
 * registers a `link`, `code`, or `codeBlock` member, so the frappe `Link`

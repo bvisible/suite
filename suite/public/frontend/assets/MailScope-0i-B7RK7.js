@@ -1,0 +1,1 @@
+export{t as default}from"./MailScope-Bpt0blwV.js";

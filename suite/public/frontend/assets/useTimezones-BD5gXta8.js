@@ -1,1 +1,0 @@
-import{u as e}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{a as t,c as n}from"./api-Dkmrowyy.js";function r(){let r=t(n.suite.locales.timezones),i=e(()=>r.data?.timezones??[]);return{timezones:i,timezoneOptions:e(()=>i.value.map(e=>({label:e,value:e})))}}export{r as t};

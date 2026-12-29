@@ -1,0 +1,1 @@
+import{D as e,I as t,T as n,x as r}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{i,n as a,r as o,t as s}from"./Dialog-Vcqfmod4.js";import{n as c}from"./useDismissOnBack-CmW7Oxok.js";var l=s;l.Title=c,l.Description=r((r,{slots:i})=>{let s=e(a,null);return s&&s.value++,t(()=>s&&s.value--),()=>n(o,null,i)}),l.Close=i;export{l as t};

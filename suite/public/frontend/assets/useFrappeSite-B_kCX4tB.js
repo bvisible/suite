@@ -1,1 +1,0 @@
-import{u as e}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{t}from"./frappe-account-CXLTRMhG.js";import{n}from"./translate-CfbpaE9b.js";function r(){let{site:r}=t();return e(()=>r.value??n(`ERPNext`))}export{r as t};
