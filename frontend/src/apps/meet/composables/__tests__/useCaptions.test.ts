@@ -11,7 +11,14 @@ vi.mock('frappe-ui', () => ({
   toast: { error: vi.fn() },
 }))
 
-const AVAILABLE = { available: true, active: false, startedBy: null, voices: [], working: true }
+const AVAILABLE = {
+  available: true,
+  active: false,
+  startedBy: null,
+  voices: [],
+  working: true,
+  session: 'first',
+}
 
 /** What the call server answers to a request: a view, nothing, later, or an error thrown. */
 type Reply = (event: string) => typeof AVAILABLE | Promise<void> | void
@@ -26,7 +33,8 @@ function createSfuClient({
     isE2EERequired: vi.fn(() => e2ee),
     sendRequest: vi.fn(async (event: string, _data: Record<string, boolean | string>) => {
       const answer = reply?.(event)
-      return answer === undefined && event === 'stt:get_state' ? AVAILABLE : answer
+      const isView = event === 'stt:get_state' || event === 'stt:voice'
+      return answer === undefined && isView ? AVAILABLE : answer
     }),
     on: vi.fn(),
     off: vi.fn(),
@@ -39,6 +47,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
     values,
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => void values.set(key, value),
+    removeItem: (key: string) => void values.delete(key),
   }
 }
 
@@ -256,7 +265,13 @@ describe('reading captions in a language', () => {
 })
 
 describe('the answer for one’s own voice', () => {
-  const on = { active: true, startedBy: 'Marc Dupuis', voices: [], working: true }
+  const on = {
+    active: true,
+    startedBy: 'Marc Dupuis',
+    voices: [],
+    working: true,
+    session: 'first',
+  }
 
   it('is asked of everybody once somebody reads captions, and reading is not a yes', async () => {
     const sfuClient = createSfuClient()
@@ -269,9 +284,9 @@ describe('the answer for one’s own voice', () => {
   })
 
   it.each([
-    [true, 'allowed'],
-    [false, 'refused'],
-  ] as const)('sends %s, keeps it, and does not ask again', async (allowed, kept) => {
+    [true, 'allowed', 'unanswered'],
+    [false, 'refused', 'refused'],
+  ] as const)('sends %s; only a no outlives the page', async (allowed, kept, reloaded) => {
     const sfuClient = createSfuClient()
     const storage = memoryStorage()
     const captions = await readingCaptions(sfuClient, null, { storage })
@@ -284,7 +299,7 @@ describe('the answer for one’s own voice', () => {
     expect(captions.isAsked.value).toBe(false)
 
     const afterReload = await readingCaptions(createSfuClient(), null, { storage })
-    expect(afterReload.voice.value).toBe(kept)
+    expect(afterReload.voice.value).toBe(reloaded)
   })
 
   it('asks again when a yes did not reach the call', async () => {
@@ -306,15 +321,57 @@ describe('the answer for one’s own voice', () => {
   it('gives a yes again when the server lost it, without a storm of requests', async () => {
     const sfuClient = createSfuClient()
     let time = 100_000
-    const storage = memoryStorage({ 'meet-captions-voice:abc': 'allowed' })
-    await readingCaptions(sfuClient, null, { storage, now: () => time })
+    const captions = await readingCaptions(sfuClient, null, { now: () => time })
+    await captions.answerVoice(true)
+    sfuClient.sendRequest.mockClear()
+    time += 6_000
     emit(sfuClient, 'stt:state', on)
     emit(sfuClient, 'stt:state', on)
-    expect(sfuClient.sendRequest.mock.calls).toEqual([['stt:voice', { allowed: true }]])
+    expect(sfuClient.sendRequest.mock.calls).toEqual([
+      ['stt:voice', { allowed: true, session: 'first' }],
+    ])
 
     time += 6_000
     emit(sfuClient, 'stt:state', { ...on, voices: ['me'] })
     expect(sfuClient.sendRequest).toHaveBeenCalledOnce()
+  })
+
+  it('asks again when captions stopped and came back: an old yes is not given again', async () => {
+    const sfuClient = createSfuClient()
+    let time = 100_000
+    const captions = await readingCaptions(sfuClient, null, { now: () => time })
+    await captions.answerVoice(true)
+    sfuClient.sendRequest.mockClear()
+    time += 60_000
+    emit(sfuClient, 'stt:state', { ...on, active: false })
+    expect(captions.isAsked.value).toBe(false)
+    emit(sfuClient, 'stt:state', { ...on, session: 'second' })
+    expect(captions.isAsked.value).toBe(true)
+    expect(sfuClient.sendRequest).not.toHaveBeenCalled()
+  })
+
+  it('asks again when the server says the captions of the yes are over', async () => {
+    let isOver = false
+    const sfuClient = createSfuClient({
+      reply: (event) => {
+        if (isOver && event === 'stt:voice') throw new SFUResponseError('over', 'session_over')
+      },
+    })
+    const captions = await readingCaptions(sfuClient, null)
+    await captions.answerVoice(true)
+    isOver = true
+    await captions.restoreCaptionSubscription()
+    expect(captions.voice.value).toBe('unanswered')
+  })
+
+  it('asks again who left the call and came back, never who said no', async () => {
+    const captions = await readingCaptions(createSfuClient(), null)
+    await captions.answerVoice(true)
+    captions.reset()
+    expect(captions.voice.value).toBe('unanswered')
+    await captions.answerVoice(false)
+    captions.reset()
+    expect(captions.voice.value).toBe('refused')
   })
 
   it('never gives a no again as a yes', async () => {
@@ -359,7 +416,7 @@ describe('after a reconnection', () => {
     expect(await captions.restoreCaptionSubscription()).toBe(true)
 
     expect(sfuClient.sendRequest.mock.calls).toEqual([
-      ['stt:voice', { allowed: true }],
+      ['stt:voice', { allowed: true, session: 'first' }],
       ['stt:toggle', { enabled: true, language: 'de' }],
     ])
   })
@@ -420,10 +477,11 @@ describe('an encrypted call', () => {
 
   it('does not give an earlier yes to an encrypted call', async () => {
     const sfuClient = createSfuClient()
-    const storage = memoryStorage({ 'meet-captions-voice:abc': 'allowed' })
-    const captions = await readingCaptions(sfuClient, null, { storage })
+    const captions = await readingCaptions(sfuClient, null)
+    await captions.answerVoice(true)
+    sfuClient.sendRequest.mockClear()
     captions.disableCaptionsForE2EE()
-    emit(sfuClient, 'stt:state', { active: true, startedBy: 'Marc', voices: [], working: true })
+    emit(sfuClient, 'stt:state', { ...AVAILABLE, active: true, startedBy: 'Marc' })
     expect(sfuClient.sendRequest).not.toHaveBeenCalled()
   })
 

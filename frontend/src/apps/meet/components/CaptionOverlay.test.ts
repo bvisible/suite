@@ -1,12 +1,16 @@
 //// Neoffice — added file (no upstream equivalent): what the captions say when no caption comes.
 import { describe, expect, it, vi } from 'vitest'
-import { createApp } from 'vue'
+import { createApp, nextTick } from 'vue'
 
 import { translationPlugin } from '@/boot/translation'
 
 import CaptionOverlay from './CaptionOverlay.vue'
 
 vi.mock('frappe-ui', () => ({ Avatar: { render: () => null } }))
+const resized = vi.hoisted(() => ({ run: () => {} }))
+vi.mock('@vueuse/core', () => ({
+  useResizeObserver: (_target: unknown, run: () => void) => (resized.run = run),
+}))
 
 function mount(props: { isCaptionsEnabled: boolean; notice?: string | null }) {
   const root = document.createElement('div')
@@ -31,6 +35,38 @@ describe('CaptionOverlay without a line to show', () => {
   it('stays out of the way when all is well', () => {
     const { app, shown } = mount({ isCaptionsEnabled: true, notice: null })
     expect(shown).toBe(false)
+    app.unmount()
+  })
+})
+
+describe('CaptionOverlay when the screen changes size', () => {
+  const line = {
+    id: '1',
+    participantId: 'a',
+    participantName: 'Ana',
+    text: 'Bonjour',
+    isFinal: true,
+  }
+
+  it.each([
+    ['keeps the last line in sight', 100, 300],
+    ['leaves alone somebody who scrolled back', 20, 20],
+  ])('%s', async (_what, scrollTop, expected) => {
+    const root = document.createElement('div')
+    const app = createApp(CaptionOverlay, { isCaptionsEnabled: true, lines: [line] })
+    app.use(translationPlugin)
+    app.mount(root)
+    await nextTick()
+    const box = root.querySelector<HTMLElement>('.caption-scrollbar-hidden')!
+    let height = 200
+    Object.defineProperty(box, 'clientHeight', { get: () => 100 })
+    Object.defineProperty(box, 'scrollHeight', { get: () => height })
+    box.scrollTop = scrollTop
+    box.dispatchEvent(new Event('scroll'))
+
+    height = 300 // turned, narrower: the lines wrap
+    resized.run()
+    expect(box.scrollTop).toBe(expected)
     app.unmount()
   })
 })

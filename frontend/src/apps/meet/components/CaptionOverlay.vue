@@ -81,6 +81,7 @@
 </template>
 
 <script setup>
+import { useResizeObserver } from '@vueuse/core' //// Neoffice — see keepLastLine
 import { Avatar } from 'frappe-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 
@@ -141,6 +142,14 @@ const updateScrollShadows = () => {
   canScrollUp.value = el.scrollTop > 1
   canScrollDown.value = el.scrollTop + el.clientHeight < el.scrollHeight - 1
 }
+
+//// Neoffice — a phone that is turned wraps the lines anew: the last one stayed cut until somebody spoke again
+const keepLastLine = () => {
+  const el = scrollContainer.value
+  if (el && !canScrollDown.value) el.scrollTop = el.scrollHeight
+  updateScrollShadows()
+}
+useResizeObserver(scrollContainer, keepLastLine)
 
 watch(
   visibleLines,

@@ -781,8 +781,11 @@ const {
   selectLanguage: toggleCaptions, //// Neoffice — a language, or null: not a switch
 } = captions
 //// Neoffice — null until the person answered
+//// Neoffice — the answer can be changed while somebody reads captions: a yes ends with them
 const captionVoiceAllowed = computed(() =>
-  captions.voice.value === 'unanswered' ? null : captions.voice.value === 'allowed',
+  captions.voice.value === 'unanswered' || !captions.isActive.value
+    ? null
+    : captions.voice.value === 'allowed',
 )
 //// Neoffice — the notes of the call (a "séance"): the host asks, each person answers, the call server copies
 //// the voice of those who said yes and the instance writes the minutes. The whole feature stays out of sight

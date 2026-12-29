@@ -12,7 +12,7 @@ import { translate as __ } from '@/platform/translation'
 
 import { isUnknownRecord } from '../types'
 import type { CaptionLanguage } from '../utils/captionLanguages'
-import { SFURequestError, type SFUClient } from '../utils/SFUClient'
+import { SFURequestError, SFUResponseError, type SFUClient } from '../utils/SFUClient'
 import { useE2EEState } from './useE2EEState'
 
 interface CaptionLine {
@@ -40,12 +40,15 @@ interface CaptionsDeps {
   meetingId?: string
   /** The identifier the call server knows this person by. */
   currentUserId?: () => string | null
-  /** Where the answer for one's own voice is kept, so that a reload of the page does not ask again. */
-  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+  /** Where a no for one's own voice is kept, so that a reload of the page does not ask again. A yes is not. */
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null
   now?: () => number
 }
 
-/** The server may forget a yes when a connection is replaced: it is given again, at most this often. */
+/**
+ * The server forgets a yes with the connection that gave it. The same page gives it again, at most this often, and for
+ * the captions it was given for only: when they stop and come back, everybody is asked again.
+ */
 const REPEAT_ANSWER_MS = 5_000
 
 export function useCaptions(deps: CaptionsDeps) {
@@ -86,6 +89,8 @@ export function useCaptions(deps: CaptionsDeps) {
   let hasRequestedE2EECleanup = false
   let restoreGeneration = 0
   let answeredAt = 0
+  /** The captions the yes was given for: the server changes this each time they start. */
+  let answeredFor: string | null = null
 
   // ---- what is written on the screen ----
 
@@ -148,16 +153,13 @@ export function useCaptions(deps: CaptionsDeps) {
     startedBy.value = typeof data.startedBy === 'string' ? data.startedBy : null
     isWorking.value = data.working !== false
     hasVoices.value = !Array.isArray(data.voices) || data.voices.length > 0
-    const me = deps.currentUserId?.()
-    if (
-      data.active &&
-      voice.value === 'allowed' &&
-      me &&
-      Array.isArray(data.voices) &&
-      !data.voices.includes(me)
-    ) {
-      void repeatAnswer()
+    if (!data.active || voice.value !== 'allowed') return
+    if (data.session !== answeredFor) {
+      voice.value = 'unanswered'
+      return
     }
+    const me = deps.currentUserId?.()
+    if (me && Array.isArray(data.voices) && !data.voices.includes(me)) void repeatAnswer()
   }
 
   /** Asked once the call is set up: can this server do captions, and does somebody read them already? */
@@ -226,8 +228,7 @@ export function useCaptions(deps: CaptionsDeps) {
 
   function rememberedAnswer(): VoiceAnswer {
     try {
-      const value = storage?.getItem(answerKey())
-      return value === 'allowed' || value === 'refused' ? value : 'unanswered'
+      return storage?.getItem(answerKey()) === 'refused' ? 'refused' : 'unanswered'
     } catch {
       return 'unanswered'
     }
@@ -239,10 +240,12 @@ export function useCaptions(deps: CaptionsDeps) {
     if (!allowed) voice.value = 'refused'
     answeredAt = now()
     try {
-      await sfuClient.sendRequest('stt:voice', { allowed })
+      const view: unknown = await sfuClient.sendRequest('stt:voice', { allowed })
+      answeredFor = isUnknownRecord(view) && typeof view.session === 'string' ? view.session : null
       voice.value = allowed ? 'allowed' : 'refused'
       try {
-        storage?.setItem(answerKey(), voice.value)
+        if (allowed) storage?.removeItem(answerKey())
+        else storage?.setItem(answerKey(), 'refused')
       } catch {
         // private browsing: the page asks again after a reload
       }
@@ -254,11 +257,15 @@ export function useCaptions(deps: CaptionsDeps) {
   }
 
   const repeatAnswer = async () => {
-    if (now() - answeredAt < REPEAT_ANSWER_MS) return
+    if (!answeredFor || now() - answeredAt < REPEAT_ANSWER_MS) return
     answeredAt = now()
     try {
-      await sfuClient.sendRequest('stt:voice', { allowed: true })
+      await sfuClient.sendRequest('stt:voice', { allowed: true, session: answeredFor })
     } catch (error) {
+      if (error instanceof SFUResponseError && error.code === 'session_over') {
+        voice.value = 'unanswered'
+        return
+      }
       console.error('Failed to repeat the answer for the captions:', error)
     }
   }
@@ -331,6 +338,9 @@ export function useCaptions(deps: CaptionsDeps) {
     startedBy.value = null
     isWorking.value = true
     hasVoices.value = true
+    //// who leaves the call and comes back is asked again
+    if (voice.value === 'allowed') voice.value = 'unanswered'
+    answeredFor = null
     nextCaptionId = 0
   }
 
@@ -339,6 +349,7 @@ export function useCaptions(deps: CaptionsDeps) {
     isCaptionsEnabled,
     captionLines,
     isAvailable,
+    isActive,
     notice,
     startedBy,
     voice,
