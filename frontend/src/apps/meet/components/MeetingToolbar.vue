@@ -243,6 +243,8 @@ import MeetPhoneOffIcon from '../icons/MeetPhoneOffIcon.vue'
 import MeetPresentIcon from '../icons/MeetPresentIcon.vue'
 import MeetPresentPauseIcon from '../icons/MeetPresentPauseIcon.vue'
 import MeetSmileIcon from '../icons/MeetSmileIcon.vue'
+//// Neoffice — the captions of our own call server, read in the language each person chooses
+import { CAPTION_LANGUAGES, type CaptionLanguage } from '../utils/captionLanguages'
 import { canScreenShare, getPlatform } from '../utils/device'
 import MeetingInfoContent from './MeetingInfoContent.vue'
 import MeetingInfoPopover from './MeetingInfoPopover.vue'
@@ -292,6 +294,10 @@ const props = defineProps<{
   canTakeNotes?: boolean
   notesActive?: boolean
   notesBusy?: boolean
+  //// Neoffice — the captions of our call server: the language read (null: off; undefined: Flock's own switch), and
+  //// whether this person lets their own voice be captioned (null until they answered)
+  captionLanguage?: CaptionLanguage | null
+  captionVoice?: boolean | null
 }>()
 
 const emit = defineEmits<{
@@ -303,7 +309,8 @@ const emit = defineEmits<{
   'toggle-screen-share': []
   'toggle-fullscreen': []
   'toggle-raise-hand': []
-  'toggle-captions': []
+  //// Neoffice — on our call server, with the language to read (null: off)
+  'toggle-captions': [language?: CaptionLanguage | null]
   'report-problem': []
   'toggle-stats': []
   'end-call': []
@@ -314,11 +321,55 @@ const emit = defineEmits<{
   'share-document': []
   //// Neoffice — the host asks to take, or to end, the notes of the call
   'manage-notes': []
+  //// Neoffice — whether one's own voice may be captioned
+  'answer-caption-voice': [allowed: boolean]
 }>()
 
 const { isMobile } = useResponsiveGrid()
 //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const { isContextReady: isE2EEContextReady } = useE2EEState()
+
+//// Neoffice — on our call server the captions are read in a language: a submenu in place of upstream's switch
+const captionLanguageOptions = () => {
+  if (!props.areCaptionsAvailable) return []
+  const choice = (language: CaptionLanguage | null, label: string) => ({
+    label,
+    selected: props.captionLanguage === language,
+    onClick: () => {
+      emit('toggle-captions', language)
+      resetHideTimer()
+    },
+  })
+  return [
+    {
+      icon: 'lucide-captions',
+      label: __('Captions'),
+      submenu: [
+        choice(null, __('Off', null, 'Meet captions')),
+        choice('original', __('As spoken')),
+        {
+          group: __('Translated into'),
+          options: CAPTION_LANGUAGES.map(({ code, label }) => choice(code, label)),
+        },
+        ...(typeof props.captionVoice === 'boolean'
+          ? [
+              {
+                group: __('My voice'),
+                options: [
+                  {
+                    label: __('Caption what I say'),
+                    switch: true as const,
+                    switchValue: props.captionVoice,
+                    onClick: (allowed: boolean) => emit('answer-caption-voice', allowed),
+                  },
+                ],
+              },
+            ]
+          : []),
+      ],
+    },
+  ]
+}
 
 const captionOptions = () =>
   props.areCaptionsAvailable
@@ -419,7 +470,8 @@ const moreOptions = computed(() =>
             ]
           : []),
         ...recordingOptions(),
-        ...captionOptions(),
+        //// Neoffice — undefined on the Flock page, which keeps upstream's switch
+        ...(props.captionLanguage === undefined ? captionOptions() : captionLanguageOptions()),
         ...diagnosticOptions(),
         {
           icon: props.isFullscreen ? 'lucide-minimize' : 'lucide-maximize',
@@ -430,7 +482,8 @@ const moreOptions = computed(() =>
       ]
     : [
         ...recordingOptions(),
-        ...captionOptions(),
+        //// Neoffice — undefined on the Flock page, which keeps upstream's switch
+        ...(props.captionLanguage === undefined ? captionOptions() : captionLanguageOptions()),
         ...diagnosticOptions(),
         {
           //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».

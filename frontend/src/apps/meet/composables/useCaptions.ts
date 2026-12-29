@@ -1,10 +1,17 @@
 //// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
+//
+// The captions of a call, each person reading them in the language they choose. Two separate choices:
+//   * to READ captions, in a language (`selectLanguage`): it concerns this person only;
+//   * to let one's own VOICE be read (`answerVoice`): asked of everybody once somebody reads, never assumed.
+// The call server listens to nobody who did not say yes, keeps nothing, and says itself whether it can do captions:
+// until it did, the menu is not offered.
 import { toast } from 'frappe-ui'
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
 import { isUnknownRecord } from '../types'
+import type { CaptionLanguage } from '../utils/captionLanguages'
 import { SFURequestError, type SFUClient } from '../utils/SFUClient'
 import { useE2EEState } from './useE2EEState'
 
@@ -23,17 +30,64 @@ interface CaptionSegment {
   isFinal?: boolean
 }
 
-export function useCaptions(deps: { sfuClient: SFUClient }) {
+/** `trouble`: the engines do not answer. `waiting`: nobody has let their voice be captioned yet. */
+export type CaptionNotice = 'trouble' | 'waiting'
+
+type VoiceAnswer = 'allowed' | 'refused' | 'unanswered'
+
+interface CaptionsDeps {
+  sfuClient: Pick<SFUClient, 'sendRequest' | 'on' | 'off' | 'isConnected' | 'isE2EERequired'>
+  meetingId?: string
+  /** The identifier the call server knows this person by. */
+  currentUserId?: () => string | null
+  /** Where the answer for one's own voice is kept, so that a reload of the page does not ask again. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+  now?: () => number
+}
+
+/** The server may forget a yes when a connection is replaced: it is given again, at most this often. */
+const REPEAT_ANSWER_MS = 5_000
+
+export function useCaptions(deps: CaptionsDeps) {
   const { sfuClient } = deps
+  const now = deps.now ?? Date.now
+  const storage =
+    deps.storage === undefined && typeof sessionStorage !== 'undefined'
+      ? sessionStorage
+      : (deps.storage ?? null)
   const { isContextReady: isE2EEContextReady } = useE2EEState()
-  const isCaptionsEnabled = ref(false)
+
+  /** The language this person reads, null when they read no captions. */
+  const captionLanguage = ref<CaptionLanguage | null>(null)
+  const isCaptionsEnabled = computed(() => captionLanguage.value !== null)
   const captionLines = ref<CaptionLine[]>([])
-  const isAvailable = ref(!sfuClient.isE2EERequired())
+  const isAvailable = ref(false)
+  /** Somebody in the call reads captions, and who turned them on. */
+  const isActive = ref(false)
+  const startedBy = ref<string | null>(null)
+  const isWorking = ref(true)
+  const hasVoices = ref(true)
+  const voice = ref<VoiceAnswer>(rememberedAnswer())
+  const isAsked = computed(
+    () => isAvailable.value && isActive.value && voice.value === 'unanswered',
+  )
+
+  /** Why the screen of a reader stays empty: said, or the button seems to do nothing. */
+  const notice = computed<CaptionNotice | null>(() => {
+    if (!isCaptionsEnabled.value) return null
+    if (!isWorking.value) return 'trouble'
+    return hasVoices.value ? null : 'waiting'
+  })
+
   let nextCaptionId = 0
-  let desiredEnabled = isCaptionsEnabled.value
-  let isToggling = false
+  let desired: CaptionLanguage | null = null
+  let isApplying = false
+  let isEncrypted = sfuClient.isE2EERequired()
   let hasRequestedE2EECleanup = false
-  let captionRestoreGeneration = 0
+  let restoreGeneration = 0
+  let answeredAt = 0
+
+  // ---- what is written on the screen ----
 
   const addCaptionLine = (segment: CaptionSegment) => {
     const text = segment.text?.trim() || ''
@@ -67,6 +121,7 @@ export function useCaptions(deps: { sfuClient: SFUClient }) {
   }
 
   const handleSttSegment = (data: unknown) => {
+    if (!isCaptionsEnabled.value) return
     if (!isUnknownRecord(data) || !isUnknownRecord(data.segment)) return
     const segment = data.segment
     if (
@@ -85,72 +140,166 @@ export function useCaptions(deps: { sfuClient: SFUClient }) {
     })
   }
 
-  const reconcileCaptionState = async () => {
-    if (isToggling) return
-    isToggling = true
-    while (desiredEnabled !== isCaptionsEnabled.value) {
-      const requestedEnabled = desiredEnabled
+  // ---- where the call server says things stand ----
+
+  const handleState = (data: unknown) => {
+    if (!isUnknownRecord(data) || typeof data.active !== 'boolean' || isEncrypted) return
+    isActive.value = data.active
+    startedBy.value = typeof data.startedBy === 'string' ? data.startedBy : null
+    isWorking.value = data.working !== false
+    hasVoices.value = !Array.isArray(data.voices) || data.voices.length > 0
+    const me = deps.currentUserId?.()
+    if (
+      data.active &&
+      voice.value === 'allowed' &&
+      me &&
+      Array.isArray(data.voices) &&
+      !data.voices.includes(me)
+    ) {
+      void repeatAnswer()
+    }
+  }
+
+  /** Asked once the call is set up: can this server do captions, and does somebody read them already? */
+  const refresh = async () => {
+    if (isEncrypted || !sfuClient.isConnected()) return
+    try {
+      const view: unknown = await sfuClient.sendRequest('stt:get_state', {})
+      if (isEncrypted || !isUnknownRecord(view) || view.available !== true) return
+      isAvailable.value = true
+      handleState(view)
+    } catch {
+      // an older call server does not answer, one without the engines refuses: nothing to offer
+      isAvailable.value = false
+    }
+  }
+
+  // ---- reading ----
+
+  const applyLanguage = async () => {
+    if (isApplying) return
+    isApplying = true
+    while (desired !== captionLanguage.value) {
+      const requested = desired
       try {
-        await sfuClient.sendRequest('stt:toggle', {
-          enabled: requestedEnabled,
-        })
-        if (!requestedEnabled || isAvailable.value) {
-          isCaptionsEnabled.value = requestedEnabled
-        }
+        await sfuClient.sendRequest(
+          'stt:toggle',
+          requested ? { enabled: true, language: requested } : { enabled: false },
+        )
+        if (!requested || isAvailable.value) show(requested)
+        else desired = null
       } catch (error) {
-        console.error('Failed to toggle captions:', error)
-        if (error instanceof SFURequestError) {
-          if (requestedEnabled && isAvailable.value) {
-            isCaptionsEnabled.value = true
-          } else {
-            desiredEnabled = isCaptionsEnabled.value
-          }
-        } else if (requestedEnabled === desiredEnabled) {
-          desiredEnabled = isCaptionsEnabled.value
+        console.error('Failed to change captions:', error)
+        if (error instanceof SFURequestError && error.code === 'DISCONNECTED') {
+          // the choice is sent again when the connection is back (restoreCaptionSubscription)
+          show(requested)
+        } else if (requested === desired) {
+          // without an answer the captions are not on: saying they are left the person waiting for nothing
+          desired = captionLanguage.value
           toast.error(
-            requestedEnabled ? __('Could not turn on captions') : __('Could not turn off captions'),
+            requested ? __('Could not turn on captions') : __('Could not turn off captions'),
           )
         }
       }
     }
-    isToggling = false
+    isApplying = false
   }
 
-  const toggleCaptions = () => {
-    captionRestoreGeneration++
-    if (!sfuClient.isConnected() || !isAvailable.value) return Promise.resolve()
-    if (!isToggling) desiredEnabled = isCaptionsEnabled.value
-    desiredEnabled = !desiredEnabled
-    return reconcileCaptionState()
+  /** What is on the screen in another language does not mix with the new one. */
+  const show = (language: CaptionLanguage | null) => {
+    if (language !== captionLanguage.value) captionLines.value = []
+    captionLanguage.value = language
   }
+
+  const selectLanguage = (language: CaptionLanguage | null = null) => {
+    restoreGeneration++
+    if (!sfuClient.isConnected() || !isAvailable.value) return Promise.resolve()
+    desired = language
+    return applyLanguage()
+  }
+
+  // ---- one's own voice ----
+
+  function answerKey() {
+    return `meet-captions-voice:${deps.meetingId ?? ''}`
+  }
+
+  function rememberedAnswer(): VoiceAnswer {
+    try {
+      const value = storage?.getItem(answerKey())
+      return value === 'allowed' || value === 'refused' ? value : 'unanswered'
+    } catch {
+      return 'unanswered'
+    }
+  }
+
+  const answerVoice = async (allowed: boolean) => {
+    const before = voice.value
+    // a no holds at once, whatever the server answers; a yes only once the server has it
+    if (!allowed) voice.value = 'refused'
+    answeredAt = now()
+    try {
+      await sfuClient.sendRequest('stt:voice', { allowed })
+      voice.value = allowed ? 'allowed' : 'refused'
+      try {
+        storage?.setItem(answerKey(), voice.value)
+      } catch {
+        // private browsing: the page asks again after a reload
+      }
+    } catch (error) {
+      console.error('Failed to answer for the captions:', error)
+      voice.value = before
+      toast.error(__('Your answer did not reach the call. Please try again.'))
+    }
+  }
+
+  const repeatAnswer = async () => {
+    if (now() - answeredAt < REPEAT_ANSWER_MS) return
+    answeredAt = now()
+    try {
+      await sfuClient.sendRequest('stt:voice', { allowed: true })
+    } catch (error) {
+      console.error('Failed to repeat the answer for the captions:', error)
+    }
+  }
+
+  // ---- a new connection, an encrypted call ----
 
   const restoreCaptionSubscription = async (): Promise<boolean> => {
-    const generation = ++captionRestoreGeneration
-    if (!isCaptionsEnabled.value || !sfuClient.isConnected() || sfuClient.isE2EERequired()) {
-      if (generation === captionRestoreGeneration) {
-        isCaptionsEnabled.value = false
-      }
+    const generation = ++restoreGeneration
+    if (!sfuClient.isConnected() || sfuClient.isE2EERequired()) {
+      desired = null
+      show(null)
       return false
     }
+    if (voice.value === 'allowed') {
+      answeredAt = 0
+      await repeatAnswer()
+    }
+    const language = captionLanguage.value
+    if (!language) return false
     try {
-      await sfuClient.sendRequest('stt:toggle', { enabled: true })
+      await sfuClient.sendRequest('stt:toggle', { enabled: true, language })
       return true
     } catch (error) {
       console.error('Failed to restore captions after reconnect:', error)
-      const restored = error instanceof SFURequestError
-      if (generation === captionRestoreGeneration && !restored) {
-        isCaptionsEnabled.value = false
+      const willRetry = error instanceof SFURequestError && error.code === 'DISCONNECTED'
+      if (generation === restoreGeneration && !willRetry) {
+        desired = null
+        show(null)
       }
-      return restored
+      return willRetry
     }
   }
 
   const disableCaptionsForE2EE = () => {
+    const wasOn = captionLanguage.value !== null
+    isEncrypted = true
     isAvailable.value = false
-    desiredEnabled = false
-    isCaptionsEnabled.value = false
-    captionLines.value = []
-    if (sfuClient.isConnected() && !hasRequestedE2EECleanup) {
+    isActive.value = false
+    desired = null
+    show(null)
+    if (wasOn && sfuClient.isConnected() && !hasRequestedE2EECleanup) {
       hasRequestedE2EECleanup = true
       void sfuClient
         .sendRequest('stt:toggle', { enabled: false })
@@ -158,15 +307,15 @@ export function useCaptions(deps: { sfuClient: SFUClient }) {
     }
   }
 
-  if (!isAvailable.value) disableCaptionsForE2EE()
-
   onMounted(() => {
     sfuClient.on('stt:segment', handleSttSegment)
+    sfuClient.on('stt:state', handleState)
     document.addEventListener('meet:e2ee-host-enabled', disableCaptionsForE2EE)
   })
 
   onUnmounted(() => {
     sfuClient.off('stt:segment')
+    sfuClient.off('stt:state')
     document.removeEventListener('meet:e2ee-host-enabled', disableCaptionsForE2EE)
   })
 
@@ -175,16 +324,28 @@ export function useCaptions(deps: { sfuClient: SFUClient }) {
   })
 
   const reset = () => {
-    isCaptionsEnabled.value = false
+    desired = null
+    captionLanguage.value = null
     captionLines.value = []
+    isActive.value = false
+    startedBy.value = null
+    isWorking.value = true
+    hasVoices.value = true
     nextCaptionId = 0
   }
 
   return {
+    captionLanguage,
     isCaptionsEnabled,
     captionLines,
     isAvailable,
-    toggleCaptions,
+    notice,
+    startedBy,
+    voice,
+    isAsked,
+    refresh,
+    selectLanguage,
+    answerVoice,
     restoreCaptionSubscription,
     disableCaptionsForE2EE,
     reset,

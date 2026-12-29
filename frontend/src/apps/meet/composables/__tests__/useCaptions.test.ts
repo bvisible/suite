@@ -11,13 +11,34 @@ vi.mock('frappe-ui', () => ({
   toast: { error: vi.fn() },
 }))
 
-function createSfuClient({ connected = true, e2ee = false } = {}) {
+const AVAILABLE = { available: true, active: false, startedBy: null, voices: [], working: true }
+
+/** What the call server answers to a request: a view, nothing, later, or an error thrown. */
+type Reply = (event: string) => typeof AVAILABLE | Promise<void> | void
+
+function createSfuClient({
+  connected = true,
+  e2ee = false,
+  reply,
+}: { connected?: boolean; e2ee?: boolean; reply?: Reply } = {}) {
   return {
     isConnected: vi.fn(() => connected),
     isE2EERequired: vi.fn(() => e2ee),
-    sendRequest: vi.fn().mockResolvedValue(undefined),
+    sendRequest: vi.fn(async (event: string, _data: Record<string, boolean | string>) => {
+      const answer = reply?.(event)
+      return answer === undefined && event === 'stt:get_state' ? AVAILABLE : answer
+    }),
     on: vi.fn(),
     off: vi.fn(),
+  }
+}
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const values = new Map(Object.entries(initial))
+  return {
+    values,
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
   }
 }
 
@@ -31,18 +52,45 @@ function deferred() {
 
 const mountedApps: ReturnType<typeof createApp>[] = []
 
-function mountCaptions(sfuClient: ReturnType<typeof createSfuClient>, initiallyEnabled = false) {
+function mountCaptions(
+  sfuClient: ReturnType<typeof createSfuClient>,
+  { storage = memoryStorage(), now = () => 100_000 } = {},
+) {
   let captions!: ReturnType<typeof useCaptions>
   const app = createApp({
     setup() {
-      captions = useCaptions({ sfuClient: fromPartial(sfuClient) })
+      captions = useCaptions({
+        sfuClient: fromPartial(sfuClient),
+        meetingId: 'abc',
+        currentUserId: () => 'me',
+        storage,
+        now,
+      })
       return () => null
     },
   })
   app.mount(document.createElement('div'))
   mountedApps.push(app)
-  captions.isCaptionsEnabled.value = initiallyEnabled
   return captions
+}
+
+/** Mounted, told by the call server that it can do captions, and reading in the given language. */
+async function readingCaptions(
+  sfuClient: ReturnType<typeof createSfuClient>,
+  language: 'original' | 'de' | null = 'de',
+  options: Parameters<typeof mountCaptions>[1] = {},
+) {
+  const captions = mountCaptions(sfuClient, options)
+  await captions.refresh()
+  if (language) await captions.selectLanguage(language)
+  sfuClient.sendRequest.mockClear()
+  return captions
+}
+
+function emit(sfuClient: ReturnType<typeof createSfuClient>, event: string, payload: unknown) {
+  const handler = sfuClient.on.mock.calls.find(([name]) => name === event)?.[1]
+  if (typeof handler !== 'function') throw new Error(`Nobody listens to ${event}`)
+  handler(payload)
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -51,89 +99,126 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('restoreCaptionSubscription', () => {
-  it('restores an enabled caption subscription', async () => {
-    const sfuClient = createSfuClient()
-    const captions = mountCaptions(sfuClient, true)
-
-    const restored = await captions.restoreCaptionSubscription()
-
-    expect(sfuClient.sendRequest).toHaveBeenCalledWith('stt:toggle', {
-      enabled: true,
-    })
-    expect(restored).toBe(true)
+describe('whether captions are offered', () => {
+  it('waits for the call server to say it can do them', async () => {
+    const captions = mountCaptions(createSfuClient())
+    expect(captions.isAvailable.value).toBe(false)
+    await captions.refresh()
+    expect(captions.isAvailable.value).toBe(true)
   })
 
   it.each([
-    ['captions are disabled', false, true, false],
-    ['signaling is disconnected', true, false, false],
-    ['E2EE is required', true, true, true],
-  ])('does not restore when %s', async (_reason, enabled, connected, e2ee) => {
-    const sfuClient = createSfuClient({ connected, e2ee })
-    const captions = mountCaptions(sfuClient, enabled)
-    sfuClient.sendRequest.mockClear()
-
-    const restored = await captions.restoreCaptionSubscription()
-
-    expect(sfuClient.sendRequest).not.toHaveBeenCalled()
-    expect(restored).toBe(false)
-  })
-
-  it('reports a failed restoration', async () => {
-    const sfuClient = createSfuClient()
-    sfuClient.sendRequest.mockRejectedValue(new Error('request failed'))
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const captions = mountCaptions(sfuClient, true)
-
-    const restored = await captions.restoreCaptionSubscription()
-
-    expect(restored).toBe(false)
-    expect(captions.isCaptionsEnabled.value).toBe(false)
-  })
-
-  it('preserves the local preference when the result is ambiguous', async () => {
-    const sfuClient = createSfuClient()
-    sfuClient.sendRequest.mockRejectedValue(new SFURequestError('TIMEOUT', 'request timed out'))
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const captions = mountCaptions(sfuClient, true)
-
-    const shouldRemainEnabled = await captions.restoreCaptionSubscription()
-
-    expect(shouldRemainEnabled).toBe(true)
-    expect(captions.isCaptionsEnabled.value).toBe(true)
-  })
-
-  it('does not apply a stale restore after E2EE disables captions', async () => {
-    const pendingRestore = deferred()
-    const sfuClient = createSfuClient()
-    sfuClient.sendRequest
-      .mockReturnValueOnce(pendingRestore.promise)
-      .mockResolvedValueOnce(undefined)
-    const captions = mountCaptions(sfuClient, true)
-
-    const restore = captions.restoreCaptionSubscription()
-    captions.disableCaptionsForE2EE()
-    pendingRestore.resolve()
-    await restore
-
+    ['the server has no engine', () => ({ ...AVAILABLE, available: false })],
+    [
+      'an older server never answers',
+      () => {
+        throw new SFURequestError('TIMEOUT', 'request timed out')
+      },
+    ],
+  ])('offers nothing when %s', async (_reason, reply) => {
+    const captions = mountCaptions(createSfuClient({ reply }))
+    await captions.refresh()
     expect(captions.isAvailable.value).toBe(false)
-    expect(captions.isCaptionsEnabled.value).toBe(false)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('asks nothing in an encrypted call', async () => {
+    const sfuClient = createSfuClient({ e2ee: true })
+    const captions = mountCaptions(sfuClient)
+    await captions.refresh()
+    expect(sfuClient.sendRequest).not.toHaveBeenCalled()
+    expect(captions.isAvailable.value).toBe(false)
   })
 })
 
-describe('useCaptions', () => {
-  it('maintains bounded caption lines from valid STT segments', () => {
+describe('reading captions in a language', () => {
+  it('asks the server for that language, and clears the lines written in another one', async () => {
     const sfuClient = createSfuClient()
-    const captions = mountCaptions(sfuClient)
-    const handleSegment = fromPartial<(payload: unknown) => void>(
-      sfuClient.on.mock.calls.find(([event]) => event === 'stt:segment')?.[1],
-    )
+    const captions = await readingCaptions(sfuClient, 'de')
+    emit(sfuClient, 'stt:segment', {
+      segment: { participantId: 'a', text: 'Guten Tag', isFinal: true, timestamp: 't' },
+    })
+    expect(captions.captionLines.value).toHaveLength(1)
+
+    await captions.selectLanguage('original')
+
+    expect(sfuClient.sendRequest).toHaveBeenCalledWith('stt:toggle', {
+      enabled: true,
+      language: 'original',
+    })
+    expect(captions.captionLanguage.value).toBe('original')
+    expect(captions.captionLines.value).toEqual([])
+  })
+
+  it('turns off', async () => {
+    const sfuClient = createSfuClient()
+    const captions = await readingCaptions(sfuClient)
+    await captions.selectLanguage(null)
+    expect(sfuClient.sendRequest).toHaveBeenCalledWith('stt:toggle', { enabled: false })
+    expect(captions.isCaptionsEnabled.value).toBe(false)
+  })
+
+  it('ends on the last choice when two arrive close together', async () => {
+    const first = deferred()
+    let toggles = 0
+    const sfuClient = createSfuClient({
+      reply: (event) => (event === 'stt:toggle' && toggles++ === 0 ? first.promise : undefined),
+    })
+    const captions = await readingCaptions(sfuClient, null)
+
+    const choosing = captions.selectLanguage('de')
+    const changing = captions.selectLanguage('original')
+    first.resolve()
+    await Promise.all([choosing, changing])
+
+    expect(sfuClient.sendRequest.mock.calls).toEqual([
+      ['stt:toggle', { enabled: true, language: 'de' }],
+      ['stt:toggle', { enabled: true, language: 'original' }],
+    ])
+    expect(captions.captionLanguage.value).toBe('original')
+  })
+
+  it.each([
+    ['refuses', new SFUResponseError('captions unavailable', 'captions_unavailable')],
+    ['does not answer', new SFURequestError('TIMEOUT', 'request timed out')],
+  ])('says so, and stays off, when the server %s', async (_reason, error) => {
+    const sfuClient = createSfuClient({
+      reply: (event) => {
+        if (event === 'stt:toggle') throw error
+      },
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const captions = await readingCaptions(sfuClient, null)
+
+    await captions.selectLanguage('de')
+
+    expect(captions.isCaptionsEnabled.value).toBe(false)
+    expect(toast.error).toHaveBeenCalledOnce()
+    expect(toast.error).toHaveBeenCalledWith('Could not turn on captions')
+  })
+
+  it('keeps the choice when the line drops, for the restoration', async () => {
+    const sfuClient = createSfuClient({
+      reply: (event) => {
+        if (event === 'stt:toggle') throw new SFURequestError('DISCONNECTED', 'connection lost')
+      },
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const captions = await readingCaptions(sfuClient, null)
+    await captions.selectLanguage('de')
+    expect(captions.captionLanguage.value).toBe('de')
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('maintains bounded caption lines from valid segments', async () => {
+    const sfuClient = createSfuClient()
+    const captions = await readingCaptions(sfuClient)
     const segment = (participantId: string, text: string, isFinal = false) =>
-      handleSegment({
+      emit(sfuClient, 'stt:segment', {
         segment: { participantId, text, isFinal, timestamp: '2026-09-19T00:00:00Z' },
       })
 
-    handleSegment({ segment: { participantId: 'speaker-1', text: 42 } })
+    emit(sfuClient, 'stt:segment', { segment: { participantId: 'speaker-1', text: 42 } })
     expect(captions.captionLines.value).toEqual([])
 
     segment('speaker-1', 'draft')
@@ -148,92 +233,212 @@ describe('useCaptions', () => {
       ['speaker-2', 'other draft'],
     ])
     segment('speaker-1', 'final', true)
-    expect(captions.captionLines.value[0]?.id).toBe(initialDraftId)
     segment('speaker-2', '', true)
     expect(captions.captionLines.value).toEqual([
-      expect.objectContaining({
-        id: initialDraftId,
-        participantId: 'speaker-1',
-        text: 'final',
-        isFinal: true,
-      }),
+      expect.objectContaining({ id: initialDraftId, text: 'final', isFinal: true }),
     ])
-    segment('speaker-1', 'next turn', true)
-    expect(captions.captionLines.value[1]?.id).not.toBe(initialDraftId)
-    captions.captionLines.value.pop()
 
     for (let index = 0; index <= 50; index++) {
       segment(`speaker-${index + 10}`, `line-${index}`, true)
     }
     expect(captions.captionLines.value).toHaveLength(50)
-    expect(captions.captionLines.value[0]?.text).toBe('line-1')
     expect(captions.captionLines.value.at(-1)?.text).toBe('line-50')
   })
 
-  it('handles a toggle arriving as the previous request completes', async () => {
-    const firstRequest = deferred()
+  it('writes nothing for somebody who reads no captions', async () => {
     const sfuClient = createSfuClient()
-    sfuClient.sendRequest.mockReturnValueOnce(firstRequest.promise).mockResolvedValueOnce(undefined)
-    const captions = mountCaptions(sfuClient)
+    const captions = await readingCaptions(sfuClient, null)
+    emit(sfuClient, 'stt:segment', {
+      segment: { participantId: 'a', text: 'late', isFinal: true, timestamp: 't' },
+    })
+    expect(captions.captionLines.value).toEqual([])
+  })
+})
 
-    const enabling = captions.toggleCaptions()
-    const boundaryToggle = firstRequest.promise.then(() => captions.toggleCaptions())
-    firstRequest.resolve()
-    await Promise.all([enabling, boundaryToggle])
+describe('the answer for one’s own voice', () => {
+  const on = { active: true, startedBy: 'Marc Dupuis', voices: [], working: true }
 
-    expect(sfuClient.sendRequest.mock.calls).toEqual([
-      ['stt:toggle', { enabled: true }],
-      ['stt:toggle', { enabled: false }],
-    ])
-    expect(captions.isCaptionsEnabled.value).toBe(false)
+  it('is asked of everybody once somebody reads captions, and reading is not a yes', async () => {
+    const sfuClient = createSfuClient()
+    const captions = await readingCaptions(sfuClient, 'de')
+    expect(captions.isAsked.value).toBe(false)
+    emit(sfuClient, 'stt:state', on)
+    expect(captions.isAsked.value).toBe(true)
+    expect(captions.startedBy.value).toBe('Marc Dupuis')
+    expect(sfuClient.sendRequest).not.toHaveBeenCalledWith('stt:voice', expect.anything())
   })
 
   it.each([
-    ['enabling', false],
-    ['disabling', true],
-  ] as const)(
-    'keeps captions visibly enabled when %s ends ambiguously',
-    async (_operation, initiallyEnabled) => {
-      const sfuClient = createSfuClient()
-      sfuClient.sendRequest.mockRejectedValue(new SFURequestError('TIMEOUT', 'ambiguous request'))
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      const captions = mountCaptions(sfuClient, initiallyEnabled)
-
-      await captions.toggleCaptions()
-
-      expect(captions.isCaptionsEnabled.value).toBe(true)
-      expect(toast.error).not.toHaveBeenCalled()
-    },
-  )
-
-  it('shows one error for a confirmed failure', async () => {
+    [true, 'allowed'],
+    [false, 'refused'],
+  ] as const)('sends %s, keeps it, and does not ask again', async (allowed, kept) => {
     const sfuClient = createSfuClient()
-    sfuClient.sendRequest.mockRejectedValue(
-      new SFUResponseError('captions unavailable', 'STT_UNAVAILABLE'),
-    )
-    const captions = mountCaptions(sfuClient)
+    const storage = memoryStorage()
+    const captions = await readingCaptions(sfuClient, null, { storage })
+    emit(sfuClient, 'stt:state', on)
 
-    await captions.toggleCaptions()
+    await captions.answerVoice(allowed)
 
-    expect(captions.isCaptionsEnabled.value).toBe(false)
-    expect(toast.error).toHaveBeenCalledOnce()
-    expect(toast.error).toHaveBeenCalledWith('Could not turn on captions')
+    expect(sfuClient.sendRequest).toHaveBeenCalledWith('stt:voice', { allowed })
+    expect(captions.voice.value).toBe(kept)
+    expect(captions.isAsked.value).toBe(false)
+
+    const afterReload = await readingCaptions(createSfuClient(), null, { storage })
+    expect(afterReload.voice.value).toBe(kept)
   })
 
-  it('handles and deduplicates E2EE cleanup rejection', async () => {
-    const error = new SFURequestError('DISCONNECTED', 'connection lost')
-    const sfuClient = createSfuClient()
-    sfuClient.sendRequest.mockRejectedValue(error)
+  it('asks again when a yes did not reach the call', async () => {
+    const sfuClient = createSfuClient({
+      reply: (event) => {
+        if (event === 'stt:voice') throw new SFURequestError('TIMEOUT', 'request timed out')
+      },
+    })
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const captions = mountCaptions(sfuClient, true)
+    const storage = memoryStorage()
+    const captions = await readingCaptions(sfuClient, null, { storage })
+    emit(sfuClient, 'stt:state', on)
+    await captions.answerVoice(true)
+    expect(captions.isAsked.value).toBe(true)
+    expect(toast.error).toHaveBeenCalledOnce()
+    expect(storage.values.size).toBe(0)
+  })
+
+  it('gives a yes again when the server lost it, without a storm of requests', async () => {
+    const sfuClient = createSfuClient()
+    let time = 100_000
+    const storage = memoryStorage({ 'meet-captions-voice:abc': 'allowed' })
+    await readingCaptions(sfuClient, null, { storage, now: () => time })
+    emit(sfuClient, 'stt:state', on)
+    emit(sfuClient, 'stt:state', on)
+    expect(sfuClient.sendRequest.mock.calls).toEqual([['stt:voice', { allowed: true }]])
+
+    time += 6_000
+    emit(sfuClient, 'stt:state', { ...on, voices: ['me'] })
+    expect(sfuClient.sendRequest).toHaveBeenCalledOnce()
+  })
+
+  it('never gives a no again as a yes', async () => {
+    const sfuClient = createSfuClient()
+    const storage = memoryStorage({ 'meet-captions-voice:abc': 'refused' })
+    const captions = await readingCaptions(sfuClient, 'de', { storage })
+    emit(sfuClient, 'stt:state', on)
+    await captions.restoreCaptionSubscription()
+    expect(sfuClient.sendRequest).not.toHaveBeenCalledWith('stt:voice', expect.anything())
+  })
+})
+
+describe('why no caption comes', () => {
+  const state = { active: true, startedBy: 'Marc Dupuis', voices: ['a'], working: true }
+
+  it.each([
+    ['nobody has agreed yet', { ...state, voices: [] }, 'waiting'],
+    ['the engines do not answer', { ...state, working: false }, 'trouble'],
+    ['a voice is captioned', state, null],
+  ])('is said to a reader when %s', async (_reason, payload, notice) => {
+    const sfuClient = createSfuClient()
+    const captions = await readingCaptions(sfuClient, 'de')
+    emit(sfuClient, 'stt:state', payload)
+    expect(captions.notice.value).toBe(notice)
+  })
+
+  it('is not said to somebody who reads no captions', async () => {
+    const sfuClient = createSfuClient()
+    const captions = await readingCaptions(sfuClient, null)
+    emit(sfuClient, 'stt:state', { ...state, voices: [], working: false })
+    expect(captions.notice.value).toBeNull()
+  })
+})
+
+describe('after a reconnection', () => {
+  it('sends the language and the yes again', async () => {
+    const sfuClient = createSfuClient()
+    const captions = await readingCaptions(sfuClient, 'de')
+    await captions.answerVoice(true)
+    sfuClient.sendRequest.mockClear()
+
+    expect(await captions.restoreCaptionSubscription()).toBe(true)
+
+    expect(sfuClient.sendRequest.mock.calls).toEqual([
+      ['stt:voice', { allowed: true }],
+      ['stt:toggle', { enabled: true, language: 'de' }],
+    ])
+  })
+
+  it.each([
+    ['captions are off', null, true, false],
+    ['signaling is disconnected', 'de', false, false],
+    ['the call is encrypted', 'de', true, true],
+  ] as const)('sends nothing when %s', async (_reason, language, connected, e2ee) => {
+    const sfuClient = createSfuClient()
+    const captions = await readingCaptions(sfuClient, language)
+    sfuClient.isConnected.mockReturnValue(connected)
+    sfuClient.isE2EERequired.mockReturnValue(e2ee)
+
+    expect(await captions.restoreCaptionSubscription()).toBe(false)
+
+    expect(sfuClient.sendRequest).not.toHaveBeenCalled()
+    expect(captions.isCaptionsEnabled.value).toBe(false)
+  })
+
+  it('turns captions off when the server no longer takes them', async () => {
+    let refuses = false
+    const sfuClient = createSfuClient({
+      reply: () => {
+        if (refuses) throw new SFUResponseError('captions unavailable', 'captions_unavailable')
+      },
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const captions = await readingCaptions(sfuClient, 'de')
+    refuses = true
+    expect(await captions.restoreCaptionSubscription()).toBe(false)
+    expect(captions.isCaptionsEnabled.value).toBe(false)
+  })
+})
+
+describe('an encrypted call', () => {
+  it('stops the captions at once, tells the server once, and handles its refusal', async () => {
+    const error = new SFURequestError('DISCONNECTED', 'connection lost')
+    let encrypted = false
+    const sfuClient = createSfuClient({
+      reply: () => {
+        if (encrypted) throw error
+      },
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const captions = await readingCaptions(sfuClient, 'de')
+    encrypted = true
 
     document.dispatchEvent(new CustomEvent('meet:e2ee-host-enabled'))
     captions.disableCaptionsForE2EE()
-    await Promise.resolve()
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalled())
 
     expect(sfuClient.sendRequest).toHaveBeenCalledOnce()
     expect(captions.isAvailable.value).toBe(false)
     expect(captions.isCaptionsEnabled.value).toBe(false)
     expect(console.error).toHaveBeenCalledWith('Failed to clean up captions for E2EE:', error)
+  })
+
+  it('does not give an earlier yes to an encrypted call', async () => {
+    const sfuClient = createSfuClient()
+    const storage = memoryStorage({ 'meet-captions-voice:abc': 'allowed' })
+    const captions = await readingCaptions(sfuClient, null, { storage })
+    captions.disableCaptionsForE2EE()
+    emit(sfuClient, 'stt:state', { active: true, startedBy: 'Marc', voices: [], working: true })
+    expect(sfuClient.sendRequest).not.toHaveBeenCalled()
+  })
+
+  it('does not come back when an earlier choice is answered late', async () => {
+    const answer = deferred()
+    const sfuClient = createSfuClient({
+      reply: (event) => (event === 'stt:toggle' ? answer.promise : undefined),
+    })
+    const captions = await readingCaptions(sfuClient, null)
+    const choosing = captions.selectLanguage('de')
+    captions.disableCaptionsForE2EE()
+    answer.resolve()
+    await choosing
+    expect(captions.isCaptionsEnabled.value).toBe(false)
+    emit(sfuClient, 'stt:state', { active: true, startedBy: 'Marc', voices: [], working: true })
+    expect(captions.isAsked.value).toBe(false)
   })
 })

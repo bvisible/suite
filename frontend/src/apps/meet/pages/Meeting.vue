@@ -114,9 +114,11 @@
                   </Badge>
                 </div>
                 <MeetingLayout v-else @open-people-panel="togglePeople" />
+                <!-- //// Neoffice — notice: the captions of our call server say why none comes -->
                 <CaptionOverlay
                   v-if="!e2eeJoinPendingMessage"
                   :is-captions-enabled="isCaptionsEnabled"
+                  :notice="captionNotice ?? undefined"
                   :lines="captionLines"
                   :participants="participantStore.participants"
                   :current-user="currentUser.currentUser.value"
@@ -195,6 +197,7 @@
           <div class="pointer-events-none min-h-0">
             <!-- //// Neoffice — the notes of the call (a "séance"): the host's button and its state arrive as
                  the props can-take-notes, notes-active and notes-busy, and the click as the event manage-notes -->
+            <!-- //// Neoffice — the captions: a language is chosen, and one's own voice answered for -->
             <MeetingToolbar
               :is-chat-open="chatStore.isChatOpen"
               :is-people-open="isPeopleOpen"
@@ -209,6 +212,9 @@
               :is-reaction-picker-open="isReactionPickerOpen"
               :is-captions-enabled="isCaptionsEnabled"
               :are-captions-available="areCaptionsAvailable"
+              :caption-language="captionLanguage"
+              :caption-voice="captionVoiceAllowed"
+              @answer-caption-voice="captions.answerVoice($event)"
               :meeting-id="meetingId"
               :meeting-title="meetingTitle"
               :current-user="currentUser.currentUser.value"
@@ -314,10 +320,18 @@
     <!-- //// Neoffice — the notes of the call (a "séance"): the card that asks each person, never blocking -->
     <Teleport to="body">
       <div
-        v-if="!showPreview && seanceStore.isAsked"
-        class="pointer-events-none fixed right-4 top-14 z-50"
+        v-if="!showPreview && (seanceStore.isAsked || captions.isAsked.value)"
+        class="pointer-events-none fixed right-4 top-14 z-50 flex flex-col gap-3"
       >
+        <!-- //// Neoffice — the captions: each person says whether their own voice may be read -->
+        <CaptionConsentCard
+          v-if="captions.isAsked.value"
+          :started-by="isCaptionsEnabled ? null : captions.startedBy.value"
+          @answer="captions.answerVoice($event)"
+        />
+        <!-- //// Neoffice — the notes, asked beside the captions: each card has its own condition -->
         <SeanceConsentCard
+          v-if="seanceStore.isAsked"
           :started-by="seanceStore.startedBy?.name"
           :retention-days="seanceStore.retentionDays"
           :busy="seanceStore.busy"
@@ -360,6 +374,7 @@ import { useRootStore } from '@/stores/root'
 //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 import { confirmLeave } from '@/utils/confirmLeave'
 
+import CaptionConsentCard from '../components/CaptionConsentCard.vue' //// Neoffice — the captions of the call
 import CaptionOverlay from '../components/CaptionOverlay.vue'
 import ChatPanel from '../components/ChatPanel.vue'
 import JoinRequestNotifications from '../components/JoinRequestNotifications.vue'
@@ -747,15 +762,28 @@ const raiseHand = useRaiseHand({
   currentUser,
   sfuClient: sfuConnection.sfuClient,
 })
+//// Neoffice — the captions of our call server: each person reads them in their language, and each says whether their
+//// own voice may be captioned (upstream's switch did nothing here: our server never answered it)
 const captions = useCaptions({
   sfuClient: sfuConnection.sfuClient,
+  meetingId: meetingId.value,
+  currentUserId: () => {
+    const id = currentUser.currentUser.value?.user_id
+    return typeof id === 'string' ? id : null
+  },
 })
 const {
   isAvailable: areCaptionsAvailable,
+  notice: captionNotice, //// Neoffice — why no caption comes
   isCaptionsEnabled,
+  captionLanguage,
   captionLines,
-  toggleCaptions,
+  selectLanguage: toggleCaptions, //// Neoffice — a language, or null: not a switch
 } = captions
+//// Neoffice — null until the person answered
+const captionVoiceAllowed = computed(() =>
+  captions.voice.value === 'unanswered' ? null : captions.voice.value === 'allowed',
+)
 //// Neoffice — the notes of the call (a "séance"): the host asks, each person answers, the call server copies
 //// the voice of those who said yes and the instance writes the minutes. The whole feature stays out of sight
 //// until the instance and the call server say they can take notes (bvisible/neoffice-maintenance#1343).
@@ -790,6 +818,7 @@ watch(
   () => sfuConnection.isSetupComplete.value,
   (ready) => {
     if (!ready) return
+    void captions.refresh() //// Neoffice — can this call server do captions?
     void seance.refresh()
     void seance.loadCapabilities()
   },

@@ -63,8 +63,9 @@ vi.mock('frappe-ui', async () => {
           emit,
         }: { slots: { default?: () => unknown }; emit: (e: 'update:open', open: boolean) => void },
       ) {
-        return () =>
-          h('div', [
+        return () => {
+          menus.options = [...menus.options, ...(props.options ?? [])] //// Neoffice — see above
+          return h('div', [
             h('div', { onClickCapture: () => emit('update:open', !props.open) }, slots.default?.()),
             ...(props.options ?? []).map((option) =>
               h(
@@ -81,6 +82,7 @@ vi.mock('frappe-ui', async () => {
               ),
             ),
           ])
+        } //// Neoffice — closes the function above, which upstream writes as one expression
       },
     },
     Dialog: empty,
@@ -102,6 +104,21 @@ vi.mock('./ReactionPicker.vue', async () => {
 })
 vi.mock('./settings/SettingsDialog.vue', () => ({ default: empty }))
 
+//// Neoffice — one entry of a menu, as the tests below read it
+interface MenuEntry {
+  label?: string
+  group?: string
+  selected?: boolean
+  switchValue?: boolean
+  options?: MenuEntry[]
+  submenu?: MenuEntry[]
+  onClick?: (value?: boolean) => void
+}
+
+interface MenuLog {
+  options: MenuEntry[]
+}
+
 interface ToolbarProps {
   isChatOpen: boolean
   isMicOn: boolean
@@ -111,15 +128,21 @@ interface ToolbarProps {
   canShareDocument: boolean
   focused: boolean
   headerHeld: boolean
+  //// Neoffice — the captions of our call server: the language read, and the answer for one's own voice
+  captionLanguage?: string | null
+  captionVoice?: boolean | null
 }
 
 let app: App | null = null
 let root: HTMLElement | null = null
 let emitted: string[] = []
+//// Neoffice — the options the menus were given, to read a submenu the stand-in of Dropdown does not draw
+const menus = vi.hoisted((): MenuLog => ({ options: [] }))
 
 beforeEach(() => {
   device.canScreenShare = true
   emitted = []
+  menus.options = [] //// Neoffice — see above
 })
 
 afterEach(() => {
@@ -154,6 +177,9 @@ function mountToolbar(overrides: Partial<ToolbarProps> = {}) {
         ...props,
         'onToggle-screen-share': () => emitted.push('toggle-screen-share'),
         onShareDocument: () => emitted.push('share-document'),
+        //// Neoffice — the captions of our call server
+        'onToggle-captions': (language?: string | null) => emitted.push(`captions:${language}`),
+        'onAnswer-caption-voice': (allowed: boolean) => emitted.push(`voice:${allowed}`),
         'onVisibility-change': (visible: boolean) => emitted.push(`visibility:${visible}`),
       }),
   })
@@ -277,5 +303,50 @@ describe('revealing the toolbar in focus mode', () => {
     expect(isHidden(host)).toBe(false)
     share.remove()
     outside.remove()
+  })
+})
+
+//// Neoffice — on our call server captions are read in a language: a submenu in place of upstream's switch
+describe('the captions of our call server', () => {
+  const captions = () => {
+    const entry = menus.options.findLast((option) => option.label === 'Captions')
+    const flat = (entry?.submenu ?? []).flatMap((option) => option.options ?? [option])
+    return { entry, choice: (label: string) => flat.find((option) => option.label === label) }
+  }
+
+  it('offers each language under its own name, and ticks the one being read', () => {
+    mountToolbar({ areCaptionsAvailable: true, captionLanguage: 'de', captionVoice: null })
+    const { entry, choice } = captions()
+    expect(entry?.submenu?.map((option) => option.group ?? option.label)).toEqual([
+      'Off',
+      'As spoken',
+      'Translated into',
+    ])
+    expect(choice('Deutsch')?.selected).toBe(true)
+    expect(choice('Off')?.selected).toBe(false)
+
+    choice('Italiano')?.onClick?.()
+    choice('As spoken')?.onClick?.()
+    choice('Off')?.onClick?.()
+    expect(emitted).toEqual(['captions:it', 'captions:original', 'captions:null'])
+  })
+
+  it('lets a person take back, or give, their answer once they gave one', () => {
+    mountToolbar({ areCaptionsAvailable: true, captionLanguage: null, captionVoice: true })
+    const voice = captions().choice('Caption what I say')
+    expect(voice?.switchValue).toBe(true)
+    voice?.onClick?.(false)
+    expect(emitted).toEqual(['voice:false'])
+  })
+
+  it('is not shown when the server cannot do captions', () => {
+    mountToolbar({ areCaptionsAvailable: false, captionLanguage: null, captionVoice: null })
+    expect(captions().entry).toBeUndefined()
+  })
+
+  it('leaves the switch of the other call path as it is', () => {
+    const { root: host } = mountToolbar({ areCaptionsAvailable: true })
+    button(host, 'Enable captions').click()
+    expect(emitted).toContain('captions:undefined')
   })
 })

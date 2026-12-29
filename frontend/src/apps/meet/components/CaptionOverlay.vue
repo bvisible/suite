@@ -4,8 +4,9 @@
     leave-from-class="opacity-100 translate-y-0"
     leave-to-class="opacity-0 translate-y-2"
   >
+    <!-- //// Neoffice — also shown without a line, to say why none comes (upstream: only with one) -->
     <div
-      v-show="isCaptionsEnabled && lines.length > 0"
+      v-show="isCaptionsEnabled && (lines.length > 0 || notice)"
       data-testid="caption-overlay"
       class="pointer-events-none z-[40] flex shrink-0 justify-center px-3 pb-2 pt-1 sm:px-6"
     >
@@ -21,6 +22,20 @@
           class="caption-scrollbar-hidden flex max-h-[min(20vh,12rem)] flex-col items-start gap-1 overflow-y-auto overscroll-contain px-1 py-1"
           @scroll="updateScrollShadows"
         >
+          <!-- //// Neoffice — why no caption comes: said, not left as an empty screen -->
+          <p
+            v-if="notice"
+            data-testid="caption-notice"
+            role="status"
+            class="rounded-5 px-3 py-1.5 text-sm font-medium text-white"
+            style="background-color: rgba(0, 0, 0, 0.65)"
+          >
+            {{
+              notice === 'waiting'
+                ? __('Captions will start when somebody agrees to be captioned.')
+                : __('Captions are not available right now. They will come back by themselves.')
+            }}
+          </p>
           <div
             v-for="line in visibleLines"
             :key="line.id"
@@ -69,8 +84,13 @@
 import { Avatar } from 'frappe-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 
+//// Neoffice — a sentence of ours goes through the catalogue
+import { translate as __ } from '@/platform/translation'
+
 const props = defineProps({
   isCaptionsEnabled: Boolean,
+  //// Neoffice — why no caption comes (CaptionNotice of useCaptions.ts), null when they do
+  notice: { type: String, default: null },
   lines: {
     type: Array,
     default: () => [],
