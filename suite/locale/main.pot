@@ -46410,3 +46410,61 @@ msgstr ""
 #: suite/templates/emails/event_cancel.html
 msgid "Was"
 msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:8
+msgid "Captions of this meeting"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:15
+#, python-brace-format
+msgid "{0} turned on captions"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:15
+msgid "Captions are on"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:20
+msgid "If you agree, what you say is written on the screen, and translated for those who read another language. Nothing is recorded."
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:43
+msgid "Not my voice"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionOverlay.vue:35
+msgid "Captions will start when somebody agrees to be captioned."
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionOverlay.vue:36
+msgid "Captions are not available right now. They will come back by themselves."
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:346
+msgid "Captions"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:348
+msgctxt "Meet captions"
+msgid "Off"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:349
+msgid "As spoken"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:351
+msgid "Translated into"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:357
+msgid "My voice"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:360
+msgid "Caption what I say"
+msgstr ""
+
+#: frontend/src/apps/meet/composables/useCaptions.ts:252
+msgid "Your answer did not reach the call. Please try again."
+msgstr ""

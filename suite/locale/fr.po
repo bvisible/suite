@@ -56030,3 +56030,61 @@ msgstr "Copié : {0}"
 #: suite/templates/emails/event_cancel.html
 msgid "Was"
 msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:349
+msgid "As spoken"
+msgstr "Dans la langue parlée"
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:360
+msgid "Caption what I say"
+msgstr "Sous-titrer mes propos"
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:346
+msgid "Captions"
+msgstr "Sous-titres"
+
+#: frontend/src/apps/meet/components/CaptionOverlay.vue:36
+msgid "Captions are not available right now. They will come back by themselves."
+msgstr "Les sous-titres ne sont pas disponibles pour le moment. Ils reprendront automatiquement."
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:15
+msgid "Captions are on"
+msgstr "Les sous-titres sont activés"
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:8
+msgid "Captions of this meeting"
+msgstr "Sous-titres de cette réunion"
+
+#: frontend/src/apps/meet/components/CaptionOverlay.vue:35
+msgid "Captions will start when somebody agrees to be captioned."
+msgstr "Les sous-titres démarreront dès qu'une personne accepte d'être sous-titrée."
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:20
+msgid "If you agree, what you say is written on the screen, and translated for those who read another language. Nothing is recorded."
+msgstr "Si vous acceptez, ce que vous dites s'affiche à l'écran, traduit pour les personnes qui lisent une autre langue. Rien n'est enregistré."
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:357
+msgid "My voice"
+msgstr "Ma voix"
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:43
+msgid "Not my voice"
+msgstr "Pas ma voix"
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:348
+msgctxt "Meet captions"
+msgid "Off"
+msgstr "Désactivés"
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:351
+msgid "Translated into"
+msgstr "Traduits en"
+
+#: frontend/src/apps/meet/composables/useCaptions.ts:252
+msgid "Your answer did not reach the call. Please try again."
+msgstr "Votre réponse n'a pas atteint la réunion. Veuillez réessayer."
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:15
+#, python-brace-format
+msgid "{0} turned on captions"
+msgstr "{0} a activé les sous-titres"
