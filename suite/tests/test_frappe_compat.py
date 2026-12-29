@@ -95,8 +95,6 @@ class TestFrappeCompat(IntegrationTestCase):
     def test_two_endpoints_reached_by_their_path_count_a_persons_calls_apart(self):
         # Such a request names no `cmd`. With the counter of Frappe 15.132, named after it, the second endpoint was
         # refused for the calls of the first (neoffice-maintenance#4232).
-        from unittest.mock import patch
-
         from frappe.rate_limiter import rate_limit
         from frappe.utils import set_request
 
@@ -154,8 +152,6 @@ class TestFrappeCompat(IntegrationTestCase):
     def test_a_counter_named_by_its_endpoint_is_shared_by_every_way_in(self):
         # `dynamic_rate_limit` names the counter itself (`endpoint=`), so a method asked by its path and by its name
         # spends one allowance. Frappe 15's own decorator has no such argument, and died on it.
-        from unittest.mock import patch
-
         from frappe.rate_limiter import rate_limit
         from frappe.utils import set_request
 
