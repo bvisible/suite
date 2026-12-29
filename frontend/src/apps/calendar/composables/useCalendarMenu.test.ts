@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive, ref } from 'vue'
 
+import { useBookingList } from '@/apps/calendar/composables/bookingList'
+import { useBookingPageForm } from '@/apps/calendar/composables/bookingPageForm'
 import { useCalendarMenu } from '@/apps/calendar/composables/useCalendarMenu'
 import type { CalendarRow } from '@/apps/calendar/utils/calendars'
 import { settingsTab, showSettings } from '@/platform/settings'
@@ -11,6 +13,7 @@ const store = vi.hoisted(() => {
   return {
     accountId: 'mine',
     datesChanged: 0,
+    hasMailbox: false,
     calendars: { data, refetch: vi.fn(async () => undefined) },
     userResource: { data: { all_accounts: [{ id: 'team', _name: 'Team mailbox' }] } },
   }
@@ -23,6 +26,16 @@ vi.mock('@/api', () => ({
   client: { mutation: update },
 }))
 vi.mock('@/apps/calendar/stores/user', () => ({ userStore: () => store }))
+const made = vi.hoisted(() => {
+  const pages: unknown[] = []
+  return { pages, read: true }
+})
+vi.mock('@/apps/calendar/composables/bookingPages', () => ({
+  useBookingPages: () => ({
+    pages: made.read ? { data: made.pages } : {},
+    isOn: (page: { enabled: boolean }) => page.enabled,
+  }),
+}))
 vi.mock('frappe-ui', () => ({
   frappeRequest: request,
   toast: { error: vi.fn(), success: vi.fn() },
@@ -43,13 +56,14 @@ const list = (id: string, extra: Partial<CalendarRow> = {}) =>
   cal(`erp:${id}`, { _name: id, virtual: 1, may_write_all: 0, may_delete: 0, ...extra })
 
 const folded = ref<string[]>([])
-const menu = () =>
+const menu = (isPhone = false) =>
   useCalendarMenu(
     {
       label: (calendar) => calendar._name,
       color: (calendar) => `color of ${calendar._name}`,
     },
     folded,
+    () => isPhone,
   )
 
 const flush = () => new Promise((done) => setTimeout(done))
@@ -57,6 +71,9 @@ const flush = () => new Promise((done) => setTimeout(done))
 beforeEach(() => {
   store.calendars.data = reactive([])
   store.datesChanged = 0
+  store.hasMailbox = false
+  made.pages = []
+  made.read = true
   folded.value = []
   showSettings.value = false
   settingsTab.value = undefined
@@ -196,5 +213,56 @@ describe('the calendars in the Neoffice menu', () => {
     click()
     await flush()
     expect(store.datesChanged).toBe(1)
+  })
+})
+
+describe('the booking pages in the Neoffice menu', () => {
+  const page = (title: string, enabled = true) => ({ name: `page of ${title}`, title, enabled })
+  const section = (isPhone = false) =>
+    menu(isPhone).nav.value.find(({ label }) => label === 'Booking pages')
+
+  it('offers a first page, under the calendars, to who has a mailbox to take bookings in', () => {
+    expect(section()).toBeUndefined()
+    store.hasMailbox = true
+    store.calendars.data = [cal('Personal'), list('Task')]
+    expect(menu().nav.value.map(({ label }) => label)).toEqual([
+      'My calendars',
+      'Booking pages',
+      'Dates of Neoffice',
+    ])
+    expect(section()?.items.map(({ label }) => label)).toEqual(['New booking page'])
+    section()?.items[0].onClick?.()
+    expect(useBookingPageForm().open.value).toBe(true)
+    expect(useBookingPageForm().page.value).toBeUndefined()
+  })
+
+  it('lists the pages made, says which is off, and opens the bookings or the form of each', () => {
+    store.hasMailbox = true
+    const [visit, call] = [page('Site visit'), page('Intro call', false)]
+    made.pages = [visit, call]
+    const items = section()!.items
+    expect(items.map(({ label, badge }) => [label, badge])).toEqual([
+      ['Site visit', undefined],
+      ['Intro call', 'Off'],
+      ['New booking page', undefined],
+    ])
+    items[0].onClick?.()
+    expect([useBookingList().open.value, useBookingList().page.value]).toEqual([true, visit])
+    items[1].onGear?.()
+    expect(useBookingPageForm().page.value).toEqual(call)
+  })
+
+  it('folds, and keeps the pages of who has no mailbox any more without offering another', () => {
+    made.pages = [page('Site visit')]
+    expect(section()?.items.map(({ label }) => label)).toEqual(['Site visit'])
+    section()?.onToggle?.()
+    expect([section()?.collapsed, folded.value]).toEqual([true, ['booking-pages']])
+  })
+
+  it('says nothing before the pages are read, nor on a phone, whose own sheet lists them', () => {
+    store.hasMailbox = true
+    expect(section(true)).toBeUndefined()
+    made.read = false
+    expect(section()).toBeUndefined()
   })
 })

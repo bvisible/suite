@@ -103,6 +103,8 @@ const menu = useCalendarMenu(
     color: (calendar) => eventColor(calendarColor(calendar.name)),
   },
   collapsedSections,
+  //// Neoffice — a phone lists its booking pages below, in this sheet.
+  () => isMobile,
 )
 useCockpitContext('calendar', () => ({ nav: menu.nav.value, footer: null }))
 const { groups: calendarGroups, scope: datesScope } = menu
