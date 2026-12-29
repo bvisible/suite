@@ -331,12 +331,17 @@ describe('the captions of our call server', () => {
     expect(emitted).toEqual(['captions:it', 'captions:original', 'captions:null'])
   })
 
-  it('lets a person take back, or give, their answer once they gave one', () => {
-    mountToolbar({ areCaptionsAvailable: true, captionLanguage: null, captionVoice: true })
-    const voice = captions().choice('Caption what I say')
-    expect(voice?.switchValue).toBe(true)
-    voice?.onClick?.(false)
-    expect(emitted).toEqual(['voice:false'])
+  it('lets a person take back, or give, their answer once they gave one, by the whole line', () => {
+    const line = (captionVoice: boolean, label: string) => {
+      mountToolbar({ areCaptionsAvailable: true, captionLanguage: null, captionVoice })
+      const voice = captions().choice(label)
+      //// a switch in this menu answers on its own button only: a click on its words did nothing
+      expect(voice?.switchValue).toBeUndefined()
+      voice?.onClick?.()
+    }
+    line(true, 'Stop captioning what I say')
+    line(false, 'Caption what I say')
+    expect(emitted).toEqual(['voice:false', 'voice:true'])
   })
 
   it('is not shown when the server cannot do captions', () => {

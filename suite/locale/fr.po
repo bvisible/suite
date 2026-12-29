@@ -56035,6 +56035,10 @@ msgstr ""
 msgid "As spoken"
 msgstr "Dans la langue parlée"
 
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:362
+msgid "Stop captioning what I say"
+msgstr "Arrêter de sous-titrer mes propos"
+
 #: frontend/src/apps/meet/components/MeetingToolbar.vue:360
 msgid "Caption what I say"
 msgstr "Sous-titrer mes propos"

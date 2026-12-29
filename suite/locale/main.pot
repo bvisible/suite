@@ -46461,6 +46461,10 @@ msgstr ""
 msgid "My voice"
 msgstr ""
 
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:362
+msgid "Stop captioning what I say"
+msgstr ""
+
 #: frontend/src/apps/meet/components/MeetingToolbar.vue:360
 msgid "Caption what I say"
 msgstr ""

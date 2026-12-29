@@ -349,18 +349,20 @@ const captionLanguageOptions = () => {
         choice('original', __('As spoken')),
         {
           group: __('Translated into'),
-          options: CAPTION_LANGUAGES.map(({ code, label }) => choice(code, label)),
+          //// under its own name, never through the catalogue: « English », not « Anglais »
+          options: CAPTION_LANGUAGES.map(({ code, ownName }) => choice(code, ownName)),
         },
         ...(typeof props.captionVoice === 'boolean'
           ? [
               {
                 group: __('My voice'),
                 options: [
+                  //// a whole line to click: a switch of this menu answers on its own button only, never on its words
                   {
-                    label: __('Caption what I say'),
-                    switch: true as const,
-                    switchValue: props.captionVoice,
-                    onClick: (allowed: boolean) => emit('answer-caption-voice', allowed),
+                    label: props.captionVoice
+                      ? __('Stop captioning what I say')
+                      : __('Caption what I say'),
+                    onClick: () => emit('answer-caption-voice', !props.captionVoice),
                   },
                 ],
               },
