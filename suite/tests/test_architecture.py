@@ -396,6 +396,7 @@ BASELINE_DEBT = {
             "suite/calendar/neoffice_compat.py|import|suite.mail.jmap",
             "suite/calendar/sources.py|import|suite.mail.doctype.user_account.user_account",
             "suite/calendar/tests/test_calendar_feed.py|dotted-string|suite.mail.events._should_provision_mail",
+            # //// Neoffice — the two new patches of the shared-calendar feed test are declared here too (1ef41ac8 "fix(tests): the two new patches of the shared-calendar feed test are declared in the architecture debt baseline (neoffice-maintenance#4244)")
             "suite/calendar/tests/test_calendar_feed.py|dotted-string|suite.mail.events._should_provision_mail#2",
             "suite/calendar/tests/test_calendar_feed.py|dotted-string|suite.mail.events._should_provision_mail#3",
             "suite/calendar/tests/test_calendar_sources.py|dotted-string|suite.mail.doctype.user_account.user_account.get_user_personal_jmap_account",
