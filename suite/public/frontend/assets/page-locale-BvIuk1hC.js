@@ -1,0 +1,1 @@
+var e=()=>typeof document>`u`?void 0:document.documentElement.lang||void 0;export{e as t};

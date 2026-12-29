@@ -1,1 +1,0 @@
-export{t as default}from"./DocumentHeader-23GNyhBR.js";

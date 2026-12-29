@@ -1,0 +1,1 @@
+export{t as default}from"./OpeningEditor-BMi-w7K2.js";
