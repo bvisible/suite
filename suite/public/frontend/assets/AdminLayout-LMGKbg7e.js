@@ -1,0 +1,1 @@
+import{J as e,U as t,W as n,m as r,x as i,y as a}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{a as o}from"./user-3ibOAYi7.js";import{t as s}from"./dayjs-DaG2j8LP.js";var c={class:`mail-app h-full min-h-0`},l=i({__name:`AdminLayout`,setup(i){return n(`$user`,o().userResource),n(`$dayjs`,s),(n,i)=>{let o=e(`RouterView`);return t(),r(`div`,c,[a(o)])}}});export{l as default};

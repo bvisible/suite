@@ -1,1 +1,0 @@
-import{D as e,I as t,T as n,x as r}from"./runtime-core.esm-bundler-DLHCRlMc.js";import{i,n as a,r as o,t as s}from"./Dialog-1G_bAV9G.js";import{t as c}from"./DialogTitle-B83sbasg.js";var l=s;l.Title=c,l.Description=r((r,{slots:i})=>{let s=e(a,null);return s&&s.value++,t(()=>s&&s.value--),()=>n(o,null,i)}),l.Close=i;export{l as t};
