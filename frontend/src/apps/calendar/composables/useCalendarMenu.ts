@@ -5,8 +5,14 @@
 //// of the row says which, an eye when it is only read, people when it is shared. One gear at the head of the list, for the
 //// settings of them all; a click on a row shows or hides it. Then the dates of Neoffice (tasks, leaves, bookings...,
 //// maintenance#1428): a list of its own, which folds and says how many are shown.
+////
+//// Between the two, the pages others book an hour on (upstream's BookingPagesSection.vue, which only its own sidebar
+//// draws): beside the Neoffice menu a page was made, by the palette, then found nowhere, its link open to all.
 import { computed, type Ref } from 'vue'
 
+import { openBookingList } from '@/apps/calendar/composables/bookingList'
+import { openBookingPageForm } from '@/apps/calendar/composables/bookingPageForm'
+import { useBookingPages } from '@/apps/calendar/composables/bookingPages'
 import { useCalendarActions } from '@/apps/calendar/composables/useCalendarActions'
 import { useNeofficeDates } from '@/apps/calendar/composables/useNeofficeDates'
 import { useStanding } from '@/apps/calendar/composables/useStanding'
@@ -19,6 +25,7 @@ import { openSettings } from '@/platform/settings'
 import { translate as __ } from '@/platform/translation'
 
 export const DATES = 'erp'
+const BOOKING_PAGES = 'booking-pages'
 
 export interface CalendarGroup {
   key: string
@@ -33,11 +40,16 @@ interface CalendarLook {
   color: (calendar: CalendarRow) => string
 }
 
-export const useCalendarMenu = (look: CalendarLook, folded: Ref<string[]>) => {
+export const useCalendarMenu = (
+  look: CalendarLook,
+  folded: Ref<string[]>,
+  isPhone: () => boolean = () => false,
+) => {
   const store = userStore()
   const { ownerName, standing } = useStanding()
   const actions = useCalendarActions()
   const dates = useNeofficeDates()
+  const bookings = useBookingPages()
 
   const groups = computed<CalendarGroup[]>(() => {
     const { own, shared, frappe } = calendarsByOwner(
@@ -102,8 +114,36 @@ export const useCalendarMenu = (look: CalendarLook, folded: Ref<string[]>) => {
     onClick: () => void actions.toggleVisible(calendar),
   })
 
-  const nav = computed<CockpitNavSection[]>(() =>
-    groups.value.map(({ key, label, count, calendars }) => {
+  /** A click shows a page's bookings, its gear the page itself. A phone has them in the sheet of the calendars, and
+   *  none of these windows. A page takes its bookings in a mailbox: without one, no other page is offered. */
+  const bookingPages = computed<CockpitNavSection[]>(() => {
+    const made = bookings.pages.data
+    if (isPhone() || !made || !(made.length || store.hasMailbox)) return []
+    const items = made.map((page): CockpitNavItem => ({
+      label: page.title,
+      icon: 'lucide-clock',
+      badge: bookings.isOn(page) ? undefined : __('Off'),
+      onClick: () => openBookingList(page),
+      onGear: () => openBookingPageForm(page),
+    }))
+    if (store.hasMailbox)
+      items.push({
+        label: __('New booking page'),
+        icon: 'lucide-plus',
+        onClick: () => openBookingPageForm(),
+      })
+    return [
+      {
+        label: __('Booking pages'),
+        collapsed: isFolded(BOOKING_PAGES),
+        onToggle: () => fold(BOOKING_PAGES, !isFolded(BOOKING_PAGES)),
+        items,
+      },
+    ]
+  })
+
+  const nav = computed<CockpitNavSection[]>(() => {
+    const [mine, ...rest] = groups.value.map(({ key, label, count, calendars }) => {
       const items = calendars.map(row)
       if (key !== DATES)
         return {
@@ -119,8 +159,9 @@ export const useCalendarMenu = (look: CalendarLook, folded: Ref<string[]>) => {
         onToggle: () => fold(key, !isFolded(key)),
         items: scope.value ? [...items, scope.value] : items,
       }
-    }),
-  )
+    })
+    return [mine, ...bookingPages.value, ...rest]
+  })
 
   return { groups, scope, isFolded, fold, openCalendarSettings, nav }
 }
