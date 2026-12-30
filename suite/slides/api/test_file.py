@@ -3,6 +3,7 @@
 
 from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -251,6 +252,12 @@ class TestMediaFileAccess(IntegrationTestCase):
         with self.set_user(OWNER):
             with self.assertRaises(NotFound):
                 validate_media_file("/private/files/no-such-file.png")
+
+    def test_a_call_without_a_file_is_not_found(self):
+        # //// Neoffice — a robot opens the bare address it reads in service-worker.js: no file, not a failure.
+        visitor = patch.object(frappe.local, "request_ip", "192.0.2.1", create=True)
+        with self.set_user("Guest"), media_request(), visitor, self.assertRaises(NotFound):
+            frappe.call("suite.slides.api.file.get_media_file")
 
     def make_lookalikes(self, attacker_presentation):
         """The victim's private image, and the attacker's at a name the file_url column

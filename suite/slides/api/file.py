@@ -158,7 +158,13 @@ def validate_media_file(src: str, presentation: str | None = None) -> None:
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=300, seconds=60, user_based=True)
-def get_media_file(src: str, public: str | None = None, presentation: str | None = None) -> Response:
+def get_media_file(
+    # //// Neoffice — `src` may be missing: a robot reads this address in service-worker.js and opens it bare.
+    # //// Upstream requires it: each such visit was a 500 and a line in the error log. Now it is « not found ».
+    src: str | None = None,
+    public: str | None = None,
+    presentation: str | None = None,
+) -> Response:
     """
     Fetches permitted video file and returns a response.
 
