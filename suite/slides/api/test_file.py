@@ -3,6 +3,8 @@
 
 from contextlib import contextmanager
 from pathlib import Path
+
+# //// Neoffice — added for mocking in the new no-file-404 test (eee5444024 "fix(slides): the address of a media opened without its file is not found, no longer a 500")
 from unittest.mock import patch
 
 import frappe
