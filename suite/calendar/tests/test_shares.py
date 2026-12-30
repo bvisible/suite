@@ -887,3 +887,144 @@ class TestSharedCalendars(IntegrationTestCase):
             users.on_trash(frappe.get_doc("User", GONE))
         left = frappe.get_all("Local Calendar Share", {"calendar": self.direction}, pluck="user")
         self.assertEqual(left, [READER])
+
+
+class TestAnAgendaWhoseOwnerLeft(IntegrationTestCase):
+    """The account of a person is deleted: their agenda answers to nobody at that address any more, and the colleagues
+    keep what they were given (`close_local_account`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        for doctype in (
+            "local_calendar_account",
+            "local_calendar",
+            "local_calendar_event",
+            "local_calendar_share",
+        ):
+            frappe.reload_doc("calendar", "doctype", doctype)
+        for email in (GONE, READER, WRITER, STRANGER):
+            _user(email)
+
+    def setUp(self):
+        from suite.calendar.api import create_calendar
+        from suite.calendar.local import get_local_account
+
+        self.addCleanup(frappe.set_user, "Administrator")
+        _user(GONE)  # a test before this one sent them away
+        with _as(READER):
+            self.mine = get_local_account(READER)
+        with _as(GONE):
+            self.account = get_local_account(GONE)
+            self.sites = create_calendar(self.account, "Chantiers").split("|")[1]
+        self.addCleanup(self.throw_away, self.account)
+
+    def throw_away(self, account: str) -> None:
+        """A kept agenda is still shared with the same colleague: the next test would read its events with its own."""
+        for calendar in frappe.get_all("Local Calendar", {"account": account}, pluck="name"):
+            frappe.db.delete("Local Calendar Share", {"calendar": calendar})
+        frappe.db.delete("Local Calendar Event", {"account": account})
+        frappe.db.delete("Local Calendar", {"account": account})
+        frappe.db.delete("Local Calendar Account", {"name": account})
+
+    def write(self) -> None:
+        with _as(GONE):
+            self.visit = _add(self.account, self.sites, "Visite de chantier")
+            _add(self.account, None, "Entretien annuel", "2026-10-13T09:00:00")
+
+    def share(self, **levels: dict) -> None:
+        from suite.calendar.doctype.calendar.calendar import share_calendar
+
+        people = {"reader": READER, "writer": WRITER}
+        with _as(GONE):
+            share_calendar(
+                self.account,
+                self.sites,
+                [{"principal_id": people[who], **rights} for who, rights in levels.items()],
+            )
+
+    def leave(self, **how) -> None:
+        frappe.set_user("Administrator")
+        frappe.delete_doc("User", GONE, ignore_permissions=True, **how)
+        self.assertFalse(frappe.db.exists("User", GONE))
+
+    def test_somebody_who_opened_their_calendar_can_be_deleted(self):
+        self.write()
+        self.leave()
+
+    def test_the_next_person_at_the_address_does_not_open_the_agenda_of_the_former(self):
+        from suite.calendar.api import get_calendars
+        from suite.calendar.local import get_local_account
+
+        self.write()
+        self.leave(force=True)
+        _user(GONE)
+        with _as(GONE):
+            account = get_local_account(GONE)
+            self.assertNotEqual(account, self.account)
+            self.assertEqual(_events(account), [])
+            self.assertRaises(frappe.ValidationError, get_calendars, self.account)
+
+    def test_what_they_wrote_is_kept_and_answers_to_no_user(self):
+        self.write()
+        self.leave(force=True)
+        kept = frappe.db.get_value(
+            "Local Calendar Account", self.account, ["user", "former_user"], as_dict=True
+        )
+        self.assertEqual(kept, {"user": None, "former_user": "Parti Exemple"})
+        self.assertEqual(frappe.db.count("Local Calendar Event", {"account": self.account}), 2)
+
+    def test_an_agenda_nobody_wrote_in_goes_with_them(self):
+        self.leave(force=True)
+        self.assertFalse(frappe.db.exists("Local Calendar Account", self.account))
+        self.assertFalse(frappe.db.exists("Local Calendar", {"account": self.account}))
+
+    def test_the_colleagues_keep_the_calendar_they_were_given_as_they_were_given_it(self):
+        from suite.calendar.api import get_calendars_with_shared
+        from suite.calendar.local import get_local_account
+
+        self.write()
+        self.share(reader=READ, writer=WRITE)
+        self.leave(force=True)
+        with _as(READER):
+            rows = {row["id"]: row for row in get_calendars_with_shared(self.mine)}
+            self.assertEqual(rows[self.sites]["owner_name"], "Parti Exemple")
+            self.assertEqual([event["title"] for event in _events(self.mine)], ["Visite de chantier"])
+            self.assertRaises(frappe.ValidationError, _add, self.account, self.sites, "Refusé")
+        with _as(WRITER):
+            _add(self.account, self.sites, "Réception des travaux", "2026-10-14T09:00:00")
+            titles = {event["title"] for event in _events(get_local_account(WRITER))}
+            self.assertEqual(titles, {"Visite de chantier", "Réception des travaux"})
+
+    def test_it_opens_to_nobody_else(self):
+        from suite.calendar.api import get_calendars
+        from suite.calendar.local import local_account_user
+
+        self.write()
+        self.share(reader=READ)
+        self.leave(force=True)
+        with _as(STRANGER):
+            self.assertRaises(frappe.ValidationError, get_calendars, self.account)
+        with _as("Administrator"):
+            self.assertIsNone(local_account_user(self.account))
+            self.assertIsNone(local_account_user(self.account, ignore_permissions=True))
+
+    def test_its_reminders_ring_for_nobody(self):
+        from suite.calendar import local
+
+        self.write()
+        self.leave(force=True)
+        self.assertIsNone(local._alert_context(self.account)[0])
+
+    def test_the_ones_left_before_are_closed_by_the_patch(self):
+        from suite.calendar.patches.close_the_calendars_of_deleted_users import execute
+
+        self.write()
+        frappe.db.set_value("Local Calendar Account", self.account, "user", "essais+parti@neoemail.ch")
+        execute()
+        execute()
+        kept = frappe.db.get_value(
+            "Local Calendar Account", self.account, ["user", "former_user"], as_dict=True
+        )
+        self.assertEqual(kept, {"user": None, "former_user": "essais+parti@neoemail.ch"})
+        self.assertEqual(frappe.db.get_value("Local Calendar Account", self.mine, "user"), READER)

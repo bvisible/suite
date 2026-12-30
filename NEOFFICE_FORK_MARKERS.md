@@ -235,7 +235,9 @@ JMAP objects in a `data` JSON field, with the span of an event in UTC for the pe
 queries. Only `suite/calendar/local.py` reads or writes them, after checking the owner;
 no role but System Manager has a permission on them. Since 24.12.2026 the fourth holds who
 a calendar is given to, to see or to modify: `suite/calendar/shares.py` keeps the list and
-`suite/calendar/guest.py` is what somebody invited reads and writes. Each JSON's
+`suite/calendar/guest.py` is what somebody invited reads and writes. Since 29.12.2026 the
+account of somebody whose user is deleted has `former_user` in place of `user`: it is kept for
+the colleagues it was shared with, and answers to no e-mail (`close_local_account`). Each JSON's
 `description` carries the marker. A merge leaves them alone: nothing upstream has these paths.
 
 #### `suite/calendar/doctype/external_calendar_event/external_calendar_event.json`
@@ -743,6 +745,7 @@ the row and say why; never delete a row to get a green run.
 | `suite/composition/security_headers.py` | present | `def _reports\(` | 27.12.2026: the report-only policy is sent on Suite's pages alone; upstream sends it on every page of the site, the desk and the shop included. |
 | `suite/api/sessions.py` | present | `shown_session_id` | 27.12.2026: on Frappe 15 the stored id of a session opens it; the list of one's sessions never carries it. Goes with Frappe 16. |
 | `suite/composition/users.py` | present | `(?m)^    leave_guest_out_of_every_role\(doc\)` | 27.12.2026: Frappe gives the first person of a site every role, « Suite Guest » included; upstream refuses that account, and a new site could not be set up with Suite installed. |
+| `suite/composition/users.py` | present | `(?m)^    close_local_account\(doc\.name\)` | 29.12.2026: a calendar kept in Neoffice is found by its user's e-mail; left in place at the deletion, it opened to the next person given that address. |
 | `suite/calendar/doctype/calendar_event/guest_copy.py` | present | `is_local_account\(account\)` | 27.12.2026: a calendar kept in Neoffice is shared by the team: what a colleague wrote in it is not « organised by someone else ». |
 | `suite/calendar/**/*.py` | absent | `order_by="start\b` | 27.12.2026: Frappe 15 refuses a bare `start` in an `order_by` (« Illegal SQL Query »). Goes with Frappe 16. |
 | `suite/**/*.py` | absent | `batched\([^()\n]*strict=` | 27.12.2026: `strict=` is Python 3.13's; Frappe 15 runs 3.12. Goes with Frappe 16. |

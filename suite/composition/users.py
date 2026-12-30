@@ -44,7 +44,8 @@ def before_insert(doc, method: str | None = None) -> None:
 
 
 def on_trash(doc, method: str | None = None) -> None:
-    from suite.calendar.shares import forget_person  # //// Neoffice — see below.
+    from suite.calendar.local import close_local_account  # //// Neoffice — see below, both.
+    from suite.calendar.shares import forget_person
     from suite.drive.install import on_user_trash
     from suite.mail.events import (
         delete_account,
@@ -57,6 +58,9 @@ def on_trash(doc, method: str | None = None) -> None:
 
     # //// Neoffice — the calendars colleagues shared with them (suite/calendar/shares.py): that link would refuse it.
     forget_person(doc.name)
+    # //// Neoffice — their own calendar kept in Neoffice (suite/calendar/local.py): it was found again by the e-mail, so
+    # //// the next person given that address opened it; and its link refused a deletion that was not forced.
+    close_local_account(doc.name)
     on_user_trash(doc, method)
     delete_account(doc, method)
     delete_account_imports(doc, method)

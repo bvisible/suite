@@ -81,7 +81,8 @@ def owner_name(account: str) -> str:
 
     if not is_guest(account):
         return ""
-    return name_of(frappe.db.get_value("Local Calendar Account", account, "user"))
+    user, former = frappe.db.get_value("Local Calendar Account", account, ["user", "former_user"])
+    return name_of(user) if user else former or ""
 
 
 def name_of(user: str) -> str:

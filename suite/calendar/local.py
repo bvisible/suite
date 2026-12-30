@@ -93,6 +93,24 @@ def get_local_account(user: str | None = None, create: bool = True) -> str | Non
     return doc.name
 
 
+def close_local_account(user: str) -> None:
+    """Somebody's account is deleted: their agenda no longer answers to that address, or the next person given it would
+    open it. It is kept, as their mail is (maintenance#1743): the colleagues it was shared with go on with the calendars
+    they were given, under the name of who left. An agenda nobody wrote in and nobody was given goes. The link to the
+    user would refuse the deletion, too."""
+
+    account = frappe.db.get_value("Local Calendar Account", {"user": user})
+    if not account:
+        return
+    calendars = frappe.get_all("Local Calendar", {"account": account}, pluck="name")
+    if frappe.db.exists("Local Calendar Event", {"account": account}) or shares.people_of(calendars):
+        left = {"user": None, "former_user": shares.name_of(user)}
+        frappe.db.set_value("Local Calendar Account", account, left)
+        return
+    frappe.db.delete("Local Calendar", {"account": account})
+    frappe.db.delete("Local Calendar Account", {"name": account})
+
+
 def mailbox_possible(user: str) -> bool:
     """Whether a mailbox can be made for this user here (Stalwart configured, a desk user with an e-mail, not
     Administrator): the calendar guard then tries that first (suite.mail.events.ensure_personal_mail_account)."""
@@ -120,25 +138,26 @@ def local_account_user(
     ignore_permissions: bool = False,
 ) -> str | None:
     """Who a call on a local account acts as, under the same rules as a mail account's (get_user_for_jmap_account): its
-    owner, or whoever asks when the owner shares a calendar with them. None, or refused, for anybody else."""
+    owner, or whoever asks when the owner shares a calendar with them. None, or refused, for anybody else. An account
+    whose owner left (close_local_account) has nobody but those it was shared with."""
 
     from suite.utils.user import is_administrator, is_system_manager
 
-    owner = frappe.db.get_value("Local Calendar Account", account, "user")
-    if not owner:
+    kept = frappe.db.get_value("Local Calendar Account", account, ["name", "user"], as_dict=True)
+    if not kept:
         if raise_exception:
             frappe.throw(_("Calendar account {0} does not exist.").format(frappe.bold(account)))
         return None
 
-    user = frappe.session.user
-    if user == owner or ignore_permissions:
+    owner, user = kept.user, frappe.session.user
+    if owner and (user == owner or ignore_permissions):
         return owner
     # Somebody the owner shares a calendar with acts as themselves, as on the mail server: the connection then holds
     # what they are given and nothing else (guest.py). Asked before the System Manager's right to act on any account,
     # who would otherwise see all of a calendar given to them to read.
     if shares.given_to(user, account):
         return user
-    if is_administrator(user) or (allow_system_manager and is_system_manager(user)):
+    if owner and (is_administrator(user) or (allow_system_manager and is_system_manager(user))):
         return owner
 
     if raise_exception:
@@ -196,7 +215,8 @@ def get_local_client(account: str, user: str | None = None, ignore_permissions: 
 
     from suite.mail.jmap import RETRY_POLICY, SuiteHTTPClient, SuiteJMAPClient
 
-    session = Session.from_wire(session_document(account, connection.user, personal=user == connection.user))
+    named = connection.user or account  # an account whose owner left has no user to name
+    session = Session.from_wire(session_document(account, named, personal=user == connection.user))
     registry = default_registry()
     client = SuiteJMAPClient(
         session,
@@ -609,14 +629,15 @@ SEEN_BY = ["name", "data", "owner"]  # what `seen` reads of an event's row: owne
 class LocalJMAPConnection:
     """The records of one local account, which the JMAP methods below answer from (see the top of the file)."""
 
-    def __init__(self, account: str, user: str) -> None:
+    def __init__(self, account: str, user: str | None) -> None:
         self.account = account
         self.user = user
         self.reader = user  # who asks: the owner here, somebody they share a calendar with in guest.py
 
     @property
     def time_zone(self) -> str:
-        return frappe.db.get_value("User", self.user, "time_zone") or get_system_timezone()
+        zone = self.user and frappe.db.get_value("User", self.user, "time_zone")
+        return zone or get_system_timezone()
 
     # calendars
 

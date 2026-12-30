@@ -246,3 +246,6 @@ suite.mail.patches.set_account_export_threads
 suite.mail.patches.forget_kept_reactions
 # Downloading a mail's attachments as one zip is rate limited.
 suite.mail.patches.add_attachments_zip_rate_limit
+# //// Neoffice — added patch (no upstream equivalent): the calendars kept in Neoffice whose user was deleted before
+# //// `close_local_account` ran at the deletion still answered to that e-mail. Idempotent.
+suite.calendar.patches.close_the_calendars_of_deleted_users

@@ -17,6 +17,7 @@ from suite.calendar.api import get_calendars
 DESK = "calendar-feed-desk@example.com"
 OTHER = "calendar-feed-other@example.com"
 PORTAL = "calendar-feed-portal@example.com"
+LEFT = "calendar-feed-left@example.com"
 ZURICH = "Europe/Zurich"
 
 
@@ -173,6 +174,19 @@ class TestTheAddress(AddressCase):
         self.assertIsNone(feed.user_for(token))
         self.assertEqual(self.token_of(feed.enable_calendar_feed()), token)
         self.assertEqual(feed.user_for(token), DESK)
+
+    def test_the_address_of_somebody_deleted_is_not_the_one_of_the_next_person_at_their_e_mail(self):
+        _user(LEFT)
+        self.as_user(LEFT)
+        former = self.token_of(feed.enable_calendar_feed())
+        self.as_user("Administrator")
+        frappe.delete_doc("User", LEFT, ignore_permissions=True, force=True)
+
+        _user(LEFT)
+        self.as_user(LEFT)
+        for share in (feed.enable_calendar_feed, feed.regenerate_calendar_feed):
+            self.assertNotEqual(self.token_of(share()), former)
+            self.assertIsNone(feed.user_for(former))
 
     def test_a_person_who_is_not_a_desk_user_any_more_reads_nothing(self):
         self.as_user(DESK)

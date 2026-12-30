@@ -9,7 +9,9 @@
 # ////
 # //// How: one secret address per person, revocable. Its token is not stored: it is computed from the person and a
 # //// version number kept in a default of their own (HMAC with the site's encryption key), so the address can be
-# //// shown again at any time, and a new version makes the old address worth nothing. The address answers without a
+# //// shown again at any time, and a new version makes the old address worth nothing. The first version is drawn at
+# //// random: Frappe forgets the defaults of a deleted user, and a count that began again at 1 gave the next person of
+# //// the same e-mail the address the former one had pasted elsewhere (29.12.2026). The address answers without a
 # //// session, as the person: the same two calls the calendar page makes (get_calendars, get_calendar_events with
 # //// the dates of the ERP), month after month around today, written as iCalendar.
 # ////
@@ -23,6 +25,7 @@ import hashlib
 import hmac
 import json
 import re
+import secrets
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -71,7 +74,8 @@ def _read_state(raw) -> dict:
         data = json.loads(raw) if raw else {}
     except Exception:
         data = {}
-    return {"enabled": 1 if cint(data.get("enabled")) else 0, "version": max(cint(data.get("version")), 1)}
+    version = max(cint(data.get("version")), 1) if raw else secrets.randbelow(2**31) + 1
+    return {"enabled": 1 if cint(data.get("enabled")) else 0, "version": version}
 
 
 def _save(user: str, state: dict) -> None:
