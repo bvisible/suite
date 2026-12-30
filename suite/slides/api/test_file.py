@@ -5,7 +5,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 # //// Neoffice — added for mocking in the new no-file-404 test (eee5444024 "fix(slides): the address of a media opened without its file is not found, no longer a 500")
-from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -257,8 +256,9 @@ class TestMediaFileAccess(IntegrationTestCase):
 
     def test_a_call_without_a_file_is_not_found(self):
         # //// Neoffice — a robot opens the bare address it reads in service-worker.js: no file, not a failure.
-        visitor = patch.object(frappe.local, "request_ip", "192.0.2.1", create=True)
-        with self.set_user("Guest"), media_request(), visitor, self.assertRaises(NotFound):
+        self.addCleanup(setattr, frappe.local, "request_ip", getattr(frappe.local, "request_ip", None))
+        frappe.local.request_ip = "192.0.2.1"
+        with self.set_user("Guest"), media_request(), self.assertRaises(NotFound):
             frappe.call("suite.slides.api.file.get_media_file")
 
     def make_lookalikes(self, attacker_presentation):
