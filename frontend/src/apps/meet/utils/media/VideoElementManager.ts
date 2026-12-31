@@ -49,6 +49,18 @@ const LOCAL_PREVIEW_ID = 'local'
 
 const attachmentKey = (role: MediaAttachmentRole, id: string) => `${role}:${id}`
 
+let hasVolume: boolean | undefined
+
+/** Safari on a phone ignores the volume a page sets: it stays at 1. */
+export function canSetVolume(): boolean {
+  if (hasVolume === undefined) {
+    const probe = document.createElement('audio')
+    probe.volume = 0.5
+    hasVolume = probe.volume === 0.5
+  }
+  return hasVolume
+}
+
 export class VideoElementManager implements MediaAttachmentFacade {
   videoElements = new Map<string, HTMLVideoElement>()
   audioElements = new Map<string, HTMLAudioElement>()
@@ -57,6 +69,8 @@ export class VideoElementManager implements MediaAttachmentFacade {
   private attachments = new Map<string, Attachment>()
   private playbackHandlers = new Map<HTMLMediaElement, () => void>()
   private speakerId = selectedSpeakerId.value
+  /** The voices turned down while their translation is said, and how loud they stay. */
+  private lowered = new Map<string, number>()
 
   constructor(private strictAttachmentTimeoutMs?: number) {}
 
@@ -178,6 +192,22 @@ export class VideoElementManager implements MediaAttachmentFacade {
         this.applySink(element, participantId),
       ),
     )
+  }
+
+  /** Turns these voices down to `level` (0 to 1) and gives every other one back. */
+  lowerVoices(participantIds: Iterable<string>, level: number): void {
+    const before = [...this.lowered.keys()]
+    this.lowered = new Map(Array.from(participantIds, (id) => [id, level]))
+    for (const id of new Set([...before, ...this.lowered.keys()])) this.applyLevel(id)
+  }
+
+  private applyLevel(participantId: string): void {
+    const audio = this.audioElements.get(participantId)
+    if (!audio) return
+    const level = this.lowered.get(participantId)
+    // an iPhone keeps the volume of a page for itself: there the real voice is silent while its translation is said
+    if (canSetVolume()) audio.volume = level ?? 1
+    else audio.muted = level !== undefined
   }
 
   async playVideo(element: HTMLVideoElement, participantId: string): Promise<boolean> {
@@ -359,6 +389,7 @@ export class VideoElementManager implements MediaAttachmentFacade {
     if (!changed) return
 
     this.configureElement(element, role)
+    if (role === 'remote-audio') this.applyLevel(attachment.id)
     this.clearPlaybackHandler(element)
     element.srcObject = new MediaStream(tracks)
     attachment.attachedStreamId = stream.id

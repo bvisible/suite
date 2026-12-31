@@ -30,6 +30,8 @@ interface MeetingContext {
   localNetworkQuality: Ref<string>
   //// Neoffice — who agreed to the notes of the call, for the chip of the people panel (absent in tests)
   seanceStore?: SeanceStore
+  //// Neoffice — whose words are being said in another language, for the mark on their tile (absent in tests)
+  translatedVoiceOf?: Ref<string | null>
   networkHealth?: Ref<MediaHealthState>
 }
 

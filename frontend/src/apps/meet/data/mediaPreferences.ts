@@ -2,6 +2,9 @@ import { ref, type Ref } from 'vue'
 
 import { readBoolean, readString, writeBoolean, writeString } from '@/utils/localStorage'
 
+//// Neoffice — the voice that says a person's words in another language
+import type { TranslatedVoice } from '../utils/captionLanguages'
+
 export const micEnabled: Ref<boolean> = ref(readBoolean('mediaPref.mic', false))
 export const cameraEnabled: Ref<boolean> = ref(readBoolean('mediaPref.camera', false))
 export const selectedCameraId: Ref<string> = ref(readString('mediaPref.cameraId', ''))
@@ -68,6 +71,32 @@ export function setSelectedSpeakerId(deviceId: string): void {
   writeString('mediaPref.speakerId', selectedSpeakerId.value)
 }
 
+//// Neoffice — a meeting heard in one's own language: how loud the real voices stay while their translation is said
+//// (percent), and the voice that says one's own words to the others, a woman's until the person chose.
+const DEFAULT_REAL_VOICE_LEVEL = 20
+
+function readRealVoiceLevel(): number {
+  const level = Number.parseInt(readString('mediaPref.realVoiceLevel', ''), 10)
+  return level >= 0 && level <= 100 ? level : DEFAULT_REAL_VOICE_LEVEL
+}
+
+function readTranslatedVoice(): TranslatedVoice {
+  return readString('mediaPref.translatedVoice', '') === 'man' ? 'man' : 'woman'
+}
+
+export const realVoiceLevel: Ref<number> = ref(readRealVoiceLevel())
+export const translatedVoice: Ref<TranslatedVoice> = ref(readTranslatedVoice())
+
+export function setRealVoiceLevel(level: number): void {
+  realVoiceLevel.value = Math.min(100, Math.max(0, Math.round(level)))
+  writeString('mediaPref.realVoiceLevel', String(realVoiceLevel.value))
+}
+
+export function setTranslatedVoice(voice: TranslatedVoice): void {
+  translatedVoice.value = voice
+  writeString('mediaPref.translatedVoice', voice)
+}
+
 export const automaticPictureInPicture = ref(
   readBoolean('mediaPref.automaticPictureInPicture', true),
 )
@@ -87,4 +116,7 @@ export function loadMediaPreferences(): void {
   noiseCancellationEnabled.value = readBoolean('mediaPref.noiseCancellation', false)
   pushToTalkEnabled.value = readBoolean('mediaPref.pushToTalk', false)
   autoHideToolbar.value = readBoolean('mediaPref.autoHideToolbar', false)
+  //// Neoffice — see above
+  realVoiceLevel.value = readRealVoiceLevel()
+  translatedVoice.value = readTranslatedVoice()
 }

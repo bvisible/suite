@@ -1,6 +1,8 @@
+import { fromPartial } from '@total-typescript/shoehorn' //// Neoffice — see the translated voice below
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, provide, ref } from 'vue'
 
+import { provideMeetingContext } from '../composables/useMeetingContext' //// Neoffice — see the translated voice below
 import { defaultVideoFit } from '../data/mediaPreferences'
 import ParticipantTile from './ParticipantTile.vue'
 
@@ -198,5 +200,41 @@ describe('Participant tile', () => {
     tile.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true, cancelable: true }))
     await nextTick()
     expect(root.querySelector('video')?.getAttribute('data-zoom')).toBe('1')
+  })
+})
+
+//// Neoffice — the meeting is heard in another language: whose words are being said shows on their tile
+describe('the tile of a person being translated', () => {
+  it('has a ring and a mark while their words are said, and only the tile of that person', async () => {
+    const translatedVoiceOf = ref<string | null>('somebody-else')
+    const root = document.createElement('div')
+    const app = createApp({
+      setup() {
+        provideMeetingContext(
+          fromPartial({
+            translatedVoiceOf,
+            reactionStore: { reactions: {} },
+            mediaState: {},
+            currentUser: { currentUser: ref(null) },
+          }),
+        )
+        return () =>
+          h(ParticipantTile, {
+            participant: { user_id: 'ana', user_name: 'Ana' },
+            videoRef: () => {},
+            showNetworkState: false,
+          })
+      },
+    })
+    app.mount(root)
+    cleanups.push(() => app.unmount())
+    const marks = () => root.querySelectorAll('[data-testid^=translated-voice]').length
+    expect(marks()).toBe(0)
+    translatedVoiceOf.value = 'ana'
+    await nextTick()
+    expect(marks()).toBe(2)
+    translatedVoiceOf.value = null
+    await nextTick()
+    expect(marks()).toBe(0)
   })
 })

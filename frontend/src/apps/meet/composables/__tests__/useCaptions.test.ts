@@ -4,6 +4,7 @@ import { toast } from 'frappe-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 
+import { setTranslatedVoice } from '../../data/mediaPreferences'
 import { SFURequestError, SFUResponseError } from '../../utils/SFUClient'
 import { useCaptions } from '../useCaptions'
 
@@ -20,8 +21,11 @@ const AVAILABLE = {
   session: 'first',
 }
 
+/** A call server that also says the translations. */
+const WITH_VOICE = { ...AVAILABLE, speech: 'on', hears: true }
+
 /** What the call server answers to a request: a view, nothing, later, or an error thrown. */
-type Reply = (event: string) => typeof AVAILABLE | Promise<void> | void
+type Reply = (event: string) => (typeof AVAILABLE & { hears?: boolean }) | Promise<void> | void
 
 function createSfuClient({
   connected = true,
@@ -403,6 +407,143 @@ describe('why no caption comes', () => {
     const captions = await readingCaptions(sfuClient, null)
     emit(sfuClient, 'stt:state', { ...state, voices: [], working: false })
     expect(captions.notice.value).toBeNull()
+  })
+})
+
+describe('hearing the translation', () => {
+  const segment = (participantId: string, translated: boolean, text = 'Bonjour') => ({
+    segment: { participantId, text, isFinal: true, translated, timestamp: 't' },
+  })
+
+  async function hearing(
+    reading: 'original' | 'de' | null = null,
+    reply: Reply = () => WITH_VOICE,
+  ) {
+    const sfuClient = createSfuClient({ reply })
+    const captions = await readingCaptions(sfuClient, reading)
+    await captions.hear('fr')
+    return { sfuClient, captions }
+  }
+
+  it('is offered only by a call server that has a voice', async () => {
+    const captions = mountCaptions(createSfuClient())
+    await captions.refresh()
+    expect(captions.canHear.value).toBe(false)
+    const speaking = mountCaptions(createSfuClient({ reply: () => WITH_VOICE }))
+    await speaking.refresh()
+    expect(speaking.canHear.value).toBe(true)
+  })
+
+  it('asks for the voice, and writes the text in the same language', async () => {
+    const { sfuClient, captions } = await hearing('de')
+    expect(sfuClient.sendRequest.mock.calls).toEqual([
+      ['stt:toggle', { enabled: true, language: 'fr', hears: true }],
+    ])
+    expect(captions.hearingLanguage.value).toBe('fr')
+    expect(captions.captionLanguage.value).toBe('fr')
+  })
+
+  it.each([
+    ['the language read before', 'de', { enabled: true, language: 'de' }],
+    ['nothing when nothing was read', null, { enabled: false }],
+  ] as const)('gives back %s when it stops', async (_what, reading, request) => {
+    const { sfuClient, captions } = await hearing(reading)
+    await captions.hear(null)
+    expect(sfuClient.sendRequest).toHaveBeenLastCalledWith('stt:toggle', request)
+    expect(captions.hearingLanguage.value).toBeNull()
+    expect(captions.captionLanguage.value).toBe(reading)
+  })
+
+  it('hides the text without stopping the voice, and keeps it hidden in another language', async () => {
+    const { sfuClient, captions } = await hearing()
+    sfuClient.sendRequest.mockClear()
+    await captions.selectLanguage(null)
+    expect(sfuClient.sendRequest).not.toHaveBeenCalled()
+    expect([captions.captionLanguage.value, captions.hearingLanguage.value]).toEqual([null, 'fr'])
+    emit(sfuClient, 'stt:segment', segment('a', true))
+    expect(captions.captionLines.value).toEqual([])
+
+    await captions.hear('it')
+    expect([captions.captionLanguage.value, captions.hearingLanguage.value]).toEqual([null, 'it'])
+    await captions.selectLanguage('it')
+    expect(captions.captionLanguage.value).toBe('it')
+  })
+
+  it('knows who has to be turned down: the last words of the person were translated', async () => {
+    const { sfuClient, captions } = await hearing()
+    emit(sfuClient, 'stt:segment', segment('ana', true))
+    emit(sfuClient, 'stt:segment', segment('ben', false))
+    expect([...captions.translatedVoices.value]).toEqual(['ana'])
+    emit(sfuClient, 'stt:segment', segment('ana', false))
+    expect([...captions.translatedVoices.value]).toEqual([])
+  })
+
+  it('leaves the text, and says so, when the server no longer has a voice', async () => {
+    const { captions } = await hearing(null, (event) =>
+      event === 'stt:toggle' ? { ...WITH_VOICE, hears: false } : WITH_VOICE,
+    )
+    expect([captions.captionLanguage.value, captions.hearingLanguage.value]).toEqual(['fr', null])
+    expect(toast.error).toHaveBeenCalledWith('Could not turn on the translation')
+  })
+
+  it('goes back to what was read when the server refuses', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let refuses = false
+    const sfuClient = createSfuClient({
+      reply: () => {
+        if (refuses) throw new SFUResponseError('rate limited', 'rate_limited')
+        return WITH_VOICE
+      },
+    })
+    const captions = await readingCaptions(sfuClient, 'de')
+    refuses = true
+    await captions.hear('fr')
+    expect([captions.captionLanguage.value, captions.hearingLanguage.value]).toEqual(['de', null])
+    expect(toast.error).toHaveBeenCalledWith('Could not turn on the translation')
+  })
+
+  it('is asked again after a reconnection, with the voice each person chose', async () => {
+    setTranslatedVoice('woman')
+    const { sfuClient, captions } = await hearing()
+    await captions.answerVoice(true, 'man')
+    expect(sfuClient.sendRequest).toHaveBeenLastCalledWith('stt:voice', {
+      allowed: true,
+      spokenBy: 'man',
+    })
+    sfuClient.sendRequest.mockClear()
+    await captions.restoreCaptionSubscription()
+    expect(sfuClient.sendRequest.mock.calls).toEqual([
+      ['stt:voice', { allowed: true, session: 'first', spokenBy: 'man' }],
+      ['stt:toggle', { enabled: true, language: 'fr', hears: true }],
+    ])
+    setTranslatedVoice('woman')
+  })
+
+  it.each([
+    ['the engines do not answer', { working: false }, 'hearing-trouble'],
+    ['nobody has agreed yet', { voices: [] }, 'hearing-waiting'],
+    ['the voice does not answer', { speech: 'silent' }, 'voice-trouble'],
+    ['all is well', {}, null],
+  ])('says why nothing is heard, the text hidden or not: %s', async (_what, state, notice) => {
+    const { sfuClient, captions } = await hearing()
+    await captions.selectLanguage(null)
+    emit(sfuClient, 'stt:state', { ...WITH_VOICE, active: true, voices: ['a'], ...state })
+    expect(captions.notice.value).toBe(notice)
+  })
+
+  it('stops at once in an encrypted call', async () => {
+    const { sfuClient, captions } = await hearing()
+    await captions.selectLanguage(null)
+    sfuClient.sendRequest.mockClear()
+    captions.disableCaptionsForE2EE()
+    expect(captions.hearingLanguage.value).toBeNull()
+    expect(sfuClient.sendRequest).toHaveBeenCalledWith('stt:toggle', { enabled: false })
+  })
+
+  it('tells the others that it was started to hear', async () => {
+    const { sfuClient, captions } = await hearing()
+    emit(sfuClient, 'stt:state', { ...WITH_VOICE, active: true, startedToHear: true })
+    expect(captions.isStartedToHear.value).toBe(true)
   })
 })
 

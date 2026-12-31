@@ -78,10 +78,18 @@
       <span class="lucide-hand w-4 h-4" :class="{ wave: isAnimating }" aria-hidden="true" />
     </div>
 
+    <!-- //// Neoffice — the words of this person are being said in another language: a ring, and a mark below -->
+    <div
+      v-if="isTranslated"
+      class="pointer-events-none absolute inset-0 rounded-7 ring-2 ring-inset ring-white"
+      data-testid="translated-voice-ring"
+    />
+
     <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
     <NetworkIndicator
       v-if="showNetworkState"
-      class="absolute top-2 right-2"
+      class="absolute right-2"
+      :class="isTranslated && isTouch ? 'top-11' : 'top-2'"
       :health="isLocal ? meetingCtx?.networkHealth?.value : undefined"
       :quality="
         isLocal ? (meetingCtx ?? stage)?.localNetworkQuality?.value : participant.networkQuality
@@ -89,6 +97,21 @@
       :updated-at="participant.networkQualityUpdatedAt"
       :participant-name="resolvedDisplayName"
       :is-local="isLocal"
+    />
+
+    <!-- //// Neoffice — in the corner of the buttons of the tile: they take its place under the mouse, and stay on a
+         touch screen, where the mark goes to the top -->
+    <TranslatedVoiceMark
+      v-if="isTranslated"
+      class="absolute right-2"
+      :class="[
+        isTouch ? 'top-2' : 'bottom-2',
+        {
+          'group-hover:opacity-0 group-has-[:focus-visible]:opacity-0':
+            showActionToolbar && !isTouch,
+        },
+      ]"
+      :is-compact="tileWidth > 0 && tileWidth < COMPACT_TILE_WIDTH"
     />
 
     <div class="pointer-events-none absolute inset-x-2 bottom-2 flex items-center gap-2">
@@ -197,7 +220,8 @@
 </template>
 
 <script setup lang="ts">
-import { useElementSize, useEventListener } from '@vueuse/core'
+//// Neoffice — useMediaQuery: the mark of a translated voice stands elsewhere on a touch screen
+import { useElementSize, useEventListener, useMediaQuery } from '@vueuse/core'
 import { Button, Dropdown, toast, type DropdownActionOption } from 'frappe-ui'
 import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
 
@@ -217,6 +241,7 @@ import LocalScreenShareCover from './LocalScreenShareCover.vue'
 import MeetAvatar from './MeetAvatar.vue'
 import NamePill from './NamePill.vue'
 import NetworkIndicator from './NetworkIndicator.vue'
+import TranslatedVoiceMark from './TranslatedVoiceMark.vue' //// Neoffice — see isTranslated
 
 type TileSize = 'xs' | 'sm' | 'md'
 
@@ -385,6 +410,15 @@ const tileId = computed(() => props.pinId || props.participant.user_id)
 
 const showBlur = ref(props.participant.isLocalScreenShare)
 const isTileHovered = ref(false)
+
+//// Neoffice — this person's words are being said in another language to who hears the translation
+const isTranslated = computed(
+  () =>
+    props.pinType === 'participant' &&
+    !!props.participant.user_id &&
+    meetingCtx?.translatedVoiceOf?.value === props.participant.user_id,
+)
+const isTouch = useMediaQuery('(hover: none)')
 
 const showScreenShareCopy = computed(() => {
   return !grid?.pinnedTiles.value.length || isPinned.value

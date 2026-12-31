@@ -46472,3 +46472,129 @@ msgstr ""
 #: frontend/src/apps/meet/composables/useCaptions.ts:252
 msgid "Your answer did not reach the call. Please try again."
 msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:24
+msgid "If you agree, what you say is written on the screen, and said in another language by an artificial voice. Nothing is recorded."
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:40
+msgid "Your translated voice"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:94
+#, python-brace-format
+msgid "{0} turned on the translation"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:95
+msgid "The translation is on"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:102
+msgctxt "Translated voice"
+msgid "Woman"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionConsentCard.vue:103
+msgctxt "Translated voice"
+msgid "Man"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionOverlay.vue:70
+msgid "Being translated"
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionOverlay.vue:138
+msgid "The translation will start when somebody agrees to be translated."
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionOverlay.vue:140
+msgid "The translation is not available right now. It will come back by itself."
+msgstr ""
+
+#: frontend/src/apps/meet/components/CaptionOverlay.vue:142
+msgid "The translated voice is not available right now. It will come back by itself."
+msgstr ""
+
+#: frontend/src/apps/meet/components/HearingPill.vue:27
+msgid "Real voices during the translation"
+msgstr ""
+
+#: frontend/src/apps/meet/components/HearingPill.vue:31
+msgid "Somebody who already speaks your language keeps their full voice."
+msgstr ""
+
+#: frontend/src/apps/meet/components/HearingPill.vue:36
+msgid "On this device, the real voice is silent while its translation is said. Somebody who already speaks your language keeps their full voice."
+msgstr ""
+
+#: frontend/src/apps/meet/components/HearingPill.vue:44
+msgid "Stop the translation"
+msgstr ""
+
+#: frontend/src/apps/meet/components/LevelSlider.vue:14
+msgid "Quieter"
+msgstr ""
+
+#: frontend/src/apps/meet/components/LevelSlider.vue:35
+msgid "Louder"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:385
+msgid "Translated by a woman’s voice"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:386
+msgid "Translated by a man’s voice"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:418
+msgid "Hear the translation"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:420
+msgctxt "Meet translation"
+msgid "Off"
+msgstr ""
+
+#: frontend/src/apps/meet/components/MeetingToolbar.vue:422
+msgctxt "Meet translation"
+msgid "Hear in"
+msgstr ""
+
+#: frontend/src/apps/meet/components/TranslatedVoiceMark.vue:10
+msgctxt "Translated voice"
+msgid "translated"
+msgstr ""
+
+#: frontend/src/apps/meet/composables/useCaptions.ts:246
+msgid "Could not turn on the translation"
+msgstr ""
+
+#: frontend/src/apps/meet/composables/useCaptions.ts:475
+msgid "Could not turn off the translation"
+msgstr ""
+
+#: frontend/src/apps/meet/utils/captionLanguages.ts:30
+msgid "You hear in French"
+msgstr ""
+
+#: frontend/src/apps/meet/utils/captionLanguages.ts:31
+msgid "You hear in German"
+msgstr ""
+
+#: frontend/src/apps/meet/utils/captionLanguages.ts:32
+msgid "You hear in Italian"
+msgstr ""
+
+#: frontend/src/apps/meet/utils/captionLanguages.ts:33
+msgid "You hear in English"
+msgstr ""
+
+#: frontend/src/apps/meet/utils/captionLanguages.ts:34
+msgid "You hear in Spanish"
+msgstr ""
+
+#: frontend/src/apps/meet/utils/captionLanguages.ts:35
+msgid "You hear in Portuguese"
+msgstr ""

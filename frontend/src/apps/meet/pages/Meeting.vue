@@ -114,11 +114,19 @@
                   </Badge>
                 </div>
                 <MeetingLayout v-else @open-people-panel="togglePeople" />
+                <!-- //// Neoffice — the meeting is heard in another language: said, set and stopped there -->
+                <HearingPill
+                  v-if="!e2eeJoinPendingMessage && captions.hearingLanguage.value"
+                  :language="captions.hearingLanguage.value"
+                  @stop="translation.hear(null)"
+                />
                 <!-- //// Neoffice — notice: the captions of our call server say why none comes -->
+                <!-- //// Neoffice — translated-voice-of: whose words are being said in another language -->
                 <CaptionOverlay
                   v-if="!e2eeJoinPendingMessage"
                   :is-captions-enabled="isCaptionsEnabled"
                   :notice="captionNotice ?? undefined"
+                  :translated-voice-of="translation.translatedVoiceOf.value ?? undefined"
                   :lines="captionLines"
                   :participants="participantStore.participants"
                   :current-user="currentUser.currentUser.value"
@@ -214,7 +222,11 @@
               :are-captions-available="areCaptionsAvailable"
               :caption-language="captionLanguage"
               :caption-voice="captionVoiceAllowed"
-              @answer-caption-voice="captions.answerVoice($event)"
+              :can-hear-translation="captions.canHear.value"
+              :hearing-language="captions.hearingLanguage.value"
+              :translated-voice="translatedVoice"
+              @answer-caption-voice="captions.answerVoice"
+              @hear-translation="translation.hear"
               :meeting-id="meetingId"
               :meeting-title="meetingTitle"
               :current-user="currentUser.currentUser.value"
@@ -326,8 +338,14 @@
         <!-- //// Neoffice — the captions: each person says whether their own voice may be read -->
         <CaptionConsentCard
           v-if="captions.isAsked.value"
-          :started-by="isCaptionsEnabled ? null : captions.startedBy.value"
-          @answer="captions.answerVoice($event)"
+          :started-by="
+            isCaptionsEnabled || captions.hearingLanguage.value ? null : captions.startedBy.value
+          "
+          :is-for-hearing="
+            captions.isStartedToHear.value || captions.hearingLanguage.value !== null
+          "
+          :can-be-said="captions.canHear.value"
+          @answer="captions.answerVoice"
         />
         <!-- //// Neoffice — the notes, asked beside the captions: each card has its own condition -->
         <SeanceConsentCard
@@ -377,6 +395,7 @@ import { confirmLeave } from '@/utils/confirmLeave'
 import CaptionConsentCard from '../components/CaptionConsentCard.vue' //// Neoffice — the captions of the call
 import CaptionOverlay from '../components/CaptionOverlay.vue'
 import ChatPanel from '../components/ChatPanel.vue'
+import HearingPill from '../components/HearingPill.vue' //// Neoffice — the meeting is heard in another language
 import JoinRequestNotifications from '../components/JoinRequestNotifications.vue'
 import LobbyOverlay from '../components/LobbyOverlay.vue'
 //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
@@ -444,7 +463,10 @@ import { useResponsiveGrid } from '../composables/useResponsiveGrid'
 import { useSeance } from '../composables/useSeance' //// Neoffice — the notes of the call
 import { useSeanceStore } from '../composables/useSeanceStore' //// Neoffice — the notes of the call
 import { useSFUConnection, type SFUScreenShareData } from '../composables/useSFUConnection'
-import { autoHideToolbar, selectedSpeakerId } from '../data/mediaPreferences'
+import { useTranslatedVoice } from '../composables/useTranslatedVoice' //// Neoffice — see translation
+
+//// Neoffice — translatedVoice: the voice that says one's own words in another language
+import { autoHideToolbar, selectedSpeakerId, translatedVoice } from '../data/mediaPreferences'
 import { setShowStatsForNerds, showStatsForNerds } from '../data/statsPreferences'
 import { useSocket } from '../socket'
 //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
@@ -780,6 +802,12 @@ const {
   captionLines,
   selectLanguage: toggleCaptions, //// Neoffice — a language, or null: not a switch
 } = captions
+//// Neoffice — the meeting heard in one's own language: the sound, and the real voices turned down under it
+const translation = useTranslatedVoice({
+  sfuClient: sfuConnection.sfuClient,
+  captions,
+  lowerVoices: sfuConnection.lowerVoices,
+})
 //// Neoffice — null until the person answered
 //// Neoffice — the answer can be changed while somebody reads captions: a yes ends with them
 const captionVoiceAllowed = computed(() =>
@@ -852,6 +880,7 @@ provideMeetingContext({
   networkQuality,
   localNetworkQuality,
   seanceStore, //// Neoffice — who agreed to the notes of the call, for the people panel
+  translatedVoiceOf: translation.translatedVoiceOf, //// Neoffice — whose words are being said in another language
   networkHealth,
 })
 

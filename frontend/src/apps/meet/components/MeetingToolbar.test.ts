@@ -131,6 +131,9 @@ interface ToolbarProps {
   //// Neoffice — the captions of our call server: the language read, and the answer for one's own voice
   captionLanguage?: string | null
   captionVoice?: boolean | null
+  canHearTranslation?: boolean
+  hearingLanguage?: string | null
+  translatedVoice?: string
 }
 
 let app: App | null = null
@@ -179,7 +182,9 @@ function mountToolbar(overrides: Partial<ToolbarProps> = {}) {
         onShareDocument: () => emitted.push('share-document'),
         //// Neoffice — the captions of our call server
         'onToggle-captions': (language?: string | null) => emitted.push(`captions:${language}`),
-        'onAnswer-caption-voice': (allowed: boolean) => emitted.push(`voice:${allowed}`),
+        'onAnswer-caption-voice': (allowed: boolean, voice?: string) =>
+          emitted.push(voice ? `voice:${allowed}:${voice}` : `voice:${allowed}`),
+        'onHear-translation': (language: string | null) => emitted.push(`hear:${language}`),
         'onVisibility-change': (visible: boolean) => emitted.push(`visibility:${visible}`),
       }),
   })
@@ -353,5 +358,58 @@ describe('the captions of our call server', () => {
     const { root: host } = mountToolbar({ areCaptionsAvailable: true })
     button(host, 'Enable captions').click()
     expect(emitted).toContain('captions:undefined')
+  })
+})
+
+//// Neoffice — the meeting heard in one's own language, said by our call server
+describe('hearing the translation', () => {
+  const entryOf = (label: string) => {
+    const entry = menus.options.findLast((option) => option.label === label)
+    const flat = (entry?.submenu ?? []).flatMap((option) => option.options ?? [option])
+    return { entry, choice: (name: string) => flat.find((option) => option.label === name) }
+  }
+  const HEARING = {
+    areCaptionsAvailable: true,
+    canHearTranslation: true,
+    captionLanguage: 'fr',
+    hearingLanguage: 'fr',
+    captionVoice: true,
+    translatedVoice: 'woman',
+  }
+
+  it('is a list of languages of its own, under the captions', () => {
+    mountToolbar(HEARING)
+    const labels = menus.options.map((option) => option.label)
+    expect(labels.indexOf('Hear the translation')).toBe(labels.indexOf('Captions') + 1)
+    const { choice } = entryOf('Hear the translation')
+    expect(choice('Français')?.selected).toBe(true)
+    choice('Deutsch')?.onClick?.()
+    choice('Off')?.onClick?.()
+    expect(emitted).toEqual(['hear:de', 'hear:null'])
+  })
+
+  it('leaves to read only the language that is heard, or nothing', () => {
+    mountToolbar(HEARING)
+    const { entry, choice } = entryOf('Captions')
+    expect(entry?.submenu?.[0].label).toBe('Off')
+    expect(entry?.submenu?.[1].options?.map((option) => option.label)).toEqual(['Français'])
+    expect(choice('As spoken')).toBeUndefined()
+  })
+
+  it('lets a person change the voice that speaks for them, once they said yes', () => {
+    mountToolbar(HEARING)
+    const { choice } = entryOf('Captions')
+    expect(choice('Translated by a woman’s voice')?.selected).toBe(true)
+    choice('Translated by a man’s voice')?.onClick?.()
+    expect(emitted).toEqual(['voice:true:man'])
+
+    mountToolbar({ ...HEARING, captionVoice: false })
+    expect(entryOf('Captions').choice('Translated by a man’s voice')).toBeUndefined()
+  })
+
+  it('is not offered by a call server that has no voice', () => {
+    mountToolbar({ ...HEARING, canHearTranslation: false, hearingLanguage: null })
+    expect(entryOf('Hear the translation').entry).toBeUndefined()
+    expect(entryOf('Captions').choice('Translated by a man’s voice')).toBeUndefined()
   })
 })

@@ -32,6 +32,17 @@ describe('CaptionOverlay without a line to show', () => {
     app.unmount()
   })
 
+  it.each([
+    ['hearing-waiting', 'The translation will start'],
+    ['hearing-trouble', 'The translation is not available'],
+    ['voice-trouble', 'The translated voice is not available'],
+  ])('says it to who only hears, the text hidden: %s', (notice, words) => {
+    const { app, shown, text } = mount({ isCaptionsEnabled: false, notice })
+    expect(shown).toBe(true)
+    expect(text).toContain(words)
+    app.unmount()
+  })
+
   it('stays out of the way when all is well', () => {
     const { app, shown } = mount({ isCaptionsEnabled: true, notice: null })
     expect(shown).toBe(false)
@@ -67,6 +78,31 @@ describe('CaptionOverlay when the screen changes size', () => {
     height = 300 // turned, narrower: the lines wrap
     resized.run()
     expect(box.scrollTop).toBe(expected)
+    app.unmount()
+  })
+})
+
+describe('CaptionOverlay while a translation is said', () => {
+  it('marks the last whole phrase of that person, not the one being written', () => {
+    const line = (id: string, participantId: string, isFinal = true) => ({
+      id,
+      participantId,
+      participantName: participantId,
+      text: 'Bonjour',
+      isFinal,
+    })
+    const root = document.createElement('div')
+    const app = createApp(CaptionOverlay, {
+      isCaptionsEnabled: true,
+      lines: [line('1', 'ana'), line('2', 'ana'), line('3', 'ben'), line('4', 'ana', false)],
+      translatedVoiceOf: 'ana',
+    })
+    app.use(translationPlugin)
+    app.mount(root)
+    const marked = [...root.querySelectorAll('[data-testid=caption-said]')].map(
+      (mark) => mark.closest<HTMLElement>('[data-caption-id]')?.dataset.captionId,
+    )
+    expect(marked).toEqual(['2'])
     app.unmount()
   })
 })

@@ -134,6 +134,7 @@ interface SFUConnectionAPI {
   ) => Promise<void>
   removeBackgroundEffectsSource: (attachmentId: string) => void
   setAudioOutputDevice: (deviceId: string) => Promise<void>
+  lowerVoices: (participantIds: Iterable<string>, level: number) => void
 }
 
 export function useSFUConnection(deps: {
@@ -993,6 +994,7 @@ export function useSFUConnection(deps: {
     removeBackgroundEffectsSource: (attachmentId) =>
       videoManager.removeBackgroundEffectsSource(attachmentId),
     setAudioOutputDevice: (deviceId) => videoManager.setAudioOutputDevice(deviceId),
+    lowerVoices: (participantIds, level) => videoManager.lowerVoices(participantIds, level),
     joinMeetingRoom,
     handleGuestJoinResult,
     setupFrappeRealtimeEventListeners,

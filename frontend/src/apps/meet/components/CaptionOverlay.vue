@@ -6,7 +6,7 @@
   >
     <!-- //// Neoffice — also shown without a line, to say why none comes (upstream: only with one) -->
     <div
-      v-show="isCaptionsEnabled && (lines.length > 0 || notice)"
+      v-show="(isCaptionsEnabled && lines.length > 0) || notice"
       data-testid="caption-overlay"
       class="pointer-events-none z-[40] flex shrink-0 justify-center px-3 pb-2 pt-1 sm:px-6"
     >
@@ -30,11 +30,8 @@
             class="rounded-5 px-3 py-1.5 text-sm font-medium text-white"
             style="background-color: rgba(0, 0, 0, 0.65)"
           >
-            {{
-              notice === 'waiting'
-                ? __('Captions will start when somebody agrees to be captioned.')
-                : __('Captions are not available right now. They will come back by themselves.')
-            }}
+            <!-- //// Neoffice — one text per reason, the translation's own among them -->
+            {{ noticeText }}
           </p>
           <div
             v-for="line in visibleLines"
@@ -61,11 +58,20 @@
               class="mt-0.5 shrink-0 ring-1 ring-white/20"
             />
             <div class="min-w-0">
+              <!-- //// Neoffice — a row: the mark of a translated voice stands after the name -->
               <div
                 data-testid="caption-speaker"
-                class="text-xs font-semibold leading-tight text-white/75"
+                class="flex items-center gap-1.5 text-xs font-semibold leading-tight text-white/75"
               >
                 {{ line.participantName }}
+                <!-- //// Neoffice — these words are being said in another language -->
+                <span
+                  v-if="line.id === saidLineId"
+                  class="lucide-audio-lines size-3 shrink-0"
+                  role="img"
+                  :aria-label="__('Being translated')"
+                  data-testid="caption-said"
+                />
               </div>
               <div data-testid="caption-text">{{ line.text }}</div>
             </div>
@@ -92,6 +98,8 @@ const props = defineProps({
   isCaptionsEnabled: Boolean,
   //// Neoffice — why no caption comes (CaptionNotice of useCaptions.ts), null when they do
   notice: { type: String, default: null },
+  //// Neoffice — whose words are being said in another language, null when nobody's are
+  translatedVoiceOf: { type: String, default: null },
   lines: {
     type: Array,
     default: () => [],
@@ -121,6 +129,24 @@ const getParticipant = (participantId) => {
   }
 }
 
+//// Neoffice — why no caption comes, or no voice
+const noticeText = computed(() => {
+  switch (props.notice) {
+    case 'waiting':
+      return __('Captions will start when somebody agrees to be captioned.')
+    case 'trouble':
+      return __('Captions are not available right now. They will come back by themselves.')
+    case 'hearing-waiting':
+      return __('The translation will start when somebody agrees to be translated.')
+    case 'hearing-trouble':
+      return __('The translation is not available right now. It will come back by itself.')
+    case 'voice-trouble':
+      return __('The translated voice is not available right now. It will come back by itself.')
+    default:
+      return ''
+  }
+})
+
 const scrollContainer = ref(null)
 const canScrollUp = ref(false)
 const canScrollDown = ref(false)
@@ -134,6 +160,13 @@ const visibleLines = computed(() =>
       avatar: participant.avatar,
     }
   }),
+)
+
+//// Neoffice — the last whole phrase of the person being translated
+const saidLineId = computed(
+  () =>
+    props.lines.findLast((line) => line.isFinal && line.participantId === props.translatedVoiceOf)
+      ?.id,
 )
 
 const updateScrollShadows = () => {

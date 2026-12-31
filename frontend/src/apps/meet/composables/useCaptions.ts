@@ -1,7 +1,9 @@
 //// Neoffice — added file (no upstream equivalent): upstream deleted it with its own SFU (de20a16cc0); our calls run on our central SFU. Goes when they move to Flock.
 //
-// The captions of a call, each person reading them in the language they choose. Two separate choices:
+// The captions of a call, each person reading them in the language they choose. Separate choices:
 //   * to READ captions, in a language (`selectLanguage`): it concerns this person only;
+//   * to HEAR the translation too (`hear`), said by the call server: one language per person, the text is in the same
+//     one, and can be hidden meanwhile. The sound itself is played by useTranslatedVoice.ts;
 //   * to let one's own VOICE be read (`answerVoice`): asked of everybody once somebody reads, never assumed.
 // The call server listens to nobody who did not say yes, keeps nothing, and says itself whether it can do captions:
 // until it did, the menu is not offered.
@@ -10,8 +12,9 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
+import { setTranslatedVoice, translatedVoice } from '../data/mediaPreferences'
 import { isUnknownRecord } from '../types'
-import type { CaptionLanguage } from '../utils/captionLanguages'
+import type { CaptionLanguage, SpokenLanguage, TranslatedVoice } from '../utils/captionLanguages'
 import { SFURequestError, SFUResponseError, type SFUClient } from '../utils/SFUClient'
 import { useE2EEState } from './useE2EEState'
 
@@ -30,8 +33,18 @@ interface CaptionSegment {
   isFinal?: boolean
 }
 
-/** `trouble`: the engines do not answer. `waiting`: nobody has let their voice be captioned yet. */
-export type CaptionNotice = 'trouble' | 'waiting'
+/**
+ * `trouble`: the engines do not answer. `waiting`: nobody has let their voice be captioned yet. The same two for
+ * somebody who hears the translation, and `voice-trouble`: it is written, but no voice says it.
+ */
+export type CaptionNotice =
+  'trouble' | 'waiting' | 'hearing-trouble' | 'hearing-waiting' | 'voice-trouble'
+
+/** What one person asks of the call server: a language to read, a language to hear, the same when both are asked. */
+interface Choice {
+  reading: CaptionLanguage | null
+  hearing: SpokenLanguage | null
+}
 
 type VoiceAnswer = 'allowed' | 'refused' | 'unanswered'
 
@@ -63,13 +76,24 @@ export function useCaptions(deps: CaptionsDeps) {
   /** The language this person reads, null when they read no captions. */
   const captionLanguage = ref<CaptionLanguage | null>(null)
   const isCaptionsEnabled = computed(() => captionLanguage.value !== null)
+  /** The language this person hears the translation in, null when they hear only the real voices. */
+  const hearingLanguage = ref<SpokenLanguage | null>(null)
   const captionLines = ref<CaptionLine[]>([])
   const isAvailable = ref(false)
   /** Somebody in the call reads captions, and who turned them on. */
   const isActive = ref(false)
   const startedBy = ref<string | null>(null)
+  /** That person asked to hear the translation, not only to read. */
+  const isStartedToHear = ref(false)
   const isWorking = ref(true)
-  const hasVoices = ref(true)
+  /** The people who let their voice be captioned; null while the server did not say. */
+  const agreed = ref<string[] | null>(null)
+  const voices = computed(() => agreed.value ?? [])
+  /** `none`: this server has no voice. `silent`: it has one, which does not answer. */
+  const speech = ref<'none' | 'on' | 'silent'>('none')
+  const canHear = computed(() => isAvailable.value && speech.value !== 'none')
+  /** The people whose last words were translated: heard, they are turned down while their translation is said. */
+  const translatedVoices = ref<ReadonlySet<string>>(new Set())
   const voice = ref<VoiceAnswer>(rememberedAnswer())
   const isAsked = computed(
     () => isAvailable.value && isActive.value && voice.value === 'unanswered',
@@ -77,13 +101,17 @@ export function useCaptions(deps: CaptionsDeps) {
 
   /** Why the screen of a reader stays empty: said, or the button seems to do nothing. */
   const notice = computed<CaptionNotice | null>(() => {
-    if (!isCaptionsEnabled.value) return null
-    if (!isWorking.value) return 'trouble'
-    return hasVoices.value ? null : 'waiting'
+    const isHearing = hearingLanguage.value !== null
+    if (!isCaptionsEnabled.value && !isHearing) return null
+    if (!isWorking.value) return isHearing ? 'hearing-trouble' : 'trouble'
+    if (agreed.value?.length === 0) return isHearing ? 'hearing-waiting' : 'waiting'
+    return isHearing && speech.value === 'silent' ? 'voice-trouble' : null
   })
 
   let nextCaptionId = 0
-  let desired: CaptionLanguage | null = null
+  let desired: Choice = { reading: null, hearing: null }
+  /** What was read before the translation was heard: it comes back when it stops. */
+  let readBefore: CaptionLanguage | null = null
   let isApplying = false
   let isEncrypted = sfuClient.isE2EERequired()
   let hasRequestedE2EECleanup = false
@@ -126,7 +154,7 @@ export function useCaptions(deps: CaptionsDeps) {
   }
 
   const handleSttSegment = (data: unknown) => {
-    if (!isCaptionsEnabled.value) return
+    if (!isCaptionsEnabled.value && !hearingLanguage.value) return
     if (!isUnknownRecord(data) || !isUnknownRecord(data.segment)) return
     const segment = data.segment
     if (
@@ -137,6 +165,13 @@ export function useCaptions(deps: CaptionsDeps) {
       (segment.isFinal !== undefined && typeof segment.isFinal !== 'boolean')
     )
       return
+    if (segment.isFinal && segment.text) {
+      const people = new Set(translatedVoices.value)
+      if (segment.translated === true) people.add(segment.participantId)
+      else people.delete(segment.participantId)
+      translatedVoices.value = people
+    }
+    if (!isCaptionsEnabled.value) return
     addCaptionLine({
       participantId: segment.participantId,
       participantName: segment.participantName || segment.participantId,
@@ -151,15 +186,20 @@ export function useCaptions(deps: CaptionsDeps) {
     if (!isUnknownRecord(data) || typeof data.active !== 'boolean' || isEncrypted) return
     isActive.value = data.active
     startedBy.value = typeof data.startedBy === 'string' ? data.startedBy : null
+    isStartedToHear.value = data.startedToHear === true
     isWorking.value = data.working !== false
-    hasVoices.value = !Array.isArray(data.voices) || data.voices.length > 0
+    agreed.value = Array.isArray(data.voices)
+      ? data.voices.filter((id): id is string => typeof id === 'string')
+      : null
+    //// a call server from before the translated voices does not speak of them
+    speech.value = data.speech === 'on' || data.speech === 'silent' ? data.speech : 'none'
     if (!data.active || voice.value !== 'allowed') return
     if (data.session !== answeredFor) {
       voice.value = 'unanswered'
       return
     }
     const me = deps.currentUserId?.()
-    if (me && Array.isArray(data.voices) && !data.voices.includes(me)) void repeatAnswer()
+    if (me && agreed.value && !agreed.value.includes(me)) void repeatAnswer()
   }
 
   /** Asked once the call is set up: can this server do captions, and does somebody read them already? */
@@ -176,31 +216,44 @@ export function useCaptions(deps: CaptionsDeps) {
     }
   }
 
-  // ---- reading ----
+  // ---- reading, and hearing ----
 
-  const applyLanguage = async () => {
+  const current = (): Choice => ({
+    reading: captionLanguage.value,
+    hearing: hearingLanguage.value,
+  })
+
+  const applyChoice = async () => {
     if (isApplying) return
     isApplying = true
-    while (desired !== captionLanguage.value) {
-      const requested = desired
+    while (!isSameChoice(desired, current())) {
+      const wanted = desired
+      const before = current()
+      const request = requestOf(wanted)
+      if (isSameRequest(request, requestOf(before))) {
+        // the text hidden or shown again while the translation is heard: nothing the server has to know
+        show(wanted)
+        continue
+      }
       try {
-        await sfuClient.sendRequest(
-          'stt:toggle',
-          requested ? { enabled: true, language: requested } : { enabled: false },
-        )
-        if (!requested || isAvailable.value) show(requested)
-        else desired = null
+        const view: unknown = await sfuClient.sendRequest('stt:toggle', request)
+        if (request.enabled && !isAvailable.value) desired = { reading: null, hearing: null }
+        else if (wanted.hearing && !(isUnknownRecord(view) && view.hears === true)) {
+          // the server lost its voice meanwhile: the person reads in that language, and is told
+          const readable: Choice = { reading: wanted.hearing, hearing: null }
+          if (wanted === desired) desired = readable
+          show(readable)
+          toast.error(__('Could not turn on the translation'))
+        } else show(wanted)
       } catch (error) {
         console.error('Failed to change captions:', error)
         if (error instanceof SFURequestError && error.code === 'DISCONNECTED') {
           // the choice is sent again when the connection is back (restoreCaptionSubscription)
-          show(requested)
-        } else if (requested === desired) {
+          show(wanted)
+        } else if (wanted === desired) {
           // without an answer the captions are not on: saying they are left the person waiting for nothing
-          desired = captionLanguage.value
-          toast.error(
-            requested ? __('Could not turn on captions') : __('Could not turn off captions'),
-          )
+          desired = before
+          toast.error(failureOf(before, wanted))
         }
       }
     }
@@ -208,16 +261,45 @@ export function useCaptions(deps: CaptionsDeps) {
   }
 
   /** What is on the screen in another language does not mix with the new one. */
-  const show = (language: CaptionLanguage | null) => {
-    if (language !== captionLanguage.value) captionLines.value = []
-    captionLanguage.value = language
+  const show = ({ reading, hearing }: Choice) => {
+    if (reading !== captionLanguage.value) captionLines.value = []
+    if (hearing !== hearingLanguage.value) translatedVoices.value = new Set()
+    captionLanguage.value = reading
+    hearingLanguage.value = hearing
+  }
+
+  const showNothing = () => {
+    desired = { reading: null, hearing: null }
+    readBefore = null
+    show(desired)
   }
 
   const selectLanguage = (language: CaptionLanguage | null = null) => {
     restoreGeneration++
     if (!sfuClient.isConnected() || !isAvailable.value) return Promise.resolve()
-    desired = language
-    return applyLanguage()
+    const { hearing } = desired
+    // one language per person: heard and read are the same
+    const reading = hearing && language ? hearing : language
+    if (hearing) readBefore = reading
+    desired = { reading, hearing }
+    return applyChoice()
+  }
+
+  /** To hear the translation in this language, and read it too; null gives the real voices back alone. */
+  const hear = (language: SpokenLanguage | null) => {
+    restoreGeneration++
+    if (!sfuClient.isConnected() || !isAvailable.value) return Promise.resolve()
+    const { reading, hearing } = desired
+    if (language) {
+      if (!canHear.value) return Promise.resolve()
+      if (!hearing) readBefore = reading
+      const isTextHidden = hearing !== null && reading === null
+      desired = { reading: isTextHidden ? null : language, hearing: language }
+    } else if (hearing) {
+      desired = { reading: readBefore, hearing: null }
+      readBefore = null
+    }
+    return applyChoice()
   }
 
   // ---- one's own voice ----
@@ -234,13 +316,18 @@ export function useCaptions(deps: CaptionsDeps) {
     }
   }
 
-  const answerVoice = async (allowed: boolean) => {
+  /** The voice that says this person's words: told to a server that has one, which forgets it with the connection. */
+  const spokenBy = () => (canHear.value ? { spokenBy: translatedVoice.value } : {})
+
+  const answerVoice = async (allowed: boolean, chosen?: TranslatedVoice) => {
     const before = voice.value
+    if (chosen) setTranslatedVoice(chosen)
     // a no holds at once, whatever the server answers; a yes only once the server has it
     if (!allowed) voice.value = 'refused'
     answeredAt = now()
     try {
-      const view: unknown = await sfuClient.sendRequest('stt:voice', { allowed })
+      const answer = allowed ? { allowed, ...spokenBy() } : { allowed }
+      const view: unknown = await sfuClient.sendRequest('stt:voice', answer)
       answeredFor = isUnknownRecord(view) && typeof view.session === 'string' ? view.session : null
       voice.value = allowed ? 'allowed' : 'refused'
       try {
@@ -260,7 +347,11 @@ export function useCaptions(deps: CaptionsDeps) {
     if (!answeredFor || now() - answeredAt < REPEAT_ANSWER_MS) return
     answeredAt = now()
     try {
-      await sfuClient.sendRequest('stt:voice', { allowed: true, session: answeredFor })
+      await sfuClient.sendRequest('stt:voice', {
+        allowed: true,
+        session: answeredFor,
+        ...spokenBy(),
+      })
     } catch (error) {
       if (error instanceof SFUResponseError && error.code === 'session_over') {
         voice.value = 'unanswered'
@@ -275,37 +366,32 @@ export function useCaptions(deps: CaptionsDeps) {
   const restoreCaptionSubscription = async (): Promise<boolean> => {
     const generation = ++restoreGeneration
     if (!sfuClient.isConnected() || sfuClient.isE2EERequired()) {
-      desired = null
-      show(null)
+      showNothing()
       return false
     }
     if (voice.value === 'allowed') {
       answeredAt = 0
       await repeatAnswer()
     }
-    const language = captionLanguage.value
-    if (!language) return false
+    const request = requestOf(current())
+    if (!request.enabled) return false
     try {
-      await sfuClient.sendRequest('stt:toggle', { enabled: true, language })
+      await sfuClient.sendRequest('stt:toggle', request)
       return true
     } catch (error) {
       console.error('Failed to restore captions after reconnect:', error)
       const willRetry = error instanceof SFURequestError && error.code === 'DISCONNECTED'
-      if (generation === restoreGeneration && !willRetry) {
-        desired = null
-        show(null)
-      }
+      if (generation === restoreGeneration && !willRetry) showNothing()
       return willRetry
     }
   }
 
   const disableCaptionsForE2EE = () => {
-    const wasOn = captionLanguage.value !== null
+    const wasOn = captionLanguage.value !== null || hearingLanguage.value !== null
     isEncrypted = true
     isAvailable.value = false
     isActive.value = false
-    desired = null
-    show(null)
+    showNothing()
     if (wasOn && sfuClient.isConnected() && !hasRequestedE2EECleanup) {
       hasRequestedE2EECleanup = true
       void sfuClient
@@ -331,13 +417,13 @@ export function useCaptions(deps: CaptionsDeps) {
   })
 
   const reset = () => {
-    desired = null
-    captionLanguage.value = null
+    showNothing()
     captionLines.value = []
     isActive.value = false
     startedBy.value = null
+    isStartedToHear.value = false
     isWorking.value = true
-    hasVoices.value = true
+    agreed.value = null
     //// who leaves the call and comes back is asked again
     if (voice.value === 'allowed') voice.value = 'unanswered'
     answeredFor = null
@@ -347,18 +433,45 @@ export function useCaptions(deps: CaptionsDeps) {
   return {
     captionLanguage,
     isCaptionsEnabled,
+    hearingLanguage,
     captionLines,
     isAvailable,
+    canHear,
     isActive,
     notice,
     startedBy,
+    isStartedToHear,
+    voices,
+    translatedVoices,
     voice,
     isAsked,
     refresh,
     selectLanguage,
+    hear,
     answerVoice,
     restoreCaptionSubscription,
     disableCaptionsForE2EE,
     reset,
   }
+}
+
+type CaptionRequest = { enabled: boolean; language?: CaptionLanguage; hears?: true }
+
+function requestOf({ reading, hearing }: Choice): CaptionRequest {
+  if (hearing) return { enabled: true, language: hearing, hears: true }
+  return reading ? { enabled: true, language: reading } : { enabled: false }
+}
+
+function isSameChoice(one: Choice, other: Choice): boolean {
+  return one.reading === other.reading && one.hearing === other.hearing
+}
+
+function isSameRequest(one: CaptionRequest, other: CaptionRequest): boolean {
+  return one.language === other.language && one.hears === other.hears
+}
+
+function failureOf(before: Choice, wanted: Choice): string {
+  if (wanted.hearing) return __('Could not turn on the translation')
+  if (before.hearing) return __('Could not turn off the translation')
+  return wanted.reading ? __('Could not turn on captions') : __('Could not turn off captions')
 }

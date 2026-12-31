@@ -559,3 +559,58 @@ describe('VideoElementManager role-aware attachments', () => {
     }
   })
 })
+
+//// a meeting heard in one's own language: the real voices are turned down while their translation is said
+describe('the real voices under their translation', () => {
+  const levels = (manager: VideoElementManager) =>
+    Object.fromEntries(
+      Array.from(manager.audioElements, ([id, { volume, muted }]) => [
+        id,
+        muted ? 'muted' : volume,
+      ]),
+    )
+
+  async function twoVoices() {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const manager = new VideoElementManager()
+    await manager.attachAudioStream('ana', [makeAudioTrack('a1')])
+    await manager.attachAudioStream('ben', [makeAudioTrack('b1')])
+    return manager
+  }
+
+  it('turns down the ones that are named, and gives them back', async () => {
+    const manager = await twoVoices()
+    manager.lowerVoices(['ana'], 0.2)
+    expect(levels(manager)).toEqual({ ana: 0.2, ben: 1 })
+    manager.lowerVoices(['ben'], 0.2)
+    expect(levels(manager)).toEqual({ ana: 1, ben: 0.2 })
+    manager.lowerVoices([], 0.2)
+    expect(levels(manager)).toEqual({ ana: 1, ben: 1 })
+    manager.cleanup()
+  })
+
+  it('stays down when the microphone of the person comes back meanwhile', async () => {
+    const manager = await twoVoices()
+    manager.lowerVoices(['ana', 'cleo'], 0.2)
+    await manager.attachAudioStream('ana', [makeAudioTrack('a2')])
+    await manager.attachAudioStream('cleo', [makeAudioTrack('c1')])
+    expect(levels(manager)).toEqual({ ana: 0.2, ben: 1, cleo: 0.2 })
+    manager.cleanup()
+  })
+
+  it('silences them where a page cannot set a volume', async () => {
+    vi.resetModules()
+    const volume = vi.spyOn(HTMLMediaElement.prototype, 'volume', 'get').mockReturnValue(1)
+    const { VideoElementManager: OnAPhone } = await import('../VideoElementManager')
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const manager = new OnAPhone()
+    await manager.attachAudioStream('ana', [makeAudioTrack('a1')])
+    manager.lowerVoices(['ana'], 0.2)
+    await manager.attachAudioStream('ana', [makeAudioTrack('a2')])
+    expect(levels(manager)).toEqual({ ana: 'muted' })
+    manager.lowerVoices([], 0.2)
+    expect(levels(manager)).toEqual({ ana: 1 })
+    manager.cleanup()
+    volume.mockRestore()
+  })
+})

@@ -244,7 +244,12 @@ import MeetPresentIcon from '../icons/MeetPresentIcon.vue'
 import MeetPresentPauseIcon from '../icons/MeetPresentPauseIcon.vue'
 import MeetSmileIcon from '../icons/MeetSmileIcon.vue'
 //// Neoffice — the captions of our own call server, read in the language each person chooses
-import { CAPTION_LANGUAGES, type CaptionLanguage } from '../utils/captionLanguages'
+import {
+  CAPTION_LANGUAGES,
+  type CaptionLanguage,
+  type SpokenLanguage,
+  type TranslatedVoice,
+} from '../utils/captionLanguages'
 import { canScreenShare, getPlatform } from '../utils/device'
 import MeetingInfoContent from './MeetingInfoContent.vue'
 import MeetingInfoPopover from './MeetingInfoPopover.vue'
@@ -298,6 +303,11 @@ const props = defineProps<{
   //// whether this person lets their own voice be captioned (null until they answered)
   captionLanguage?: CaptionLanguage | null
   captionVoice?: boolean | null
+  //// Neoffice — whether the call server says the translation, the language heard (null: none), and the voice that
+  //// says one's own words
+  canHearTranslation?: boolean
+  hearingLanguage?: SpokenLanguage | null
+  translatedVoice?: TranslatedVoice
 }>()
 
 const emit = defineEmits<{
@@ -322,7 +332,9 @@ const emit = defineEmits<{
   //// Neoffice — the host asks to take, or to end, the notes of the call
   'manage-notes': []
   //// Neoffice — whether one's own voice may be captioned
-  'answer-caption-voice': [allowed: boolean]
+  'answer-caption-voice': [allowed: boolean, voice?: TranslatedVoice]
+  //// Neoffice — the language to hear the meeting in (null: as it is spoken)
+  'hear-translation': [language: SpokenLanguage | null]
 }>()
 
 const { isMobile } = useResponsiveGrid()
@@ -346,11 +358,14 @@ const captionLanguageOptions = () => {
       label: __('Captions'),
       submenu: [
         choice(null, __('Off', null, 'Meet captions')),
-        choice('original', __('As spoken')),
+        //// one language per person: who hears the translation reads the same one, or hides the text
+        ...(props.hearingLanguage ? [] : [choice('original', __('As spoken'))]),
         {
           group: __('Translated into'),
           //// under its own name, never through the catalogue: « English », not « Anglais »
-          options: CAPTION_LANGUAGES.map(({ code, ownName }) => choice(code, ownName)),
+          options: CAPTION_LANGUAGES.filter(
+            ({ code }) => !props.hearingLanguage || code === props.hearingLanguage,
+          ).map(({ code, ownName }) => choice(code, ownName)),
         },
         ...(typeof props.captionVoice === 'boolean'
           ? [
@@ -364,10 +379,49 @@ const captionLanguageOptions = () => {
                       : __('Caption what I say'),
                     onClick: () => emit('answer-caption-voice', !props.captionVoice),
                   },
+                  //// the voice chosen on the card can be changed afterwards
+                  ...(props.captionVoice && props.canHearTranslation
+                    ? [
+                        ownVoice('woman', __('Translated by a woman’s voice')),
+                        ownVoice('man', __('Translated by a man’s voice')),
+                      ]
+                    : []),
                 ],
               },
             ]
           : []),
+      ],
+    },
+  ]
+}
+
+const ownVoice = (voice: TranslatedVoice, label: string) => ({
+  label,
+  selected: props.translatedVoice === voice,
+  onClick: () => emit('answer-caption-voice', true, voice),
+})
+
+//// Neoffice — the meeting heard in one's own language, said by the call server
+const hearingOptions = () => {
+  if (!props.canHearTranslation) return []
+  const choice = (language: SpokenLanguage | null, label: string) => ({
+    label,
+    selected: (props.hearingLanguage ?? null) === language,
+    onClick: () => {
+      emit('hear-translation', language)
+      resetHideTimer()
+    },
+  })
+  return [
+    {
+      icon: 'lucide-headphones',
+      label: __('Hear the translation'),
+      submenu: [
+        choice(null, __('Off', null, 'Meet translation')),
+        {
+          group: __('Hear in', null, 'Meet translation'),
+          options: CAPTION_LANGUAGES.map(({ code, ownName }) => choice(code, ownName)),
+        },
       ],
     },
   ]
@@ -474,6 +528,7 @@ const moreOptions = computed(() =>
         ...recordingOptions(),
         //// Neoffice — undefined on the Flock page, which keeps upstream's switch
         ...(props.captionLanguage === undefined ? captionOptions() : captionLanguageOptions()),
+        ...hearingOptions(),
         ...diagnosticOptions(),
         {
           icon: props.isFullscreen ? 'lucide-minimize' : 'lucide-maximize',
@@ -486,6 +541,7 @@ const moreOptions = computed(() =>
         ...recordingOptions(),
         //// Neoffice — undefined on the Flock page, which keeps upstream's switch
         ...(props.captionLanguage === undefined ? captionOptions() : captionLanguageOptions()),
+        ...hearingOptions(),
         ...diagnosticOptions(),
         {
           //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
