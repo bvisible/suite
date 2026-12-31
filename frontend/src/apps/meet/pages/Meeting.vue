@@ -119,6 +119,7 @@
                   v-if="!e2eeJoinPendingMessage && captions.hearingLanguage.value"
                   :language="captions.hearingLanguage.value"
                   @stop="translation.hear(null)"
+                  @leave-focus="toolbar?.focusMoreOptions()"
                 />
                 <!-- //// Neoffice — notice: the captions of our call server say why none comes -->
                 <!-- //// Neoffice — translated-voice-of: whose words are being said in another language -->
@@ -206,7 +207,9 @@
             <!-- //// Neoffice — the notes of the call (a "séance"): the host's button and its state arrive as
                  the props can-take-notes, notes-active and notes-busy, and the click as the event manage-notes -->
             <!-- //// Neoffice — the captions: a language is chosen, and one's own voice answered for -->
+            <!-- //// Neoffice — ref: takes the focus back from the pill of the translation -->
             <MeetingToolbar
+              ref="toolbar"
               :is-chat-open="chatStore.isChatOpen"
               :is-people-open="isPeopleOpen"
               :has-unread="chatStore.hasUnreadMessages"
@@ -332,7 +335,12 @@
     <!-- //// Neoffice — the notes of the call (a "séance"): the card that asks each person, never blocking -->
     <Teleport to="body">
       <div
-        v-if="!showPreview && (seanceStore.isAsked || captions.isAsked.value)"
+        v-if="
+          !showPreview &&
+          !hasConnectionError &&
+          !connectionState.connectionMoved &&
+          (seanceStore.isAsked || captions.isAsked.value)
+        "
         class="pointer-events-none fixed right-4 top-14 z-50 flex flex-col gap-3"
       >
         <!-- //// Neoffice — the captions: each person says whether their own voice may be read -->
@@ -376,6 +384,7 @@ import {
   ref,
   //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   toRef,
+  useTemplateRef, //// Neoffice — the toolbar, for the focus of the translation's pill
   watch,
   watchEffect,
 } from 'vue'
@@ -793,6 +802,8 @@ const captions = useCaptions({
     const id = currentUser.currentUser.value?.user_id
     return typeof id === 'string' ? id : null
   },
+  //// Neoffice — the call server names who turned the captions on: nobody is told their own name
+  currentUserName: () => currentUser.currentUser.value?.full_name ?? null,
 })
 const {
   isAvailable: areCaptionsAvailable,
@@ -802,6 +813,8 @@ const {
   captionLines,
   selectLanguage: toggleCaptions, //// Neoffice — a language, or null: not a switch
 } = captions
+//// Neoffice — takes the focus back when the pill of the translation goes away with it
+const toolbar = useTemplateRef<InstanceType<typeof MeetingToolbar>>('toolbar')
 //// Neoffice — the meeting heard in one's own language: the sound, and the real voices turned down under it
 const translation = useTranslatedVoice({
   sfuClient: sfuConnection.sfuClient,

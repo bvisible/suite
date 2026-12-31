@@ -902,7 +902,17 @@ export class ParticipantConnection {
         throw new Error(`Expected subscription missing for ${producer.producerId}`)
       }
     }
-    await this.expectedMedia.waitForHealthy(signal)
+    try {
+      await this.expectedMedia.waitForHealthy(signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      //// one silent microphone, anybody's, used to throw out of the call whoever came back from a network cut
+      const transports = this.transportManager.getTransportStats()
+      const isConnected = (direction: 'local' | 'remote') =>
+        (direction === 'local' ? transports.sendTransport : transports.recvTransport).state ===
+        'connected'
+      if (!this.expectedMedia.lacksOnlySound(isConnected)) throw error
+    }
   }
 
   private handleRecoveryTransition(transition: ParticipantRecoveryTransition): void {

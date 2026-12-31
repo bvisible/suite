@@ -65,9 +65,15 @@ function deferred() {
 
 const mountedApps: ReturnType<typeof createApp>[] = []
 
+interface MountOptions {
+  storage?: ReturnType<typeof memoryStorage>
+  now?: () => number
+  name?: string | null
+}
+
 function mountCaptions(
   sfuClient: ReturnType<typeof createSfuClient>,
-  { storage = memoryStorage(), now = () => 100_000 } = {},
+  { storage = memoryStorage(), now = () => 100_000, name = null }: MountOptions = {},
 ) {
   let captions!: ReturnType<typeof useCaptions>
   const app = createApp({
@@ -76,6 +82,7 @@ function mountCaptions(
         sfuClient: fromPartial(sfuClient),
         meetingId: 'abc',
         currentUserId: () => 'me',
+        currentUserName: () => name,
         storage,
         now,
       })
@@ -358,7 +365,7 @@ describe('the answer for one’s own voice', () => {
     let isOver = false
     const sfuClient = createSfuClient({
       reply: (event) => {
-        if (isOver && event === 'stt:voice') throw new SFUResponseError('over', 'session_over')
+        if (isOver && event === 'stt:voice') throw new SFUResponseError('session_over')
       },
     })
     const captions = await readingCaptions(sfuClient, null)
@@ -366,6 +373,16 @@ describe('the answer for one’s own voice', () => {
     isOver = true
     await captions.restoreCaptionSubscription()
     expect(captions.voice.value).toBe('unanswered')
+  })
+
+  it('does not tell somebody who comes back that they turned captions on themselves', async () => {
+    const sfuClient = createSfuClient()
+    const captions = mountCaptions(sfuClient, { name: 'Marc Dupuis' })
+    await captions.refresh()
+    emit(sfuClient, 'stt:state', { ...on, startedBy: 'Marc Dupuis' })
+    expect(captions.startedBy.value).toBeNull()
+    emit(sfuClient, 'stt:state', { ...on, startedBy: 'Ana Rossi' })
+    expect(captions.startedBy.value).toBe('Ana Rossi')
   })
 
   it('asks again who left the call and came back, never who said no', async () => {

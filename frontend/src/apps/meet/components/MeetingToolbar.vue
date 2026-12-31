@@ -109,7 +109,8 @@
           <span class="lucide-notebook-pen size-5" aria-hidden="true" />
         </ToolbarButton>
 
-        <div class="relative">
+        <!-- //// Neoffice — ref: the focus comes back to its button when the pill of the translation goes away -->
+        <div ref="moreMenu" class="relative">
           <Dropdown v-model:open="isMoreOpen" :options="moreOptions">
             <template #default>
               <Button
@@ -220,7 +221,17 @@
 
 <script setup lang="ts">
 import { Button, Dialog, Dropdown } from 'frappe-ui'
-import { computed, onMounted, onScopeDispose, onUnmounted, ref, watch, type Component } from 'vue'
+//// Neoffice — useTemplateRef added: the menu that takes the focus back when the translation is stopped
+import {
+  computed,
+  onMounted,
+  onScopeDispose,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+  type Component,
+} from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 import { useRootStore } from '@/stores/root'
@@ -336,6 +347,10 @@ const emit = defineEmits<{
   //// Neoffice — the language to hear the meeting in (null: as it is spoken)
   'hear-translation': [language: SpokenLanguage | null]
 }>()
+
+//// Neoffice — where the translation is turned on: somebody at the keyboard who stops it goes on from there
+const moreMenu = useTemplateRef<HTMLElement>('moreMenu')
+defineExpose({ focusMoreOptions: () => moreMenu.value?.querySelector('button')?.focus() })
 
 const { isMobile } = useResponsiveGrid()
 //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».

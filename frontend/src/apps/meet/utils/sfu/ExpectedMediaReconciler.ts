@@ -217,6 +217,22 @@ export class ExpectedMediaReconciler {
       .every((entry) => entry.healthySamples >= 2)
   }
 
+  /**
+   * Everything expected is there but the sound of microphones that are published or subscribed over a connected
+   * path. A microphone may send nothing at all (its sound graph is suspended, its device gives no sample): that is
+   * silence, not a lost connection.
+   */
+  lacksOnlySound(isConnected: (direction: 'local' | 'remote') => boolean): boolean {
+    return Array.from(this.entries.values())
+      .filter((entry) => entry.desired && entry.healthySamples < 2)
+      .every(
+        (entry) =>
+          entry.media === 'audio' &&
+          (entry.direction === 'local' ? entry.published : entry.subscribed) === true &&
+          isConnected(entry.direction),
+      )
+  }
+
   private resolveHealthyWaiters(): void {
     if (!this.allExpectedMediaHealthy()) return
     for (const waiter of Array.from(this.healthWaiters)) waiter.resolve()

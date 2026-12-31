@@ -100,4 +100,42 @@ describe('ExpectedMediaReconciler', () => {
 
     await expect(verification).resolves.toBeUndefined()
   })
+
+  describe('when only the sound of a microphone is missing', () => {
+    const voice = {
+      key: 'remote:producer-2',
+      direction: 'remote' as const,
+      media: 'audio' as const,
+      source: 'remote' as const,
+      desired: true,
+      subscribed: true,
+      decoding: true,
+    }
+    const microphone = {
+      key: 'local:microphone',
+      direction: 'local' as const,
+      media: 'audio' as const,
+      source: 'microphone' as const,
+      desired: true,
+      published: true,
+    }
+    const connected = () => true
+
+    it('knows it from a missing picture, a missing subscription and a path that is down', () => {
+      const reconciler = new ExpectedMediaReconciler()
+      reconciler.observe(voice)
+      reconciler.observe(microphone)
+      expect(reconciler.lacksOnlySound(connected)).toBe(true)
+      expect(reconciler.lacksOnlySound((direction) => direction === 'local')).toBe(false)
+      expect(reconciler.lacksOnlySound((direction) => direction === 'remote')).toBe(false)
+
+      reconciler.observe({ ...voice, subscribed: false })
+      expect(reconciler.lacksOnlySound(connected)).toBe(false)
+      reconciler.observe({ ...voice, desired: false, subscribed: false })
+      expect(reconciler.lacksOnlySound(connected)).toBe(true)
+
+      reconciler.observe({ ...remoteVideo, subscribed: true })
+      expect(reconciler.lacksOnlySound(connected)).toBe(false)
+    })
+  })
 })

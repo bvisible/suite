@@ -54,6 +54,10 @@ function createConnection({ e2eeRequired = false } = {}) {
     cleanup: vi.fn(),
     closeReceiveTransport: vi.fn(),
     createReceiveTransport: vi.fn().mockResolvedValue(undefined),
+    getTransportStats: vi.fn(() => ({
+      sendTransport: { id: 'send', state: 'connected' },
+      recvTransport: { id: 'recv', state: 'connected' },
+    })),
     initializeDevice: vi.fn().mockResolvedValue(undefined),
     initialize: vi.fn(),
     isDeviceLoaded: vi.fn(() => true),
@@ -431,6 +435,48 @@ describe('ParticipantConnection lifecycle', () => {
     expect(connection.expectedMedia.waitForHealthy).toHaveBeenCalledOnce()
     expect(connection.state).toBe('ready')
   })
+
+  it.each([
+    ['stays in the call', 'connected', true, 'ready', 1],
+    ['leaves it when the path is down', 'disconnected', false, 'failed', 3],
+  ] as const)(
+    '%s when a microphone of the call sends nothing after a cut',
+    async (_what, state, recovered, reached, attempts) => {
+      vi.spyOn(Math, 'random').mockReturnValue(0)
+      const { connection, sfuClient, transportManager } = createConnection()
+      await connection.joinRoom(
+        { name: 'Me', userId: 'me' },
+        { audio_enabled: true, video_enabled: true },
+      )
+      transportManager.getTransportStats.mockReturnValue({
+        sendTransport: { id: 'send', state },
+        recvTransport: { id: 'recv', state },
+      })
+      vi.mocked(connection.expectedMedia.waitForHealthy).mockImplementation(async () => {
+        connection.expectedMedia.observe({
+          key: 'remote:silent',
+          direction: 'remote',
+          media: 'audio',
+          source: 'remote',
+          desired: true,
+          subscribed: true,
+          decoding: true,
+        })
+        throw new Error('Expected media did not become healthy')
+      })
+
+      await expect(
+        connection.escalateRecovery({
+          scope: 'publication',
+          direction: 'send',
+          reason: 'retry_limit',
+        }),
+      ).resolves.toBe(recovered)
+
+      expect(sfuClient.connect).toHaveBeenCalledTimes(attempts)
+      expect(connection.state).toBe(reached)
+    },
+  )
 
   it('enters terminal failure after three fresh rebuild attempts', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)

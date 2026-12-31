@@ -5,6 +5,7 @@
     <Popover side="top" align="center">
       <template #trigger>
         <button
+          ref="pill"
           type="button"
           class="flex h-8 items-center gap-2 rounded-full border border-outline-gray-2 bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-outline-gray-4"
           data-testid="hearing-pill"
@@ -53,6 +54,7 @@
 
 <script setup lang="ts">
 import { Button, Popover } from 'frappe-ui'
+import { onBeforeUnmount, useTemplateRef } from 'vue'
 
 import { translate as __ } from '@/platform/translation'
 
@@ -62,7 +64,16 @@ import { canSetVolume } from '../utils/media/VideoElementManager'
 import LevelSlider from './LevelSlider.vue'
 
 defineProps<{ language: SpokenLanguage }>()
-const emit = defineEmits<{ stop: [] }>()
+const emit = defineEmits<{
+  stop: []
+  /** The pill goes away while it holds the focus, which would fall to the top of the page. */
+  leaveFocus: []
+}>()
+
+const pill = useTemplateRef<HTMLButtonElement>('pill')
+onBeforeUnmount(() => {
+  if (pill.value && pill.value === document.activeElement) emit('leaveFocus')
+})
 
 function stop(close: () => void) {
   close()

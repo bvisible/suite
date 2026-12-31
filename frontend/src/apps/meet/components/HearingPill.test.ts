@@ -35,12 +35,14 @@ async function open() {
   const root = document.createElement('div')
   document.body.append(root)
   const stop = vi.fn()
-  const app = createApp(HearingPill, { language: 'fr', onStop: stop })
+  const leaveFocus = vi.fn()
+  const app = createApp(HearingPill, { language: 'fr', onStop: stop, onLeaveFocus: leaveFocus })
   app.use(translationPlugin)
   app.mount(root)
   unmount = () => {
     app.unmount()
     root.remove()
+    unmount = () => {}
   }
   const pill = root.querySelector<HTMLElement>('[data-testid=hearing-pill]')!
   pill.click()
@@ -51,7 +53,7 @@ async function open() {
     [...card()!.querySelectorAll('button')]
       .find((button) => (button.ariaLabel ?? button.textContent?.trim()) === label)!
       .click()
-  return { pill, card, press, stop }
+  return { pill, card, press, stop, leaveFocus }
 }
 
 beforeEach(() => {
@@ -89,6 +91,17 @@ describe('HearingPill', () => {
     const { card } = await open()
     expect(card()!.querySelector('input')).toBeNull()
     expect(card()!.textContent).toContain('the real voice is silent while its translation is said')
+  })
+
+  it('hands the focus over when it goes away with it, and leaves it alone otherwise', async () => {
+    const elsewhere = await open()
+    unmount()
+    expect(elsewhere.leaveFocus).not.toHaveBeenCalled()
+
+    const { pill, leaveFocus } = await open()
+    pill.focus()
+    unmount()
+    expect(leaveFocus).toHaveBeenCalledOnce()
   })
 
   it('stops the translation', async () => {

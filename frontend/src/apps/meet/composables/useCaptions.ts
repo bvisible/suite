@@ -53,6 +53,8 @@ interface CaptionsDeps {
   meetingId?: string
   /** The identifier the call server knows this person by. */
   currentUserId?: () => string | null
+  /** The name the others see for this person. */
+  currentUserName?: () => string | null
   /** Where a no for one's own voice is kept, so that a reload of the page does not ask again. A yes is not. */
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null
   now?: () => number
@@ -80,7 +82,7 @@ export function useCaptions(deps: CaptionsDeps) {
   const hearingLanguage = ref<SpokenLanguage | null>(null)
   const captionLines = ref<CaptionLine[]>([])
   const isAvailable = ref(false)
-  /** Somebody in the call reads captions, and who turned them on. */
+  /** Somebody in the call reads captions, and who turned them on: null when it is this person. */
   const isActive = ref(false)
   const startedBy = ref<string | null>(null)
   /** That person asked to hear the translation, not only to read. */
@@ -185,7 +187,10 @@ export function useCaptions(deps: CaptionsDeps) {
   const handleState = (data: unknown) => {
     if (!isUnknownRecord(data) || typeof data.active !== 'boolean' || isEncrypted) return
     isActive.value = data.active
-    startedBy.value = typeof data.startedBy === 'string' ? data.startedBy : null
+    startedBy.value =
+      typeof data.startedBy === 'string' && data.startedBy !== deps.currentUserName?.()
+        ? data.startedBy
+        : null
     isStartedToHear.value = data.startedToHear === true
     isWorking.value = data.working !== false
     agreed.value = Array.isArray(data.voices)
@@ -353,7 +358,8 @@ export function useCaptions(deps: CaptionsDeps) {
         ...spokenBy(),
       })
     } catch (error) {
-      if (error instanceof SFUResponseError && error.code === 'session_over') {
+      //// our call server names the refusal in `error`, which becomes the message: it sends no code
+      if (error instanceof SFUResponseError && error.message === 'session_over') {
         voice.value = 'unanswered'
         return
       }
