@@ -554,7 +554,11 @@ async function confirmRecordingStop() {
     toast.error(refusalOr(error, __('Could not stop capture')))
   }
 }
-const previewDetails = useQuery(api.meet.rooms.preview, () => ({ meeting_id: meetingId.value }))
+//// Neoffice — upstream asks whatever the route says: leaving the call empties it while the page is still there, and the
+//// server was asked about a call without a name at every departure
+const previewDetails = useQuery(api.meet.rooms.preview, () =>
+  meetingId.value ? { meeting_id: meetingId.value } : false,
+)
 const givenTitle = computed(() => previewDetails.data?.title || '')
 const meetingTitle = computed(() => givenTitle.value || meetingId.value)
 usePageMeta(() => appPageMeta(meetingTitle.value, 'Meet'))

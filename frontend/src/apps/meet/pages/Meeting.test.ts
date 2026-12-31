@@ -2,6 +2,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, ref, shallowRef, type Ref } from 'vue'
+//// Neoffice — the route the tests leave, below
+import { useRoute } from 'vue-router'
 
 //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 
@@ -23,15 +25,24 @@ const content: {
 
 //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
 const noop = vi.hoisted(() => () => {})
+const queries = vi.hoisted((): Array<() => unknown> => [])
 const empty = vi.hoisted(() => ({ inheritAttrs: false, setup: () => () => null }))
 
 //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
-vi.mock('vue-router', () => ({
-  onBeforeRouteLeave: vi.fn(),
-  onBeforeRouteUpdate: vi.fn(),
-  useRoute: () => ({ params: { meetingId: 'room-1' } }),
-  useRouter: () => ({ push: vi.fn() }),
-}))
+interface CallRoute {
+  params: { meetingId?: string }
+}
+vi.mock('vue-router', async () => {
+  const { reactive } = await import('vue')
+  //// Neoffice — one route the tests can leave, as the router does while the page is still mounted
+  const route = reactive<CallRoute>({ params: { meetingId: 'room-1' } })
+  return {
+    onBeforeRouteLeave: vi.fn(),
+    onBeforeRouteUpdate: vi.fn(),
+    useRoute: () => route,
+    useRouter: () => ({ push: vi.fn() }),
+  }
+})
 vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
   return {
@@ -88,7 +99,11 @@ vi.mock('@/api', async () => {
     },
     client: { query: vi.fn(async () => null), mutation: vi.fn() },
     useMutation: () => ({ submit: vi.fn(), loading: ref(false) }),
-    useQuery: () => ({ data: { title: 'Weekly' }, refetch: vi.fn(async () => {}) }),
+    //// Neoffice — what the page asks the server, to know that it asks nothing once it is left
+    useQuery: (_reference: unknown, input: () => unknown) => {
+      queries.push(input)
+      return { data: { title: 'Weekly' }, refetch: vi.fn(async () => {}) }
+    },
   }
 })
 vi.mock('@/platform/page-meta', () => ({ appPageMeta: vi.fn(() => ({})) }))
@@ -178,6 +193,8 @@ beforeEach(() => {
   //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ».
   content.share!.value = { name: 'share-1', sharer: 'ana@example.com' }
   content.canShare!.value = false
+  queries.length = 0
+  useRoute().params.meetingId = 'room-1'
 })
 
 afterEach(() => {
@@ -265,5 +282,18 @@ describe('the meeting header in focus mode', () => {
     await vi.advanceTimersByTimeAsync(3000)
     await settle()
     expect([hiddenToolbar(root), header(root).classList.contains('h-0')]).toEqual([true, true])
+  })
+})
+
+//// Neoffice — the router empties the route before the page goes: the server used to be asked about a call without a name
+describe('the title of the call', () => {
+  it('is asked for a call, and no longer once the page is left', async () => {
+    await mountInCall()
+    const [title] = queries
+    expect(title()).toEqual({ meeting_id: 'room-1' })
+
+    delete useRoute().params.meetingId
+    await settle()
+    expect(title()).toBe(false)
   })
 })

@@ -37,7 +37,10 @@
       </SettingsRow>
 
       <!-- //// Neoffice — our central SFU's call path, which upstream removed (de20a16cc0): manifest, « Meet on our own SFU ». -->
+      <!-- //// Neoffice — upstream offers it in every call: our own server does not relay the keys, so the switch cut the camera
+           and the microphone of whoever turned it on, for good. Back for such a call the day that server carries encryption. -->
       <E2EESettingsSection
+        v-if="enableEncryptionForNextCall"
         :meeting-id="props.meetingId"
         :busy="updateSettings.isPending || meetingDoc.isFetching"
         :refresh="meetingDoc.refetch"
