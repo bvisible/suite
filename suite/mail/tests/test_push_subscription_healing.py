@@ -13,6 +13,7 @@ import unittest
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit  # //// Neoffice — for ANewEncryptionKey
 
 import frappe
 import httpx
@@ -97,6 +98,16 @@ class EnsurePushSubscription(unittest.TestCase):
         self.assertEqual(push_subscription.get_tokenless_site_device_client_id(USER), on_mail_servers)
         self.assertNotEqual(push_subscription.get_site_device_client_id(USER), on_mail_servers)
 
+    # //// Neoffice — added: the id follows the token of the push URL (see get_site_device_client_id)
+    def test_a_subscription_from_before_the_id_followed_the_token_is_replaced(self):
+        site = frappe.local.site.replace(".", "-")
+        on_mail_servers = generate_uuid_style_hash(f"frappe-{site}-{USER}-url-token")
+
+        add, _, delete = self._run([{"id": "sub-former", "deviceClientId": on_mail_servers, "expires": None}])
+
+        add.assert_called_once_with(USER, ignore_permissions=True)
+        delete.assert_called_once_with(USER, destroy=["sub-former"], ignore_permissions=True)
+
     def test_expired_duplicate_is_deleted_even_when_live_exists(self):
         add, _, delete = self._run(
             [
@@ -155,6 +166,88 @@ class EnsurePushSubscription(unittest.TestCase):
         add.assert_not_called()
         _, kwargs = delete.call_args
         self.assertCountEqual(kwargs["destroy"], ["sub-a", "sub-c"])
+
+
+# //// Neoffice — added class (no upstream equivalent): the encryption key of the site was changed.
+class ANewEncryptionKey(unittest.TestCase):
+    """The mail server holds one subscription list, the site changes its key: the endpoint refuses the token of the
+    subscription made before, so healing has to make another one."""
+
+    def setUp(self) -> None:
+        self.on_the_server: list[dict] = []
+        self.key = "the first key"
+        for patcher in (
+            mock.patch.object(
+                push_subscription.frappe.utils, "get_url", return_value="https://site.example.test"
+            ),
+            mock.patch.object(push_subscription, "is_push_subscription_disabled", return_value=False),
+            mock.patch.object(push_subscription, "is_mail_locked", return_value=False),
+            mock.patch.object(push_subscription, "get_push_subscription_keys", return_value=None),
+            mock.patch.object(push_subscription, "get_encryption_key", side_effect=lambda: self.key),
+            mock.patch.object(
+                push_subscription,
+                "_fetch_subscriptions",
+                side_effect=lambda *_, **__: list(self.on_the_server),
+            ),
+            mock.patch.object(push_subscription, "_set_subscriptions", side_effect=self._set),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _set(self, user, create=None, destroy=None, **kwargs) -> SetResult:
+        self.on_the_server = [s for s in self.on_the_server if s["id"] not in (destroy or [])]
+        for asked in (create or {}).values():
+            made = {"id": f"sub-{len(self.on_the_server)}-{self.key}", "expires": None, **asked}
+            self.on_the_server.append(made)
+        return SetResult(created={key: SimpleNamespace(id="made") for key in create or {}})
+
+    def _answers(self) -> list[bool]:
+        """For each subscription of the server, whether the endpoint acts on what it pushes."""
+        tokens = [parse_qs(urlsplit(s["url"]).query)["token"][0] for s in self.on_the_server]
+        return [push_subscription.is_push_url_token_valid(USER, token) for token in tokens]
+
+    def test_healing_makes_a_subscription_the_endpoint_listens_to(self):
+        push_subscription.ensure_push_subscription(USER)
+        self.assertEqual(self._answers(), [True])
+
+        self.key = "another key"
+        self.assertEqual(self._answers(), [False])
+        push_subscription.ensure_push_subscription(USER)
+
+        self.assertIn(True, self._answers())
+
+    def test_with_the_same_key_healing_changes_nothing(self):
+        push_subscription.ensure_push_subscription(USER)
+        before = list(self.on_the_server)
+
+        push_subscription.ensure_push_subscription(USER)
+
+        self.assertEqual(self.on_the_server, before)
+
+    def test_two_sites_that_read_one_mailbox_keep_each_its_own(self):
+        """Both are named alike: the one that heals last must not end the subscription of the other."""
+        push_subscription.ensure_push_subscription(USER)
+        (of_the_first,) = self.on_the_server
+
+        self.key = "the key of the other site"
+        push_subscription.ensure_push_subscription(USER)
+
+        self.assertIn(of_the_first, self.on_the_server)
+        self.assertEqual(self._answers(), [False, True])
+
+    def test_a_former_subscription_of_the_site_still_says_so_and_goes_when_the_user_is_disabled(self):
+        site = frappe.local.site.replace(".", "-")
+        former = generate_uuid_style_hash(f"frappe-{site}-{USER}-url-token")
+        self.on_the_server = [
+            {"id": "sub-former", "deviceClientId": former},
+            {"id": "o", "deviceClientId": "x"},
+        ]
+
+        shown = push_subscription.format_push_subscription(USER, self.on_the_server[0])
+        push_subscription.delete_site_push_subscriptions(USER)
+
+        self.assertTrue(shown["this_site"])
+        self.assertEqual([s["id"] for s in self.on_the_server], ["o"])
 
 
 class AddPushSubscription(unittest.TestCase):

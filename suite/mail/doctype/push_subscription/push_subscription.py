@@ -221,13 +221,31 @@ def get_site_device_client_id(user: str) -> str:
     a token, so healing can tell an old subscription from a current one.
     """
 
-    return generate_uuid_style_hash(f"frappe-{frappe.local.site.replace('.', '-')}-{user}-url-token")
+    # //// Neoffice — the token of the push URL is part of the id. Upstream's id only says that there is a
+    # //// token, and the token is made with the site's encryption key: once that key was changed, the endpoint
+    # //// refused each push of the subscription made before, while healing knew its id, kept it and renewed it
+    # //// for ever: new mail and event alerts never came by themselves again. Drop it once upstream ties the
+    # //// id to the token.
+    return generate_uuid_style_hash(
+        f"frappe-{frappe.local.site.replace('.', '-')}-{user}-url-token-{get_push_url_token(user)}"
+    )
 
 
 def get_tokenless_site_device_client_id(user: str) -> str:
     """The site's device client id from before the push URL carried a token."""
 
     return generate_uuid_style_hash(f"frappe-{frappe.local.site.replace('.', '-')}-{user}")
+
+
+# //// Neoffice — added (no upstream equivalent). A subscription that wears an id of the present form, made with
+# //// another token, is left alone: it can be the one of another site of the same name that reads this mailbox.
+def get_former_site_device_client_ids(user: str) -> tuple[str, str]:
+    """The ids this site gave its own subscription before: without a token, then the same one for every token."""
+
+    return (
+        get_tokenless_site_device_client_id(user),
+        generate_uuid_style_hash(f"frappe-{frappe.local.site.replace('.', '-')}-{user}-url-token"),
+    )
 
 
 def ensure_push_subscription(user: str) -> None:
@@ -259,7 +277,7 @@ def ensure_push_subscription(user: str) -> None:
 def _heal_push_subscription(user: str, subscriptions: list[dict]) -> list[str]:
     """Healing core over an already-fetched subscription list; call under the per-user lock.
 
-    Deletes this site's expired subscriptions, those made before the push URL carried a token
+    Deletes this site's expired subscriptions, those made under a former device client id
     (the endpoint ignores their pushes) and, when duplicates exist, every live one
     but the longest-lived (deletion is best-effort: dead weight the server purges eventually
     anyway, so a failure must not block the replacement). Creates a fresh subscription
@@ -274,13 +292,14 @@ def _heal_push_subscription(user: str, subscriptions: list[dict]) -> list[str]:
     """
 
     device_client_id = get_site_device_client_id(user)
-    tokenless_device_client_id = get_tokenless_site_device_client_id(user)
     now = get_utc_now()
 
-    tokenless_ids = [
+    # //// Neoffice — every former id of the site, where upstream knows the one without a token (`tokenless_ids`)
+    former_device_client_ids = get_former_site_device_client_ids(user)
+    former_ids = [
         subscription["id"]
         for subscription in subscriptions
-        if subscription.get("deviceClientId") == tokenless_device_client_id
+        if subscription.get("deviceClientId") in former_device_client_ids  # //// Neoffice — see above
     ]
     live = []
     expired_ids = []
@@ -298,7 +317,8 @@ def _heal_push_subscription(user: str, subscriptions: list[dict]) -> list[str]:
         live.sort(key=_subscription_longevity, reverse=True)
         surplus_ids = [subscription["id"] for subscription in live[1:]]
 
-    if delete_ids := tokenless_ids + expired_ids + surplus_ids:
+    # //// Neoffice — `former_ids`, see above
+    if delete_ids := former_ids + expired_ids + surplus_ids:
         with suppress(Exception):
             _set_subscriptions(user, destroy=delete_ids, ignore_permissions=True)
 
@@ -705,7 +725,8 @@ def delete_site_push_subscriptions(user: str) -> None:
     disabled when this runs, so the client is opened with that allowed explicitly.
     """
 
-    site_device_client_ids = (get_site_device_client_id(user), get_tokenless_site_device_client_id(user))
+    # //// Neoffice — every former id of the site, see above
+    site_device_client_ids = (get_site_device_client_id(user), *get_former_site_device_client_ids(user))
 
     ids = [
         subscription["id"]
@@ -763,7 +784,8 @@ def format_push_subscription(user: str, push_subscription: dict) -> dict:
         "name": f"{user}|{push_subscription['id']}",
         "device_client_id": push_subscription["deviceClientId"],
         "this_site": push_subscription["deviceClientId"]
-        in (get_site_device_client_id(user), get_tokenless_site_device_client_id(user)),
+        # //// Neoffice — every former id of the site, see above
+        in (get_site_device_client_id(user), *get_former_site_device_client_ids(user)),
         "expires": expires,
         "types": json.dumps(types, indent=4),
         "creation": today(),
