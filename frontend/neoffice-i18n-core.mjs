@@ -41,17 +41,17 @@ const ts = require('typescript')
 /**
  * What this module reads of the suite's own frontend: the apps upstream wrote without __() (Sheets, Slides, Writer, most
  * of the Drive) and the parts the others left English (Mail's settings, Meet, Calendar's filters, the shell, the shared
- * components, the table of the routes, whose titles stand in the browser's tab). A text already said through __() is never
+ * components, and the one place that writes the browser's tab). A text already said through __() is never
  * touched, so a file that is entirely wrapped is a no-op.
  * Never read: our own modules (src/neoffice), the translation boot, the tests, and what runs in a worker (no __ there).
  */
 export const SCOPE =
-  /[\\/]frontend[\\/]src[\\/](?:apps[\\/](?:sheets|slides|writer|drive|mail|calendar|meet)[\\/]|apps[\\/]registry\.ts$|composition[\\/]routes\.ts$|shell[\\/]|components[\\/]|composables[\\/]|utils[\\/]|router[\\/])/
+  /[\\/]frontend[\\/]src[\\/](?:apps[\\/](?:sheets|slides|writer|drive|mail|calendar|meet)[\\/]|apps[\\/]registry\.ts$|platform[\\/]page-meta[\\/]index\.ts$|shell[\\/]|components[\\/]|composables[\\/]|utils[\\/]|router[\\/])/
 // Upstream v0.1.0 keeps fixtures and fakes of its tests next to the sources (`*.fakes.ts`, `*-fixtures.ts`): never read.
 const NEVER =
   /[\\/]src[\\/]apps[\\/]mail[\\/]sw\.ts$|[\\/]service-worker\.js$|[Ww]orker\.ts$|[.-]fakes?\.[jt]s$|[.-]fixtures?\.[jt]s$/
 /** The folders of src/ the registry generator walks (isInScope keeps what is read). */
-const SRC_DIRS = ['apps', 'composition', 'shell', 'components', 'composables', 'utils', 'router']
+const SRC_DIRS = ['apps', 'platform', 'shell', 'components', 'composables', 'utils', 'router']
 
 /**
  * The files of frappe-ui's editor that are read (path under frappe-ui/src/molecules/editor/). Listed one by one, not by
@@ -328,28 +328,39 @@ const FRAPPE_UI_TABLE_LABELS = [
   'Delete table',
 ]
 OVERRIDES.push(
-  // ---- The browser's tab: the title of an area is an argument, read when the address is resolved (the catalogue is there)
+  // ---- The browser's tab: each area has a table of routes with its own titles (composition/routes.ts until it is loaded, then
+  //      its own: the Drive's said « My files » again), all written in the tab by this one line
   {
-    file: /composition[\\/]routes\.ts$/,
-    find: '    allowGuest: options.allowGuest,\n    title,\n  }',
+    file: /platform[\\/]page-meta[\\/]index\.ts$/,
+    find: "(typeof route.meta.title === 'string' ? route.meta.title : '')",
     replace:
-      "    allowGuest: options.allowGuest,\n    get title() { return typeof __ === 'function' ? __(title) : title },\n  }",
+      "(typeof route.meta.title === 'string' ? (typeof __ === 'function' && route.meta.title ? __(route.meta.title) : route.meta.title) : '')",
     messages: [
       'Admin',
+      'Book a time',
       'Calendar',
       'Contacts',
+      'Drive',
       'Folder',
       'Home',
+      'Join Neoffice',
       'Mail',
       'Meet',
       'My files',
+      'Neoffice',
+      'Notifications',
       'Opening…',
       'Organization files',
       'Recent',
       'Recovery copies',
+      'Secure your account',
+      'Set up Neoffice',
       'Shared with me',
+      'Sign in',
       'Starred',
       'Trash',
+      'Welcome to Neoffice',
+      'Your booking',
     ],
   },
   {

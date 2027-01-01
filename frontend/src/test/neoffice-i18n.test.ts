@@ -289,7 +289,7 @@ describe('what is read of the suite itself', () => {
       'src/utils/confirmLeave.ts',
       'src/router/index.ts',
       'src/apps/registry.ts',
-      'src/composition/routes.ts',
+      'src/platform/page-meta/index.ts',
     ])
       expect(isInScope(path.join(root, f)), f).toBe(true)
     for (const f of [
@@ -313,19 +313,38 @@ describe("the browser's tab", () => {
     }
   }
 
-  it('says the title of every route when its address is resolved, not as it is typed in English', () => {
-    const { source, code } = read('src/composition/routes.ts')
+  // every table of routes: the one the page starts with, and the one each area brings when it is opened
+  const tables = (fs.readdirSync(path.join(root, 'src'), { recursive: true }) as string[])
+    .filter((file) => /(?:^|[\\/])routes\.ts$/.test(file))
+    .map((file) => path.join('src', file))
+
+  it('has the title of every route of every area in the catalogue', () => {
     const messages = new Set((collectMessages(root) as { messages: string[] }).messages)
-    const titles = [
-      ...[...source.matchAll(/areaMeta\(\s*'[^']+',\s*'([^']+)'/g)].map((m) => m[1]),
-      ...[...source.matchAll(/\btitle: '([^']+)'/g)].map((m) => m[1]),
-      'Recovery copies', // RECOVERY_COPIES_TITLE
-    ]
-    expect(titles).toContain('My files')
-    expect(titles).toContain('Opening…')
-    expect(titles.filter((title) => !messages.has(title))).toEqual([])
-    expect(code).toContain(`get title() { return typeof __ === 'function' ? __(title) : title }`)
-    expect(code).not.toMatch(/\btitle: '/)
+    const titles = tables.flatMap((file) => {
+      const source = fs.readFileSync(path.join(root, file), 'utf8')
+      return [
+        ...[...source.matchAll(/areaMeta\(\s*'[^']+',\s*'([^']+)'/g)].map((m) => m[1]),
+        ...[...source.matchAll(/\bmeta\('([^']+)'/g)].map((m) => m[1]),
+        ...[...source.matchAll(/\btitle: '([^']+)'/g)].map((m) => m[1]),
+      ]
+    })
+    for (const title of ['My files', 'Opening…', 'Trash', 'Home', 'Sign in'])
+      expect(titles).toContain(title)
+    titles.push('Recovery copies') // RECOVERY_COPIES_TITLE
+    expect([...new Set(titles)].filter((title) => !messages.has(title))).toEqual([])
+  })
+
+  it("says the title of a route in the reader's language, and a document's own name as it is", () => {
+    const { code } = read('src/platform/page-meta/index.ts')
+    const line = code.match(/routeTitle = openingTitle\(state\) \?\? (.+)$/m)
+    const title = new Function('route', '__', `return ${line?.[1]}`) as (
+      route: { meta: { title?: unknown } },
+      said?: (text: string) => string,
+    ) => string
+    const said = (text: string) => ({ 'My files': 'Mes fichiers' })[text] ?? text
+    expect(title({ meta: { title: 'My files' } }, said)).toBe('Mes fichiers')
+    expect(title({ meta: {} }, said)).toBe('')
+    expect(title({ meta: { title: 'My files' } })).toBe('My files') // no catalogue yet: as upstream has it
   })
 
   it('says the title of a search in the Drive', () => {
