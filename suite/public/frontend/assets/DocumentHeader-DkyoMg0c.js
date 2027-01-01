@@ -1,0 +1,1 @@
+export{t as default}from"./DocumentHeader-QHJ6kXct.js";

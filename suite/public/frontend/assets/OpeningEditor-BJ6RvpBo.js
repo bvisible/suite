@@ -1,1 +1,0 @@
-export{t as default}from"./OpeningEditor-DM7DtfDV.js";
