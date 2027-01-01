@@ -41,16 +41,17 @@ const ts = require('typescript')
 /**
  * What this module reads of the suite's own frontend: the apps upstream wrote without __() (Sheets, Slides, Writer, most
  * of the Drive) and the parts the others left English (Mail's settings, Meet, Calendar's filters, the shell, the shared
- * components). A text already said through __() is never touched, so a file that is entirely wrapped is a no-op.
+ * components, the table of the routes, whose titles stand in the browser's tab). A text already said through __() is never
+ * touched, so a file that is entirely wrapped is a no-op.
  * Never read: our own modules (src/neoffice), the translation boot, the tests, and what runs in a worker (no __ there).
  */
 export const SCOPE =
-  /[\\/]frontend[\\/]src[\\/](?:apps[\\/](?:sheets|slides|writer|drive|mail|calendar|meet)[\\/]|apps[\\/]registry\.ts$|shell[\\/]|components[\\/]|composables[\\/]|utils[\\/]|router[\\/])/
+  /[\\/]frontend[\\/]src[\\/](?:apps[\\/](?:sheets|slides|writer|drive|mail|calendar|meet)[\\/]|apps[\\/]registry\.ts$|composition[\\/]routes\.ts$|shell[\\/]|components[\\/]|composables[\\/]|utils[\\/]|router[\\/])/
 // Upstream v0.1.0 keeps fixtures and fakes of its tests next to the sources (`*.fakes.ts`, `*-fixtures.ts`): never read.
 const NEVER =
   /[\\/]src[\\/]apps[\\/]mail[\\/]sw\.ts$|[\\/]service-worker\.js$|[Ww]orker\.ts$|[.-]fakes?\.[jt]s$|[.-]fixtures?\.[jt]s$/
 /** The folders of src/ the registry generator walks (isInScope keeps what is read). */
-const SRC_DIRS = ['apps', 'shell', 'components', 'composables', 'utils', 'router']
+const SRC_DIRS = ['apps', 'composition', 'shell', 'components', 'composables', 'utils', 'router']
 
 /**
  * The files of frappe-ui's editor that are read (path under frappe-ui/src/molecules/editor/). Listed one by one, not by
@@ -327,6 +328,36 @@ const FRAPPE_UI_TABLE_LABELS = [
   'Delete table',
 ]
 OVERRIDES.push(
+  // ---- The browser's tab: the title of an area is an argument, read when the address is resolved (the catalogue is there)
+  {
+    file: /composition[\\/]routes\.ts$/,
+    find: '    allowGuest: options.allowGuest,\n    title,\n  }',
+    replace:
+      "    allowGuest: options.allowGuest,\n    get title() { return typeof __ === 'function' ? __(title) : title },\n  }",
+    messages: [
+      'Admin',
+      'Calendar',
+      'Contacts',
+      'Folder',
+      'Home',
+      'Mail',
+      'Meet',
+      'My files',
+      'Opening…',
+      'Organization files',
+      'Recent',
+      'Recovery copies',
+      'Shared with me',
+      'Starred',
+      'Trash',
+    ],
+  },
+  {
+    file: /drive[\\/]files[\\/]pages[\\/]FilesPage\.vue$/,
+    find: 'return `Search results for “${searchTerm.value}”`',
+    replace: "return __('Search results for “{0}”', [searchTerm.value])",
+    messages: ['Search results for “{0}”'],
+  },
   // ---- Slides
   {
     file: /slides[\\/]components[\\/]ThemeDialog\.vue$/,

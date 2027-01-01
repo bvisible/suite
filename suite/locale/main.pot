@@ -46598,3 +46598,15 @@ msgstr ""
 #: frontend/src/apps/meet/utils/captionLanguages.ts:35
 msgid "You hear in Portuguese"
 msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:705
+msgid "Join Neoffice"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:953
+msgid "Opening…"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1105
+msgid "Recovery copies"
+msgstr ""

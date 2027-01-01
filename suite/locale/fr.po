@@ -56218,3 +56218,27 @@ msgstr "Vous entendez en espagnol"
 #: frontend/src/apps/meet/utils/captionLanguages.ts:35
 msgid "You hear in Portuguese"
 msgstr "Vous entendez en portugais"
+
+#: frontend/src/neoffice/i18nRegistry.ts:172
+msgid "Book a time"
+msgstr "Prendre rendez-vous"
+
+#: frontend/src/neoffice/i18nRegistry.ts:705
+msgid "Join Neoffice"
+msgstr "Rejoindre Neoffice"
+
+#: frontend/src/neoffice/i18nRegistry.ts:953
+msgid "Opening…"
+msgstr "Ouverture…"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1105
+msgid "Recovery copies"
+msgstr "Copies de secours"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1278
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1564
+msgid "Your booking"
+msgstr "Votre rendez-vous"

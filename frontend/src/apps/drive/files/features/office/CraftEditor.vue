@@ -213,11 +213,18 @@ function post(type, fields = {}, transfer = []) {
   )
 }
 
+// A request that never reached the server is refused with the browser's own words, in English (« Failed to fetch »): they
+// were what the page showed when a save was lost with the network.
+const reach = (url, init) =>
+  fetch(url, init).catch(() => {
+    throw new Error(__("Couldn't reach the server. Check your connection and try again."))
+  })
+
 // The token and not the cookie: the same authentication as the NeoDesk shell, and no CSRF token to carry. It
 // goes in the URL, as the WOPI protocol has it: nginx's /wopi/ rule (snippets/wopi.conf) turns that query
 // argument into the header the endpoints read, and would overwrite one sent by the page.
 const wopi = (path, init = {}) =>
-  fetch(`${session.wopi_src}${path}?access_token=${encodeURIComponent(session.access_token)}`, {
+  reach(`${session.wopi_src}${path}?access_token=${encodeURIComponent(session.access_token)}`, {
     credentials: 'omit',
     ...init,
   })
@@ -305,7 +312,7 @@ async function overwrite(bytes, { force = false } = {}) {
 // A new document next to this one, sent to `method` of craft.py with the session: `{ file_id, file_name }` of it.
 async function storeNew(method, fields, bytes) {
   const query = new URLSearchParams({ file_id: props.previewEntity.name, ...fields })
-  const response = await fetch(`/api/method/suite.drive.wopi.craft.${method}?${query}`, {
+  const response = await reach(`/api/method/suite.drive.wopi.craft.${method}?${query}`, {
     method: 'POST',
     body: bytes,
     headers: {
@@ -351,7 +358,7 @@ async function saveIntoImport(bytes) {
   })
   if (!target?.available || !target.can_write)
     throw new Error(__('You do not have permission to change this document.'))
-  const response = await fetch(
+  const response = await reach(
     `${target.wopi_src}/contents?access_token=${encodeURIComponent(target.access_token)}`,
     {
       method: 'POST',

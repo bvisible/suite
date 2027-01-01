@@ -55,6 +55,8 @@ let posted: Record<string, unknown>[] = []
 let releaseImport: () => void = () => {}
 // What a write into the new file answers.
 let wopiStatus = 200
+// The network is gone: a request is refused with the browser's words.
+let offline = false
 
 function answer(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -67,10 +69,12 @@ beforeEach(() => {
   requests = []
   posted = []
   wopiStatus = 200
+  offline = false
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit = {}) => {
       requests.push({ url, method: init.method || 'GET' })
+      if (offline) throw new TypeError('Failed to fetch')
       if (url.includes('save_import')) {
         // held until the test lets it through: a second save is handed over meanwhile
         await new Promise<void>((resolve) => (releaseImport = resolve))
@@ -198,6 +202,28 @@ describe('a save of an imported document', () => {
     expect(requests.filter((r) => r.url.startsWith('/wopi/files/new-id/contents'))).toHaveLength(2)
     expect(routerPush).toHaveBeenCalledTimes(1)
     expect(routerPush).toHaveBeenCalledWith({ path: '/d/new-id' })
+    app.unmount()
+  })
+
+  it("says a save lost with the network in the page's words, never the browser's, and tells the editor the same", async () => {
+    const { app, frame } = await mount({
+      ...imported,
+      imported: false,
+      save_as: undefined,
+      file_name: 'Budget.xlsx',
+    })
+    offline = true
+    editorSaves(frame, 'Budget.xlsx')
+    await settle()
+    editorSaves(frame, 'Budget (copy).xlsx', true)
+    await settle()
+    const said = "Couldn't reach the server. Check your connection and try again."
+    expect(toast.error.mock.calls).toEqual([[said], [said]])
+    expect(posted.filter((m) => m.type === 'gridcraft:saved')).toEqual([
+      expect.objectContaining({ ok: false, error: said }),
+      expect.objectContaining({ ok: false, error: said }),
+    ])
+    expect(routerPush).not.toHaveBeenCalled()
     app.unmount()
   })
 

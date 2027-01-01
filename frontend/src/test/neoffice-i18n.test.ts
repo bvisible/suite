@@ -289,6 +289,7 @@ describe('what is read of the suite itself', () => {
       'src/utils/confirmLeave.ts',
       'src/router/index.ts',
       'src/apps/registry.ts',
+      'src/composition/routes.ts',
     ])
       expect(isInScope(path.join(root, f)), f).toBe(true)
     for (const f of [
@@ -300,6 +301,36 @@ describe('what is read of the suite itself', () => {
       'src/apps/slides/service-worker.js',
     ])
       expect(isInScope(path.join(root, f)), f).toBe(false)
+  })
+})
+
+describe("the browser's tab", () => {
+  const read = (file: string) => {
+    const full = path.join(root, file)
+    return {
+      source: fs.readFileSync(full, 'utf8'),
+      ...transform(fs.readFileSync(full, 'utf8'), full),
+    }
+  }
+
+  it('says the title of every route when its address is resolved, not as it is typed in English', () => {
+    const { source, code } = read('src/composition/routes.ts')
+    const messages = new Set((collectMessages(root) as { messages: string[] }).messages)
+    const titles = [
+      ...[...source.matchAll(/areaMeta\(\s*'[^']+',\s*'([^']+)'/g)].map((m) => m[1]),
+      ...[...source.matchAll(/\btitle: '([^']+)'/g)].map((m) => m[1]),
+      'Recovery copies', // RECOVERY_COPIES_TITLE
+    ]
+    expect(titles).toContain('My files')
+    expect(titles).toContain('Opening…')
+    expect(titles.filter((title) => !messages.has(title))).toEqual([])
+    expect(code).toContain(`get title() { return typeof __ === 'function' ? __(title) : title }`)
+    expect(code).not.toMatch(/\btitle: '/)
+  })
+
+  it('says the title of a search in the Drive', () => {
+    const { code } = read('src/apps/drive/files/pages/FilesPage.vue')
+    expect(code).toContain(`__('Search results for “{0}”', [searchTerm.value])`)
   })
 })
 
