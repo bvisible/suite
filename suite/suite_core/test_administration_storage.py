@@ -233,6 +233,19 @@ class TestAdministrationAccess(IntegrationTestCase):
         self.assertEqual(policy["users"]["first-default-test@example.test"]["cap"], 4 * GB)
         self.assertEqual(policy["users"]["second-default-test@example.test"]["cap"], 6 * GB)
 
+    # //// Neoffice — see initialize_user_limit: the site's one row is neither locked nor rewritten at each new account
+    def test_an_account_made_where_no_default_is_set_leaves_the_site_row_alone(self):
+        with self.set_user("Administrator"):
+            set_default(None)
+            before = frappe.db.get_value("Suite Storage State", "site", ["policy", "modified"])
+            with patch("suite.suite_core.storage.state", wraps=state) as asked:
+                ensure_user("no-default-test@example.test")
+            _doc, policy, _measurements = state()
+        self.assertTrue(asked.call_args_list, "the limits were asked about")
+        self.assertFalse([call for call in asked.call_args_list if call.kwargs.get("lock")])
+        self.assertEqual(frappe.db.get_value("Suite Storage State", "site", ["policy", "modified"]), before)
+        self.assertIsNone(policy.get("users", {}).get("no-default-test@example.test", {}).get("cap"))
+
     def test_disabling_and_reactivating_restores_the_same_personal_root(self):
         root = frappe.db.get_value("Drive Root", {"user": self.normal, "kind": "Personal"}, "name")
         with (

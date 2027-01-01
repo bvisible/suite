@@ -132,6 +132,12 @@ def set_default(cap: int | None) -> None:
 
 def initialize_user_limit(user: str, *, cap: int | None = None, use_default: bool = True) -> None:
     """Snapshot policy from a trusted creation workflow; subsequent defaults never rewrite it."""
+    # //// Neoffice — a site without a default cap has nothing to snapshot: no entry and an entry without a cap read the same.
+    # //// Upstream locks the site's one row here and rewrites the limits of everybody, at every new account: two accounts made at
+    # //// once (a booking of a visitor, an access given to an employee) each waited for the other, and one was refused (1213).
+    # //// Left to know: who was here before the first default, made a guest then a member again, takes the default of that day.
+    if use_default and not state()[1].get("default_cap"):
+        return
     doc, policy, _measurements = state(lock=True)
     limits = policy.setdefault("users", {})
     if user in limits and use_default:
