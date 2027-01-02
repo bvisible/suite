@@ -46761,3 +46761,11 @@ msgstr ""
 #: frontend/src/neoffice/i18nRegistry.ts:1523
 msgid "Use system theme"
 msgstr ""
+
+#: suite/suite_core/custom/user_invitation.json:10
+msgid "My Drive storage limit (bytes)"
+msgstr ""
+
+#: suite/suite_core/custom/user_invitation.json:11
+msgid "A Guest invited with their own My Drive gets this storage limit. Empty or 0: no My Drive."
+msgstr ""

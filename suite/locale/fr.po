@@ -56399,3 +56399,11 @@ msgstr "Rappel le {0} si personne ne répond"
 #, python-brace-format
 msgid "Starts answering mail for you on {0}."
 msgstr "Commence à répondre à votre courrier le {0}."
+
+#: suite/suite_core/custom/user_invitation.json:11
+msgid "A Guest invited with their own My Drive gets this storage limit. Empty or 0: no My Drive."
+msgstr "Un invité qui a son propre Mon Drive reçoit cette limite de stockage. Vide ou 0 : pas de Mon Drive."
+
+#: suite/suite_core/custom/user_invitation.json:10
+msgid "My Drive storage limit (bytes)"
+msgstr "Stockage Mon Drive maximal (octets)"
