@@ -390,3 +390,55 @@ describe('what an override says', () => {
     )
   })
 })
+
+// //// Neoffice — the Suite's search palette: on a French account, Meet's search answered « No results for "facture" »
+// //// under « ↵ to open ». Upstream builds those sentences in code the reading cannot see; the OVERRIDES say them.
+describe('the search palette of the Suite', () => {
+  const file = path.join(root, 'src/shell/SuiteCommandPalette.vue')
+  const said = () => transform(fs.readFileSync(file, 'utf8'), file)
+
+  it('says its hints, its theme commands and its empty states', () => {
+    expect(said().messages).toEqual(
+      expect.arrayContaining([
+        'to open',
+        'to view thread',
+        'to show them',
+        'to run {0}',
+        'to switch to {0}',
+        'to {0}\u0004Command palette',
+        'Switch to dark theme',
+        'No app matches "{0}"',
+        'No results for "{0}"',
+        'No commands match "{0}"',
+        'See all results for "{0}"',
+        'Choose a folder',
+        'Events',
+      ]),
+    )
+  })
+
+  it("returns no English sentence, and finds a page's own « Settings » command whatever the language", () => {
+    const { code } = said()
+    expect(code).not.toMatch(/return (\w+(\.\w+)? \? )?['`](to |No |See |Type |Switch |Search)/)
+    expect(code).not.toContain("command.label === 'Settings'")
+  })
+
+  // The hint of a command is written by the page that offers it, and a mail operator's prompt by the mail: both reach
+  // the palette in English and are looked up as they are shown. One that upstream adds has to be listed, or it is never
+  // translated and nothing says so.
+  it('lists for the catalogue every hint and every prompt it is handed', () => {
+    const sources = fs
+      .readdirSync(path.join(root, 'src'), { recursive: true, encoding: 'utf8' })
+      .filter(
+        (name) => /\.(vue|ts|js)$/.test(name) && !/\.test\.|neoffice[\\/]i18nRegistry/.test(name),
+      )
+      .map((name) => fs.readFileSync(path.join(root, 'src', name), 'utf8'))
+    const handed = sources.flatMap((source) => [
+      ...[...source.matchAll(/enterHint: '([^']+)'/g)].map((match) => match[1]),
+      ...[...source.matchAll(/: \{ prompt: '([^']+)' \}/g)].map((match) => match[1]),
+    ])
+    const { messages } = said()
+    expect(handed.length).toBeGreaterThan(14)
+    expect(handed.filter((text) => !messages.includes(text))).toEqual([])
+  })
+})

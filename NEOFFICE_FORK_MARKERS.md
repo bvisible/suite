@@ -430,6 +430,9 @@ said only once somebody has looked at it. A command's label is read when it is s
 module loads, before the translations), so two `OVERRIDES` make `command()` and `tableCommand()` lazy. The pop-ups the
 library mounts with `createApp` (link, table size, gallery, embed, image viewer) are given the page's `__`
 (`OVERRIDES`; a test fails when a file that is read mounts an app of its own without it).
+The Suite's search palette (`SuiteCommandPalette.vue`, 02.01.2027) is said by `OVERRIDES` too: its « ↵ to … » hints, its empty
+states and its theme commands are sentences returned by code. The hints of the commands and the prompts of a mail search come
+from other files: a test lists them, and fails when upstream adds one that the catalogue does not have.
 At a merge: `node scripts/gen-i18n-registry.mjs`, translate what is new (the `translate` skill, Haiku), run the
 test. An override whose text moved from upstream fails the build with its file: say the sentence again (the same at
 a bump of the frappe-ui commit in `package.json`).

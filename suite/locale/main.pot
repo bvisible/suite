@@ -46610,3 +46610,154 @@ msgstr ""
 #: frontend/src/neoffice/i18nRegistry.ts:1105
 msgid "Recovery copies"
 msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:67
+msgid "add time off"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:242
+msgid "Choose a folder"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:272
+msgid "command"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:317
+msgid "create booking page"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:319
+msgid "create event"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:476
+msgid "Enter a Bcc recipient email address"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:477
+msgid "Enter a Cc recipient email address"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:478
+msgid "Enter a date, for example 2026-01-01"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:479
+msgid "Enter a date, for example 2026-01-31"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:480
+msgid "Enter a recipient email address"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:481
+msgid "Enter a sender email address"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:482
+msgid "Enter an email address to find mail from or to it"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:483
+msgid "Enter attachment or no-attachment"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:484
+msgid "Enter read or unread"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:485
+msgid "Enter words from the subject"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:922
+#, python-brace-format
+msgid "No app matches \"{0}\""
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:923
+#, python-brace-format
+msgid "No commands match \"{0}\""
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:924
+msgid "No events match these filters"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:970
+msgid "open meet settings"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:971
+msgid "open settings"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1238
+#, python-brace-format
+msgid "See all results for \"{0}\""
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1239
+msgid "See all results for these filters"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1299
+msgid "show shortcuts"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1383
+msgid "Switch to dark theme"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1384
+msgid "Switch to light theme"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1443
+#, python-brace-format
+msgctxt "Command palette"
+msgid "to {0}"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1444
+msgid "to apply filter"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1445
+msgid "to choose contact"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1447
+msgid "to open"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1448
+#, python-brace-format
+msgid "to run {0}"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1449
+msgid "to see all results"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1450
+msgid "to show them"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1451
+#, python-brace-format
+msgid "to switch to {0}"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1452
+msgid "to view event"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1453
+msgid "to view thread"
+msgstr ""
+
+#: frontend/src/neoffice/i18nRegistry.ts:1523
+msgid "Use system theme"
+msgstr ""

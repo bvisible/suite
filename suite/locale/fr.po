@@ -40433,7 +40433,7 @@ msgstr "Nouvelle réunion Meet"
 
 #: frontend/src/apps/meet/pages/Home.vue:151
 msgid "new meet"
-msgstr "nouvelle réunion Meet"
+msgstr "créer une réunion Meet"
 
 #: frontend/src/apps/drive/files/features/share/ShareBody.vue:159
 #: frontend/src/composition/onboarding/PasswordStep.vue:68
@@ -56242,3 +56242,160 @@ msgstr "Se connecter"
 #: frontend/src/neoffice/i18nRegistry.ts:1564
 msgid "Your booking"
 msgstr "Votre rendez-vous"
+
+#: frontend/src/neoffice/i18nRegistry.ts:67
+msgid "add time off"
+msgstr "ajouter un congé ou une absence"
+
+#: frontend/src/neoffice/i18nRegistry.ts:242
+msgid "Choose a folder"
+msgstr "Choisissez un dossier"
+
+#: frontend/src/neoffice/i18nRegistry.ts:272
+msgid "command"
+msgstr "commande"
+
+#: frontend/src/neoffice/i18nRegistry.ts:317
+msgid "create booking page"
+msgstr "créer une page de réservation"
+
+#: frontend/src/neoffice/i18nRegistry.ts:319
+msgid "create event"
+msgstr "créer un événement"
+
+#: frontend/src/neoffice/i18nRegistry.ts:476
+msgid "Enter a Bcc recipient email address"
+msgstr "Saisissez une adresse e-mail de destinataire en Cci"
+
+#: frontend/src/neoffice/i18nRegistry.ts:477
+msgid "Enter a Cc recipient email address"
+msgstr "Saisissez une adresse e-mail de destinataire en Cc"
+
+#: frontend/src/neoffice/i18nRegistry.ts:478
+msgid "Enter a date, for example 2026-01-01"
+msgstr "Saisissez une date, par exemple 2026-01-01"
+
+#: frontend/src/neoffice/i18nRegistry.ts:479
+msgid "Enter a date, for example 2026-01-31"
+msgstr "Saisissez une date, par exemple 2026-01-31"
+
+#: frontend/src/neoffice/i18nRegistry.ts:480
+msgid "Enter a recipient email address"
+msgstr "Saisissez une adresse e-mail de destinataire"
+
+#: frontend/src/neoffice/i18nRegistry.ts:481
+msgid "Enter a sender email address"
+msgstr "Saisissez une adresse e-mail d'expéditeur"
+
+#: frontend/src/neoffice/i18nRegistry.ts:482
+msgid "Enter an email address to find mail from or to it"
+msgstr "Saisissez une adresse e-mail pour trouver les courriels envoyés par cette adresse ou à cette adresse"
+
+#: frontend/src/neoffice/i18nRegistry.ts:483
+msgid "Enter attachment or no-attachment"
+msgstr "Saisissez attachment ou no-attachment"
+
+#: frontend/src/neoffice/i18nRegistry.ts:484
+msgid "Enter read or unread"
+msgstr "Saisissez read ou unread"
+
+#: frontend/src/neoffice/i18nRegistry.ts:485
+msgid "Enter words from the subject"
+msgstr "Saisissez des mots de l'objet"
+
+#: frontend/src/neoffice/i18nRegistry.ts:922
+#, python-brace-format
+msgid "No app matches \"{0}\""
+msgstr "Aucune application ne correspond à « {0} »"
+
+#: frontend/src/neoffice/i18nRegistry.ts:923
+#, python-brace-format
+msgid "No commands match \"{0}\""
+msgstr "Aucune commande ne correspond à « {0} »"
+
+#: frontend/src/neoffice/i18nRegistry.ts:924
+msgid "No events match these filters"
+msgstr "Aucun événement ne correspond à ces filtres"
+
+#: frontend/src/neoffice/i18nRegistry.ts:970
+msgid "open meet settings"
+msgstr "ouvrir les paramètres de Meet"
+
+#: frontend/src/neoffice/i18nRegistry.ts:971
+msgid "open settings"
+msgstr "ouvrir les paramètres"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1238
+#, python-brace-format
+msgid "See all results for \"{0}\""
+msgstr "Voir tous les résultats pour « {0} »"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1239
+msgid "See all results for these filters"
+msgstr "Voir tous les résultats pour ces filtres"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1299
+msgid "show shortcuts"
+msgstr "afficher les raccourcis"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1383
+msgid "Switch to dark theme"
+msgstr "Passer au thème sombre"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1384
+msgid "Switch to light theme"
+msgstr "Passer au thème clair"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1444
+msgid "to apply filter"
+msgstr "pour appliquer le filtre"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1445
+msgid "to choose contact"
+msgstr "pour choisir le contact"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1448
+#, python-brace-format
+msgid "to run {0}"
+msgstr "pour exécuter {0}"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1449
+msgid "to see all results"
+msgstr "pour voir tous les résultats"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1450
+msgid "to show them"
+msgstr "pour les afficher"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1451
+#, python-brace-format
+msgid "to switch to {0}"
+msgstr "pour passer à {0}"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1452
+msgid "to view event"
+msgstr "pour afficher l'événement"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1453
+msgid "to view thread"
+msgstr "pour afficher le fil de discussion"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1443
+#, python-brace-format
+msgctxt "Command palette"
+msgid "to {0}"
+msgstr "pour {0}"
+
+#: frontend/src/neoffice/i18nRegistry.ts:1523
+msgid "Use system theme"
+msgstr "Utiliser le thème du système"
+
+#: frontend/src/apps/mail/components/MailListItem.vue:77
+#, python-brace-format
+msgid "Reminder on {0} if nobody replies"
+msgstr "Rappel le {0} si personne ne répond"
+
+#: frontend/src/apps/mail/components/Settings/MailSendingSettings.vue:113
+#, python-brace-format
+msgid "Starts answering mail for you on {0}."
+msgstr "Commence à répondre à votre courrier le {0}."

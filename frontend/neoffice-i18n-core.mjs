@@ -425,6 +425,166 @@ OVERRIDES.push(
       ":aria-label=\"canInvertMailFilter(filter.key) ? __('Invert {0}', [getMailFilterLabel(filter)]) : __('Edit {0}', [getMailFilterLabel(filter)])\"",
     messages: ['Invert {0}', 'Edit {0}'],
   },
+  // //// Neoffice — the search palette: on a French account Meet answered « No results for "facture" » under « ↵ to open ».
+  // //// Upstream builds its « ↵ to … » hints, its empty states and its theme commands in code the reading above cannot see
+  // //// (returned sentences, a record keyed by theme): each is said here, with its value as a parameter. When upstream says
+  // //// one through __() itself, its text is gone and the build stops on it: delete that entry.
+  {
+    // the theme commands, and what their « ↵ to … » hint is made of
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find:
+      "  light: 'Switch to light theme',\n" +
+      "  dark: 'Switch to dark theme',\n" +
+      "  automatic: 'Use system theme',",
+    replace:
+      "  light: __('Switch to light theme'),\n" +
+      "  dark: __('Switch to dark theme'),\n" +
+      "  automatic: __('Use system theme'),",
+    messages: ['Switch to light theme', 'Switch to dark theme', 'Use system theme'],
+  },
+  {
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find: 'return text ? `See all results for "${text}"` : \'See all results for these filters\'',
+    replace:
+      "return text ? __('See all results for \"{0}\"', [text]) : __('See all results for these filters')",
+    messages: ['See all results for "{0}"', 'See all results for these filters'],
+  },
+  {
+    // a page's own « Settings » command hides the shell's. Their labels are translated, so what they are compared
+    // with is too: in French the palette listed « Settings » twice
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find: "command.label === 'Settings'",
+    replace: "command.label === __('Settings')",
+    messages: ['Settings'],
+  },
+  {
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find: "resultsLabel('Events')",
+    replace: "resultsLabel(__('Events'))",
+    messages: ['Events'],
+  },
+  {
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find: "resultsLabel('Messages')",
+    replace: "resultsLabel(__('Messages'))",
+    messages: ['Messages'],
+  },
+  {
+    // « ↵ to open »
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find: "return mailSearchAsked.value ? 'to see all results' : 'to open'",
+    replace: "return mailSearchAsked.value ? __('to see all results') : __('to open')",
+    messages: ['to see all results', 'to open'],
+  },
+  {
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find:
+      "    if (item.resultType === 'mail') return 'to view thread'\n" +
+      "    if (item === mailJunkAndTrashItem) return 'to show them'\n" +
+      "    if (item.resultType === 'mail-search-page') return 'to see all results'\n" +
+      "    if (item.resultType === 'mail-contact') return 'to choose contact'\n" +
+      "    if (item.resultType === 'mail-filter-suggestion') return 'to apply filter'\n" +
+      "    if (item.resultType === 'calendar-event') return 'to view event'",
+    replace:
+      "    if (item.resultType === 'mail') return __('to view thread')\n" +
+      "    if (item === mailJunkAndTrashItem) return __('to show them')\n" +
+      "    if (item.resultType === 'mail-search-page') return __('to see all results')\n" +
+      "    if (item.resultType === 'mail-contact') return __('to choose contact')\n" +
+      "    if (item.resultType === 'mail-filter-suggestion') return __('to apply filter')\n" +
+      "    if (item.resultType === 'calendar-event') return __('to view event')",
+    messages: [
+      'to view thread',
+      'to show them',
+      'to see all results',
+      'to choose contact',
+      'to apply filter',
+      'to view event',
+    ],
+  },
+  {
+    // « ↵ to run … », « ↵ to switch to … ». A command's own hint is said too: some pages write theirs in English
+    // (« open settings », « create event »…, listed here for the catalogue), Meet's are translated already. « to {0} »
+    // has a context: the bare one is « à {0} » elsewhere
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find:
+      "    const label = 'label' in item ? String(item.label) : 'command'\n" +
+      "    if ('enterHint' in item && item.enterHint) return `to ${String(item.enterHint)}`\n" +
+      '    return `to run ${label}`\n' +
+      '  }\n' +
+      "  if ('area' in item && 'label' in item) return `to switch to ${String(item.label)}`\n" +
+      "  return 'to open'",
+    replace:
+      "    const label = 'label' in item ? String(item.label) : __('command')\n" +
+      "    if ('enterHint' in item && item.enterHint)\n" +
+      "      return __('to {0}', [__(String(item.enterHint))], 'Command palette')\n" +
+      "    return __('to run {0}', [label])\n" +
+      '  }\n' +
+      "  if ('area' in item && 'label' in item) return __('to switch to {0}', [String(item.label)])\n" +
+      "  return __('to open')",
+    messages: [
+      'command',
+      'to {0}\u0004Command palette',
+      'to run {0}',
+      'to switch to {0}',
+      'to open',
+      'open settings',
+      'show shortcuts',
+      'create event',
+      'add time off',
+      'create booking page',
+      'open meet settings',
+    ],
+  },
+  {
+    // the empty states. A mail operator's prompt (« from: ») comes from searchQuery.ts and is said when shown
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find:
+      '  if (navigationMode.value) return `No app matches "${appQuery.value}"`\n' +
+      '  if (mailOperatorContext.value) return mailOperatorContext.value.prompt',
+    replace:
+      '  if (navigationMode.value) return __(\'No app matches "{0}"\', [appQuery.value])\n' +
+      '  if (mailOperatorContext.value) return __(mailOperatorContext.value.prompt)',
+    messages: [
+      'No app matches "{0}"',
+      'Choose a folder',
+      'Enter a sender email address',
+      'Enter a recipient email address',
+      'Enter a Cc recipient email address',
+      'Enter a Bcc recipient email address',
+      'Enter an email address to find mail from or to it',
+      'Enter words from the subject',
+      'Enter a date, for example 2026-01-01',
+      'Enter a date, for example 2026-01-31',
+      'Enter attachment or no-attachment',
+      'Enter read or unread',
+    ],
+  },
+  {
+    file: /shell[\\/]SuiteCommandPalette\.vue$/,
+    find:
+      '  if (!contextSearchLabel.value) return `No commands match "${text}"`\n' +
+      "  if (isSearching.value) return 'Searching…'\n" +
+      "  if (calendarFilterAsked.value && !text) return 'No events match these filters'\n" +
+      '  return `No results for "${text}"`',
+    replace:
+      '  if (!contextSearchLabel.value) return __(\'No commands match "{0}"\', [text])\n' +
+      "  if (isSearching.value) return __('Searching…')\n" +
+      "  if (calendarFilterAsked.value && !text) return __('No events match these filters')\n" +
+      '  return __(\'No results for "{0}"\', [text])',
+    messages: [
+      'No commands match "{0}"',
+      'Searching…',
+      'No events match these filters',
+      'No results for "{0}"',
+    ],
+  },
+  {
+    // a mail result without a subject: the brackets make the reading take it for a document's content
+    file: /mail[\\/]components[\\/]CommandPalette[\\/]MailSearchResult\.vue$/,
+    find: "result.subject || '[No subject]'",
+    replace: "result.subject || __('[No subject]')",
+    messages: ['[No subject]'],
+  },
   // ---- frappe-ui's experimental editor (Mail's composer)
   {
     // the pagination of a list: « of » is a word between two numbers (a context: the bare word is « de » elsewhere)
